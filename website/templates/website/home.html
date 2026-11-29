@@ -401,8 +401,7 @@ marks, which are what the section is for.
           <p class="price-sub">per student, per term. No setup fee.</p>
         </div>
         <ul class="included">
-          {% for feature in features %}
-          <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>{{ feature.name }}</li>
+          {% for feature in features %}<li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>{{ feature.name }}</li>
           {% endfor %}
         </ul>
         <p class="price-action"><a href="/pricing/">See everything in the price</a></p>

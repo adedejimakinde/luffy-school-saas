@@ -105,6 +105,9 @@
 .more { padding: 56px 0 72px; background: var(--brand-wash); }
 .more h2 { margin: 0 0 24px; font-size: clamp(1.375rem, 1.1rem + 1vw, 2rem); }
 
+.post-tool { margin-block: 8px 40px; padding: 20px; background: var(--brand-wash); border-left: 5px solid var(--gold); border-radius: 12px; }
+.post-tool h2 { margin: 0 0 8px; font-size: 1.25rem; }
+.post-tool p { margin: 0 0 16px; color: var(--muted); }
 .post-cta { padding: 48px 0; color: var(--card); background: var(--brand); text-align: center; }
 .post-cta h2 { color: var(--card); font-size: clamp(1.375rem, 1.1rem + 1vw, 2rem); }
 .post-cta p { margin: 8px auto 20px; max-width: 46ch; color: var(--on-brand); }

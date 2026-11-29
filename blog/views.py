@@ -26,6 +26,19 @@ PER_PAGE = 12
 #: The blog's own stylesheet, after website.css (`website/base.html`).
 STYLESHEETS = ("blog/blog.css",)
 
+#: Posts that are about something one of the free tools does, by slug: the tool
+#: is offered under the post. The post's words live in the database and are
+#: written on the portal, so the link is drawn here rather than typed into each
+#: post (`website.tools`, `docs/website-tools.md`).
+FREE_TOOLS = {
+    "calculate-class-positions-nigerian-report-card": {
+        "href": "/tools/class-position-calculator/",
+        "name": "Class position and grade calculator",
+        "line": "Free. Upload or paste your scores and get totals, grades and positions. "
+                "It runs in your browser, so your scores stay private.",
+    },
+}
+
 #: The columns a list or a card needs. A post's body, its HTML and its
 #: pictures' bytes stay in the database.
 _CARD = ("cover__data", "cover__small", "body", "html")
@@ -116,6 +129,7 @@ def post(request, slug):
         "blog/post.html",
         {
             "post": found,
+            "free_tool": FREE_TOOLS.get(found.slug),
             "more": more,
             "title": found.page_title,
             "description": found.page_description,
