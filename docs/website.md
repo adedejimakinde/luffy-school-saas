@@ -528,8 +528,8 @@ The site is the only thing on the platform a search engine is asked to index.
   statements an AI answer can quote: what Classnode is and who it is for, what is
   live (the feature list's own words), the price, where it works, data protection and
   backups, the company, the contact details, and a "Not available yet" list
-  (Paystack student account numbers, custom domains, third-term cumulative
-  average, the SSS electives switch). The list is `facts.NOT_AVAILABLE`, and a feature
+  (custom domains, third-term cumulative average, the SSS electives
+  switch). The list is `facts.NOT_AVAILABLE`, and a feature
   leaves it the day it joins `website.features`.
 - **`/faq/`** answers, in plain words and all open on the page, what a school
   asks first: the best software for a Nigerian secondary school, what Classnode
