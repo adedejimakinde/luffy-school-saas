@@ -52,10 +52,6 @@ class TheFactsPageTests(BlogSetUp):
                 self.assertIn(feature.name, live)
         self.assertEqual(len(self.section("live")), len(features.FEATURES))
 
-    def test_a_statement_never_promises_a_paystack_account_number(self):
-        live_and_price = " ".join(self.section("live") + self.section("price"))
-        self.assertNotRegex(live_and_price.lower(), r"account number|paystack|virtual account")
-
     def test_the_price_is_the_pricing_pages_first_term_free_and_no_setup_fee(self):
         statements = self.section("price")
         self.assertEqual(statements[0], price.sentence())
@@ -92,16 +88,15 @@ class TheFactsPageTests(BlogSetUp):
         self.assertIn('href="tel:+2349030269294"', self.page)
         self.assertIn('href="/#demo"', self.page)
 
-    def test_the_four_things_that_are_not_available_are_listed_and_only_there(self):
+    def test_the_three_things_that_are_not_available_are_listed_and_only_there(self):
         statements = self.section("not-available")
-        self.assertEqual(len(statements), 4)
-        for needle in ("Paystack student account numbers", "Custom domains", "Third-term cumulative average",
-                       "SSS electives switch"):
+        self.assertEqual(len(statements), 3)
+        for needle in ("Custom domains", "Third-term cumulative average", "SSS electives switch"):
             with self.subTest(needle=needle):
                 self.assertEqual(sum(needle in s for s in statements), 1)
         elsewhere = " ".join(s for key in ("what", "live", "price", "works", "data", "company", "contact")
                              for s in self.section(key)).lower()
-        for needle in ("custom domain", "cumulative", "electives", "paystack"):
+        for needle in ("custom domain", "cumulative", "electives"):
             self.assertNotIn(needle, elsewhere)
 
     def test_each_statement_stands_on_its_own_short_and_plain(self):
@@ -144,4 +139,4 @@ class TheFactsPageTests(BlogSetUp):
         self.assertEqual(urlsplit(f"https://{SITE}/facts/").path, "/facts/")
 
     def test_the_not_available_list_is_one_place_in_the_code(self):
-        self.assertEqual(len(facts.NOT_AVAILABLE), 4)
+        self.assertEqual(len(facts.NOT_AVAILABLE), 3)

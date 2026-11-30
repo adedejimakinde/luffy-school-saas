@@ -24,7 +24,6 @@ from . import price
 #: What Classnode does not do today. Written as plain facts, not as promises:
 #: no dates, no "soon".
 NOT_AVAILABLE = [
-    "Paystack student account numbers: Classnode does not give each student a Paystack account number today.",
     "Custom domains: a school's portal and website answer at a Classnode address such as school.classnode.co, "
     "and a school cannot use its own domain name today.",
     "Third-term cumulative average: report cards do not show a cumulative average for the third term today.",

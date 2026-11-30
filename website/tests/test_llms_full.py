@@ -59,7 +59,7 @@ class TheFullFileTests(BlogSetUp):
             price.sentence(),
             "Classnode Edtech Limited (RC 9926572)",
             "Not available yet",
-            "Paystack student account numbers",
+            "Custom domains",
             "Teachers enter CA and exam scores once",
             "Questions and answers",
             "Do our teachers need laptops?",
