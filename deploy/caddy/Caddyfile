@@ -13,13 +13,14 @@
 	email {$ACME_EMAIL}
 }
 
-# The public site has one address, https://{$PLATFORM_DOMAIN}: plain HTTP and
-# www. are each sent there in one hop. Caddy already sends every other plain
-# HTTP request to HTTPS on the same host; www. is named here so it skips the
-# stop at https://www. on the way. website/crawlers.py does the same for any
-# www. request that reaches the app.
+# The public site has one address, https://www.{$PLATFORM_DOMAIN}: plain HTTP on
+# the bare domain and on www., and https on the bare domain (below), are each
+# sent there in one hop with the same path and query, so no request ever takes
+# two redirects. Caddy already sends every other plain HTTP request to HTTPS on
+# the same host. website/crawlers.py does the same for any bare-domain request
+# that reaches the app.
 http://{$PLATFORM_DOMAIN}, http://www.{$PLATFORM_DOMAIN} {
-	redir https://{$PLATFORM_DOMAIN}{uri} permanent
+	redir https://www.{$PLATFORM_DOMAIN}{uri} permanent
 }
 
 {$PLATFORM_DOMAIN}, *.{$PLATFORM_DOMAIN} {
@@ -27,8 +28,8 @@ http://{$PLATFORM_DOMAIN}, http://www.{$PLATFORM_DOMAIN} {
 		dns cloudflare {env.CLOUDFLARE_API_TOKEN}
 	}
 
-	@www host www.{$PLATFORM_DOMAIN}
-	redir @www https://{$PLATFORM_DOMAIN}{uri} permanent
+	@bare host {$PLATFORM_DOMAIN}
+	redir @bare https://www.{$PLATFORM_DOMAIN}{uri} permanent
 
 	encode zstd gzip
 

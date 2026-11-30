@@ -1,6 +1,4 @@
 {% extends "website/base.html" %}{% load typography %}
-{% block head %}<script type="application/ld+json">{{ structured_data }}</script>
-{% endblock %}
 {% block main %}
 {% comment %}
 A solution page (`website.landing`): one template for all eight, the pricing
@@ -107,6 +105,16 @@ questions are the page's FAQPage structured data, from the same list
     </div>
   </div>
 </section>
+
+{% if blog_posts %}<section class="land-related land-posts" aria-labelledby="posts-title">
+  <div class="wrap">
+    <h2 id="posts-title">From the blog</h2>
+    <ul>
+      {% for href, title in blog_posts %}<li><a href="{{ href }}">{{ title }}</a></li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>{% endif %}
 
 <nav class="land-related" aria-labelledby="related-title">
   <div class="wrap">

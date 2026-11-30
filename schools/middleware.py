@@ -5,7 +5,7 @@ django-tenants' `TenantMainMiddleware` resolves every request's host against
 allowlist this platform relies on (`settings.ALLOWED_HOSTS` says so), and it
 stays exactly as it was for every host but one.
 
-The one is `SITE_HOST`, Classnode's public site on the bare domain. It is
+The one is `SITE_HOST`, Classnode's public site (`www.` and the domain). It is
 deliberately **not** a `Domain` row. A row would make it the portal (the public
 schema's urlconf, with the admin and both sign-in doors on it), and
 `urls_public.py` is written on the rule that a door is served from one host
@@ -21,11 +21,16 @@ reads the connection's tenant, which is the public one.
 from django.conf import settings
 from django.urls import set_urlconf
 from django_tenants.middleware.main import TenantMainMiddleware
+from django_tenants.utils import remove_www
 
 
 class PlatformTenantMiddleware(TenantMainMiddleware):
     def no_tenant_found(self, request, hostname):
-        site_host = getattr(settings, "SITE_HOST", None)
+        # `hostname` has its `www.` taken off (django-tenants routes `www.x` and
+        # `x` to the same tenant), so the site's host is compared the same way. The
+        # bare domain never gets here: `website.crawlers` has already sent it to
+        # the site's one address, in one hop, ahead of this middleware.
+        site_host = remove_www(getattr(settings, "SITE_HOST", None) or "")
         if site_host and hostname == site_host:
             request.urlconf = settings.SITE_URLCONF
             set_urlconf(request.urlconf)

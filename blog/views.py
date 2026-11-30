@@ -13,11 +13,14 @@ on the portal's `/write/` and is never named by a page here.
 
 from django.core.paginator import EmptyPage, Paginator
 from django.http import Http404, HttpResponse
+from django.templatetags.static import static
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
+from website import schema
 from website.crawlers import site_url
-from website.views import _json_ld, logo, site_page
+from website.related import landing_for
+from website.views import site_page
 
 from .models import BlogImage, Post
 
@@ -85,28 +88,6 @@ def index(request, page=1):
     return site_page(request, "blog/index.html", context)
 
 
-def _article(post, canonical, image_url):
-    site = site_url()
-    return _json_ld({
-        "@context": "https://schema.org",
-        "@type": "Article",
-        "headline": post.title[:110],
-        "description": post.page_description,
-        "image": [image_url],
-        "datePublished": post.first_published_at.isoformat(),
-        "dateModified": max(post.updated_at, post.published_at).isoformat(),
-        "author": {"@type": "Person", "name": post.author.full_name},
-        "publisher": {
-            "@type": "Organization",
-            "@id": f"{site}/#organization",
-            "name": "Classnode Edtech Limited",
-            "logo": logo(site),
-        },
-        "mainEntityOfPage": {"@type": "WebPage", "@id": canonical},
-        "keywords": ", ".join(post.tags),
-    })
-
-
 @require_http_methods(["GET", "HEAD"])
 def post(request, slug):
     """One published post. Anything else at this address is a 404."""
@@ -119,10 +100,11 @@ def post(request, slug):
     )
     if found is None:
         raise Http404("No such post.")
-    canonical = site_url() + reverse("blog-post", args=[found.slug])
-    image_url = (
-        site_url() + reverse("blog-image", args=[found.cover.key]) if found.cover_id else ""
-    )
+    site = site_url()
+    canonical = site + reverse("blog-post", args=[found.slug])
+    image_url = site + reverse("blog-image", args=[found.cover.key]) if found.cover_id else ""
+    # A post with no cover is shared and described with the site's own card.
+    article_image = image_url or site + static("website/share.png")
     more = list(published().exclude(pk=found.pk)[:3])
     return site_page(
         request,
@@ -137,7 +119,11 @@ def post(request, slug):
             "og_type": "article",
             "og_image": image_url,
             "og_image_alt": found.cover_alt,
-            "structured_data": _article(found, canonical, image_url),
+            "nodes": [
+                schema.article(site, post=found, canonical=canonical, image=article_image),
+                schema.breadcrumbs(site, [("Home", "/"), ("Blog", "/blog/"), (found.title, f"/blog/{found.slug}/")]),
+            ],
+            "landing": landing_for(found),
             "nav_blog": True,
             "stylesheets": STYLESHEETS,
         },

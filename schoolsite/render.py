@@ -459,7 +459,7 @@ def apply_href(live_paths) -> str:
 
 
 #: Where "Powered by Classnode" goes.
-CLASSNODE = "https://classnode.co"
+CLASSNODE = "https://www.classnode.co"
 
 
 def _footer(footer):

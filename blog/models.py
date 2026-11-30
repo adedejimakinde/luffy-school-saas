@@ -39,6 +39,12 @@ SLUG_MAX = 80
 SUMMARY_MAX = 200
 SEO_TITLE_MAX = 60
 SEO_DESCRIPTION_MAX = 155
+#: What the editor lets a writer type: one under the column's size, because a
+#: public page's title is under 60 characters and its description under 155
+#: (`website/tests/test_head.py`). The column keeps its size, so a post written
+#: before this rule is not cut.
+SEO_TITLE_LIMIT = SEO_TITLE_MAX - 1
+SEO_DESCRIPTION_LIMIT = SEO_DESCRIPTION_MAX - 1
 ALT_MAX = 200
 TAGS_MAX = 5
 TAG_MAX = 30

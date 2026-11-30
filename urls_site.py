@@ -1,8 +1,8 @@
-"""What the **public site host** serves (`settings.SITE_HOST`, the bare domain).
+"""What the **public site host** serves (`settings.SITE_HOST`, `www.` and the domain).
 
 Classnode's own pages for a school that is not a customer yet, its solution
-pages (`website.landing`), its about and security page, its questions and answers, privacy notice and terms, its blog, the sitemap that lists them and
-`/llms.txt` for AI search tools, and nothing else: no API, no admin, no sign-in. The doors are linked from here and stay on
+pages (`website.landing`), its about and security page, its questions and answers, its facts page, privacy notice and terms, its blog, the sitemap that lists them,
+`/llms.txt` and `/llms-full.txt` for AI search tools, IndexNow's key file, and nothing else: no API, no admin, no sign-in. The doors are linked from here and stay on
 the portal, for the reason `urls_public.py` gives. Chosen by
 `schools.middleware.PlatformTenantMiddleware`, which is the only thing that
 routes a request here.
@@ -15,15 +15,17 @@ from django.urls import path, re_path
 
 from blog import views as blog
 from schools.pwa import site_manifest
-from website.llms import llms
+from website import indexnow
+from website.llms import llms, llms_full
 from website.tools import class_position_calculator, tools
-from website.views import about, faq, homepage, landing, privacy, sitemap, terms
+from website.views import about, faq, facts, homepage, landing, privacy, sitemap, terms
 
 urlpatterns = [
     path("", homepage, name="site-home"),
     path("pricing/", landing, name="site-pricing"),
     path("faq/", faq, name="site-faq"),
     path("about/", about, name="site-about"),
+    path("facts/", facts, name="site-facts"),
     path("privacy/", privacy, name="site-privacy"),
     path("terms/", terms, name="site-terms"),
     path("blog/", blog.index, name="site-blog"),
@@ -49,4 +51,10 @@ urlpatterns = [
     path("sitemap.xml", sitemap, name="site-sitemap"),
     # For AI search tools: a plain Markdown summary of the site (`website.llms`).
     path("llms.txt", llms, name="site-llms"),
+    path("llms-full.txt", llms_full, name="site-llms-full"),
+    # IndexNow's key file, at the key's own name (`website.indexnow`).
+    path(indexnow.key_path().lstrip("/"), indexnow.key_file, name="site-indexnow-key"),
 ]
+
+#: The site's own 404, with the links a lost reader wants (`website.views.not_found`).
+handler404 = "website.views.not_found"

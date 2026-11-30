@@ -19,7 +19,8 @@ import pages
 
 from .contact import contact
 from .crawlers import site_url
-from .views import _faq_schema, _json_ld, site_page
+from . import schema
+from .views import site_page
 
 #: The calculator's title is longer than the other pages' 60, on purpose: it is
 #: the one search phrase the page is for, as the owner wrote it.
@@ -89,35 +90,47 @@ FAQ = [
 ]
 
 
-def _structured_data(canonical):
+def _nodes(canonical):
+    """What the calculator adds to the site's graph: the app, its questions and its breadcrumbs."""
     site = site_url()
-    return _json_ld({
-        "@context": "https://schema.org",
-        "@graph": [
-            {
-                "@type": "WebApplication",
-                "name": "Class Position and Grade Calculator",
-                "url": canonical,
-                "description": "Free calculator for Nigerian teachers. Upload or paste a score sheet "
-                               "and get totals, grades and class positions, with ties and missing "
-                               "scores handled correctly. It runs in the browser and sends nothing to a server.",
-                "applicationCategory": "EducationalApplication",
-                "operatingSystem": "Any, in a web browser",
-                "browserRequirements": "Requires JavaScript",
-                "inLanguage": "en-NG",
-                "isAccessibleForFree": True,
-                "offers": {"@type": "Offer", "price": "0", "priceCurrency": "NGN"},
-                "publisher": {"@type": "Organization", "name": "Classnode Edtech Limited", "url": f"{site}/"},
-            },
-            _faq_schema(FAQ),
-        ],
-    })
+    return [
+        {
+            "@type": "WebApplication",
+            "name": "Class Position and Grade Calculator",
+            "url": canonical,
+            "description": "Free calculator for Nigerian teachers. Upload or paste a score sheet "
+                           "and get totals, grades and class positions, with ties and missing "
+                           "scores handled correctly. It runs in the browser and sends nothing to a server.",
+            "applicationCategory": "EducationalApplication",
+            "operatingSystem": "Any, in a web browser",
+            "browserRequirements": "Requires JavaScript",
+            "inLanguage": "en-NG",
+            "isAccessibleForFree": True,
+            "offers": {"@type": "Offer", "price": "0", "priceCurrency": "NGN"},
+            "publisher": {"@id": schema.organization_id(site)},
+        },
+        schema.faq_page(FAQ),
+        schema.breadcrumbs(site, CALCULATOR_TRAIL),
+    ]
+
+
+#: Home, the tools, the calculator: the calculator's breadcrumbs (`schema.breadcrumbs`).
+CALCULATOR_TRAIL = [
+    ("Home", "/"),
+    ("Free tools", "/tools/"),
+    ("Class Position and Grade Calculator", "/tools/class-position-calculator/"),
+]
 
 
 @require_http_methods(["GET", "HEAD"])
 def tools(request):
     """`/tools/`: the list of free tools. One for now."""
-    return site_page(request, "website/tools/index.html", {"nav_tools": True})
+    site = site_url()
+    return site_page(
+        request,
+        "website/tools/index.html",
+        {"nav_tools": True, "nodes": [schema.breadcrumbs(site, CALCULATOR_TRAIL[:2])]},
+    )
 
 
 @require_http_methods(["GET", "HEAD"])
@@ -135,7 +148,7 @@ def class_position_calculator(request):
             "on_demand": {name: static(path) for name, path in ON_DEMAND.items()},
             "points": POINTS,
             "faq": [(question, answer) for question, answer in FAQ],
-            "structured_data": _structured_data(canonical),
+            "nodes": _nodes(canonical),
             "jss_scale": JSS_SCALE,
             "sss_scale": SSS_SCALE,
         },

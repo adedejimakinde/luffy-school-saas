@@ -1,15 +1,24 @@
-# The public site: classnode.co
+# The public site: www.classnode.co
 
 Classnode's own homepage, for a school that is not a customer yet. It lives on
-the bare platform domain (`SITE_HOST`, which is `PLATFORM_DOMAIN` unless set),
-and `www.` and plain HTTP are sent to `https://` and the bare domain in one hop
-(Caddy, and `website/crawlers.py` for any that reach the app). `/privacy/`,
-`/terms/`, `/faq/`, the blog (`/blog/`, its posts and their pictures: `docs/blog.md`),
-`/sitemap.xml` and `/llms.txt` are on it too, and nothing else is.
+`www.` under the platform domain (`SITE_HOST`, which is `www.` plus
+`PLATFORM_DOMAIN` unless set), and the bare domain and plain HTTP are sent to
+`https://www.` and the same path and query in one hop (Caddy, and
+`website/crawlers.py` for any that reach the app). `/privacy/`, `/terms/`,
+`/faq/`, `/facts/`, `/about/`, `/pricing/` and the solution pages, the blog
+(`/blog/`, its posts and their pictures: `docs/blog.md`), `/sitemap.xml`,
+`/llms.txt`, `/llms-full.txt` and IndexNow's key file are on it too, and nothing
+else is. The November 2026 audit and what it changed: `docs/seo-audit-2026-11.md`.
+
+Running it locally under `PLATFORM_DOMAIN=classnode.test` (the demo, the screens job,
+the screenshot scripts) the site's host is `www.classnode.test` and `http://classnode.test`
+redirects to it, which no browser test can follow over plain HTTP. Set
+`SITE_HOST=classnode.test` as well to open it at the bare test domain; the screens job
+does (`.github/workflows/tests.yml`).
 
 ## Where it answers, and where it does not
 
-- **Not a `Domain` row and not a school.** A row for the bare domain would make
+- **Not a `Domain` row and not a school.** A row for the site's domain would make
   it the portal, with the admin and both sign-in doors on it.
   `schools.middleware.PlatformTenantMiddleware` (django-tenants' own middleware,
   plus this one host) sends it to `urls_site.py`, which routes the homepage and
@@ -19,8 +28,12 @@ and `www.` and plain HTTP are sent to `https://` and the bare domain in one hop
   `//app.<domain>/staff-sign-in/` and `/sign-in/` (`schools.hosts.portal_host()`).
 - `/healthz/` answers here as on every host: it is answered before any of this.
 - **Deploying it needs nothing new.** The apex A record and the certificate
-  already cover the bare domain (`docs/demo-server.md`); `migrate_schemas` adds
-  the one table.
+  already cover the bare domain (`docs/demo-server.md`) and `www.` falls under
+  the wildcard certificate (`www` is a name no school can take); `migrate_schemas`
+  adds the one table. django-tenants takes `www.` off a host before it looks it
+  up, so `PlatformTenantMiddleware` compares the site's host the same way, and
+  the bare domain never gets that far: `website/crawlers.py` has already sent it
+  to `www.`.
 
 ## The privacy notice and the terms
 
@@ -287,7 +300,7 @@ to action, and the footer.
   No library and nothing from another host.
 - **Weight**: a phone fetches about 360 KB uncompressed with every image
   counted at 2x, the deferred screens and the lazy photos too (under the
-  400 KB budget a test holds), and less over the wire.
+  401 KB budget a test holds), and less over the wire.
 
 ## The solution pages
 
@@ -448,11 +461,15 @@ The site is the only thing on the platform a search engine is asked to index.
   website's paths (`schools.paths.PUBLIC_SITE`), and never on the portal. No
   view marks one yet.
 - **robots.txt** is answered on every host by the same middleware: on the site
-  it allows everything, names the AI search crawlers it welcomes (GPTBot,
+  it names the search and AI crawlers it welcomes (Googlebot, GPTBot,
   OAI-SearchBot, ChatGPT-User, ClaudeBot, Claude-SearchBot, PerplexityBot,
-  Google-Extended and Bingbot: `website.crawlers.AI_CRAWLERS`, one `Allow: /`
-  group, because a crawler obeys the group that names it and no other) and names
-  `/sitemap.xml`; on the portal it disallows
+  Google-Extended and Bingbot: `website.crawlers.AI_CRAWLERS`, one group, because
+  a crawler obeys the group that names it and no other), closes the private
+  paths to them and to everyone else (`PRIVATE_PATHS`: every portal path a
+  school's host routes, plus `/admin/`, `/platform/`, `/write/`, `/dev/` and
+  `/healthz/`, none of which the site's host routes anyway; the `Disallow` lines
+  come before `Allow: /`, so a crawler that takes the first match and one that
+  takes the longest agree), and names `/sitemap.xml`; on the portal it disallows
   everything but the icons below; on every other host it says the same, and
   first names each path a school's host never lets in (`schools.paths.NEVER_INDEXED`:
   `/sit/`, `/check/`, the sign-in pages and every portal page).
@@ -472,8 +489,13 @@ The site is the only thing on the platform a search engine is asked to index.
   fewer, so a result shows them whole, descriptions under 155. The homepage's
   is "Classnode: School software for Nigerian schools", the name first (the
   owner's, 18 October 2026; the one before, 68 characters, was cut off). The
-  sitemap lists the same pages, and each names its own canonical address,
-  `https://` and the bare domain with no query.
+  sitemap lists the same pages with the date each last changed
+  (`website.views.LASTMOD`: change a page's date in the commit that changes what it
+  says; a post's is when it was last saved or published, by the Lagos clock; the
+  blog's is its newest post's), and each names its own canonical address,
+  `https://www.` and the domain with no query. A blog post's editor holds its SEO
+  title to 59 characters and its description to 154 (`blog.models.SEO_TITLE_LIMIT`),
+  so every public title is under 60 and every description under 155.
 - **The price is written "The first term is free, then ₦1,500 per student, per
   term. No setup fee."**, with its comma, in the description, the share card's
   and the structured data's words (`website.price`), as the page writes
@@ -483,45 +505,76 @@ The site is the only thing on the platform a search engine is asked to index.
   card), the pricing page, the terms (`#price`), every page's meta and share
   descriptions that carry it, the structured data, and the tests that hold
   them (`website/tests/test_pricing.py`). It is not any school's fee.
-- **Structured data, on the homepage, `/faq/` and each blog post only.** On a
-  post it is an Article (`docs/blog.md`). On the homepage: Organization
-  (Classnode Edtech Limited, its logo `https://classnode.co/icon-512.png`,
-  `hello@classnode.co`, and an address that is the town of `SITE_LOCATION` and Nigeria
-  with no street, since there is no public office; `areaServed` is Nigeria), SoftwareApplication
-  (EducationalApplication, a free first term then ₦1,500 per student per term)
-  and FAQPage. The Organization also carries `telephone` and `sameAs` (the
-  LinkedIn page and the Google Business Profile) from the contact settings
+- **Structured data, on every page** (`website/schema.py`, one JSON-LD `@graph`
+  written once in `website/base.html`). Every page: Organization (name Classnode,
+  legalName Classnode Edtech Limited, its logo `https://www.classnode.co/icon-512.png`,
+  `hello@classnode.co`, and an address that is the town of `SITE_LOCATION` and
+  Nigeria with no street, since there is no public office; `areaServed` is
+  Nigeria) and WebSite. The Organization also carries `telephone` and `sameAs`
+  (the LinkedIn page and the Google Business Profile) from the contact settings
   below (a `sameAs` address that is not `https://` is dropped, and one set to
-  empty is left out). The FAQ on the
-  homepage and in its data are drawn from one list, `website.views.FAQ`;
-  `/faq/` is a FAQPage of its own eleven questions from `website.views.faq_page`.
-  No ratings and no reviews: there are none to stand behind.
+  empty is left out). The homepage and the pricing page add SoftwareApplication
+  (EducationalApplication, a free first term then ₦1,500 per student per term).
+  `/faq/`, the homepage and every solution page add FAQPage, drawn from the same
+  list as the visible questions (`website.views.FAQ`, `faq_page`, `website.landing`).
+  A blog post adds Article (headline, datePublished, dateModified, the writer as a
+  Person, as the byline shows, or "Classnode Team" as an Organization when the post
+  has no writer's name; Classnode as the publisher; and its cover, or the site's share
+  image when it has none) and BreadcrumbList (Home, Blog, the post). The tool pages add
+  BreadcrumbList too (Home, Free tools, the calculator) and the calculator its
+  WebApplication and FAQPage. No ratings and no reviews: there are none to stand behind.
+  `website/tests/test_schema.py` reads every page type.
+- **`/facts/`, "Classnode at a glance"** (`website/facts.py`) is short factual
+  statements an AI answer can quote: what Classnode is and who it is for, what is
+  live (the feature list's own words), the price, where it works, data protection and
+  backups, the company, the contact details, and a "Not available yet" list
+  (Paystack student account numbers, custom domains, third-term cumulative
+  average, the SSS electives switch). The list is `facts.NOT_AVAILABLE`, and a feature
+  leaves it the day it joins `website.features`.
 - **`/faq/`** answers, in plain words and all open on the page, what a school
   asks first: the best software for a Nigerian secondary school, what Classnode
   does, the Ogun State report card, the price, the free first term, weak
   networks and cheap phones, parents checking results, data, how fast to start,
   CBT, and the school's own website and app. It is linked from the footer and listed in the sitemap. Its
   feature answers are the feature list's own words (`website.features`).
-- **`/llms.txt`** (`website/llms.py`) is a Markdown summary for ChatGPT,
-  Gemini, Perplexity, Claude and the like: what Classnode is, who it is for,
-  every feature the pricing page lists (`website.features`), an "About and
-  security" section (the company, RC number, the base, the founder, nightly
-  backups, separate school data, access by role), the price
-  (`website.price`), the public pages (`/faq/` and `/about/` among them) with the descriptions
-  they give search engines, the newest 25 published blog posts (never a draft),
-  and how to reach us (email, support phone, LinkedIn, Google Business Profile,
-  from the contact settings). It is served as
-  `text/markdown`, public and cached for an hour. Nothing
-  in it is typed twice, so it follows the pricing page. The privacy notice and
-  the terms join it, last, when `LEGAL_IN_DRAFT` goes, as they join the sitemap.
-  It is the site host's alone (the portal and every school host answer it with
-  their usual noindex 404).
+- **`/llms.txt`** (`website/llms.py`) is a short Markdown summary for ChatGPT,
+  Gemini, Perplexity, Claude and the like: what Classnode is and who it is for,
+  the price (`website.price`), the key pages (`/facts/` first, then pricing, the
+  FAQ, about, the blog and the homepage) and the solution pages with the
+  descriptions they give search engines, the newest 10 published blog posts
+  (never a draft), a link to `/llms-full.txt`, and how to reach us (email,
+  support phone, LinkedIn, Google Business Profile, from the contact settings).
+  It is served as `text/markdown`, public and cached for an hour. Nothing in it is
+  typed twice, so it follows the pricing page. The privacy notice and the terms
+  join it, last, when `LEGAL_IN_DRAFT` goes, as they join the sitemap. It is the
+  site host's alone (the portal and every school host answer it with their usual
+  noindex 404).
+- **`/llms-full.txt`** is the plain text of every public page and the newest 50
+  posts, in the sitemap's order, each under its address and date. Each page is drawn by
+  its own view and its `<main>` turned into text (`website/plaintext.py`), so it
+  cannot drift from the page. Kept five minutes.
+- **IndexNow** (`website/indexnow.py`): the key file is `/<key>.txt`
+  (`settings.INDEXNOW_KEY`); a blog post published, saved, given a cover or
+  unpublished is sent to IndexNow after its transaction commits (a Celery task, never
+  failing the save), and `manage.py indexnow` sends the public pages whose date is today or
+  yesterday, which `deploy/deploy.sh` runs after a healthy deploy. Only the site's
+  public addresses are ever sent. Off unless `INDEXNOW_ENABLED=1`
+  (`deploy/production.env`).
+- **Internal links** (`website/related.py`): every post links to the solution page it
+  is most about ("Related on Classnode"), every solution page lists up to three posts
+  about it ("From the blog"), and the footer links the facts page, pricing, the FAQ
+  and the blog (and, since the calculator, the free tools).
+- **The 404** (`website.views.not_found`, `urls_site.handler404`) is the site's own
+  page with links to the main pages; the portal and schools keep `accounts`' page.
+- **Caching and compression.** Hashed static files keep a year and `immutable`; the
+  root icons get a week (`website/caching.py`); Caddy compresses with zstd and gzip.
 - **The share card.** Open Graph and a large Twitter card on every page, with
   `static/website/share.png` (1200 x 630, One Blue, the logo and the
   headline), drawn by `scripts/share_image.html`.
 - **Measured** with Lighthouse 12.8 mobile, 3 runs each against a local server
   with `DEBUG` off (12 October 2026): performance 99 on the homepage and 100 on
-  the privacy notice and the terms, SEO 100 on all three.
+  the privacy notice and the terms, SEO 100 on all three. Core Web Vitals on a
+  phone profile again on 30 November 2026: `docs/seo-audit-2026-11.md`.
 
 ### Photo sources and licences
 
@@ -585,6 +638,12 @@ under the same rules.
   says a live feature is "coming soon" or "not yet" (a sentence naming a live feature
   with either phrase fails), the FAQPage data is the visible FAQ word for word on `/faq/`
   and the homepage, and the school website's page count is the model's.
+- `website/tests/test_indexing.py` (the public list stays open and the private list stays
+  shut, with controls), `test_sitemap.py`, `test_redirects.py` (one-hop redirects, the
+  Caddyfile, the 404), `test_schema.py` (JSON-LD on every page type), `test_head.py`
+  (titles, descriptions, headings, canonical, share tags, `en-NG`), `test_facts.py`,
+  `test_related.py`, `test_links.py` (no broken internal link), `test_speed.py` (WebP,
+  sizes, lazy, cache headers), `test_indexnow.py` and `test_llms_full.py`.
 - `website/tests/test_seo.py`: noindex in the header and the page on a school's
   host and the portal and not on the site, robots.txt on each, the sitemap,
   canonical addresses and the one-hop redirects, titles and descriptions, the

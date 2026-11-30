@@ -20,7 +20,7 @@ from website.tests.test_homepage import SITE
 class ErrorPagesTests(SignInSetUp):
     def test_a_missing_page_is_classnodes_own_on_every_host(self):
         with override_settings(SITE_HOST=SITE):
-            for host in (PORTAL, SCHOOL_HOST, SITE):
+            for host in (PORTAL, SCHOOL_HOST):
                 with self.subTest(host=host):
                     response = self.client.get("/no-such-page/", HTTP_HOST=host)
                     html = response.content.decode()
@@ -31,6 +31,16 @@ class ErrorPagesTests(SignInSetUp):
                     self.assertIn('class="brand"', html)
                     self.assertIn('<a class="button" href="/">Go to the home page</a>', html)
                     self.assertNotIn("The requested resource", html)
+
+    def test_the_public_site_has_its_own_404_with_links_to_its_pages(self):
+        """`website.views.not_found`: the site's header and footer, not this page (`website/tests/test_redirects.py`)."""
+        with override_settings(SITE_HOST=SITE):
+            response = self.client.get("/no-such-page/", HTTP_HOST=SITE)
+        html = response.content.decode()
+        self.assertEqual(response.status_code, 404)
+        self.assertIn("We could not find that page", html)
+        self.assertIn('<header class="site-head">', html)
+        self.assertIn('href="/pricing/"', html)
 
     def test_an_unknown_school_is_the_same_page(self):
         response = self.client.get("/", HTTP_HOST="nobody-here.testserver")

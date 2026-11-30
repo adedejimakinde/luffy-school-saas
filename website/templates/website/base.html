@@ -1,16 +1,17 @@
 {% load static %}<!doctype html>
-<html lang="en">
+<html lang="en-NG">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ title }}</title>
 <meta name="description" content="{{ description }}">
-<link rel="canonical" href="{{ canonical }}">
+{% if canonical %}<link rel="canonical" href="{{ canonical }}">
+{% endif %}
 <meta property="og:type" content="{{ og_type|default:"website" }}">
 <meta property="og:site_name" content="Classnode">
 <meta property="og:locale" content="en_NG">
 <meta property="og:title" content="{{ title }}">
 <meta property="og:description" content="{{ description }}">
-<meta property="og:url" content="{{ canonical }}">
+{% if canonical %}<meta property="og:url" content="{{ canonical }}">{% endif %}
 {% if og_image %}<meta property="og:image" content="{{ og_image }}">
 <meta property="og:image:type" content="image/webp">
 <meta property="og:image:width" content="1200">
@@ -61,7 +62,8 @@ figures to it (`{% block script %}`). Nothing else on the site runs.
 {% block preload %}{% endblock %}
 <link rel="stylesheet" href="{% static 'website/website.css' %}">
 {% for sheet in stylesheets %}<link rel="stylesheet" href="{% static sheet %}">
-{% endfor %}{% block head %}{% endblock %}
+{% endfor %}{% if structured_data %}<script type="application/ld+json">{{ structured_data }}</script>
+{% endif %}{% block head %}{% endblock %}
 <body class="site">
 {% include "design/icons.html" %}
 {% include "website/parts/icons.html" %}
@@ -116,6 +118,7 @@ figures to it (`{% block script %}`). Nothing else on the site runs.
             <li><a href="/blog/"{% if nav_blog %} aria-current="page"{% endif %}>Blog</a></li>
             <li><a href="/tools/"{% if nav_tools %} aria-current="page"{% endif %}>Free tools</a></li>
             <li><a href="/about/"{% if nav_about %} aria-current="page"{% endif %}>About and security</a></li>
+            <li><a href="/facts/"{% if nav_facts %} aria-current="page"{% endif %}>Facts</a></li>
             <li><a href="/#demo">Book a demo</a></li>
           </ul>
         </div>

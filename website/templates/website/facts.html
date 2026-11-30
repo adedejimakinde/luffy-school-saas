@@ -1,0 +1,34 @@
+{% extends "website/base.html" %}
+{% block main %}
+{% comment %}
+"Classnode at a glance" (`website.views.facts`, `website.facts`): short factual
+statements, each one able to stand alone when an AI answer quotes it. Dressed as
+the About page is (`.legal`): the title in the top band and one reading column.
+Every statement is drawn from the one place that states it (`website.features`,
+`website.price`, `website.contact`); what is not built is listed once, under
+"Not available yet".
+{% endcomment %}
+<div class="top-band legal-top"><div class="wrap"><h1>Classnode at a glance</h1></div></div>
+<article class="legal wrap">
+  <div class="legal-body">
+    {% for id, heading, statements in sections %}
+    <section id="{{ id }}">
+      <h2>{{ heading }}</h2>
+      <ul>
+        {% for statement in statements %}<li>{{ statement }}</li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endfor %}
+    <section id="more">
+      <h2>More</h2>
+      <ul>
+        <li><a href="/pricing/">Pricing</a></li>
+        <li><a href="/faq/">Questions and answers</a></li>
+        <li><a href="/about/">About and security</a></li>
+        <li><a href="/blog/">Blog</a></li>
+      </ul>
+    </section>
+  </div>
+</article>
+{% endblock %}

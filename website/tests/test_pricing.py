@@ -150,7 +150,7 @@ class ThePricingPageTests(SiteSetUp):
 
     def test_the_page_is_in_the_sitemap(self):
         sitemap = self.get("/sitemap.xml").content.decode()
-        self.assertIn("https://classnode.testserver/pricing/", sitemap)
+        self.assertIn("https://www.classnode.testserver/pricing/", sitemap)
 
 
 class NoComingSoonTests(SiteSetUp):

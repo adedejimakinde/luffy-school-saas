@@ -558,7 +558,7 @@ cd /opt/classnode && git fetch origin && git checkout YOUR-40-CHARACTER-SHA
 **Confirm.** The last line is `DEPLOYED <your sha>`. Then:
 
 ```bash
-curl -sS -o /dev/null -w '%{http_code}\n' https://classnode.co/healthz/     # 200
+curl -sS -o /dev/null -w '%{http_code}\n' https://www.classnode.co/healthz/     # 200
 cd /opt/classnode/deploy && export CLASSNODE_TAG=$(cat deployed-sha) && docker compose ps
 ss -tulnH | awk '{print $1, $5}' | sort -u
 ```
@@ -727,7 +727,7 @@ Use any uptime service (Better Stack, UptimeRobot or similar: check the free pla
 current limits and that it allows commercial use; I have not). Create an **HTTP(S)**
 monitor with:
 
-- URL: `https://classnode.co/healthz/`
+- URL: `https://www.classnode.co/healthz/`
 - Method GET, expects status **200** (and, if offered, the text `ok`)
 - Check every **5 minutes or faster**
 - Alerts to **two people** by email and by a phone alert (push, SMS or a call) so one
@@ -758,7 +758,7 @@ docker compose start web
 ```
 
 **Confirm.** The alert arrives, then a recovery notice, and
-`curl -sS https://classnode.co/healthz/` prints `ok`.
+`curl -sS https://www.classnode.co/healthz/` prints `ok`.
 
 **Undo.** `docker compose start web` is the undo. If `web` will not start,
 `/opt/classnode/deploy/deploy.sh $(cat /opt/classnode/deploy/deployed-sha)` brings
@@ -925,7 +925,7 @@ echo "The whole restore took $(( $(date +%s) - START )) seconds"
 Keep the window open until it finishes. The website is down while it runs.
 
 **Confirm.** `verify_restore` prints `The restore is whole`, and the last line prints the
-time. Then `curl -sS https://classnode.co/healthz/` prints `ok`, and the school's
+time. Then `curl -sS https://www.classnode.co/healthz/` prints `ok`, and the school's
 page and your platform-operator sign-in still work. **Write the time down.**
 
 Then take a fresh base backup, because the restore starts a new timeline:

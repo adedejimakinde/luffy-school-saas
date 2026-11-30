@@ -19,7 +19,7 @@ from django.urls import reverse
 from blog.tests.fixtures import BlogSetUp
 from tests.test_budget import BUDGET, STATIC, _ASSET, served_files, urls_in_css
 from website import features, price
-from website.crawlers import AI_CRAWLERS, CLOSED_ROBOTS, SCHOOL_ROBOTS
+from website.crawlers import AI_CRAWLERS, CLOSED_ROBOTS, PRIVATE_PATHS, SCHOOL_ROBOTS
 from website.tests.test_homepage import BANNED, PORTAL, SITE, SiteSetUp, visible_text
 from website.tests.test_seo import SCHOOL, DASHES, SchoolSetUp, meta, structured
 from website.tools import CALCULATOR_TITLE_MAX
@@ -30,7 +30,7 @@ PRICE = price.sentence()
 
 #: The crawlers the brief names, spelled as their operators publish them.
 NAMED = [
-    "GPTBot", "OAI-SearchBot", "ChatGPT-User", "ClaudeBot", "Claude-SearchBot",
+    "Googlebot", "GPTBot", "OAI-SearchBot", "ChatGPT-User", "ClaudeBot", "Claude-SearchBot",
     "PerplexityBot", "Google-Extended", "Bingbot",
 ]
 
@@ -69,17 +69,22 @@ class RobotsTests(SchoolSetUp):
         for agent in NAMED:
             with self.subTest(agent=agent):
                 self.assertIn(f"User-agent: {agent}\n", body)
-                for path in ("/", "/pricing/", "/faq/", "/blog/", "/llms.txt", "/sitemap.xml"):
+                for path in ("/", "/pricing/", "/faq/", "/facts/", "/blog/", "/llms.txt", "/llms-full.txt",
+                             "/sitemap.xml"):
                     self.assertTrue(robots.can_fetch(agent, f"https://{SITE}{path}"), path)
+                for path in PRIVATE_PATHS:
+                    self.assertFalse(robots.can_fetch(agent, f"https://{SITE}{path}x"), path)
         self.assertTrue(robots.can_fetch("SomeOtherBot", f"https://{SITE}/"))
 
-    def test_the_named_crawlers_share_one_allow_group_and_the_rest_keep_theirs(self):
+    def test_the_named_crawlers_share_one_group_and_the_rest_keep_theirs(self):
         groups = [g for g in self.robots(SITE).split("\n\n") if g.strip()]
         named = [g for g in groups if "User-agent: GPTBot" in g]
         self.assertEqual(len(named), 1)
-        self.assertEqual(named[0].splitlines(), [f"User-agent: {a}" for a in NAMED] + ["Allow: /"])
-        self.assertIn("User-agent: *\nAllow: /", groups[1])
-        self.assertNotIn("Disallow", self.robots(SITE))
+        rules = [f"Disallow: {path}" for path in PRIVATE_PATHS] + ["Allow: /"]
+        self.assertEqual(named[0].splitlines(), [f"User-agent: {a}" for a in NAMED] + rules)
+        self.assertEqual(groups[1].splitlines(), ["User-agent: *"] + rules)
+        # Only the private paths are closed; no `Disallow: /` on its own.
+        self.assertNotRegex(self.robots(SITE), r"(?m)^Disallow: /$")
 
     def test_the_sitemap_line_is_kept_once(self):
         body = self.robots(SITE)
@@ -144,29 +149,24 @@ class LlmsTxtTests(BlogSetUp):
     def test_it_says_what_classnode_is_and_who_it_is_for(self):
         text = self.text()
         for needed in (
-            "school management software for secondary schools across Nigeria",
+            "school management software for Nigerian secondary schools, from JSS 1 to SSS 3",
             "Classnode Edtech Limited (RC 9926572)",
             "based in Lagos, Nigeria",
             "## Who it is for",
             "Ogun State",
-            "weak networks",
-            "backed up every night",
-            "kept apart from every other school's",
             "hello@classnode.co",
         ):
             with self.subTest(needed=needed):
                 self.assertIn(needed, text)
 
-    def test_it_lists_every_feature_the_pricing_page_does(self):
+    def test_it_is_short_and_leaves_the_features_to_the_facts_and_the_full_text(self):
         text = self.text()
-        for heading, group in features.GROUPS:
-            self.assertIn(f"### {heading}", text)
-            for feature in group:
-                with self.subTest(feature=feature.key):
-                    self.assertIn(f"- {feature.name}: {feature.line}", text)
-                    if feature.detail:
-                        self.assertIn(feature.detail, text)
+        self.assertLess(len(text.splitlines()), 45)
         self.assertNotIn("oming soon", text)
+        self.assertIn(f"(https://{SITE}/facts/)", text)
+        self.assertIn(f"(https://{SITE}/llms-full.txt)", text)
+        # The facts page is the first of the key pages.
+        self.assertLess(text.index("/facts/"), text.index("/pricing/"))
 
     def test_the_price_is_the_pricing_pages_price_word_for_word(self):
         text = self.text()
@@ -209,7 +209,7 @@ class LlmsTxtTests(BlogSetUp):
         self.assertEqual(text.count("/privacy/"), 1)
         self.assertEqual(text.count("/terms/"), 1)
         self.assertLess(text.index("## Optional"), text.index("/privacy/"))
-        self.assertLess(text.index("## Pages"), text.index("## Optional"))
+        self.assertLess(text.index("## Solutions"), text.index("## Optional"))
         self.assertLess(text.index("## Optional"), text.index("## Contact"))
 
     def test_published_posts_are_listed_and_nothing_else(self):
@@ -247,13 +247,9 @@ class LlmsTxtTests(BlogSetUp):
             self.assertIn("- LinkedIn: https://example.com/in\n", text)
             self.assertNotIn("Google Business Profile", text)
 
-    def test_it_says_who_runs_classnode_and_how_data_is_kept(self):
+    def test_it_says_who_runs_classnode_and_where(self):
         text = self.text()
-        self.assertIn("## About and security", text)
-        for fact in ("Classnode Edtech Limited, RC 9926572", "based in Lagos, Nigeria", "Adedeji Makinde",
-                     "backed up every night", "kept apart from every other school's",
-                     "Staff see only their own part, by role", "Parents see only their own children",
-                     f"https://{SITE}/about/"):
+        for fact in ("Classnode Edtech Limited (RC 9926572)", "based in Lagos, Nigeria", "- Location: Lagos, Nigeria"):
             with self.subTest(fact=fact):
                 self.assertIn(fact, text)
 
@@ -297,7 +293,7 @@ class StructuredDataTests(SiteSetUp):
 
     def test_the_organization_is_complete(self):
         org = self.organization()
-        self.assertEqual(org["name"], "Classnode Edtech Limited")
+        self.assertEqual((org["name"], org["legalName"]), ("Classnode", "Classnode Edtech Limited"))
         self.assertEqual(org["url"], f"https://{SITE}/")
         self.assertEqual(org["email"], "hello@classnode.co")
         self.assertRegex(org["logo"]["url"], self.URL)
@@ -370,7 +366,7 @@ class StructuredDataTests(SiteSetUp):
             self.assertNotRegex(text, r"<[a-z/]")
 
     def test_the_faq_page_carries_a_faqpage_of_its_eleven_questions(self):
-        data = self.graph("/faq/")
+        data = {i["@type"]: i for i in self.graph("/faq/")["@graph"]}["FAQPage"]
         self.check_faq_page(data)
         self.assertEqual([q["name"] for q in data["mainEntity"]], QUESTIONS)
 
@@ -387,12 +383,14 @@ class StructuredDataTests(SiteSetUp):
         self.assertNotRegex(raw, DASHES)
         json.loads(raw)
 
-    def test_the_other_pages_carry_none(self):
+    def test_every_other_page_carries_the_organization_and_the_site_and_no_questions(self):
         # The pricing page is a solution page and carries its own questions'
         # FAQPage (`website/tests/test_landing.py`).
-        for path in ("/privacy/", "/terms/", "/blog/", "/about/"):
+        for path in ("/privacy/", "/terms/", "/blog/", "/about/", "/facts/"):
             with self.subTest(path=path):
-                self.assertNotIn("application/ld+json", self.get(path).content.decode())
+                page = self.get(path).content.decode()
+                self.assertEqual(page.count("application/ld+json"), 1)
+                self.assertEqual([i["@type"] for i in structured(page)["@graph"]], ["Organization", "WebSite"])
 
 
 class FaqPageTests(SiteSetUp):
@@ -411,7 +409,8 @@ class FaqPageTests(SiteSetUp):
         self.assertEqual([q for q, _ in self.shown()], QUESTIONS)
 
     def test_the_visible_answers_are_the_structured_data_word_for_word(self):
-        given = [(q["name"], q["acceptedAnswer"]["text"]) for q in structured(self.page())["mainEntity"]]
+        (faq,) = [i for i in structured(self.page())["@graph"] if i["@type"] == "FAQPage"]
+        given = [(q["name"], q["acceptedAnswer"]["text"]) for q in faq["mainEntity"]]
         self.assertEqual(given, self.shown())
 
     def test_it_reads_in_order_with_one_h1_and_no_skipped_level(self):
@@ -500,7 +499,7 @@ class EveryPublicPageHasItsOwnTitleAndDescriptionTests(BlogSetUp):
     pages say the same thing."""
 
     def addresses(self):
-        listed = re.findall(r"<loc>https://classnode\.testserver([^<]*)</loc>", self.site("/sitemap.xml").content.decode())
+        listed = re.findall(rf"<loc>https://{re.escape(SITE)}([^<]*)</loc>", self.site("/sitemap.xml").content.decode())
         return listed
 
     def test_titles_and_descriptions_are_present_unique_and_the_right_length(self):
