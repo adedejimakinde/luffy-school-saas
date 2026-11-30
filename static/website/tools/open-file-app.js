@@ -1,0 +1,176 @@
+/* Opens an Excel (.xlsx) or Word (.docx) file in the browser with a small zip reader (DecompressionStream),
+   no library. Loaded only when such a file is chosen. */
+
+const ENTITY = /&(#x[0-9a-f]+|#\d+|lt|gt|amp|quot|apos);/gi;
+const NAMED = { lt: "<", gt: ">", amp: "&", quot: '"', apos: "'" };
+
+export function decode(text) {
+  return text.replace(ENTITY, (m, e) => {
+    if (e[0] !== "#") return NAMED[e.toLowerCase()];
+    const code = e[1].toLowerCase() === "x" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+    return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : "";
+  });
+}
+
+export function attr(attrs, name) {
+  const found = new RegExp(`(?:^|\\s)${name}="([^"]*)"`).exec(attrs || "");
+  return found ? decode(found[1]) : null;
+}
+
+/** Yields {open, attrs, self}, {close} and {text} for each piece of the document, in order. */
+export function* tokens(xml) {
+  const piece = /<(\/?)([\w:.-]+)([^>]*?)(\/?)>|([^<]+)/g;
+  let m;
+  while ((m = piece.exec(xml))) {
+    if (m[5] !== undefined) yield { text: m[5] };
+    else if (m[1]) yield { close: m[2] };
+    else {
+      yield { open: m[2], attrs: m[3], self: m[4] === "/" };
+      if (m[4] === "/") yield { close: m[2] };
+    }
+  }
+}
+
+const MAX = 120 * 1024 * 1024;
+
+async function inflate(bytes) {
+  if (typeof DecompressionStream === "undefined") throw new Error("This browser cannot open Excel or Word files. Use a recent Chrome, or paste the scores instead.");
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+/** The files in a zip, as a Map from name to a function that returns its bytes. */
+export function unzip(buffer) {
+  const bytes = new Uint8Array(buffer);
+  const view = new DataView(buffer);
+  let end = -1;
+  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) {
+    if (view.getUint32(i, true) === 0x06054b50) { end = i; break; }
+  }
+  if (end < 0) throw new Error("This is not a zip-based file (.xlsx or .docx).");
+  const count = view.getUint16(end + 10, true);
+  let at = view.getUint32(end + 16, true);
+  const files = new Map();
+  for (let n = 0; n < count; n++) {
+    if (at + 46 > bytes.length || view.getUint32(at, true) !== 0x02014b50) throw new Error("This file looks damaged.");
+    const flags = view.getUint16(at + 8, true), method = view.getUint16(at + 10, true);
+    const packed = view.getUint32(at + 20, true), size = view.getUint32(at + 24, true);
+    const nameLength = view.getUint16(at + 28, true), extra = view.getUint16(at + 30, true), comment = view.getUint16(at + 32, true);
+    const local = view.getUint32(at + 42, true);
+    const name = new TextDecoder().decode(bytes.subarray(at + 46, at + 46 + nameLength));
+    files.set(name, async () => {
+      if (flags & 1) throw new Error("This file is password protected. Remove the password and try again.");
+      if (packed === 0xffffffff || size === 0xffffffff || size > MAX) throw new Error("This file is too large to open here.");
+      const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
+      const data = bytes.subarray(start, start + packed);
+      if (method === 0) return data;
+      if (method !== 8) throw new Error("This file uses a compression this page cannot read.");
+      return inflate(data);
+    });
+    at += 46 + nameLength + extra + comment;
+  }
+  return files;
+}
+
+export async function textOf(files, name) {
+  const read = files.get(name);
+  return read ? new TextDecoder().decode(await read()) : null;
+}
+
+const column = (ref) => [...ref.replace(/\d+/g, "")].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
+
+async function sharedStrings(files) {
+  const xml = await textOf(files, "xl/sharedStrings.xml");
+  const list = [];
+  if (!xml) return list;
+  let text = null, phonetic = 0, inT = false;
+  for (const t of tokens(xml)) {
+    if (t.open === "si") text = "";
+    else if (t.open === "rPh") phonetic++;
+    else if (t.close === "rPh") phonetic--;
+    else if (t.open === "t") inT = true;
+    else if (t.close === "t") inT = false;
+    else if (t.close === "si") { list.push(text); text = null; }
+    else if (t.text !== undefined && inT && !phonetic && text !== null) text += decode(t.text);
+  }
+  return list;
+}
+
+function readSheet(xml, shared) {
+  const rows = [];
+  let cell = null, field = "", row = -1;
+  for (const t of tokens(xml)) {
+    if (t.open === "row") row = attr(t.attrs, "r") ? +attr(t.attrs, "r") - 1 : row + 1;
+    else if (t.open === "c") cell = { col: column(attr(t.attrs, "r") || "A"), type: attr(t.attrs, "t"), v: "", s: "" };
+    else if (t.open === "v" || t.open === "t") field = t.open;
+    else if (t.close === "v" || t.close === "t") field = "";
+    else if (t.text !== undefined && cell && field) cell[field === "v" ? "v" : "s"] += decode(t.text);
+    else if (t.close === "c" && cell) {
+      let value = cell.v;
+      if (cell.type === "s") value = shared[+cell.v] ?? "";
+      else if (cell.type === "inlineStr") value = cell.s;
+      else if (cell.type === "b") value = cell.v === "1" ? "TRUE" : "FALSE";
+      else if (cell.type === "e") value = "";
+      else if (cell.type !== "str" && cell.v !== "" && Number.isFinite(+cell.v)) value = String(+(+cell.v).toPrecision(12));
+      (rows[row] ||= [])[cell.col] = value;
+      cell = null;
+    }
+  }
+  return Array.from(rows, (r) => Array.from(r || [], (c) => c ?? ""));
+}
+
+/** [{name, rows}] for each visible sheet. */
+export async function readXlsx(buffer) {
+  const files = unzip(buffer);
+  const book = await textOf(files, "xl/workbook.xml");
+  if (!book) throw new Error("This does not look like an Excel (.xlsx) file.");
+  const rels = {};
+  for (const t of tokens((await textOf(files, "xl/_rels/workbook.xml.rels")) || "")) {
+    if (t.open === "Relationship") rels[attr(t.attrs, "Id")] = attr(t.attrs, "Target");
+  }
+  const found = [];
+  for (const t of tokens(book)) {
+    if (t.open === "sheet") found.push({ name: attr(t.attrs, "name"), target: rels[attr(t.attrs, "r:id")], hidden: /hidden/i.test(attr(t.attrs, "state") || "") });
+  }
+  const shared = await sharedStrings(files);
+  const sheets = [];
+  for (const s of found.filter((f) => !f.hidden || found.every((x) => x.hidden))) {
+    if (!s.target) continue;
+    const xml = await textOf(files, s.target.startsWith("/") ? s.target.slice(1) : `xl/${s.target}`);
+    if (xml) sheets.push({ name: s.name, rows: readSheet(xml, shared) });
+  }
+  if (!sheets.length) throw new Error("No sheet with scores was found in this file.");
+  return sheets;
+}
+
+const clean = (s) => s.replace(/\s+/g, " ").trim();
+
+/** {rows} from the largest table, or {lines} when the document has none. */
+export async function readDocx(buffer) {
+  const xml = await textOf(unzip(buffer), "word/document.xml");
+  if (!xml) throw new Error("This does not look like a Word (.docx) file.");
+  const tables = [], lines = [], stack = [];
+  let line = "", inText = false;
+  for (const t of tokens(xml)) {
+    const top = stack[stack.length - 1];
+    if (t.open === "w:tbl") stack.push({ rows: [], row: null, cell: null, span: 1 });
+    else if (t.open === "w:tr" && top) top.row = [];
+    else if (t.open === "w:tc" && top) { top.cell = ""; top.span = 1; }
+    else if (t.open === "w:gridSpan" && top && top.cell !== null) top.span = +attr(t.attrs, "w:val") || 1;
+    else if (t.open === "w:t") inText = true;
+    else if (t.close === "w:t") inText = false;
+    else if ((t.open === "w:tab" || t.open === "w:br") && !(t.attrs || "").trim()) { if (top && top.cell !== null) top.cell += " "; else line += "\t"; }
+    else if (t.text !== undefined && inText) { if (top && top.cell !== null) top.cell += decode(t.text); else if (!top) line += decode(t.text); }
+    else if (t.close === "w:p") { if (top && top.cell !== null) top.cell += " "; else if (!top) { if (line.trim()) lines.push(line.replace(/\t+$/, "")); line = ""; } }
+    else if (t.close === "w:tc" && top) { top.row.push(clean(top.cell), ...Array(top.span - 1).fill("")); top.cell = null; }
+    else if (t.close === "w:tr" && top) { top.rows.push(top.row); top.row = null; }
+    else if (t.close === "w:tbl") {
+      const done = stack.pop();
+      if (stack.length) stack[stack.length - 1].cell += " " + done.rows.flat().join(" ");
+      else tables.push(done.rows);
+    }
+  }
+  const size = (rows) => rows.flat().filter(Boolean).length;
+  const best = tables.sort((a, b) => size(b) - size(a))[0];
+  return best && size(best) ? { rows: best } : { lines };
+}

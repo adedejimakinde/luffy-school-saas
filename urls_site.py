@@ -16,6 +16,7 @@ from django.urls import path, re_path
 from blog import views as blog
 from schools.pwa import site_manifest
 from website.llms import llms
+from website.tools import class_position_calculator, tools
 from website.views import about, faq, homepage, landing, privacy, sitemap, terms
 
 urlpatterns = [
@@ -26,6 +27,9 @@ urlpatterns = [
     path("privacy/", privacy, name="site-privacy"),
     path("terms/", terms, name="site-terms"),
     path("blog/", blog.index, name="site-blog"),
+    # The free tools (`website.tools`): a list, and the class position and grade calculator.
+    path("tools/", tools, name="site-tools"),
+    path("tools/class-position-calculator/", class_position_calculator, name="site-tool-class-position"),
     # The solution pages (`website.landing`): one view and one template, a
     # page for each thing a school searches for. The pricing page above is one.
     path("result-computation-software/", landing, name="site-result-computation"),

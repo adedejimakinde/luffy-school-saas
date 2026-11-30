@@ -78,6 +78,17 @@ _PAGES = {
         "Notes for principals, bursars and teachers on running a secondary school in Nigeria: "
         "results, fees, registers and the term in between.",
     ),
+    # The free tools (`website.tools`). The calculator's title is the owner's own
+    # wording and is longer than 60 characters, so the length tests name it.
+    "site-tools": (
+        "Free tools for Nigerian teachers | Classnode",
+        "Free tools for teachers and schools in Nigeria. No sign in, and your files stay on your device.",
+    ),
+    "site-tool-class-position": (
+        "Class Position and Grade Calculator for Nigerian Schools (Free) | Classnode",
+        "Free class position and grade calculator. Upload or paste scores for totals, grades and "
+        "positions. It runs in your browser, so scores stay private.",
+    ),
     **solutions.pages(),
 }
 

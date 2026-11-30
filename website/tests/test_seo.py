@@ -27,10 +27,15 @@ from schools.tests.tenants import make_school
 from tests.test_budget import STATIC, served_files
 from website.crawlers import CLOSED_ROBOTS, ICONS, NOINDEX, SCHOOL_ROBOTS
 from website.tests.test_homepage import PORTAL, SITE, SiteSetUp, words
+from website.tools import CALCULATOR_TITLE_MAX
 from website.views import FAQ, LEGAL_PAGES, LOGO, pages
 
 #: Each page's title and description at the setting's price.
 PAGES = pages()
+#: The one title longer than 60 characters: the calculator's, as the owner wrote it (`website.tools`).
+LONG_TITLES = {"site-tool-class-position": CALCULATOR_TITLE_MAX}
+#: The one page the footer does not link to on every page: it is on `/tools/`, which every footer links to.
+NOT_IN_EVERY_FOOTER = {"site-tool-class-position"}
 
 SCHOOL = "sunrise-school.classnode.testserver"
 PAGE_PATHS = {name: reverse(name, urlconf=settings.SITE_URLCONF) for name in PAGES}
@@ -239,7 +244,7 @@ class TitlesAndDescriptionsTests(SiteSetUp):
                 (description,) = meta(page, "name", "description")
                 title = html.unescape(title)
                 self.assertEqual((title, description), PAGES[name])
-                self.assertLessEqual(len(title), 60)
+                self.assertLessEqual(len(title), LONG_TITLES.get(name, 60))
                 self.assertLess(len(description), 155)
                 self.assertNotRegex(title + description, DASHES)
                 titles.add(title)
@@ -365,7 +370,9 @@ class ThePagesReadInOrderTests(SiteSetUp):
     def test_every_public_page_links_to_every_other_with_a_real_link(self):
         for path in PAGE_PATHS.values():
             page = self.get(path).content.decode()
-            for other in PAGE_PATHS.values():
+            for name, other in PAGE_PATHS.items():
+                if name in NOT_IN_EVERY_FOOTER:
+                    continue
                 with self.subTest(page=path, link=other):
                     self.assertRegex(page, rf'<a\b[^>]*\bhref="{re.escape(other)}"')
             with self.subTest(page=path):
