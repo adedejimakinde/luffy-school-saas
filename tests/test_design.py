@@ -447,7 +447,8 @@ class EveryPageDrawsFromTheDesignTests(SimpleTestCase):
             with self.subTest(template=name):
                 head = own_head(name, html)
                 shared = '{% include "design/doc_open.html" %}' in head
-                written = re.search(r"<!doctype html>\s*<html lang=\"en\">", head, re.I)
+                # `en-NG` is the public site's (`website/base.html`): English as Nigeria writes it.
+                written = re.search(r"<!doctype html>\s*<html lang=\"en(?:-NG)?\">", head, re.I)
                 self.assertTrue(shared or written, "no doctype and lang")
 
     def test_every_viewport_lets_the_reader_zoom_and_size_the_text(self):

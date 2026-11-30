@@ -14,9 +14,9 @@ class PostForm(forms.Form):
     slug = forms.CharField(max_length=models.SLUG_MAX, required=False)
     summary = forms.CharField(max_length=models.SUMMARY_MAX, required=False, widget=forms.Textarea)
     body = forms.CharField(required=False, widget=forms.Textarea, strip=False)
-    seo_title = forms.CharField(max_length=models.SEO_TITLE_MAX, required=False)
+    seo_title = forms.CharField(max_length=models.SEO_TITLE_LIMIT, required=False)
     seo_description = forms.CharField(
-        max_length=models.SEO_DESCRIPTION_MAX, required=False, widget=forms.Textarea
+        max_length=models.SEO_DESCRIPTION_LIMIT, required=False, widget=forms.Textarea
     )
     tags = forms.CharField(max_length=200, required=False)
     cover_alt = forms.CharField(max_length=models.ALT_MAX, required=False)

@@ -1,36 +1,51 @@
-"""`/llms.txt`: a plain Markdown summary of the public site for AI search tools.
+"""`/llms.txt` and `/llms-full.txt`: the public site, for AI search tools to read.
 
-The format is llmstxt.org's: a title, a one-paragraph summary in a quote, then
-sections of plain text and links. Written for ChatGPT, Gemini, Perplexity,
-Claude and the like to read in one go, and answered on `settings.SITE_HOST`
-only, like every page in `urls_site.py`.
+**`/llms.txt`** is short: the format is llmstxt.org's, a title, a one-paragraph
+summary in a quote, then short sections of links. It says what Classnode is and
+who it is for, the price, and links the key pages (the facts page first), the
+solution pages, the latest blog posts and the contact details, plus the full
+text below. Written for ChatGPT, Gemini, Perplexity, Claude and the like to read
+in one go, and answered on `settings.SITE_HOST` only, like every page in
+`urls_site.py`.
 
-Nothing in it is typed in twice. The features are `website.features`, which the
-homepage, the pricing page and the FAQ read too; the price is `website.price`,
-from `settings.PRICE_PER_STUDENT_NAIRA`; the pages and what they say about
-themselves are `website.views.pages()`, the privacy notice and the terms listed
-last and only once they are no longer a draft (as the sitemap does); and the
-blog's posts are the published ones, never a draft. So the file moves when the
-pricing page does.
+**`/llms-full.txt`** is the plain text of every public page and every published
+post, in the sitemap's order (`website.plaintext`): each page is drawn by its own
+view and its `<main>` turned into text, so it says what the page says and cannot
+drift from it. Kept for a few minutes (`FULL_CACHE_SECONDS`), because it draws
+every page.
+
+Nothing in either is typed in twice. The price is `website.price`, from
+`settings.PRICE_PER_STUDENT_NAIRA`; the pages and what they say about themselves
+are `website.views.pages()`, the privacy notice and the terms listed last and only
+once they are no longer a draft (as the sitemap does); the blog's posts are the
+published ones, never a draft; the contact details are `website.contact`. So the
+files move when the pricing page does.
 """
 
 import re
 
+from django.core.cache import cache
 from django.http import HttpResponse
 from django.urls import reverse
 from django.views.decorators.cache import cache_control
 from django.views.decorators.http import require_http_methods
 
+from . import price
 from .contact import contact
 from .crawlers import site_url
-from . import price
-from .features import GROUPS, feature
-from .views import LEGAL_IN_DRAFT, LEGAL_PAGES, pages
+from .plaintext import page_text
+from .views import LASTMOD, LEGAL_IN_DRAFT, LEGAL_PAGES, pages, public_pages, sitemap_entries
 
-#: How many of the newest blog posts the file lists. The blog has the rest.
-POSTS = 25
+#: How many of the newest blog posts `/llms.txt` lists. The blog has the rest.
+POSTS = 10
+
+#: How many of the newest posts `/llms-full.txt` carries in full.
+FULL_POSTS = 50
 
 _SPACE = re.compile(r"\s+")
+
+#: The pages `/llms.txt` names first, as the site's key pages, with the words for each.
+KEY_PAGES = ("site-facts", "site-pricing", "site-faq", "site-about", "site-blog", "site-home")
 
 
 def _line(text):
@@ -43,21 +58,18 @@ def _link(title, url, about):
     return f"- [{title}]({url}): {_line(about)}"
 
 
-def _feature(feature):
-    return f"- {feature.name}: {_line(feature.line)}" + (f" {_line(feature.detail)}" if feature.detail else "")
-
-
 def llms_text():
-    """The whole file, as it should read now."""
+    """The short file, as it should read now."""
     from blog.models import Post
 
     site = site_url()
     details = contact()
+    where = details["location"] or "Nigeria"
     lines = [
         "# Classnode",
         "",
-        "> Classnode is school management software for secondary schools across Nigeria, made by "
-        "Classnode Edtech Limited (RC 9926572), based in " + (details["location"] or "Nigeria") + ". Teachers enter scores and "
+        "> Classnode is school management software for Nigerian secondary schools, from JSS 1 to SSS 3, made by "
+        f"Classnode Edtech Limited (RC 9926572), based in {where}. Teachers enter scores and "
         "take registers on their phones. The school approves results, prints report cards, tracks "
         "fees and lets parents check results online. " + price.sentence(),
         "",
@@ -67,35 +79,26 @@ def llms_text():
         "teachers, and the parents of their students. Report cards are the standard report card, "
         "or your state's format such as the Ogun State report sheet.",
         "",
-        "## What it includes",
-        "",
-    ]
-    for heading, features in GROUPS:
-        lines += [f"### {heading}", ""]
-        lines += [_feature(feature) for feature in features]
-        lines.append("")
-    lines += [
-        "## About and security",
-        "",
-        f"Classnode is run by Classnode Edtech Limited, RC 9926572, based in {details['location'] or 'Nigeria'}. "
-        "It was founded by Adedeji Makinde.",
-        "",
-        f"- Backups: {_line(feature('backups').line)}",
-        "- Each school's records are kept apart from every other school's.",
-        "- Staff see only their own part, by role.",
-        "- Parents see only their own children.",
-        f"- More: {site}/about/",
-        "",
         "## Price",
         "",
         price.sentence(),
         "",
-        "## Pages",
+        "## Key pages",
         "",
     ]
     meta = pages()
+    for name in KEY_PAGES:
+        title, about = meta[name]
+        lines.append(_link(title, site + reverse(name), about))
+    lines += [
+        _link("Classnode in full", f"{site}/llms-full.txt",
+              "The plain text of every public page and post, in one file."),
+        "",
+        "## Solutions",
+        "",
+    ]
     for name, (title, about) in meta.items():
-        if name not in LEGAL_PAGES:
+        if name not in LEGAL_PAGES and name not in KEY_PAGES:
             lines.append(_link(title, site + reverse(name), about))
     posts = list(
         Post.objects.published()
@@ -133,7 +136,41 @@ def llms_text():
     return "\n".join(lines)
 
 
-#: How long a reader may keep the file. An hour: a post published or a price changed shows
+#: How long `/llms-full.txt` is kept before every page is drawn again.
+FULL_CACHE_SECONDS = 300
+
+
+def llms_full_text():
+    """The plain text of every public page and published post, one after the other."""
+    site = site_url()
+    entries = sitemap_entries()
+    pages_listed = len(public_pages())
+    # The posts are the entries after the pages; the newest `FULL_POSTS` of them.
+    entries = entries[: pages_listed + FULL_POSTS]
+    key = "llms-full:" + site + ":" + price.figure() + ":" + ",".join(f"{u}@{m}" for u, m in entries)
+    key += ":" + max(LASTMOD.values())
+    cached = cache.get(key)
+    if cached is not None:
+        return cached
+    details = contact()
+    lines = [
+        "# Classnode: the public site in full",
+        "",
+        "> The plain text of every public page and blog post on "
+        f"{site}, one after the other. Each part starts with its address. "
+        "Classnode is made by Classnode Edtech Limited (RC 9926572), based in "
+        f"{details['location'] or 'Nigeria'}. A shorter summary is at {site}/llms.txt.",
+        "",
+    ]
+    for url, modified in entries:
+        title, body = page_text(url)
+        lines += ["---", "", f"Source: {url}", f"Updated: {modified}", "", f"# {title}", "", body, ""]
+    text = "\n".join(lines)
+    cache.set(key, text, FULL_CACHE_SECONDS)
+    return text
+
+
+#: How long a reader may keep the files. An hour: a post published or a price changed shows
 #: within it, and a crawler fetching the file does not reach the database every time.
 CACHE_SECONDS = 3600
 
@@ -142,3 +179,9 @@ CACHE_SECONDS = 3600
 @cache_control(public=True, max_age=CACHE_SECONDS)
 def llms(request):
     return HttpResponse(llms_text(), content_type="text/markdown; charset=utf-8")
+
+
+@require_http_methods(["GET", "HEAD"])
+@cache_control(public=True, max_age=CACHE_SECONDS)
+def llms_full(request):
+    return HttpResponse(llms_full_text(), content_type="text/markdown; charset=utf-8")

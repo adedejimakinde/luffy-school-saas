@@ -226,7 +226,7 @@ Eleven things checked before the first real deploy. Nothing was added that is no
 | 6 | WAL-G backup and restore commands documented and runnable from `docs/demo-server.md` | **Was fail, now pass on the commands; B2 and Docker not verifiable** | The file said the demo has no backups and had no commands. Section 7 now has `backup.env`, enabling archiving, `classnode-backup`, `wal-g backup-list`, the cron install, the drill, and a restore. Run here: the pinned WAL-G (checksum matches the `Dockerfile`) took a base backup, archived WAL, and restored to the last archived write, using the same `restore_command` sequence as the doc. Not run: Docker, B2, the doc's `docker compose` wrappers. |
 | 7 | Restore drill restores into a scratch database and checks one school's row counts | **Was partial, now pass** | It already restored into a throwaway `restore-db` and checked schemas and migrations only. Now `restore-check.sh` takes one school's per-table counts from the live database first and `verify_restore --expect-counts` requires the restored school to hold them (a table may be short by the larger of 10 rows or 1%). Ran the whole pipeline here: two schools, a base backup, rows written after it, WAL-G restore, `--print-counts` live, `--expect-counts` on the restore (passes; fails naming the table when the counts are wrong). |
 | 8 | Sentry DSN from the environment | **Pass** | `SENTRY_DSN`; off when unset; personal data, locals and bodies never sent; `tests/test_error_reports` passes. Not verifiable: a DSN, the two cron monitors. |
-| 9 | Health check endpoint for an uptime monitor | **Pass** | `/healthz/`: 200 `ok` or 503 when Postgres does not answer; any host; ahead of tenancy and the HTTPS redirect; `no-store`. Point the monitor at `https://classnode.co/healthz/`. It does not see Redis or the worker. |
+| 9 | Health check endpoint for an uptime monitor | **Pass** | `/healthz/`: 200 `ok` or 503 when Postgres does not answer; any host; ahead of tenancy and the HTTPS redirect; `no-store`. Point the monitor at `https://www.classnode.co/healthz/`. It does not see Redis or the worker. |
 | 10 | `migrate_schemas` run order documented | **Was partial, now pass** | `deploy.sh` said when, not in what order. `docs/deployment.md` "Migration order": `public` first, then each school; before the swap; what a failure leaves; the first deploy before onboarding; a restore. |
 | 11 | Caddy wildcard certificate setup documented | **Pass** | `deploy/caddy/Caddyfile`, `docs/demo-server.md` step 1 (records, token scope) and step 4 (the first-issue wait), `docs/deployment.md`. CI validates the Caddyfile. Not verifiable: an issuance. |
 
@@ -556,7 +556,7 @@ Two PRs, each merged on green after review, then this docs-only one.
 `docs/website.md` is the description of both.
 
 ## Where the site answers (#226)
-`SITE_HOST` (defaults to `PLATFORM_DOMAIN`; `www.` redirects to it). `schools/middleware.py`
+`SITE_HOST` (defaults to `www.` plus `PLATFORM_DOMAIN`; the bare domain and plain HTTP redirect to it in one hop). `schools/middleware.py`
 (`PlatformTenantMiddleware`, replacing django-tenants' middleware in `settings.MIDDLEWARE`) sends that one host
 to `urls_site.py`: the homepage, `/privacy/`, `/terms/`, nothing else. **Not a `Domain` row**, on purpose: a row
 would make it the portal, with the admin and both sign-in doors on it. Every other host resolves as before.

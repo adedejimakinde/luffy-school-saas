@@ -223,7 +223,7 @@ class SignedOutPagesWearTheSchoolTests(SchoolDoorSetUp):
         for path in ("/home/", "/staff-sign-in/", "/sign-in/", "/check/"):
             html = self.get(SUNRISE, path).content.decode()
             for host in HREF_HOST.findall(html):
-                self.assertIn(host, {SUNRISE, "classnode.co"}, f"{path} links to {host}")
+                self.assertIn(host, {SUNRISE, "classnode.co", "www.classnode.co"}, f"{path} links to {host}")
 
 
 class ParentEntryPointsStayOnTheHostTests(SchoolDoorSetUp):

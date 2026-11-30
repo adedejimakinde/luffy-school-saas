@@ -1,0 +1,221 @@
+"""The structured data (JSON-LD) every public page gives search engines and AI tools.
+
+One `<script type="application/ld+json">` per page, written once in
+`website/base.html` from `graph()`: the same two nodes on every page, who
+publishes the site (`organization`) and the site itself (`website`), then
+whatever the page adds (`site_page(..., {"nodes": [...]})`).
+
+- **Every page**: Organization (name, legal name, address in Lagos, email, logo,
+  the LinkedIn page) and WebSite.
+- **The homepage and the pricing page**: SoftwareApplication, with the offer: the
+  first term free, then the price per student, per term (`software_application`).
+- **The questions** (`/faq/`, the homepage and each solution page): FAQPage, from
+  the same list the page draws (`faq_page`).
+- **A blog post**: Article, and BreadcrumbList (`article`, `breadcrumbs`). Tool
+  pages would use the same `breadcrumbs`.
+
+**Nothing about Classnode is rated or reviewed.** No Review, no AggregateRating,
+no street address: there is no public office, and no review exists that we could
+stand behind. `website/tests/test_schema.py` reads every page type and refuses
+them.
+"""
+
+import json
+
+from django.conf import settings
+from django.utils.html import strip_tags
+from django.utils.safestring import mark_safe
+
+from . import price
+from .contact import contact
+from .crawlers import site_url
+
+#: The logo search engines are given, a 512 x 512 PNG of the header's mark at
+#: a fixed address on the site (`WHITENOISE_ROOT` in settings.py), never a
+#: hashed static name that moves when the file is collected again.
+LOGO = "/icon-512.png"
+
+#: The company's names. `name` is what people call it; `legalName` is the
+#: registered company (RC 9926572).
+NAME = "Classnode"
+LEGAL_NAME = "Classnode Edtech Limited"
+
+#: Who is credited with every blog post's Article: the team, not one writer.
+ARTICLE_AUTHOR = "Classnode Team"
+
+#: The language every page is written in, which `<html lang>` says too.
+LANGUAGE = "en-NG"
+
+
+def logo(site):
+    """The Organization's `logo`, at `site`'s address."""
+    return {"@type": "ImageObject", "url": site + LOGO, "width": 512, "height": 512}
+
+
+def json_ld(data):
+    """`data` as JSON safe to put inside a `<script>` element."""
+    text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+    return mark_safe(text.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026"))
+
+
+def organization_id(site):
+    return f"{site}/#organization"
+
+
+def organization(site):
+    """Who publishes the site.
+
+    The town and country, and no street: there is no public office to send
+    anyone to. The phone line is named only when a deployment sets one
+    (`settings.SITE_PHONE`), and the LinkedIn page and the Google Business Profile
+    (`sameAs`) only when each is an `https://` address (`settings.SITE_LINKEDIN_URL`,
+    `SITE_GOOGLE_BUSINESS_URL`); nothing is made up.
+    """
+    details = contact()
+    node = {
+        "@type": "Organization",
+        "@id": organization_id(site),
+        "name": NAME,
+        "legalName": LEGAL_NAME,
+        "url": f"{site}/",
+        "logo": logo(site),
+        "email": price.CONTACT_EMAIL,
+        "areaServed": {"@type": "Country", "name": "Nigeria"},
+    }
+    if details["location"]:
+        node["address"] = {
+            "@type": "PostalAddress",
+            "addressLocality": details["location"].split(",")[0].strip(),
+            "addressCountry": "NG",
+        }
+    if settings.SITE_PHONE:
+        node["telephone"] = settings.SITE_PHONE
+    profiles = [url for url in (details["linkedin"], details["google"]) if url]
+    if profiles:
+        node["sameAs"] = profiles
+    return node
+
+
+def website(site):
+    """The site itself. No SearchAction: the site has no search box."""
+    return {
+        "@type": "WebSite",
+        "@id": f"{site}/#website",
+        "name": NAME,
+        "url": f"{site}/",
+        "inLanguage": LANGUAGE,
+        "publisher": {"@id": organization_id(site)},
+    }
+
+
+def software_application(site):
+    """The product and its price: the first term free, then the price per student, per term."""
+    return {
+        "@type": "SoftwareApplication",
+        "@id": f"{site}/#software",
+        "name": NAME,
+        "url": f"{site}/",
+        "applicationCategory": "EducationalApplication",
+        "operatingSystem": "Web browser",
+        "inLanguage": LANGUAGE,
+        "description": "School management software for secondary schools across Nigeria: "
+                       "results and report cards, fees and registers in one place. "
+                       + price.sentence(),
+        "publisher": {"@id": organization_id(site)},
+        "offers": [
+            {
+                "@type": "Offer",
+                "name": "First term",
+                "price": "0",
+                "priceCurrency": "NGN",
+                "description": "The first term is free. No setup fee.",
+            },
+            {
+                "@type": "Offer",
+                "name": "Every term after the first",
+                "price": str(settings.PRICE_PER_STUDENT_NAIRA),
+                "priceCurrency": "NGN",
+                "description": f"{price.figure()} per student, per term. No setup fee.",
+                "priceSpecification": {
+                    "@type": "UnitPriceSpecification",
+                    "price": str(settings.PRICE_PER_STUDENT_NAIRA),
+                    "priceCurrency": "NGN",
+                    "unitText": "per student, per term",
+                },
+            },
+        ],
+    }
+
+
+def faq_page(faq):
+    """FAQPage for `faq`, a list of (question, answer in HTML)."""
+    return {
+        "@type": "FAQPage",
+        "mainEntity": [
+            {
+                "@type": "Question",
+                "name": question,
+                "acceptedAnswer": {"@type": "Answer", "text": strip_tags(answer)},
+            }
+            for question, answer in faq
+        ],
+    }
+
+
+def breadcrumbs(site, trail):
+    """BreadcrumbList for `trail`, a list of (name, path) from the homepage down.
+
+    Every step is a real address on the site; the last is the page itself.
+    """
+    return {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+            {"@type": "ListItem", "position": position, "name": name, "item": site + path}
+            for position, (name, path) in enumerate(trail, start=1)
+        ],
+    }
+
+
+def article(site, *, post, canonical, image):
+    """Article for a published blog post.
+
+    `image` is the post's cover, or the site's default share image when it has
+    none, so the Article always has one. The author is the team (`ARTICLE_AUTHOR`).
+    """
+    published = post.first_published_at or post.published_at
+    return {
+        "@type": "Article",
+        "@id": f"{canonical}#article",
+        "headline": post.title[:110],
+        "description": post.page_description,
+        "image": [image],
+        "datePublished": published.isoformat(),
+        "dateModified": max(post.updated_at, post.published_at).isoformat(),
+        "inLanguage": LANGUAGE,
+        "author": {"@type": "Organization", "name": ARTICLE_AUTHOR, "url": f"{site}/about/"},
+        "publisher": {
+            "@type": "Organization",
+            "@id": organization_id(site),
+            "name": NAME,
+            "legalName": LEGAL_NAME,
+            "logo": logo(site),
+        },
+        "mainEntityOfPage": {"@type": "WebPage", "@id": canonical},
+        "keywords": ", ".join(post.tags),
+    }
+
+
+def graph(site=None, nodes=()):
+    """The page's whole JSON-LD: Organization, WebSite, then `nodes`, as safe text."""
+    site = site or site_url()
+    return json_ld({
+        "@context": "https://schema.org",
+        "@graph": [organization(site), website(site), *nodes],
+    })
+
+
+__all__ = [
+    "ARTICLE_AUTHOR", "LANGUAGE", "LEGAL_NAME", "LOGO", "NAME",
+    "article", "breadcrumbs", "faq_page", "graph", "json_ld", "logo", "organization",
+    "organization_id", "software_application", "website",
+]

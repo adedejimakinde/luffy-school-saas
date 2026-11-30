@@ -24,7 +24,7 @@
 #  5. Unhealthy: go back to the previous SHA's images. Migrations are NOT
 #     undone by that; a migration that broke the old code is a restore from
 #     backup (H3), which is why step 2's rule exists.
-#  6. Healthy: prune Docker images unused for over 7 days (never volumes, and
+#  6. Healthy: tell IndexNow which public pages changed (never fatal), then prune Docker images unused for over 7 days (never volumes, and
 #     only now that the new containers are answering), and log the space freed.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -86,10 +86,13 @@ docker compose run --rm --no-deps --user 0 web \
   sh -c 'mkdir -p /srv/media/.incoming && chown 10001:10001 /srv/media /srv/media/.incoming && chmod 755 /srv/media'
 docker compose up -d web worker media caddy
 
+# Through Caddy on `www.`: the bare domain is only a 301 to it now (the public
+# site's one address), and `curl -f` does not follow or fail on a 301, so asking the
+# bare domain would pass whether or not the app was up.
 healthy=0
 for _ in $(seq 1 30); do
   if docker compose exec -T web python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz/', timeout=3)" \
-     && curl -fsS --max-time 5 "https://${PLATFORM_DOMAIN}/healthz/" >/dev/null; then
+     && curl -fsS --max-time 5 "https://www.${PLATFORM_DOMAIN}/healthz/" >/dev/null; then
     healthy=1
     break
   fi
@@ -107,6 +110,14 @@ fi
 
 echo "$SHA" > deployed-sha
 echo "DEPLOYED $SHA"
+
+# Healthy and recorded: tell Bing and the other IndexNow search engines which
+# public pages changed today or yesterday (their sitemap date, `website.views.LASTMOD`).
+# A search engine that cannot be told waits for its next visit, so this never
+# fails a deploy that has already succeeded (`website/indexnow.py`).
+if ! docker compose exec -T web python manage.py indexnow --days 1; then
+  echo "IndexNow was not told (the deploy itself succeeded)." >&2
+fi
 
 # Healthy and recorded: now, and only now, drop images nothing has used for
 # over 7 days. Never volumes (no `--volumes`, and not `docker system prune`).

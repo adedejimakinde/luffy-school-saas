@@ -10,11 +10,10 @@ homepage's other `<script>` is structured data for search engines, which no
 browser runs.
 
 The only host search engines are asked to index (`website/crawlers.py`), so
-every page here carries its own title, description, canonical address and
-share card (`site_page`).
+every page here carries its own title, description, canonical address, share
+card and structured data (`site_page`, `website.schema`).
 """
 
-import json
 import re
 from datetime import timedelta
 
@@ -23,7 +22,6 @@ from django.db import transaction
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.html import strip_tags
 from django.utils.safestring import mark_safe
 from django.views.decorators.http import require_http_methods
 
@@ -34,10 +32,13 @@ from .contact import contact
 from .crawlers import NOINDEX, site_url
 from . import landing as solutions
 from . import price
+from . import schema
 from .features import FEATURES, feature, groups
+from .facts import sections as facts_sections
 from .forms import DemoRequestForm
 from .models import DemoRequest
 from .notify import demo_requested
+from .related import posts_for as related_posts
 
 #: Each public page's title and description, by route name, in the order the
 #: sitemap lists them, as templates: `{price}` is the price's sentence and
@@ -62,6 +63,11 @@ _PAGES = {
         "About Classnode and how we protect your data",
         "Classnode Edtech Limited, RC 9926572: nightly off-site backups, separate school data, "
         "access by role, and how to reach us.",
+    ),
+    "site-facts": (
+        "Classnode at a glance: facts for Nigerian schools",
+        "Short facts about Classnode: who it is for, what is live today, the price, how data is "
+        "kept, the company and what is not available yet.",
     ),
     "site-privacy": (
         "Privacy notice: Classnode",
@@ -187,17 +193,21 @@ def site_page(request, template, context=None, status=200):
     """A page of the public site: the one kind of page search engines are asked to index.
 
     Every view below draws through here, so each page carries its title and
-    description from `pages()`, its canonical address (the bare domain over
-    https, no query) and the site's address for the share image, and says it
-    is `indexable`, which is what keeps `templates/design/head.html` from
-    writing its noindex.
+    description from `pages()`, its canonical address (`www.` and the domain
+    over https, no query), the site's address for the share image and its
+    structured data (`website.schema.graph`: Organization and WebSite, then the
+    `nodes` the view gives), and says it is `indexable`, which is what keeps
+    `templates/design/head.html` from writing its noindex.
 
     A page that is not one of `pages()` (a blog post, the blog's later pages)
     passes its own `title`, `description` and `canonical` in `context`, which
     is read last.
     """
-    title, description = pages().get(request.resolver_match.url_name, ("", ""))
+    match = request.resolver_match
+    title, description = pages().get(match.url_name if match else "", ("", ""))
     links = [(reverse(name, urlconf=settings.SITE_URLCONF), label) for name, label, _ in solutions.SOLUTIONS]
+    context = dict(context or {})
+    nodes = context.pop("nodes", ())
     return render(
         request,
         template,
@@ -213,130 +223,53 @@ def site_page(request, template, context=None, status=200):
             "contact": contact(),
             "registered_address": settings.SITE_REGISTERED_ADDRESS,
             "solutions": links,
-            **(context or {}),
+            "structured_data": schema.graph(site_url(), nodes),
+            **context,
         },
         status=status,
     )
 
 
-#: The logo search engines are given, a 512 x 512 PNG of the header's mark at
-#: a fixed address on the site (`WHITENOISE_ROOT` in settings.py), never a
-#: hashed static name that moves when the file is collected again.
-LOGO = "/icon-512.png"
+def not_found(request, exception=None):
+    """The public site's 404: its own header and footer, and the links a lost reader wants.
 
-
-def logo(site):
-    """The Organization's `logo`, at `site`'s address."""
-    return {"@type": "ImageObject", "url": site + LOGO, "width": 512, "height": 512}
-
-
-def _json_ld(data):
-    """`data` as JSON safe to put inside a `<script>` element."""
-    text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
-    return mark_safe(text.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026"))
-
-
-def _faq_schema(faq):
-    """FAQPage structured data for `faq`, a list of (question, answer in HTML)."""
-    return {
-        "@type": "FAQPage",
-        "mainEntity": [
-            {
-                "@type": "Question",
-                "name": question,
-                "acceptedAnswer": {"@type": "Answer", "text": strip_tags(answer)},
-            }
-            for question, answer in faq
-        ],
-    }
-
-
-def _organization(site):
-    """Who publishes the site.
-
-    The town and state, and no street: there is no public office to send
-    anyone to. The phone line and the LinkedIn and Google Business Profile
-    pages are named only when a deployment sets them (`settings.SITE_PHONE`,
-    `SITE_LINKEDIN_URL`, `SITE_GOOGLE_BUSINESS_URL`); nothing is made up.
+    Not indexable (a 404 never is), no canonical address and no structured
+    data. `urls_site.handler404`; every other host keeps `accounts`' page.
     """
-    details = contact()
-    organization = {
-        "@type": "Organization",
-        "@id": f"{site}/#organization",
-        "name": "Classnode Edtech Limited",
-        "alternateName": "Classnode",
-        "url": f"{site}/",
-        "logo": logo(site),
-        "email": "hello@classnode.co",
-        "areaServed": {"@type": "Country", "name": "Nigeria"},
-    }
-    if details["location"]:
-        organization["address"] = {
-            "@type": "PostalAddress",
-            "addressLocality": details["location"].split(",")[0].strip(),
-            "addressCountry": "NG",
-        }
-    if settings.SITE_PHONE:
-        organization["telephone"] = settings.SITE_PHONE
-    profiles = [url for url in (details["linkedin"], details["google"]) if url]
-    if profiles:
-        organization["sameAs"] = profiles
-    return organization
+    return site_page(
+        request,
+        "website/not_found.html",
+        {
+            "indexable": False,
+            "title": "Page not found: Classnode",
+            "description": "That page is not on Classnode. These links go to the pages that are.",
+            "canonical": "",
+            "structured_data": "",
+            "main_links": main_links(),
+        },
+        status=404,
+    )
 
 
-def structured_data():
-    """Who publishes the site, what it sells, and the homepage's questions.
-
-    No street address, no ratings and no reviews: there is no public office,
-    and no rating or review exists that we could stand behind.
-    """
-    site = site_url()
-    organization = f"{site}/#organization"
-    return _json_ld({
-        "@context": "https://schema.org",
-        "@graph": [
-            _organization(site),
-            {
-                "@type": "SoftwareApplication",
-                "name": "Classnode",
-                "url": f"{site}/",
-                "applicationCategory": "EducationalApplication",
-                "operatingSystem": "Web browser",
-                "description": "School management software for secondary schools across Nigeria: "
-                               "results and report cards, fees and registers in one place. "
-                               + price.sentence(),
-                "publisher": {"@id": organization},
-                "offers": [
-                    {
-                        "@type": "Offer",
-                        "name": "First term",
-                        "price": "0",
-                        "priceCurrency": "NGN",
-                        "description": "The first term is free. No setup fee.",
-                    },
-                    {
-                        "@type": "Offer",
-                        "name": "Every term after the first",
-                        "price": str(settings.PRICE_PER_STUDENT_NAIRA),
-                        "priceCurrency": "NGN",
-                        "description": f"{price.figure()} per student, per term. No setup fee.",
-                        "priceSpecification": {
-                            "@type": "UnitPriceSpecification",
-                            "price": str(settings.PRICE_PER_STUDENT_NAIRA),
-                            "priceCurrency": "NGN",
-                            "unitText": "per student, per term",
-                        },
-                    },
-                ],
-            },
-            _faq_schema(FAQ),
-        ],
-    })
+def main_links():
+    """The site's main pages as (address, name, one line), for a reader who is lost."""
+    titles = pages()
+    return [
+        (reverse(name, urlconf=settings.SITE_URLCONF), label, line)
+        for name, label, line in MAIN_PAGES
+        if name in titles
+    ]
 
 
-def faq_structured_data(faq):
-    """The `/faq/` page's FAQPage, for the same questions the page shows."""
-    return _json_ld({"@context": "https://schema.org", **_faq_schema(faq)})
+#: The pages the 404 sends a reader to, with a word for each.
+MAIN_PAGES = (
+    ("site-home", "Home", "What Classnode does for a Nigerian secondary school."),
+    ("site-pricing", "Pricing", "The first term is free, then one price per student, per term."),
+    ("site-faq", "Questions and answers", "Plain answers to what schools ask first."),
+    ("site-facts", "Classnode at a glance", "Short facts: what is live, the price and the company."),
+    ("site-blog", "Blog", "Notes on results, fees and registers for school teams."),
+    ("site-about", "About and security", "Who runs Classnode and how your data is kept."),
+)
 
 
 #: Whether the privacy notice and the terms are still waiting for the lawyer's
@@ -436,7 +369,7 @@ def homepage(request):
                 (reverse(name, urlconf=settings.SITE_URLCONF), label, solutions.fill(line))
                 for name, label, line in solutions.SOLUTIONS
             ],
-            "structured_data": structured_data(),
+            "nodes": [schema.software_application(site_url()), schema.faq_page(FAQ)],
         },
         status=status,
     )
@@ -460,11 +393,15 @@ def landing(request):
             "lead": fill(page.lead),
             "sections": [solutions.drawn(section, index) for index, section in enumerate(page.sections)],
             "faq": [(question, mark_safe(answer)) for question, answer in faq],
-            "structured_data": faq_structured_data(faq),
+            "nodes": [
+                *([schema.software_application(site_url())] if page.pricing else []),
+                schema.faq_page(faq),
+            ],
             "related": [
                 (reverse(name, urlconf=settings.SITE_URLCONF), titles[name][0].split(" | ")[0])
                 for name in page.related
             ],
+            "blog_posts": related_posts(page.name),
             "groups": groups() if page.pricing else None,
             "whatsapp": solutions.whatsapp(),
             f"nav_{page.nav}": bool(page.nav),
@@ -481,7 +418,7 @@ def faq(request):
         "website/faq.html",
         {
             "faq": [(question, mark_safe(answer)) for question, answer in questions],
-            "structured_data": faq_structured_data(questions),
+            "nodes": [schema.faq_page(questions)],
             "nav_faq": True,
         },
     )
@@ -491,6 +428,12 @@ def faq(request):
 def about(request):
     """Who runs Classnode, how a school's data is kept, and how to reach us."""
     return site_page(request, "website/about.html", {"nav_about": True, "backups": feature("backups")})
+
+
+@require_http_methods(["GET", "HEAD"])
+def facts(request):
+    """"Classnode at a glance": short, quotable statements of what is live today (`website.facts`)."""
+    return site_page(request, "website/facts.html", {"sections": facts_sections(), "nav_facts": True})
 
 
 @require_http_methods(["GET", "HEAD"])
@@ -505,31 +448,85 @@ def terms(request):
     return legal_page(request, "website/terms.html")
 
 
-@require_http_methods(["GET", "HEAD"])
-def sitemap(request):
-    """Every public page, `pages()`, then every published blog post, and nothing on any other host.
+#: When each public page's content last changed, as the sitemap's `<lastmod>`: a
+#: date, by route name. **Change a page's date in the same commit that changes
+#: what it says** (its words, its structured data or its links), and not
+#: otherwise: a date that moves with every deploy tells a crawler nothing.
+#: Every page in `pages()` has one, which `website/tests/test_sitemap.py` holds.
+#: A page whose content is the blog's (`site-blog`) is dated by its newest post
+#: when that is later.
+LASTMOD = {
+    "site-home": "2026-11-30",
+    "site-faq": "2026-11-30",
+    "site-about": "2026-11-30",
+    "site-facts": "2026-11-30",
+    "site-privacy": "2026-11-30",
+    "site-terms": "2026-11-30",
+    "site-blog": "2026-11-30",
+    "site-pricing": "2026-11-30",
+    "site-result-computation": "2026-11-30",
+    "site-cbt": "2026-11-30",
+    "site-school-result-checker": "2026-11-30",
+    "site-fees": "2026-11-30",
+    "site-school-website": "2026-11-30",
+    "site-lagos": "2026-11-30",
+    "site-excel-vs-software": "2026-11-30",
+}
 
-    The privacy notice and the terms are left out while `LEGAL_IN_DRAFT`.
+
+def public_pages():
+    """The route names of the pages search engines may index, in the sitemap's order.
+
+    `pages()` less the privacy notice and the terms while `LEGAL_IN_DRAFT`.
+    """
+    return [name for name in pages() if not (LEGAL_IN_DRAFT and name in LEGAL_PAGES)]
+
+
+def _site_date(post):
+    """The day a post last changed, by the site's own clock (`settings.TIME_ZONE`, Lagos), as `2026-11-30`."""
+    return timezone.localtime(max(post.updated_at, post.published_at)).date().isoformat()
+
+
+def sitemap_entries():
+    """`(address, lastmod date)` for every public page, then every published post, newest first.
+
+    Addresses are the site's (`settings.SITE_URLCONF`) whatever urlconf is in force, so
+    a management command, which has none of a request's, draws the same ones.
 
     A post is listed while it is published and not a moment longer: a draft, a
-    post in review and an unpublished one are never here (`blog.models.PostQuerySet.published`).
+    post in review and an unpublished one are never here (`blog.models.PostQuerySet.published`),
+    and its date is the later of when it was last saved and when it was published.
     """
     from blog.models import Post
 
-    posts = Post.objects.published().order_by("-published_at").only("slug", "updated_at")
+    posts = list(
+        Post.objects.published().order_by("-published_at").only("slug", "updated_at", "published_at")
+    )
+    newest = max((_site_date(post) for post in posts), default="")
+    entries = []
+    for name in public_pages():
+        modified = LASTMOD[name]
+        if name == "site-blog":
+            modified = max(modified, newest)
+        entries.append((site_url() + reverse(name, urlconf=settings.SITE_URLCONF), modified))
+    entries += [
+        (site_url() + reverse("blog-post", args=[post.slug], urlconf=settings.SITE_URLCONF), _site_date(post))
+        for post in posts
+    ]
+    return entries
+
+
+@require_http_methods(["GET", "HEAD"])
+def sitemap(request):
+    """Every public page with its `lastmod`, then every published blog post, and nothing on any other host.
+
+    The privacy notice and the terms are left out while `LEGAL_IN_DRAFT`. Nothing
+    behind a login is ever here: the portal, the sign-in pages, the result
+    checker, `/sit/` and a school's own host answer on other hosts.
+    """
     return render(
         request,
         "website/sitemap.xml",
-        {
-            "urls": [
-                site_url() + reverse(name)
-                for name in pages()
-                if not (LEGAL_IN_DRAFT and name in LEGAL_PAGES)
-            ],
-            "posts": [
-                (site_url() + reverse("blog-post", args=[post.slug]), post.updated_at)
-                for post in posts
-            ],
-        },
+        {"entries": sitemap_entries()},
         content_type="application/xml; charset=utf-8",
     )

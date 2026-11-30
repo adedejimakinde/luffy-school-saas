@@ -354,7 +354,7 @@ class WhatTheThemeDrawsTests(PicturesSetUp):
         self.assertIn('<summary class="button">Sign in</summary>', panel)
         self.assertIn('<a class="button accent" href="/admissions/">Apply now</a>', panel)
         self.assertIn('/sign-in/">Parent or guardian</a>', panel)
-        self.assertIn('<a class="powered" href="https://classnode.co">Powered by Classnode</a>', html)
+        self.assertIn('<a class="powered" href="https://www.classnode.co">Powered by Classnode</a>', html)
 
 
 class TheLookScreenTests(EditorSetUp):

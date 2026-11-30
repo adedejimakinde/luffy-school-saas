@@ -17,16 +17,17 @@ website's pages are marked (`schoolsite.views`), so a school that has not
 published is noindex exactly as before. No one condition is enough: a marked response on
 `/sit/` or any portal path is still noindex, and so is an unmarked root.
 
-This middleware also answers `/robots.txt` for every host. The site's names the AI search crawlers it welcomes and points to
-its sitemap. The portal's disallows everything but the icons (`ICONS`, which
+This middleware also answers `/robots.txt` for every host. The site's names the search and AI crawlers it welcomes, closes
+the private paths even to them, and points to its sitemap. The portal's disallows everything but the icons (`ICONS`, which
 are Classnode's mark and nobody's school). Every other host's, a school's or one
 with no school behind it (this runs before the host is looked up), says the
 same, and also names each path that must stay out of a search engine even once
 a school's website is open (`schools.paths.NEVER_INDEXED`), ahead of the
 `Disallow: /` that closes the rest. A school that has published its website
 answers its own instead (`schoolsite.views.robots`): the same names, no
-closing line, and its sitemap. It also sends `www.` on
-the site host to the bare domain over https in one hop. It sits near the top of
+closing line, and its sitemap. It also sends the bare domain (and so plain
+`http://` for it) to the site's one address, `https://www.` plus the domain, in one hop,
+with the same path and query. It sits near the top of
 the stack, under `/healthz/` alone, so it sees every response, the 404 of a
 host nobody owns included, and `schools.health` marks its own answers.
 """
@@ -52,13 +53,14 @@ ICONS = (
     "/site.webmanifest",
 )
 
-#: The AI search and answer crawlers the public site names, so that no one
+#: The search and AI answer crawlers the public site names, so that no one
 #: has to wonder whether they are welcome. Training and live fetches both:
+#: Google's (`Googlebot` and its AI token `Google-Extended`), Bing's,
 #: OpenAI's (`GPTBot`, `OAI-SearchBot`, `ChatGPT-User`), Anthropic's
-#: (`ClaudeBot`, `Claude-SearchBot`), Perplexity's, Google's AI opt-out token
-#: (`Google-Extended`) and Bing's. Only the site's robots.txt names them; every
+#: (`ClaudeBot`, `Claude-SearchBot`) and Perplexity's. Only the site's robots.txt names them; every
 #: other host's closes the rest to them as it does to everyone.
 AI_CRAWLERS = (
+    "Googlebot",
     "GPTBot",
     "OAI-SearchBot",
     "ChatGPT-User",
@@ -69,11 +71,33 @@ AI_CRAWLERS = (
     "Bingbot",
 )
 
+#: What the site's `robots.txt` closes to every crawler, the named ones too:
+#: every portal path a school's host routes (`schools.paths.NEVER_INDEXED`: the
+#: sign-in doors, password reset, the result checker, the CBT door `/sit/`, the
+#: dashboards) and the platform's own doors. None of them is routed on the site's
+#: host, so this is a second lock on a door that is already shut, and the pages
+#: themselves say noindex as well. Files (a name with a dot) are left out: they
+#: are not pages.
+PRIVATE_PATHS = tuple(
+    robots_path(name)
+    for name in sorted(
+        {name for name in NEVER_INDEXED if "." not in name}
+        | {"admin", "dev", "healthz", "platform", "write"}
+    )
+)
+
 #: One group for the named crawlers (a crawler obeys the group that names it and
 #: no other, so each is told "allowed" in so many words), then everyone else.
+#: The private paths come before `Allow: /`: a crawler that takes the first
+#: matching line, as Python's own `urllib.robotparser` does, then agrees with one
+#: that takes the longest, as Google does.
+_RULES = "".join(f"Disallow: {path}\n" for path in PRIVATE_PATHS) + "Allow: /\n"
 SITE_ROBOTS = (
     "".join(f"User-agent: {name}\n" for name in AI_CRAWLERS)
-    + "Allow: /\n\nUser-agent: *\nAllow: /\n\nSitemap: {site_url}/sitemap.xml\n"
+    + _RULES
+    + "\nUser-agent: *\n"
+    + _RULES
+    + "\nSitemap: {site_url}/sitemap.xml\n"
 )
 #: The allowances first: a crawler that takes the first matching line, as
 #: Python's own `urllib.robotparser` does, then agrees with one that takes the
@@ -91,8 +115,17 @@ SCHOOL_ROBOTS = (
 
 
 def site_url():
-    """The public site's own address: `https://` and the bare domain."""
+    """The public site's own address: `https://` and `www.` plus the domain."""
     return f"https://{settings.SITE_HOST}"
+
+
+def alias_host(site):
+    """The other spelling of the site's host, which is only ever sent to it.
+
+    The bare domain for `www.classnode.co`; a deployment whose site host is the
+    bare domain has `www.` as its alias, as it always did.
+    """
+    return site.removeprefix("www.") if site.startswith("www.") else f"www.{site}"
 
 
 def _host(request):
@@ -112,7 +145,12 @@ class CrawlerMiddleware:
         host = _host(request)
         on_site = bool(site) and host == site
 
-        if site and host == f"www.{site}":
+        # One hop, to the final address: the scheme is https and the host the
+        # site's, whatever the request came in on. Caddy does the same for plain
+        # HTTP (`deploy/caddy/Caddyfile`), so this is for whatever reaches the
+        # app, and it runs before the security middleware's own HTTPS redirect,
+        # so `http://classnode.co/x` is never sent to `https://classnode.co/x` first.
+        if site and host == alias_host(site):
             return HttpResponsePermanentRedirect(f"{site_url()}{request.get_full_path()}")
 
         if request.path == "/robots.txt":
@@ -149,4 +187,14 @@ def _a_school_website_page(request, response):
     return getattr(response, "indexable", False) is True and is_public_site_request(request)
 
 
-__all__ = ["AI_CRAWLERS", "CLOSED_ROBOTS", "ICONS", "SCHOOL_ROBOTS", "CrawlerMiddleware", "NOINDEX", "site_url"]
+__all__ = [
+    "AI_CRAWLERS",
+    "CLOSED_ROBOTS",
+    "ICONS",
+    "PRIVATE_PATHS",
+    "SCHOOL_ROBOTS",
+    "CrawlerMiddleware",
+    "NOINDEX",
+    "alias_host",
+    "site_url",
+]

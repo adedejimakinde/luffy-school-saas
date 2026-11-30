@@ -57,10 +57,10 @@ class DraftsAreNeverPublicTests(BlogSetUp):
         self.draft(slug="draft-two")
         self.in_review(slug="review-two")
         sitemap = self.site("/sitemap.xml").content.decode()
-        listed = re.findall(r"<loc>https://classnode\.testserver/blog/([^<]+)/</loc>", sitemap)
+        listed = re.findall(r"<loc>https://www\.classnode\.testserver/blog/([^<]+)/</loc>", sitemap)
         self.assertEqual(listed, [live.slug])
         self.assertIn(f"<lastmod>{timezone.localtime(live.updated_at):%Y-%m-%d}</lastmod>", sitemap)
-        self.assertIn("<loc>https://classnode.testserver/blog/</loc>", sitemap)
+        self.assertIn("<loc>https://www.classnode.testserver/blog/</loc>", sitemap)
 
     def test_the_sitemap_lastmod_is_the_site_date_late_in_the_utc_evening(self):
         """23:30 UTC is already tomorrow in Africa/Lagos, and the sitemap says so."""
@@ -95,33 +95,36 @@ class APublishedPostTests(BlogSetUp):
     def test_its_own_title_description_and_canonical_address(self):
         self.assertIn("<title>A post for search</title>", self.page)
         self.assertEqual(self.head("description"), "What a search result says about the post.")
-        self.assertIn('<link rel="canonical" href="https://classnode.testserver/blog/five-checks/">', self.page)
+        self.assertIn('<link rel="canonical" href="https://www.classnode.testserver/blog/five-checks/">', self.page)
         self.assertNotIn('name="robots"', self.page)
         self.assertNotIn("X-Robots-Tag", self.site("/blog/five-checks/"))
 
     def test_its_open_graph_image_is_its_cover(self):
-        cover = f"https://classnode.testserver/blog/images/{self.post_.cover.key}.webp"
+        cover = f"https://www.classnode.testserver/blog/images/{self.post_.cover.key}.webp"
         self.assertEqual(self.head("og:type"), "article")
         self.assertEqual(self.head("og:image"), cover)
         self.assertEqual(self.head("og:image:width"), "1200")
         self.assertEqual(self.head("og:image:height"), "630")
         self.assertEqual(self.head("og:image:alt"), self.post_.cover_alt)
         self.assertEqual(self.head("twitter:image"), cover)
-        self.assertEqual(self.head("og:url"), "https://classnode.testserver/blog/five-checks/")
+        self.assertEqual(self.head("og:url"), "https://www.classnode.testserver/blog/five-checks/")
         image = self.site(f"/blog/images/{self.post_.cover.key}.webp")
         self.assertEqual((image.status_code, image["Content-Type"]), (200, "image/webp"))
 
     def test_its_article_structured_data(self):
         (block,) = re.findall(r'<script type="application/ld\+json">(.*?)</script>', self.page, re.S)
-        data = json.loads(block)
-        self.assertEqual(data["@type"], "Article")
+        graph = {node["@type"]: node for node in json.loads(block)["@graph"]}
+        self.assertEqual(set(graph), {"Organization", "WebSite", "Article", "BreadcrumbList"})
+        data = graph["Article"]
         self.assertEqual(data["headline"], self.post_.title)
         self.assertEqual(data["description"], self.post_.seo_description)
         self.assertEqual(data["image"], [self.head("og:image")])
-        self.assertEqual(data["author"], {"@type": "Person", "name": "Kemi Oladipo"})
-        self.assertEqual(data["publisher"]["name"], "Classnode Edtech Limited")
-        self.assertEqual(data["mainEntityOfPage"]["@id"], "https://classnode.testserver/blog/five-checks/")
+        self.assertEqual(data["author"]["name"], "Classnode Team")
+        self.assertEqual(data["publisher"]["name"], "Classnode")
+        self.assertEqual(data["publisher"]["legalName"], "Classnode Edtech Limited")
+        self.assertEqual(data["mainEntityOfPage"]["@id"], "https://www.classnode.testserver/blog/five-checks/")
         self.assertTrue(data["datePublished"].startswith(f"{self.post_.first_published_at:%Y-%m-%d}"))
+        self.assertTrue(data["dateModified"].startswith(f"{self.post_.updated_at:%Y-%m-%d}"))
 
     def test_one_h1_and_every_image_described(self):
         self.assertEqual(len(re.findall(r"<h1\b", self.page)), 1)
@@ -155,7 +158,7 @@ class TheListTests(BlogSetUp):
         second = self.site("/blog/page/2/")
         self.assertEqual(second.status_code, 200)
         self.assertContains(second, 'href="/blog/post-00/"')
-        self.assertContains(second, '<link rel="canonical" href="https://classnode.testserver/blog/page/2/">')
+        self.assertContains(second, '<link rel="canonical" href="https://www.classnode.testserver/blog/page/2/">')
         self.assertEqual(self.site("/blog/page/1/").status_code, 404)
         self.assertEqual(self.site("/blog/page/3/").status_code, 404)
         self.assertEqual(len(posts), 13)
@@ -249,5 +252,5 @@ class TheStylesheetTests(BlogSetUp):
         self.assertRegex(css, r"\.prose pre \{[^}]*overflow-x: auto")
 
     def test_the_site_host_is_the_one_under_test(self):
-        self.assertEqual(SITE, "classnode.testserver")
+        self.assertEqual(SITE, "www.classnode.testserver")
         self.assertEqual(Status.PUBLISHED, "published")

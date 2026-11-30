@@ -227,8 +227,8 @@ class TheQuestionsTests(SchoolSetUp):
                 self.assertEqual(text.count("application/ld+json"), 1)
                 data = structured(text)
                 self.assertEqual(data["@context"], "https://schema.org")
-                self.assertEqual(data["@type"], "FAQPage")
-                given = [(q["name"], q["acceptedAnswer"]["text"]) for q in data["mainEntity"]]
+                (faq,) = [item for item in data["@graph"] if item["@type"] == "FAQPage"]
+                given = [(q["name"], q["acceptedAnswer"]["text"]) for q in faq["mainEntity"]]
                 self.assertEqual(given, shown)
 
     def test_no_ratings_or_reviews_in_any_markup(self):

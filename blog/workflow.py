@@ -30,6 +30,8 @@ import secrets
 from django.db import transaction
 from django.utils import timezone
 
+from website import indexnow
+
 from . import markdown
 from .models import Post, Role, Status
 
@@ -135,6 +137,7 @@ def save(actor, post, values: dict) -> Post:
     post.words = markdown.words(post.body)
     post.updated_at = timezone.now()
     post.save()
+    _tell_search_engines(post)
     return post
 
 
@@ -146,6 +149,7 @@ def set_cover(actor, post, image) -> Post:
     post.cover = image
     post.updated_at = timezone.now()
     post.save(update_fields=["cover", "updated_at"])
+    _tell_search_engines(post)
     return post
 
 
@@ -181,6 +185,16 @@ def problems(post) -> list:
     if unready.exists():
         found.append("A picture is still being processed, or could not be used. Wait a moment, or upload it again.")
     return found
+
+
+def _tell_search_engines(post):
+    """A published post that was published, saved or given a cover: IndexNow hears of it once the change commits.
+
+    A draft is never sent (`website.indexnow` is the public site's only), and a
+    failure to queue it is logged there and never fails the writer's save.
+    """
+    if post.status == Status.PUBLISHED:
+        indexnow.post_changed(post)
 
 
 def _require_ready(post):
@@ -224,6 +238,7 @@ def publish(actor, post) -> Post:
     post.review_note = ""
     post.html = rendered(post)
     post.save()
+    _tell_search_engines(post)
     return post
 
 
@@ -236,6 +251,8 @@ def unpublish(actor, post) -> Post:
     post.status = Status.DRAFT
     post.published_at = None
     post.save(update_fields=["status", "published_at"])
+    # It is off the site now: IndexNow is told so the engines see it gone.
+    indexnow.post_changed(post)
     return post
 
 

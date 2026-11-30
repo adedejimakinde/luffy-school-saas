@@ -367,6 +367,11 @@ jobs:
       POSTGRES_PORT: 5432
       DJANGO_DEBUG: "1"
       PLATFORM_DOMAIN: classnode.test
+      # The public site on the bare test domain, as the browser tests open it
+      # (`http://classnode.test:8000`). In production `SITE_HOST` is `www.` plus
+      # the domain and the bare domain is a redirect to it; here a redirect to
+      # `https://www.classnode.test` would lead a browser nowhere.
+      SITE_HOST: classnode.test
       INVITATION_ACCEPT_URL: "http://app.classnode.test:8000/invitations/{token}/"
       EMAIL_BACKEND: django.core.mail.backends.console.EmailBackend
       # No Celery worker and no Redis serve this job, so an upload (the blog

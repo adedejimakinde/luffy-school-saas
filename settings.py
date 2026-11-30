@@ -5,6 +5,8 @@ from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
 
+from website.caching import add_headers as add_root_file_headers
+
 BASE_DIR = Path(__file__).resolve().parent
 
 # ---------------------------------------------------------------------------
@@ -77,15 +79,20 @@ PORTAL_HOST = os.environ.get("PORTAL_HOST", "").strip().lower() or (
 )
 
 #: **Where Classnode's own public site answers**: the homepage, and nothing
-#: that signs anybody in. The bare platform domain unless a deployment says
-#: otherwise, which is the name `PORTAL_HOST` above keeps free for it.
+#: that signs anybody in. `www.` under the platform domain unless a deployment
+#: says otherwise: the one address every page names as its own, in its canonical
+#: link, its sitemap and its structured data. The bare domain and plain HTTP are
+#: each sent here in one hop (`website.crawlers`, `deploy/caddy/Caddyfile`).
+#: `www` is a name no school can take (`schools.onboarding.RESERVED`).
 #:
 #: It is not a `Domain` row and not a school: no tenant answers on it.
 #: `schools.middleware.PlatformTenantMiddleware` sends it to `urls_site`, which
 #: routes the site's own pages and nothing else, so the admin and the sign-in
 #: doors stay on the portal alone. Unset in development without a
 #: `PLATFORM_DOMAIN`, where there is no such host.
-SITE_HOST = os.environ.get("SITE_HOST", "").strip().lower() or PLATFORM_DOMAIN
+SITE_HOST = os.environ.get("SITE_HOST", "").strip().lower() or (
+    f"www.{PLATFORM_DOMAIN}" if PLATFORM_DOMAIN else None
+)
 SITE_URLCONF = "urls_site"
 
 #: **Where Classnode is based** (the business location), said wherever the site,
@@ -106,6 +113,18 @@ SITE_REGISTERED_ADDRESS = os.environ.get("SITE_REGISTERED_ADDRESS", "").strip()
 SITE_PHONE = os.environ.get("SITE_PHONE", "+2349030269294").strip()
 SITE_LINKEDIN_URL = os.environ.get("SITE_LINKEDIN_URL", "https://www.linkedin.com/company/classnode/").strip()
 SITE_GOOGLE_BUSINESS_URL = os.environ.get("SITE_GOOGLE_BUSINESS_URL", "https://share.google/1MOPiuTETX2wehGWA").strip()
+
+#: **IndexNow** (Bing, Yandex and others learn of a changed page at once, instead
+#: of on their next visit): the key file is served at `/<key>.txt` on the public
+#: site (`website.indexnow`), and a published, changed or unpublished blog post
+#: is sent to the endpoint after its transaction commits. The key is not a
+#: secret (IndexNow asks that it be public); it only proves the site's owner
+#: wrote the file. 8 to 128 letters, digits and dashes. Off unless
+#: `INDEXNOW_ENABLED=1`, which `deploy/production.env` sets: development, the
+#: demo and the test suite never call out.
+INDEXNOW_KEY = os.environ.get("INDEXNOW_KEY", "").strip() or "df085cab2783b85c8e9070fc34d35249"
+INDEXNOW_ENDPOINT = os.environ.get("INDEXNOW_ENDPOINT", "https://api.indexnow.org/indexnow").strip()
+INDEXNOW_ENABLED = os.environ.get("INDEXNOW_ENABLED", "0") == "1"
 
 #: How many demo requests one network address may leave in an hour. Counted from
 #: the saved requests themselves (`website.views`), so it holds across worker
@@ -1060,9 +1079,13 @@ STATICFILES_DIRS = [BASE_DIR / "static"]
 # that one address, on every host, and before any tenant is resolved, so the
 # public site, the portal and every school answer each with a 200 and the
 # file, never a redirect and never a 404. Not hashed, so their addresses stay
-# put; a minute's cache, WhiteNoise's own for files that are not.
+# put; a week's cache (`website/caching.py`).
 WHITENOISE_ROOT = BASE_DIR / "webroot"
 WHITENOISE_MIMETYPES = {".webmanifest": "application/manifest+json"}
+#: ...and a week's cache for just those icons, not a minute: a phone asked for
+#: them again on every page otherwise (`website/caching.py`). Hashed static files
+#: keep WhiteNoise's year and `immutable`, and no other file changes.
+WHITENOISE_ADD_HEADERS_FUNCTION = add_root_file_headers
 #
 # ## The hashed manifest, and why it is off in development
 #

@@ -26,8 +26,9 @@ from schools.models import Domain
 from schools.tests.tenants import make_school
 from tests.test_budget import STATIC, served_files
 from website.crawlers import CLOSED_ROBOTS, ICONS, NOINDEX, SCHOOL_ROBOTS
-from website.tests.test_homepage import PORTAL, SITE, SiteSetUp, words
-from website.views import FAQ, LEGAL_PAGES, LOGO, pages
+from website.tests.test_homepage import BARE, PORTAL, SITE, SiteSetUp, words
+from website.schema import LOGO
+from website.views import FAQ, LEGAL_PAGES, pages
 
 #: Each page's title and description at the setting's price.
 PAGES = pages()
@@ -129,7 +130,8 @@ class NoindexOffThePublicSiteTests(SchoolSetUp):
                     self.assertFalse(robots.can_fetch("Googlebot", f"https://{host}{path}"), path)
         site = self.get("/robots.txt").content.decode()
         self.assertIn(f"Sitemap: https://{SITE}/sitemap.xml\n", site)
-        self.assertNotIn("Disallow: /", site)
+        # The site's own closes only the private paths, never the whole host.
+        self.assertNotRegex(site, r"(?m)^Disallow: /$")
 
     def test_robots_txt_blocks_no_icon_on_any_host(self):
         for host in (SITE, PORTAL, SCHOOL):
@@ -172,9 +174,9 @@ class OneAddressTests(SiteSetUp):
         self.assertEqual(response.status_code, 301)
         self.assertEqual(response["Location"], f"https://{SITE}/terms/")
 
-    def test_www_over_plain_http_is_one_hop(self):
+    def test_the_bare_domain_over_plain_http_is_one_hop(self):
         with override_settings(SECURE_SSL_REDIRECT=True):
-            response = self.get("/", host=f"www.{SITE}")
+            response = self.get("/", host=BARE)
         self.assertEqual(response.status_code, 301)
         self.assertEqual(response["Location"], f"https://{SITE}/")
 
@@ -192,7 +194,10 @@ class TheSitemapTests(SiteSetUp):
         # And the blog's: its later pages, its posts and their pictures, each
         # held by `blog/tests/test_public.py` to published posts only.
         blog = {"blog-page", "blog-post", "blog-image", "blog-image-small"}
-        self.assertEqual({p.name for p in urlpatterns}, {*PAGES, "site-sitemap", "site-llms", "site-manifest", *blog})
+        self.assertEqual(
+            {p.name for p in urlpatterns},
+            {*PAGES, "site-sitemap", "site-llms", "site-llms-full", "site-indexnow-key", "site-manifest", *blog},
+        )
 
     def test_every_listed_page_answers_and_names_itself_canonical(self):
         for url in re.findall(r"<loc>([^<]*)</loc>", self.get("/sitemap.xml").content.decode()):
@@ -284,7 +289,7 @@ class TheStructuredDataTests(SiteSetUp):
 
     def test_the_organization(self):
         org = self.graph["Organization"]
-        self.assertEqual(org["name"], "Classnode Edtech Limited")
+        self.assertEqual((org["name"], org["legalName"]), ("Classnode", "Classnode Edtech Limited"))
         self.assertEqual(org["email"], "hello@classnode.co")
         self.assertEqual(org["url"], f"https://{SITE}/")
         # The town and state, and no street (`website/tests/test_ai_search.py`).
@@ -336,10 +341,11 @@ class TheStructuredDataTests(SiteSetUp):
             with self.subTest(word=word):
                 self.assertNotIn(word, raw)
 
-    def test_only_the_homepage_carries_it_and_no_dash_in_it(self):
+    def test_no_dash_in_it_and_every_page_carries_the_organization(self):
         self.assertNotRegex(json.dumps(structured(self.page), ensure_ascii=False), DASHES)
         for path in ("/privacy/", "/terms/"):
-            self.assertNotIn("application/ld+json", self.get(path).content.decode())
+            page = self.get(path).content.decode()
+            self.assertEqual([i["@type"] for i in structured(page)["@graph"]], ["Organization", "WebSite"])
 
 
 class ThePagesReadInOrderTests(SiteSetUp):

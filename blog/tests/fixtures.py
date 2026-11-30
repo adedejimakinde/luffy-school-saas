@@ -19,7 +19,7 @@ from blog.models import Post
 from schools.models import Domain, School
 from schools.tests.tenants import make_school
 
-SITE = "classnode.testserver"
+SITE = "www.classnode.testserver"
 PORTAL = "app.classnode.testserver"
 SCHOOLS = (("Sunrise Academy", "sunrise", "sunrise"), ("Harbour College", "harbour", "harbour"))
 

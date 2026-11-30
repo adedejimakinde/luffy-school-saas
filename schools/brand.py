@@ -141,7 +141,7 @@ def for_request(request, *, door: bool = False) -> Optional[Brand]:
 def classnode_href() -> str:
     """Where "Powered by Classnode" goes: the public site."""
     host = getattr(settings, "SITE_HOST", None)
-    return f"//{host}/" if host else "https://classnode.co/"
+    return f"//{host}/" if host else "https://www.classnode.co/"
 
 
 __all__ = ["Brand", "NAVY", "classnode_href", "colour_for", "for_request", "of_school"]

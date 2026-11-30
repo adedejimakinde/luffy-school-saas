@@ -561,8 +561,8 @@ LANDINGS = (
         path="/school-fees-management-software/",
         keyword="school fees management software",
         title="School fees management software | Classnode",
-        description="School fees management software for Nigerian schools: bills by class, an account "
-                    "number for each child, receipts and a debtors list. Classnode.",
+        description="School fees management software for Nigerian schools: bills by class, a fee record "
+                    "for each child, receipts and a debtors list. Classnode.",
         h1="School fees management software for the bursar's office",
         lead="Bill every class, see each payment land on the right child, print or email the receipt, "
              "and know who still owes without matching bank alerts to names.",

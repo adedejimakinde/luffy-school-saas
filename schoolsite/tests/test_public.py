@@ -29,7 +29,7 @@ from schoolsite.demo import publish_demo_site
 from schoolsite.models import Page
 from schoolsite.sections import SectionRefused
 
-SITE = "classnode.testserver"
+SITE = "www.classnode.testserver"
 PORTAL = "app.classnode.testserver"
 ST_MARYS = "st-marys.classnode.testserver"
 GRACE = "grace.classnode.testserver"
