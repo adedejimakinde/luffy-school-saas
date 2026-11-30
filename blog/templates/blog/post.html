@@ -17,6 +17,11 @@ ever drawn here.
   </ul>
   <p class="quiet">{{ landing.line }}</p>
 </div></section>
+{% if free_tool %}<aside class="wrap post-tool" aria-labelledby="tool-title">
+  <h2 id="tool-title">Try it: {{ free_tool.name }}</h2>
+  <p>{{ free_tool.line }}</p>
+  <a class="btn btn-primary" href="{{ free_tool.href }}">Open the calculator</a>
+</aside>{% endif %}
 {% if more %}<section class="more" aria-labelledby="more-title"><div class="wrap">
   <h2 id="more-title">More from the blog</h2>
   <ul class="post-grid">

@@ -23,7 +23,9 @@ document is the gaps.
 
 Every public page is drawn by `urls_site.py` on the site host. **There is no
 separate security page** (the About page is "About Classnode and how we protect your
-data") **and no `/tools/` section at all**: no route, no template, no tool.
+data"). **`/tools/` did not exist when this audit was written**; the class position calculator
+(#370) added it while this change was open, and it is now in the public list, the sitemap and the
+structured data (BreadcrumbList on both tool pages).
 
 | Page | Before | After |
 |---|---|---|
@@ -35,7 +37,7 @@ data") **and no `/tools/` section at all**: no route, no template, no tool.
 | `/blog/` and every published post | 200, indexable | same |
 | 7 solution pages (result computation, CBT, result checker, school fees, school website, Lagos, Excel vs software) | 200, indexable | same |
 | `/privacy/`, `/terms/` | 200, **noindex on purpose**, out of the sitemap (`LEGAL_IN_DRAFT`, the lawyer's wording is awaited) | same, held by a test |
-| `/tools/` | does not exist | **still does not exist** (see "Needs a decision") |
+| `/tools/` and the calculator | did not exist | added by #370; 200, indexable, in the sitemap |
 
 Private pages: the portal and its sign-in pages, password reset, every school's host
 (dashboards, result checker `/check/`, CBT door `/sit/`, report cards, registers, fees),
@@ -55,8 +57,8 @@ private page loses it (and has controls showing the checks can fail).
 | 5 | `<html lang="en">`. | `lang="en-NG"` on every public page. |
 | 6 | Organization structured data was **only on the homepage**, with no `legalName` and no WebSite node. | Organization (name, legalName Classnode Edtech Limited, url, logo, email, address in Lagos NG, `sameAs` the LinkedIn page and the Google Business Profile) and WebSite are on **every** page, in one `@graph` written once in `base.html`. |
 | 7 | SoftwareApplication (the first term free, then NGN 1,500 per student, per term) was on the homepage only. | Also on the pricing page. |
-| 8 | Article on a post named the **writer as author**, and gave an **empty image** (`[""]`) when a post had no cover. | Author is the organization "Classnode Team"; the image falls back to the site's share picture. Publisher carries name, legalName and logo. |
-| 9 | No BreadcrumbList anywhere. | On every post (Home, Blog, the post). `schema.breadcrumbs` is ready for tool pages. |
+| 8 | Article on a post gave an **empty image** (`[""]`) when a post had no cover. | The image falls back to the site's share picture. The author stays the writer as a Person (the byline's name), or "Classnode Team" as an Organization when a post has no writer's name; the publisher is Classnode, with name, legalName and logo. |
+| 9 | No BreadcrumbList anywhere. | On every post (Home, Blog, the post) and on both tool pages. |
 | 10 | `/llms.txt` was a long page of features, about, and links; there was no `/llms-full.txt` and no facts page. | `/llms.txt` is short (summary, who it is for, price, key pages with the facts page first, solutions, 10 latest posts, contact). `/llms-full.txt` is the plain text of every public page and the newest 50 posts, drawn by the pages themselves so it cannot drift. `/facts/` is new: "Classnode at a glance", short quotable statements, with a "Not available yet" list. |
 | 11 | A post linked to nothing on the site but other posts and the demo form; a solution page linked to other solution pages but never to a post. | Every post has "Related on Classnode" with the one solution page it is most about (by its tags, title, summary and words; the homepage if none). Every solution page lists up to three posts about it. The footer links the facts page. **No broken internal link was found** on any public page, and a crawl test now fails if one appears. |
 | 12 | The root icons (`/favicon.ico`, `/icon-512.png`, ...) were cached for **a minute**, so a phone asked for them again on every page. | A week, for exactly those files. Hashed static files already had a year and `immutable`. |
@@ -101,33 +103,23 @@ site-wide Organization and WebSite markup took it 339 bytes over, so the limit i
 Blog pictures stay at an hour's cache on purpose (a picture must stop being served when its
 post is unpublished).
 
-## 4. Needs a decision (not changed, because the brief's rules said not to)
+## 4. Decisions
 
-1. **There is no `/tools/`.** The brief asks for it in the public list, in the footer, as
-   a link from every blog post, and for BreadcrumbList on tool pages. There is nothing to
-   list or link, and a link to a page that does not exist would be a broken link. The
-   footer links the facts page, pricing, the FAQ and the blog; posts link a solution page;
-   `schema.breadcrumbs` and the link matcher (`website/related.py`) are ready for tool
-   pages, which need only be added to the page list, the sitemap table and the matcher.
-2. **The site tells two stories about per-child account numbers.** `/facts/` lists
-   "Paystack student account numbers" as not available, as the brief says. The code agrees:
-   Paystack is wired for test mode only (`fees/paystack.py`). But the homepage ("Each child
-   has their own account number"), the FAQ, the school fees page (its lead, sections and
-   questions, and its card on the homepage), the terms (`#fees`) and the privacy notice (Paystack
-   "creates each child's fee account number") say each child has one, and `/llms-full.txt`
-   repeats them because it is those pages. The rules say not to change existing wording, so
-   it is untouched; the one meta description that carried it was changed. Someone should
-   decide which is true and bring the other in line: `website/landing.py` (lines 577, 595,
-   639, 812, 967), `website/views.py:118`, `website/templates/website/home.html:297`,
-   `privacy.html:44,105`, `terms.html:31`.
-3. **The Article's author is "Classnode Team", the visible byline is the writer's name.**
-   The brief asks for the former. Google asks that structured data match what the page
-   shows, so either the byline on the post should read "Classnode Team" or the author
-   should be the writer. Left as the brief says.
-4. **The default share picture is Classnode's blue, not navy and gold.** The brief says to
-   create a navy and gold default "if a page has none". Every page already has one (1200 x
-   630, `static/website/share.png`, One Blue), so no picture was made and the brand look
-   was not changed.
+Settled by the owner after the first version of this audit:
+
+1. **`/tools/`**: the calculator PR (#370) added it; nothing more was needed here beyond the
+   breadcrumbs.
+2. **Per-child account numbers**: left as they are. A separate change will bring the wording on the
+   homepage, FAQ, fees page, terms and privacy notice in line with `/facts/`, which lists Paystack
+   student account numbers as not available (`website/landing.py` lines 577, 595, 639, 812, 967,
+   `website/views.py:118`, `website/templates/website/home.html:297`, `privacy.html:44,105`,
+   `terms.html:31`). `/llms-full.txt` repeats those pages, so it follows them.
+3. **Article author**: the writer's name as a Person, matching the visible byline; "Classnode Team"
+   as an Organization when a post has no writer's name; Classnode is the publisher.
+4. **Share picture**: the blue one stays. Every page already has a 1200 x 630 picture.
+
+Still true:
+
 5. **`/privacy/` and `/terms/` are noindex** until `LEGAL_IN_DRAFT` is flipped. They are in
    neither the public list nor the private one; a test holds the draft rule and the flip.
 6. **`<lastmod>` is a table you edit.** A date that moved with every deploy would tell a

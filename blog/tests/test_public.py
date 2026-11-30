@@ -119,7 +119,7 @@ class APublishedPostTests(BlogSetUp):
         self.assertEqual(data["headline"], self.post_.title)
         self.assertEqual(data["description"], self.post_.seo_description)
         self.assertEqual(data["image"], [self.head("og:image")])
-        self.assertEqual(data["author"]["name"], "Classnode Team")
+        self.assertEqual(data["author"], {"@type": "Person", "name": "Kemi Oladipo"})
         self.assertEqual(data["publisher"]["name"], "Classnode")
         self.assertEqual(data["publisher"]["legalName"], "Classnode Edtech Limited")
         self.assertEqual(data["mainEntityOfPage"]["@id"], "https://www.classnode.testserver/blog/five-checks/")
@@ -254,3 +254,26 @@ class TheStylesheetTests(BlogSetUp):
     def test_the_site_host_is_the_one_under_test(self):
         self.assertEqual(SITE, "www.classnode.testserver")
         self.assertEqual(Status.PUBLISHED, "published")
+
+
+class FreeToolLinkTests(BlogSetUp):
+    """The post about class positions offers the free calculator under it (`blog.views.FREE_TOOLS`)."""
+
+    SLUG = "calculate-class-positions-nigerian-report-card"
+
+    def test_the_post_links_to_the_calculator(self):
+        self.published(slug=self.SLUG)
+        page = self.site(f"/blog/{self.SLUG}/").content.decode()
+        self.assertRegex(page, r'(?s)<aside class="wrap post-tool"[^>]*>.*?<a class="btn btn-primary" href="/tools/class-position-calculator/">')
+        self.assertIn("Class position and grade calculator", page)
+        self.assertLess(page.index('class="wrap post-tool"'), page.index("post-cta"))
+
+    def test_every_other_post_has_no_such_link(self):
+        self.published(slug="some-other-post")
+        page = self.site("/blog/some-other-post/").content.decode()
+        self.assertNotIn("post-tool", page.split("<footer", 1)[0].split("<main", 1)[1])
+        self.assertNotIn("/tools/class-position-calculator/", page.split('<main id="main">', 1)[1].split("</main>", 1)[0])
+
+    def test_a_draft_of_it_is_still_a_404(self):
+        self.draft(slug=self.SLUG)
+        self.assertEqual(self.site(f"/blog/{self.SLUG}/").status_code, 404)

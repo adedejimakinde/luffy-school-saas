@@ -517,10 +517,12 @@ The site is the only thing on the platform a search engine is asked to index.
   (EducationalApplication, a free first term then ₦1,500 per student per term).
   `/faq/`, the homepage and every solution page add FAQPage, drawn from the same
   list as the visible questions (`website.views.FAQ`, `faq_page`, `website.landing`).
-  A blog post adds Article (headline, datePublished, dateModified, author
-  "Classnode Team", publisher, and its cover, or the site's share image when it has
-  none) and BreadcrumbList (Home, Blog, the post); a tool page would use the same
-  `schema.breadcrumbs`. No ratings and no reviews: there are none to stand behind.
+  A blog post adds Article (headline, datePublished, dateModified, the writer as a
+  Person, as the byline shows, or "Classnode Team" as an Organization when the post
+  has no writer's name; Classnode as the publisher; and its cover, or the site's share
+  image when it has none) and BreadcrumbList (Home, Blog, the post). The tool pages add
+  BreadcrumbList too (Home, Free tools, the calculator) and the calculator its
+  WebApplication and FAQPage. No ratings and no reviews: there are none to stand behind.
   `website/tests/test_schema.py` reads every page type.
 - **`/facts/`, "Classnode at a glance"** (`website/facts.py`) is short factual
   statements an AI answer can quote: what Classnode is and who it is for, what is
@@ -561,7 +563,7 @@ The site is the only thing on the platform a search engine is asked to index.
 - **Internal links** (`website/related.py`): every post links to the solution page it
   is most about ("Related on Classnode"), every solution page lists up to three posts
   about it ("From the blog"), and the footer links the facts page, pricing, the FAQ
-  and the blog. There is no `/tools/` section yet, so no link to one.
+  and the blog (and, since the calculator, the free tools).
 - **The 404** (`website.views.not_found`, `urls_site.handler404`) is the site's own
   page with links to the main pages; the portal and schools keep `accounts`' page.
 - **Caching and compression.** Hashed static files keep a year and `immutable`; the

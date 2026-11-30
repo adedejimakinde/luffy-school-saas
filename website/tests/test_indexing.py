@@ -47,6 +47,8 @@ PUBLIC_NAMES = [
     "site-about",
     "site-facts",
     "site-blog",
+    "site-tools",
+    "site-tool-class-position",
     "site-result-computation",
     "site-cbt",
     "site-school-result-checker",

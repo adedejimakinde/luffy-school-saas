@@ -28,6 +28,8 @@ PAGE_TYPES = {
     "/about/": [],
     "/facts/": [],
     "/blog/": [],
+    "/tools/": ["BreadcrumbList"],
+    "/tools/class-position-calculator/": ["WebApplication", "FAQPage", "BreadcrumbList"],
     "/result-computation-software/": ["FAQPage"],
     "/cbt-software-for-schools/": ["FAQPage"],
     "/school-result-checker/": ["FAQPage"],
@@ -130,19 +132,40 @@ class EveryPageTypeCarriesValidStructuredDataTests(BlogSetUp):
             self.assertIn(f"<h2>{question['name']}</h2>".replace("'", "&#x27;"), page.replace("'", "&#x27;"))
             self.assertTrue(question["acceptedAnswer"]["text"])
 
-    def test_the_article_on_a_post(self):
+    def test_the_article_on_a_post_is_by_its_writer_as_a_person_and_published_by_classnode(self):
         graph, _ = self.graph("/blog/a-live-post/")
         article = {n["@type"]: n for n in graph}["Article"]
         post = self.reload_post("a-live-post")
         self.assertEqual(article["headline"], post.title)
-        self.assertEqual(article["author"], {"@type": "Organization", "name": "Classnode Team", "url": f"https://{SITE}/about/"})
+        self.assertEqual(article["author"], {"@type": "Person", "name": "Kemi Oladipo"})
+        self.assertIn("Kemi Oladipo", self.site("/blog/a-live-post/").content.decode(), "the byline says the same")
+        self.assertEqual(article["publisher"]["@type"], "Organization")
         self.assertEqual(article["publisher"]["name"], "Classnode")
+        self.assertEqual(article["publisher"]["legalName"], "Classnode Edtech Limited")
         self.assertEqual(article["publisher"]["logo"]["url"], f"https://{SITE}/icon-512.png")
         self.assertRegex(article["image"][0], URL)
         self.assertEqual(article["mainEntityOfPage"]["@id"], f"https://{SITE}/blog/a-live-post/")
         for field in ("datePublished", "dateModified"):
             datetime.fromisoformat(article[field])
         self.assertLessEqual(article["datePublished"][:19], article["dateModified"][:19])
+
+    def test_a_post_with_no_writers_name_is_by_the_team_as_an_organization(self):
+        post = self.reload_post("a-live-post")
+        post.author.full_name = "  "
+        post.author.save(update_fields=["full_name"])
+        article = {n["@type"]: n for n in self.graph("/blog/a-live-post/")[0]}["Article"]
+        self.assertEqual(article["author"], {"@type": "Organization", "name": "Classnode Team", "url": f"https://{SITE}/about/"})
+        self.assertEqual(article["publisher"]["name"], "Classnode")
+
+    def test_each_writer_is_their_own_posts_author(self):
+        self.published(slug="by-the-other-writer")
+        from blog.models import Post
+
+        other = Post.objects.get(slug="by-the-other-writer")
+        other.author = self.other_writer
+        other.save(update_fields=["author"])
+        article = {n["@type"]: n for n in self.graph("/blog/by-the-other-writer/")[0]}["Article"]
+        self.assertEqual(article["author"], {"@type": "Person", "name": "Ifeoma Nwosu"})
 
     def test_the_breadcrumbs_on_a_post_run_from_home_through_the_blog(self):
         graph, _ = self.graph("/blog/a-live-post/")

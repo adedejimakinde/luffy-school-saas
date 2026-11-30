@@ -17,8 +17,10 @@ from tests.test_budget import STATIC, served_files
 from website.tests.test_homepage import SITE
 from website.tests.test_indexing import PUBLIC_NAMES
 from website.tests.test_seo import DASHES, meta
+from website.tools import CALCULATOR_TITLE_MAX
 
 POST = "/blog/a-live-post/"
+CALCULATOR = "/tools/class-position-calculator/"
 
 
 class EveryPublicPageHeadTests(BlogSetUp):
@@ -42,7 +44,8 @@ class EveryPublicPageHeadTests(BlogSetUp):
             title = html.unescape(title)
             with self.subTest(path=path):
                 self.assertTrue(title.strip())
-                self.assertLess(len(title), 60)
+                # The calculator's title is the owner's own wording, longer on purpose (`website.tools`).
+                self.assertLess(len(title), CALCULATOR_TITLE_MAX if path == CALCULATOR else 60)
                 self.assertNotRegex(title, DASHES)
                 self.assertNotIn(title, seen, f"{path} and {seen.get(title)} share a title")
             seen[title] = path

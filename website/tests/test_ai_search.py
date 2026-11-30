@@ -22,6 +22,7 @@ from website import features, price
 from website.crawlers import AI_CRAWLERS, CLOSED_ROBOTS, PRIVATE_PATHS, SCHOOL_ROBOTS
 from website.tests.test_homepage import BANNED, PORTAL, SITE, SiteSetUp, visible_text
 from website.tests.test_seo import SCHOOL, DASHES, SchoolSetUp, meta, structured
+from website.tools import CALCULATOR_TITLE_MAX
 from website.views import FAQ, LEGAL_PAGES, pages
 
 PAGES = pages()
@@ -519,7 +520,7 @@ class EveryPublicPageHasItsOwnTitleAndDescriptionTests(BlogSetUp):
             title = html.unescape(title)
             with self.subTest(path=path):
                 self.assertGreaterEqual(len(title), 10)
-                self.assertLessEqual(len(title), 60)
+                self.assertLessEqual(len(title), CALCULATOR_TITLE_MAX if path == "/tools/class-position-calculator/" else 60)
                 self.assertGreaterEqual(len(description), 50)
                 self.assertLess(len(description), 155)
                 self.assertIn("Classnode", title + " " + description)

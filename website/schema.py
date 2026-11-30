@@ -40,7 +40,9 @@ LOGO = "/icon-512.png"
 NAME = "Classnode"
 LEGAL_NAME = "Classnode Edtech Limited"
 
-#: Who is credited with every blog post's Article: the team, not one writer.
+#: Who is credited with a blog post's Article when it has no writer with a name:
+#: the team, as an Organization. A post with a named writer credits that Person,
+#: as its byline does.
 ARTICLE_AUTHOR = "Classnode Team"
 
 #: The language every page is written in, which `<html lang>` says too.
@@ -180,8 +182,16 @@ def article(site, *, post, canonical, image):
     """Article for a published blog post.
 
     `image` is the post's cover, or the site's default share image when it has
-    none, so the Article always has one. The author is the team (`ARTICLE_AUTHOR`).
+    none, so the Article always has one. The author is the writer, as a Person, the
+    name the page's byline shows; a post with no writer's name is by the team
+    (`ARTICLE_AUTHOR`, an Organization). The publisher is always Classnode.
     """
+    writer = (getattr(post.author, "full_name", "") or "").strip() if post.author_id else ""
+    author = (
+        {"@type": "Person", "name": writer}
+        if writer
+        else {"@type": "Organization", "name": ARTICLE_AUTHOR, "url": f"{site}/about/"}
+    )
     published = post.first_published_at or post.published_at
     return {
         "@type": "Article",
@@ -192,7 +202,7 @@ def article(site, *, post, canonical, image):
         "datePublished": published.isoformat(),
         "dateModified": max(post.updated_at, post.published_at).isoformat(),
         "inLanguage": LANGUAGE,
-        "author": {"@type": "Organization", "name": ARTICLE_AUTHOR, "url": f"{site}/about/"},
+        "author": author,
         "publisher": {
             "@type": "Organization",
             "@id": organization_id(site),
