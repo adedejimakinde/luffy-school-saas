@@ -411,8 +411,9 @@ class TheFooterTests(SiteSetUp):
             for column in columns
         ]
         self.assertEqual(found, [
-            ("Product", [("/#features", "Features"), ("/pricing/", "Pricing"), ("/facts/", "Facts"), ("/blog/", "Blog"),
-                         ("/tools/", "Free tools"), ("/about/", "About and security"), ("/#demo", "Book a demo")]),
+            ("Product", [("/#features", "Features"), ("/pricing/", "Pricing"), ("/blog/", "Blog"),
+                         ("/tools/", "Free tools"), ("/about/", "About and security"), ("/facts/", "Facts"),
+                         ("/#demo", "Book a demo")]),
             # Every solution page (`website.landing`), so every page links to all eight.
             ("Solutions", [("/result-computation-software/", "Result computation"),
                            ("/cbt-software-for-schools/", "CBT software"),
