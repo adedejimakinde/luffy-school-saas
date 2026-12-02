@@ -1,7 +1,7 @@
 """What the **public site host** serves (`settings.SITE_HOST`, `www.` and the domain).
 
 Classnode's own pages for a school that is not a customer yet, its solution
-pages (`website.landing`), its about and security page, its questions and answers, its facts page, privacy notice and terms, its blog, the sitemap that lists them,
+pages (`website.landing`), its free tools and CBT practice (`practice`), its about and security page, its questions and answers, its facts page, privacy notice and terms, its blog, the sitemap that lists them,
 `/llms.txt` and `/llms-full.txt` for AI search tools, IndexNow's key file, and nothing else: no API, no admin, no sign-in. The doors are linked from here and stay on
 the portal, for the reason `urls_public.py` gives. Chosen by
 `schools.middleware.PlatformTenantMiddleware`, which is the only thing that
@@ -14,6 +14,8 @@ happens on the portal's `/write/`, which is not routed here at all.
 from django.urls import path, re_path
 
 from blog import views as blog
+from practice import views as practice
+from practice.subjects import SUBJECTS as PRACTICE_SUBJECTS
 from schools.pwa import site_manifest
 from website import indexnow
 from website.llms import llms, llms_full
@@ -32,6 +34,13 @@ urlpatterns = [
     # The free tools (`website.tools`): a list, and the class position and grade calculator.
     path("tools/", tools, name="site-tools"),
     path("tools/class-position-calculator/", class_position_calculator, name="site-tool-class-position"),
+    # The free JAMB-style CBT practice (`practice`, `docs/cbt-practice.md`): the choice, the
+    # full mock, a page per subject, and the two routes the test calls.
+    path("tools/cbt-practice/", practice.home, name="site-cbt-practice"),
+    path("tools/cbt-practice/mock/", practice.mock, name="site-cbt-practice-mock"),
+    path("tools/cbt-practice/paper/", practice.paper, name="site-cbt-practice-paper"),
+    path("tools/cbt-practice/count/", practice.count, name="site-cbt-practice-count"),
+    *(path(s.path.lstrip("/"), practice.subject_page, name=s.route) for s in PRACTICE_SUBJECTS),
     # The solution pages (`website.landing`): one view and one template, a
     # page for each thing a school searches for. The pricing page above is one.
     path("result-computation-software/", landing, name="site-result-computation"),

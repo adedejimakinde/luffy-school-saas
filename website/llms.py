@@ -3,7 +3,7 @@
 **`/llms.txt`** is short: the format is llmstxt.org's, a title, a one-paragraph
 summary in a quote, then short sections of links. It says what Classnode is and
 who it is for, the price, and links the key pages (the facts page first), the
-solution pages, the latest blog posts and the contact details, plus the full
+solution pages, the free tools and CBT practice pages, the latest blog posts and the contact details, plus the full
 text below. Written for ChatGPT, Gemini, Perplexity, Claude and the like to read
 in one go, and answered on `settings.SITE_HOST` only, like every page in
 `urls_site.py`.
@@ -43,6 +43,9 @@ POSTS = 10
 FULL_POSTS = 50
 
 _SPACE = re.compile(r"\s+")
+
+#: The free tools and the CBT practice, by route name: `/llms.txt` lists them under their own heading.
+TOOL_PAGES = ("site-tool", "site-cbt-practice")
 
 #: The pages `/llms.txt` names first, as the site's key pages, with the words for each.
 KEY_PAGES = ("site-facts", "site-pricing", "site-faq", "site-about", "site-blog", "site-home")
@@ -98,7 +101,11 @@ def llms_text():
         "",
     ]
     for name, (title, about) in meta.items():
-        if name not in LEGAL_PAGES and name not in KEY_PAGES:
+        if name not in LEGAL_PAGES and name not in KEY_PAGES and not name.startswith(TOOL_PAGES):
+            lines.append(_link(title, site + reverse(name), about))
+    lines += ["", "## Free tools", ""]
+    for name, (title, about) in meta.items():
+        if name.startswith(TOOL_PAGES):
             lines.append(_link(title, site + reverse(name), about))
     posts = list(
         Post.objects.published()

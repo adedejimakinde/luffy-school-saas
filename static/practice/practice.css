@@ -1,0 +1,98 @@
+/*
+ * The free CBT practice on www.classnode.co (`docs/cbt-practice.md`). The exam screen is
+ * `sit/sit.css`, the school's own; this is what the practice adds around it: the page
+ * stepping aside while a test is on, Start, the mock's subject picker and tabs, and
+ * the result with its review. Every colour is a `web/design.css` token.
+ */
+
+/* -- the pages around the test ------------------------------------------------------ */
+
+.practice-facts { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0 0 16px; padding: 0; list-style: none; }
+.practice-facts span { color: var(--muted); }
+.practice-disclaimer { margin: 0; color: var(--muted); font-size: var(--small); }
+.practice-subjects { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: 4px 24px; margin: 0 0 20px; padding: 0; list-style: none; }
+.practice-subjects li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; padding: 10px 0; border-bottom: 1px solid var(--divider); }
+.practice-subjects a { font-weight: 700; }
+.practice-subjects span { color: var(--muted); font-size: var(--small); }
+.practice-modes { display: grid; gap: 24px; }
+@media (min-width: 900px) { .practice-modes { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: start; } }
+.practice-mode h3 a { color: var(--text); }
+.practice-steps { margin: 0; padding-left: 1.4em; display: grid; gap: 8px; font-size: var(--copy-lg); line-height: 1.6; color: var(--muted); }
+.practice-tool { padding: 32px 0 48px; }
+
+/* While a test is on, the test is the page. */
+.practice-sitting .site-head, .practice-sitting .site-foot, .practice-sitting .practice-aside, .practice-sitting .skip { display: none; }
+.practice-sitting .practice-tool { padding: 0; }
+.practice-sitting .practice-tool > .wrap { max-width: none; padding: 0; }
+
+/* -- Start, and the mock's picker -------------------------------------------------------- */
+
+.practice h2 { margin: 0; font-size: 1.5rem; line-height: 1.25; }
+.practice h3 { margin: 0; font-size: 1.25rem; }
+.practice h4 { margin: 0; font-size: 1.125rem; }
+.practice-ready { max-width: 36rem; margin: 0 auto; display: grid; gap: 16px; }
+.practice-ready .submit { width: 100%; }
+.practice-picks { margin: 0; padding: 0; border: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap: 8px; }
+.practice-picks legend { margin-bottom: 8px; padding: 0; font-weight: 700; }
+.practice-pick { display: flex; align-items: center; gap: 10px; min-height: var(--control); padding: 8px 12px; border: 1.5px solid var(--border); border-radius: var(--radius); overflow-wrap: anywhere; }
+.practice-pick:has(input:checked) { border-color: var(--brand); background: var(--brand-tint); }
+.practice-pick input { flex: none; width: 20px; height: 20px; margin: 0; }
+.practice-left { color: var(--muted); }
+
+/* -- the exam screen's own additions ------------------------------------------------------ */
+
+.practice-exam .crest { font-size: 0.75rem; }
+/* The site's own `.tile` (an icon's coloured square, `website.css`) is not the grid's. */
+.practice .tile { display: grid; place-items: center; height: auto; color: var(--text); font-size: 1rem; }
+.practice .tile.answered { color: var(--card); }
+.practice .sit-grid .tile { width: auto; }
+/* A phone's top bar: the test and the time. "Practice test" says nothing a student needs there. */
+@media (max-width: 639.98px) {
+  .practice-exam .sit-student { display: none; }
+  .practice-exam .sit-top-in { grid-template-areas: "brand timer"; }
+}
+.practice-tabs { max-width: 1240px; margin: 12px auto 0; padding: 0 24px; display: flex; flex-wrap: wrap; gap: 8px; }
+.practice-tab { min-height: var(--control); padding: 6px 14px; border-radius: 999px; font-weight: 700; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 8px; }
+.practice-tab.on { color: var(--card); background: var(--brand); border-color: var(--brand); }
+.practice-tab-count { font-weight: 400; font-variant-numeric: tabular-nums; }
+@media (max-width: 639.98px) {
+  .practice-tabs { padding: 0 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .practice-tab { flex-direction: column; justify-content: center; gap: 0; padding: 6px 10px; border-radius: var(--radius); line-height: 1.2; text-align: center; }
+}
+
+/* -- the result and the review ----------------------------------------------------------- */
+
+.practice-results { display: grid; gap: 24px; max-width: 48rem; margin: 0 auto; }
+.practice-score { display: grid; gap: 16px; }
+.practice-total { display: flex; align-items: baseline; gap: 4px; color: var(--brand); font-weight: 700; }
+.practice-total-figure { font-size: 3rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.practice-scores { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.practice-scores caption { text-align: left; font-weight: 700; padding-bottom: 8px; }
+.practice-scores th, .practice-scores td { padding: 10px 8px 10px 0; text-align: left; border-bottom: 1px solid var(--divider); overflow-wrap: anywhere; }
+.practice-scores td:last-child, .practice-scores th:last-child { text-align: right; padding-right: 0; }
+.practice-scores thead th { color: var(--muted); font-size: var(--small); }
+.practice-scores tfoot th, .practice-scores tfoot td { border-bottom: 0; font-weight: 700; }
+.practice-copied:empty { display: none; }
+.practice-copied { color: var(--ok); font-weight: 700; }
+.practice-cta { display: grid; gap: 12px; background: var(--brand-tint); }
+.practice-cta p { font-size: 1.0625rem; line-height: 1.55; }
+.practice-review-all { display: grid; gap: 16px; }
+.practice-filter { display: flex; flex-wrap: wrap; gap: 8px; }
+.practice-filter .btn.on { color: var(--card); background: var(--brand); border-color: var(--brand); }
+.practice-review-section { display: grid; gap: 12px; }
+.practice-review { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+.practice-review-item { display: grid; gap: 10px; }
+.practice-review-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+.practice-verdict { font-weight: 700; }
+.practice-verdict-right { color: var(--ok); }
+.practice-verdict-wrong { color: var(--stop); }
+.practice-verdict-blank { color: var(--warn); }
+.practice-review-stem { font-weight: 700; font-size: 1.125rem; line-height: 1.4; overflow-wrap: anywhere; }
+.practice-options { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.practice-option { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border: 1.5px solid var(--border); border-radius: var(--radius); }
+.practice-option-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.practice-option .sit-letter { width: 32px; height: 32px; border-radius: 8px; }
+.practice-option.right { border-color: var(--ok); background: var(--ok-bg); }
+.practice-option.right .sit-letter { color: var(--card); background: var(--ok); }
+.practice-option.wrong { border-color: var(--stop); background: var(--stop-bg); }
+.practice-mark { font-size: var(--small); }

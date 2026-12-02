@@ -63,10 +63,10 @@ class ThePagesTests(SchoolSetUp):
         self.assertNotIn("noindex", page)
         self.assertNotRegex(TITLE + description, DASHES)
 
-    def test_the_index_lists_the_calculator_and_only_it(self):
+    def test_the_index_lists_the_calculator_and_the_cbt_practice(self):
         page = self.get("/tools/").content.decode()
         links = re.findall(r'<li>\s*<h3><a href="([^"]+)"', main(page))
-        self.assertEqual(links, [PATH])
+        self.assertEqual(links, [PATH, "/tools/cbt-practice/"])
         self.assertEqual(len(re.findall(r"<h1\b", page)), 1)
 
     def test_the_footer_of_every_page_has_a_free_tools_link(self):

@@ -34,6 +34,7 @@ from . import landing as solutions
 from . import price
 from . import schema
 from .features import FEATURES, feature, groups
+from practice import subjects as practice
 from .facts import sections as facts_sections
 from .forms import DemoRequestForm
 from .models import DemoRequest
@@ -95,6 +96,8 @@ _PAGES = {
         "Free class position and grade calculator. Upload or paste scores for totals, grades and "
         "positions. It runs in your browser, so scores stay private.",
     ),
+    # The free CBT practice (`practice.subjects`): the choice, the mock and a page per subject.
+    **practice.pages(),
     **solutions.pages(),
 }
 
@@ -476,6 +479,9 @@ LASTMOD = {
     "site-blog": "2026-11-30",
     "site-tools": "2026-11-30",
     "site-tool-class-position": "2026-11-30",
+    "site-cbt-practice": "2026-12-02",
+    "site-cbt-practice-mock": "2026-12-02",
+    **{subject.route: "2026-12-02" for subject in practice.SUBJECTS},
     "site-pricing": "2026-11-30",
     "site-result-computation": "2026-11-30",
     "site-cbt": "2026-11-30",

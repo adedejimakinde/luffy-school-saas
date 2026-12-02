@@ -1,0 +1,78 @@
+{% extends "website/base.html" %}
+{% block main %}
+{% comment %}
+`/tools/cbt-practice/`: choose one subject or the full mock (`practice.views.home`,
+`docs/cbt-practice.md`). Links only: each test is on its own page.
+{% endcomment %}
+<div class="top-band">
+<section class="hero land-hero" aria-labelledby="practice-title">
+  <div class="wrap">
+    <p class="eyebrow">Free for SSS 3 students</p>
+    <h1 id="practice-title">Free JAMB CBT practice tests</h1>
+    <p class="hero-lead">Practise for the UTME on a CBT screen: a timer, a question grid, flag for review and an on-screen calculator. Take one subject at the exam's pace, or sit a full mock of {{ mock_questions }} questions in {{ mock_duration }}. Every answer is explained at the end.</p>
+    <p class="practice-disclaimer">{{ not_affiliated }}</p>
+  </div>
+</section>
+</div>
+
+<section class="land-row" aria-labelledby="modes-title">
+  <div class="wrap land">
+    <div class="land-text">
+      <h2 id="modes-title">Choose how to practise</h2>
+      <div class="practice-modes">
+        <div class="card practice-mode">
+          <h3><a href="/tools/cbt-practice/mock/">Full UTME mock</a></h3>
+          <p>Use of English and three subjects you choose: {{ mock_questions }} questions in {{ mock_duration }}, with a score out of 100 for each subject and a total out of 400.</p>
+          <p><a class="btn btn-primary" href="/tools/cbt-practice/mock/">Start a full mock</a></p>
+        </div>
+        <div class="card practice-mode">
+          <h3>One subject</h3>
+          <p>40 questions at UTME pace, or 60 for Use of English, with a score out of 100.</p>
+          <ul class="practice-subjects">
+            {% for path, name, questions in subjects %}<li><a href="{{ path }}">{{ name }}</a> <span>{{ questions }} questions</span></li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="land-row" aria-labelledby="how-title">
+  <div class="wrap land">
+    <div class="land-text">
+      <h2 id="how-title">How it works</h2>
+      <ol class="practice-steps">
+        <li>Choose a subject, or four for a mock. There is no sign in.</li>
+        <li>Press Start. The questions load once, so a dropped network does not stop the test.</li>
+        <li>Answer, flag questions for review and move around with the question grid. The test submits itself at 00:00.</li>
+        <li>See your score per subject, then every question with the right answer and why.</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section class="section faq tint land-faq" aria-labelledby="faq-title">
+  <div class="wrap faq-inner">
+    <div class="section-head section-head-start">
+      <h2 id="faq-title">Questions students ask.</h2>
+    </div>
+    <div class="faq-list">
+      {% for question, answer in faq %}
+      <details>
+        <summary>{{ question }}</summary>
+        <p>{{ answer }}</p>
+      </details>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="cta" aria-labelledby="cta-title">
+  <div class="wrap cta-inner">
+    <h2 id="cta-title">CBT for your own students.</h2>
+    <p>{{ cta }}</p>
+    <p class="cta-actions"><a class="btn btn-lg btn-light" href="{{ cta_href }}">See Classnode CBT for schools</a></p>
+  </div>
+</section>
+{% endblock %}

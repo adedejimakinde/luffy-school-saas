@@ -124,7 +124,7 @@ CALCULATOR_TRAIL = [
 
 @require_http_methods(["GET", "HEAD"])
 def tools(request):
-    """`/tools/`: the list of free tools. One for now."""
+    """`/tools/`: the list of free tools: the calculator and the CBT practice (`practice.views`)."""
     site = site_url()
     return site_page(
         request,

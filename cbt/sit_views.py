@@ -68,6 +68,7 @@ SIT_MODULES = (
     "sit/clock.js",
     "sit/outbox.js",
     "sit/calculator.js",
+    "sit/screen.js",
     "sit/api.js",
     "sit/states.js",
     "sit/app.js",

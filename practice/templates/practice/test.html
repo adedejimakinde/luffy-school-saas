@@ -1,0 +1,81 @@
+{% extends "website/base.html" %}{% load static %}
+{% block head %}<script type="importmap">{{ import_map }}</script>
+{% endblock %}
+{% block main %}
+{% comment %}
+One practice test: a subject at UTME pace, or the full mock (`practice.views`,
+`docs/cbt-practice.md`). The page is drawn by the server with what it is, the line
+that it is not JAMB's, its questions and answers and the other subjects; the test
+itself is `#practice`, which `static/practice/app.js` (an external module) draws:
+Start, the exam screen (the school's own, `static/sit/`), and the result with the
+review. While a test is on, the module marks the body `practice-sitting` and the
+page around the test steps aside (`practice.css`).
+{% endcomment %}
+{% include "design/exam_icons.html" %}
+<div class="top-band practice-aside">
+<section class="hero land-hero" aria-labelledby="practice-title">
+  <div class="wrap">
+    <p class="eyebrow">Free JAMB-style practice</p>
+    <h1 id="practice-title">{{ h1 }}</h1>
+    <p class="hero-lead">{{ intro }}</p>
+    <ul class="practice-facts">
+      {% for label, value in facts %}<li><span>{{ label }}</span> <strong>{{ value }}</strong></li>
+      {% endfor %}
+    </ul>
+    <p class="practice-disclaimer">{{ not_affiliated }}</p>
+  </div>
+</section>
+</div>
+
+<section class="practice-tool" aria-label="Practice test">
+  <div class="wrap">
+    <div id="practice" class="sit practice"{% for key, value in root.items %} data-{{ key }}="{{ value }}"{% endfor %} data-cta="{{ cta }}" data-cta-href="{{ cta_href }}">
+      <section class="card practice-ready" aria-labelledby="practice-ready-title">
+        <h2 id="practice-ready-title">{% if subject %}{{ subject.name }} practice test{% else %}Choose your subjects{% endif %}</h2>
+        <p>All the questions load when you press Start. After that the test keeps working if your network drops, and your answers stay on this device.</p>
+        <noscript><p class="sit-note sit-note-stop">This practice test needs JavaScript. Turn it on in your browser, or open this page in Chrome.</p></noscript>
+        <button type="button" class="submit" disabled>{% if subject %}Start the test{% else %}Start the mock{% endif %}</button>
+      </section>
+    </div>
+  </div>
+</section>
+
+<section class="section faq tint land-faq practice-aside" aria-labelledby="faq-title">
+  <div class="wrap faq-inner">
+    <div class="section-head section-head-start">
+      <h2 id="faq-title">{{ faq_title }}</h2>
+    </div>
+    <div class="faq-list">
+      {% for question, answer in faq %}
+      <details>
+        <summary>{{ question }}</summary>
+        <p>{{ answer }}</p>
+      </details>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="land-row practice-aside" aria-labelledby="more-title">
+  <div class="wrap land">
+    <div class="land-text">
+      <h2 id="more-title">More free practice</h2>
+      <ul class="practice-subjects">
+        {% if subject %}<li><a href="/tools/cbt-practice/mock/">Full UTME mock</a> <span>180 questions, 2 hours</span></li>
+        {% endif %}{% for path, name, questions in subjects %}<li><a href="{{ path }}">{{ name }}</a> <span>{{ questions }} questions</span></li>
+        {% endfor %}
+      </ul>
+      <p><a href="/tools/cbt-practice/">All JAMB CBT practice</a> &middot; <a href="/tools/">Free tools for teachers and students</a></p>
+    </div>
+  </div>
+</section>
+
+<section class="cta practice-aside" aria-labelledby="cta-title">
+  <div class="wrap cta-inner">
+    <h2 id="cta-title">CBT for your own students.</h2>
+    <p>{{ cta }}</p>
+    <p class="cta-actions"><a class="btn btn-lg btn-light" href="{{ cta_href }}">See Classnode CBT for schools</a></p>
+  </div>
+</section>
+<script type="module" src="{{ app_script }}"></script>
+{% endblock %}
