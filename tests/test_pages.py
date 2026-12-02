@@ -62,6 +62,7 @@ from schoolsite.editor import LOOK_MODULES as WEBSITE_LOOK_MODULES
 from timetable.views import TIMETABLE_MODULES
 from website.tools import CALCULATOR_MODULES, ON_DEMAND
 from cbt.sit_views import SIT_MODULES
+from practice.views import PRACTICE_MODULES
 from cbt.score_views import SCORES_MODULES
 from cbt.views import RESULTS_MODULES, SITTING_MODULES
 
@@ -120,6 +121,9 @@ PAGES = {
     # file of that kind is chosen or a download is pressed: each is an entry of its own with no import map.
     "class-position-calculator": CALCULATOR_MODULES,
     **{f"calculator-{name}": (path,) for name, path in ON_DEMAND.items() if path.endswith("-app.js")},
+    # The free CBT practice on classnode.co (`practice.views`): the exam screen is `/sit/`'s,
+    # and `practice/exam.js` is fetched at Start, through this same map.
+    "cbt-practice": PRACTICE_MODULES,
     # The installed app's script, loaded by the menu's shell on every staff page with
     # no import map, because it imports nothing (`web/portal-app.js`, `docs/pwa.md`).
     "portal": ("web/portal-app.js",),

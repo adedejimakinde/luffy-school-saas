@@ -229,6 +229,10 @@ SHARED_APPS = [
     # Classnode's own blog: posts, their pictures and its writers' sign-in
     # codes. The platform's too (`docs/blog.md`).
     "blog",
+    # The free CBT practice on the public site (`docs/cbt-practice.md`): its
+    # questions and its anonymous counts are the platform's and nobody's school's,
+    # so they live here and never in a tenant schema.
+    "practice",
     # Every upload's row: here for the blog's pictures, and in TENANT_APPS for
     # each school's own (`files.models` says why both, and how a lookup stays
     # in its own schema).

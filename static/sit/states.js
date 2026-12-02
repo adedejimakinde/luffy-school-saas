@@ -13,13 +13,17 @@
  * card on the left; the number grid, the summary and the keyboard hints on the right), and
  * on a phone a compact top bar, a strip of question numbers, the question, and a bar
  * fixed at the foot with Previous, Calculator and Next. `sit.css` makes the change.
+ *
+ * The parts the free CBT practice draws too (the timer, the legend, the calculator and the
+ * submit question) are `screen.js`, re-exported here.
  */
 
 import { esc, keepTogether } from "../web/html.js";
-import { KEYS } from "./calculator.js";
-import { formatLeft, WARN_MS } from "./clock.js";
+import { WARN_MS } from "./clock.js";
+import { calculator, LETTERS, legend, submitQuestion, timer } from "./screen.js";
 
-export const LETTERS = "ABCDE";
+export { calculator, LETTERS, legend, submitQuestion, timer };
+
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const lines = (text) => esc(text).replace(/\n/g, "<br>");
@@ -119,23 +123,6 @@ function tiles(view) {
     .join("");
 }
 
-export function legend() {
-  return [
-    '<p class="sit-legend">',
-    '<span><i class="key answered" aria-hidden="true"></i>Answered</span>',
-    '<span><i class="key" aria-hidden="true"></i>Not answered</span>',
-    '<span><i class="key flagged" aria-hidden="true"></i>Flagged</span>',
-    '<span><i class="key current" aria-hidden="true"></i>This question</span>',
-    "</p>",
-  ].join("");
-}
-
-/** The countdown: navy, tabular, amber under five minutes. */
-export function timer(leftMs, { compact = false } = {}) {
-  const warn = leftMs <= WARN_MS;
-  return `<p class="sit-timer${warn ? " warn" : ""}${compact ? " compact" : ""}" data-timer><span class="sit-timer-label">Time left</span> <span class="sit-timer-value" data-timer-value>${formatLeft(leftMs)}</span></p>`;
-}
-
 function topBar(view) {
   const { student, title, school } = view;
   return [
@@ -220,44 +207,6 @@ function keyHints() {
     '<p><span class="kbd">P</span> previous</p>',
     '<p><span class="kbd">F</span> flag</p>',
     "</section>",
-  ].join("");
-}
-
-export function calculator(calc) {
-  return [
-    '<section class="card sit-calc" role="dialog" aria-label="Calculator" data-calculator>',
-    '<div class="sit-calc-head"><p class="sit-calc-title">Calculator</p><button type="button" class="btn btn-quiet" data-action="calculator">Close</button></div>',
-    `<output class="sit-calc-shown" aria-live="polite">${esc(calc.shown)}</output>`,
-    '<div class="sit-calc-keys">',
-    KEYS.flat()
-      .map(([label, key, said]) => `<button type="button" class="sit-calc-key${key === "=" ? " eq" : ""}${key === "0" ? " zero" : ""}" data-action="calc" data-calc="${esc(key)}"${said ? ` aria-label="${esc(said)}"` : ""}>${esc(label)}</button>`)
-      .join(""),
-    "</div>",
-    "</section>",
-  ].join("");
-}
-
-/** "You have 3 unanswered and 2 flagged questions. Submit anyway?" */
-export function submitQuestion(view) {
-  const unanswered = view.items.filter((i) => view.answers[String(i.id)] === undefined || view.answers[String(i.id)] === null).length;
-  const flagged = view.flags.length;
-  let ask = "Submit your test? You cannot change your answers after.";
-  if (unanswered || flagged) {
-    const parts = [];
-    if (unanswered) parts.push(`${unanswered} unanswered`);
-    if (flagged) parts.push(`${flagged} flagged`);
-    ask = `You have ${parts.join(" and ")} question${unanswered + flagged === 1 && parts.length === 1 ? "" : "s"}. Submit anyway?`;
-  }
-  return [
-    '<div class="sit-dialog-back">',
-    '<section class="card sit-dialog" role="alertdialog" aria-modal="true" aria-labelledby="submit-ask">',
-    `<p id="submit-ask" class="sit-dialog-ask">${esc(ask)}</p>`,
-    '<div class="sit-actions">',
-    '<button type="button" class="btn btn-primary" data-action="submit">Submit</button>',
-    '<button type="button" class="btn" data-action="keep">Go back to the test</button>',
-    "</div>",
-    "</section>",
-    "</div>",
   ].join("");
 }
 

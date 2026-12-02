@@ -1,0 +1,28 @@
+{% extends "admin/base_site.html" %}
+{% comment %}
+Import practice questions from a CSV file (`practice.importing`): all saved or none.
+{% endcomment %}
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+<a href="{% url 'admin:index' %}">Home</a>
+&rsaquo; <a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a>
+&rsaquo; <a href="{% url 'admin:practice_practicequestion_changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
+&rsaquo; Import
+</div>
+{% endblock %}
+{% block content %}
+<p>One question a row, with a header row naming the columns:</p>
+<p><code>{{ columns|join:", " }}</code></p>
+<p>The subject is the page's name or address (Biology, or biology). The answer is A, B, C or D. The review date is 2026-12-02 or 02/12/2026. A blank status is draft. A live question needs a reviewer and a review date. A row whose subject and question are already in the bank is skipped.</p>
+<p>Every row is checked first. If any row is wrong, nothing is saved and each problem is listed below.</p>
+{% if outcome.errors %}
+<ul class="errorlist">
+{% for error in outcome.errors %}<li>{{ error }}</li>
+{% endfor %}
+</ul>
+{% endif %}
+<form method="post" enctype="multipart/form-data">{% csrf_token %}
+{{ form.as_p }}
+<input type="submit" value="Import">
+</form>
+{% endblock %}

@@ -1,7 +1,8 @@
 # Free tools on classnode.co
 
-`/tools/` lists them; the only one is the **class position and grade calculator**,
-`/tools/class-position-calculator/`. Public, no sign in, on the site host only
+`/tools/` lists them: the **class position and grade calculator**,
+`/tools/class-position-calculator/`, which this file is about, and the free JAMB-style
+**CBT practice**, `/tools/cbt-practice/`, which `docs/cbt-practice.md` is about. Public, no sign in, on the site host only
 (`website/tools.py`, `urls_site.py`). Each page's title and description are in
 `website.views._PAGES`, so the sitemap and `/llms.txt` list them with the rest.
 The calculator's title is the owner's own wording and is 75 characters, where the

@@ -22,6 +22,8 @@ from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 from PIL import Image
 
+from practice.subjects import pages as practice_pages
+
 from schools.models import Domain
 from schools.tests.tenants import make_school
 from tests.test_budget import STATIC, served_files
@@ -35,8 +37,10 @@ from website.views import FAQ, LEGAL_PAGES, pages
 PAGES = pages()
 #: The one title longer than 60 characters: the calculator's, as the owner wrote it (`website.tools`).
 LONG_TITLES = {"site-tool-class-position": CALCULATOR_TITLE_MAX}
-#: The one page the footer does not link to on every page: it is on `/tools/`, which every footer links to.
-NOT_IN_EVERY_FOOTER = {"site-tool-class-position"}
+#: The pages the footer does not link to on every page: the calculator and the CBT practice
+#: are on `/tools/`, which every footer links to, and the practice's subjects and mock are on
+#: `/tools/cbt-practice/` (`practice/tests/test_pages.py` holds those links).
+NOT_IN_EVERY_FOOTER = {"site-tool-class-position", *practice_pages()}
 
 SCHOOL = "sunrise-school.classnode.testserver"
 PAGE_PATHS = {name: reverse(name, urlconf=settings.SITE_URLCONF) for name in PAGES}
@@ -199,9 +203,11 @@ class TheSitemapTests(SiteSetUp):
         # And the blog's: its later pages, its posts and their pictures, each
         # held by `blog/tests/test_public.py` to published posts only.
         blog = {"blog-page", "blog-post", "blog-image", "blog-image-small"}
+        # And the CBT practice's two routes the test calls, held by `practice/tests/`: never pages.
+        practice = {"site-cbt-practice-paper", "site-cbt-practice-count"}
         self.assertEqual(
             {p.name for p in urlpatterns},
-            {*PAGES, "site-sitemap", "site-llms", "site-llms-full", "site-indexnow-key", "site-manifest", *blog},
+            {*PAGES, "site-sitemap", "site-llms", "site-llms-full", "site-indexnow-key", "site-manifest", *blog, *practice},
         )
 
     def test_every_listed_page_answers_and_names_itself_canonical(self):
