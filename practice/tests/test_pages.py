@@ -219,9 +219,12 @@ class SitemapAndLlmsTests(PageSetUp):
     def test_every_page_is_in_llms_txt_under_free_tools(self):
         text = self.get("/llms.txt").content.decode()
         tools = text.split("## Free tools", 1)[1].split("\n## ", 1)[0]
-        for path in PAGES:
+        for path in (HOME, MOCK):
             self.assertIn(f"](https://{SITE}{path}):", tools, path)
-        self.assertIn("Free JAMB Biology CBT Practice Test | Classnode", tools)
+        (line,) = [l for l in tools.splitlines() if l.startswith("- JAMB CBT practice by subject")]
+        for subject in SUBJECTS:
+            self.assertIn(f"[{subject.name}](https://{SITE}{subject.path})", line)
+        self.assertLess(len(text.splitlines()), 45, "and the file stays short")
 
 
 class TheWordsTests(PageSetUp):

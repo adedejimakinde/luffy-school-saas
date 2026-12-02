@@ -77,6 +77,10 @@ GRADIENTS = {
 
 #: Page templates that are not drawn from `design.css`, and why.
 NOT_ON_THE_DESIGN = {
+    # The CBT practice's two admin screens (`practice/admin.py`): they extend Django's own
+    # admin, which wears the admin's look on the portal's `/admin/` and nothing of ours.
+    "practice/templates/admin/practice/practicequestion/change_list.html",
+    "practice/templates/admin/practice/practicequestion/import.html",
     # Inline and asset-free on purpose (the file says why). Its colours are
     # still held to the palette below.
     "accounts/templates/403.html",

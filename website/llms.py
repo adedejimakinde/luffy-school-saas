@@ -30,6 +30,8 @@ from django.urls import reverse
 from django.views.decorators.cache import cache_control
 from django.views.decorators.http import require_http_methods
 
+from practice import subjects as practice
+
 from . import price
 from .contact import contact
 from .crawlers import site_url
@@ -104,9 +106,15 @@ def llms_text():
         if name not in LEGAL_PAGES and name not in KEY_PAGES and not name.startswith(TOOL_PAGES):
             lines.append(_link(title, site + reverse(name), about))
     lines += ["", "## Free tools", ""]
+    subjects = {subject.route: subject for subject in practice.SUBJECTS}
     for name, (title, about) in meta.items():
-        if name.startswith(TOOL_PAGES):
+        if name.startswith(TOOL_PAGES) and name not in subjects:
             lines.append(_link(title, site + reverse(name), about))
+    # The fourteen subject pages on one line, so the file stays short; each is in full below.
+    lines.append(
+        "- JAMB CBT practice by subject, each a free timed test with every answer explained: "
+        + ", ".join(f"[{s.name}]({site}{reverse(s.route)})" for s in practice.SUBJECTS)
+    )
     posts = list(
         Post.objects.published()
         .order_by("-published_at")
