@@ -130,6 +130,10 @@ def words(fragment):
     EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
     DEMO_REQUESTS_PER_HOUR=3,
     DEMO_REQUEST_INBOX="hello@classnode.co",
+    # Every practice subject counts as public with no questions in the bank, so the tests of
+    # the site's pages need none; `practice/tests/test_threshold.py` sets the real numbers.
+    PRACTICE_MIN_LIVE_QUESTIONS=0,
+    PRACTICE_MIN_LIVE_QUESTIONS_ENGLISH=0,
 )
 class SiteSetUp(TestCase):
     @classmethod

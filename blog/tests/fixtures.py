@@ -52,6 +52,9 @@ def complete(post, by, *, slug=None, body="Words a reader reads.\n\n## A heading
     SITE_HOST=SITE,
     ALLOWED_HOSTS=[".classnode.testserver", "testserver"],
     MESSAGING_PROVIDERS={"email": "messaging.fake.FakeProvider", "phone": "messaging.fake.FakeProvider"},
+    # Every practice subject counts as public with no questions in the bank (see `SiteSetUp`).
+    PRACTICE_MIN_LIVE_QUESTIONS=0,
+    PRACTICE_MIN_LIVE_QUESTIONS_ENGLISH=0,
 )
 class BlogSetUp(TestCase):
     @classmethod

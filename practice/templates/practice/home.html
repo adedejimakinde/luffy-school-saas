@@ -20,11 +20,12 @@
     <div class="land-text">
       <h2 id="modes-title">Choose how to practise</h2>
       <div class="practice-modes">
-        <div class="card practice-mode">
+        {% if mock_public %}<div class="card practice-mode">
           <h3><a href="/tools/cbt-practice/mock/">Full UTME mock</a></h3>
           <p>Use of English and three subjects you choose: {{ mock_questions }} questions in {{ mock_duration }}, with a score out of 100 for each subject and a total out of 400.</p>
           <p><a class="btn btn-primary" href="/tools/cbt-practice/mock/">Start a full mock</a></p>
         </div>
+        {% endif %}
         <div class="card practice-mode">
           <h3>One subject</h3>
           <p>40 questions at UTME pace, or 60 for Use of English, with a score out of 100.</p>

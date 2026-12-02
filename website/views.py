@@ -34,6 +34,7 @@ from . import landing as solutions
 from . import price
 from . import schema
 from .features import FEATURES, feature, groups
+from practice import availability
 from practice import subjects as practice
 from .facts import sections as facts_sections
 from .forms import DemoRequestForm
@@ -496,9 +497,17 @@ LASTMOD = {
 def public_pages():
     """The route names of the pages search engines may index, in the sitemap's order.
 
-    `pages()` less the privacy notice and the terms while `LEGAL_IN_DRAFT`.
+    `pages()` less the privacy notice and the terms while `LEGAL_IN_DRAFT`, and less the
+    practice's subject pages (and the mock) that do not have enough live questions yet
+    (`practice.availability`).
     """
-    return [name for name in pages() if not (LEGAL_IN_DRAFT and name in LEGAL_PAGES)]
+    practice_pages = set(practice.pages())
+    practice_public = set(availability.public_routes())
+    return [
+        name
+        for name in pages()
+        if not (LEGAL_IN_DRAFT and name in LEGAL_PAGES) and (name not in practice_pages or name in practice_public)
+    ]
 
 
 def _site_date(post):

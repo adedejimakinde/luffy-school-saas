@@ -13,6 +13,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import F
 from django.utils import timezone
 
+from . import availability
 from .models import PracticeCount, PracticeQuestion
 from .subjects import BY_SLUG, ENGLISH, MOCK_CHOICES, SECONDS_PER_QUESTION
 
@@ -62,10 +63,19 @@ def draw(mode, subjects):
     """The paper: each subject's questions at random, its options shuffled, and the time allowed.
 
     A subject with fewer live questions than the UTME's count gives what it has; a
-    subject with none refuses the paper, with the subject's name.
+    subject with none refuses the paper, with the subject's name. A full mock refuses a
+    subject that has fewer live questions than the public threshold.
     """
+    slugs = subjects_for(mode, subjects)
+    if mode == PracticeCount.Mode.MOCK:
+        # The mock offers only the subjects that are public (`practice.availability`), so a
+        # request cannot reach round the page for one that is not.
+        open_slugs = availability.public_slugs()
+        for slug in slugs:
+            if slug not in open_slugs:
+                raise Refused(f"{BY_SLUG[slug].name} is not in the full mock yet. Choose another subject.")
     sections = []
-    for slug in subjects_for(mode, subjects):
+    for slug in slugs:
         subject = BY_SLUG[slug]
         ids = list(PracticeQuestion.objects.live().filter(subject=slug).values_list("id", flat=True))
         if not ids:
