@@ -216,12 +216,10 @@ class SitemapAndLlmsTests(PageSetUp):
         self.assertNotIn("/tools/cbt-practice/paper/", sitemap)
         self.assertNotIn("/tools/cbt-practice/count/", sitemap)
 
-    def test_every_page_is_in_llms_txt_under_free_tools(self):
+    def test_every_page_is_in_llms_txt_on_the_practices_one_line(self):
         text = self.get("/llms.txt").content.decode()
-        tools = text.split("## Free tools", 1)[1].split("\n## ", 1)[0]
-        for path in (HOME, MOCK):
-            self.assertIn(f"](https://{SITE}{path}):", tools, path)
-        (line,) = [l for l in tools.splitlines() if l.startswith("- JAMB CBT practice by subject")]
+        (line,) = [l for l in text.splitlines() if f"](https://{SITE}{HOME}):" in l]
+        self.assertIn(f"[Free JAMB UTME Mock Exam: 180 Questions | Classnode](https://{SITE}{MOCK})", line)
         for subject in SUBJECTS:
             self.assertIn(f"[{subject.name}](https://{SITE}{subject.path})", line)
         self.assertLess(len(text.splitlines()), 45, "and the file stays short")

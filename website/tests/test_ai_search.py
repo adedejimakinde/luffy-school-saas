@@ -16,7 +16,7 @@ from urllib.robotparser import RobotFileParser
 from django.test import override_settings
 from django.urls import reverse
 
-from practice.subjects import SUBJECTS as PRACTICE_SUBJECTS
+from practice.subjects import MOCK as PRACTICE_MOCK, SUBJECTS as PRACTICE_SUBJECTS
 from blog.tests.fixtures import BlogSetUp
 from tests.test_budget import BUDGET, STATIC, _ASSET, served_files, urls_in_css
 from website import features, price
@@ -181,14 +181,19 @@ class LlmsTxtTests(BlogSetUp):
 
     def test_it_links_the_main_pages_and_the_blog_with_full_addresses(self):
         text = self.text()
-        subjects = {subject.route: subject for subject in PRACTICE_SUBJECTS}
+        # The CBT practice's mock and subjects share its line, each a link by its name.
+        by_name = {subject.route: subject.name for subject in PRACTICE_SUBJECTS}
+        by_name[PRACTICE_MOCK[0]] = PRACTICE_MOCK[1]
         for name, (title, about) in PAGES.items():
             if name in LEGAL_PAGES:
                 continue
-            if name in subjects:
-                # The CBT practice's subjects share one line, each a link by its name.
+            if name in by_name:
                 with self.subTest(page=name):
-                    self.assertIn(f"[{subjects[name].name}](https://{SITE}{reverse(name, urlconf='urls_site')})", text)
+                    self.assertIn(f"[{by_name[name]}](https://{SITE}{reverse(name, urlconf='urls_site')})", text)
+                continue
+            if name == "site-cbt-practice":
+                with self.subTest(page=name):
+                    self.assertIn(f"- [{title}](https://{SITE}{reverse(name, urlconf='urls_site')}): {about} Full UTME mock: ", text)
                 continue
             with self.subTest(page=name):
                 self.assertIn(f"- [{title}](https://{SITE}{reverse(name, urlconf='urls_site')}): {about}\n", text)

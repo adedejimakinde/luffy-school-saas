@@ -3,7 +3,7 @@
 **`/llms.txt`** is short: the format is llmstxt.org's, a title, a one-paragraph
 summary in a quote, then short sections of links. It says what Classnode is and
 who it is for, the price, and links the key pages (the facts page first), the
-solution pages, the free tools and CBT practice pages, the latest blog posts and the contact details, plus the full
+solution pages and the free tools (the CBT practice's subjects on its one line), the latest blog posts and the contact details, plus the full
 text below. Written for ChatGPT, Gemini, Perplexity, Claude and the like to read
 in one go, and answered on `settings.SITE_HOST` only, like every page in
 `urls_site.py`.
@@ -45,9 +45,6 @@ POSTS = 10
 FULL_POSTS = 50
 
 _SPACE = re.compile(r"\s+")
-
-#: The free tools and the CBT practice, by route name: `/llms.txt` lists them under their own heading.
-TOOL_PAGES = ("site-tool", "site-cbt-practice")
 
 #: The pages `/llms.txt` names first, as the site's key pages, with the words for each.
 KEY_PAGES = ("site-facts", "site-pricing", "site-faq", "site-about", "site-blog", "site-home")
@@ -102,19 +99,20 @@ def llms_text():
         "## Solutions",
         "",
     ]
+    practice_home, practice_more = practice.HOME[0], set(practice.pages()) - {practice.HOME[0]}
     for name, (title, about) in meta.items():
-        if name not in LEGAL_PAGES and name not in KEY_PAGES and not name.startswith(TOOL_PAGES):
-            lines.append(_link(title, site + reverse(name), about))
-    lines += ["", "## Free tools", ""]
-    subjects = {subject.route: subject for subject in practice.SUBJECTS}
-    for name, (title, about) in meta.items():
-        if name.startswith(TOOL_PAGES) and name not in subjects:
-            lines.append(_link(title, site + reverse(name), about))
-    # The fourteen subject pages on one line, so the file stays short; each is in full below.
-    lines.append(
-        "- JAMB CBT practice by subject, each a free timed test with every answer explained: "
-        + ", ".join(f"[{s.name}]({site}{reverse(s.route)})" for s in practice.SUBJECTS)
-    )
+        if name in LEGAL_PAGES or name in KEY_PAGES or name in practice_more:
+            continue
+        line = _link(title, site + reverse(name), about)
+        if name == practice_home:
+            # The CBT practice's mock and fourteen subjects ride on its one line, so the file
+            # stays short; each is in full in `/llms-full.txt`.
+            line += (
+                f" Full UTME mock: [{practice.MOCK[1]}]({site}{reverse(practice.MOCK[0])}). By subject: "
+                + ", ".join(f"[{s.name}]({site}{reverse(s.route)})" for s in practice.SUBJECTS)
+                + "."
+            )
+        lines.append(line)
     posts = list(
         Post.objects.published()
         .order_by("-published_at")

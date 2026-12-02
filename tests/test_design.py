@@ -76,11 +76,15 @@ GRADIENTS = {
 }
 
 #: Page templates that are not drawn from `design.css`, and why.
-NOT_ON_THE_DESIGN = {
-    # The CBT practice's two admin screens (`practice/admin.py`): they extend Django's own
-    # admin, which wears the admin's look on the portal's `/admin/` and nothing of ours.
+#: Screens that extend Django's own admin (`practice/admin.py`): the admin's look on the
+#: portal's `/admin/`, its doctype and language written by Django's `admin/base.html`.
+DJANGO_ADMIN = {
     "practice/templates/admin/practice/practicequestion/change_list.html",
     "practice/templates/admin/practice/practicequestion/import.html",
+}
+
+NOT_ON_THE_DESIGN = {
+    *DJANGO_ADMIN,
     # Inline and asset-free on purpose (the file says why). Its colours are
     # still held to the palette below.
     "accounts/templates/403.html",
@@ -446,7 +450,7 @@ class EveryPageDrawsFromTheDesignTests(SimpleTestCase):
         no language for a screen reader (WCAG 3.1.1).
         """
         for name, html in page_templates():
-            if name in WEASYPRINT_DOCUMENTS or is_a_part(name):
+            if name in WEASYPRINT_DOCUMENTS or name in DJANGO_ADMIN or is_a_part(name):
                 continue
             with self.subTest(template=name):
                 head = own_head(name, html)
