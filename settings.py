@@ -104,6 +104,14 @@ SITE_LOCATION = os.environ.get("SITE_LOCATION", "Lagos, Nigeria").strip()
 #: it is empty those pages keep their open TODO note instead.
 SITE_REGISTERED_ADDRESS = os.environ.get("SITE_REGISTERED_ADDRESS", "").strip()
 
+#: **How many live questions a free CBT practice subject needs to be public**
+#: (`practice.availability`, `docs/cbt-practice.md`). Below it the subject's page says
+#: noindex and is left out of `sitemap.xml`, `/llms.txt` and the `/tools/cbt-practice/`
+#: list, and the full mock does not offer the subject. Use of English has its own, higher
+#: number because a test of it draws 60 questions and a mock leans on it every time.
+PRACTICE_MIN_LIVE_QUESTIONS = int(os.environ.get("PRACTICE_MIN_LIVE_QUESTIONS", "80"))
+PRACTICE_MIN_LIVE_QUESTIONS_ENGLISH = int(os.environ.get("PRACTICE_MIN_LIVE_QUESTIONS_ENGLISH", "120"))
+
 #: **Classnode's contact details: the one place they are written.** The support
 #: phone line, the LinkedIn page and the Google Business Profile. The footer, the
 #: About page, the FAQ, `/llms.txt` and the structured data all read them through

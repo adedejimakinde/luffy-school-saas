@@ -30,6 +30,7 @@ from django.urls import reverse
 from django.views.decorators.cache import cache_control
 from django.views.decorators.http import require_http_methods
 
+from practice import availability
 from practice import subjects as practice
 
 from . import price
@@ -100,18 +101,19 @@ def llms_text():
         "",
     ]
     practice_home, practice_more = practice.HOME[0], set(practice.pages()) - {practice.HOME[0]}
+    counts = availability.live_counts()
     for name, (title, about) in meta.items():
         if name in LEGAL_PAGES or name in KEY_PAGES or name in practice_more:
             continue
         line = _link(title, site + reverse(name), about)
         if name == practice_home:
-            # The CBT practice's mock and fourteen subjects ride on its one line, so the file
-            # stays short; each is in full in `/llms-full.txt`.
-            line += (
-                f" Full UTME mock: [{practice.MOCK[1]}]({site}{reverse(practice.MOCK[0])}). By subject: "
-                + ", ".join(f"[{s.name}]({site}{reverse(s.route)})" for s in practice.SUBJECTS)
-                + "."
-            )
+            # The CBT practice's mock and subjects ride on its one line, so the file stays
+            # short; each is in full in `/llms-full.txt`. Only the public ones (`practice.availability`).
+            if availability.mock_is_public(counts):
+                line += f" Full UTME mock: [{practice.MOCK[1]}]({site}{reverse(practice.MOCK[0])})."
+            listed = availability.public_subjects(counts)
+            if listed:
+                line += " By subject: " + ", ".join(f"[{s.name}]({site}{reverse(s.route)})" for s in listed) + "."
         lines.append(line)
     posts = list(
         Post.objects.published()

@@ -26,10 +26,11 @@ from website import schema
 from website.crawlers import NOINDEX, site_url
 from website.views import site_page
 
+from . import availability
 from . import paper as papers
 from .subjects import (
-    BY_SLUG, CTA, ENGLISH, HOME, HOME_FAQ, MOCK, MOCK_FAQ, MOCK_OPTIONS, MOCK_QUESTIONS, MOCK_SECONDS,
-    NOT_AFFILIATED, SUBJECTS, duration_words,
+    BY_SLUG, CTA, ENGLISH, HOME, HOME_FAQ, MOCK, MOCK_FAQ, MOCK_QUESTIONS, MOCK_SECONDS,
+    NOT_AFFILIATED, duration_words,
 )
 
 #: Every module the practice page can load, entry point last (`pages.import_map`,
@@ -77,9 +78,15 @@ def _app(canonical, name, description):
     }
 
 
-def _links(current=""):
-    """Every subject page, as (path, name, questions), less the one shown."""
-    return [(s.path, s.name, s.questions) for s in SUBJECTS if s.slug != current]
+def _links(counts, current=""):
+    """Every public subject page, as (path, name, questions), less the one shown."""
+    return [(s.path, s.name, s.questions) for s in availability.public_subjects(counts) if s.slug != current]
+
+
+def _unlisted(response):
+    """A page that is not public yet: noindex in the header as well as in the page's head."""
+    response["X-Robots-Tag"] = NOINDEX
+    return response
 
 
 def _tool(request, root, **more):
@@ -105,6 +112,7 @@ def _tool(request, root, **more):
 def home(request):
     """`/tools/cbt-practice/`: choose one subject or the full mock."""
     canonical = site_url() + request.path
+    counts = availability.live_counts()
     return site_page(
         request,
         "practice/home.html",
@@ -112,7 +120,8 @@ def home(request):
             "nav_tools": True,
             "stylesheets": ["practice/practice.css"],
             "not_affiliated": NOT_AFFILIATED,
-            "subjects": _links(),
+            "subjects": _links(counts),
+            "mock_public": availability.mock_is_public(counts),
             "mock_questions": MOCK_QUESTIONS,
             "mock_duration": duration_words(MOCK_SECONDS),
             "faq": HOME_FAQ,
@@ -133,7 +142,9 @@ def subject_page(request):
     subject = BY_SLUG[request.resolver_match.url_name.removeprefix("site-cbt-practice-")]
     canonical = site_url() + request.path
     faq = subject.faq()
-    return site_page(
+    counts = availability.live_counts()
+    public = subject.slug in availability.public_slugs(counts)
+    response = site_page(
         request,
         "practice/test.html",
         _tool(
@@ -155,7 +166,9 @@ def subject_page(request):
             ],
             faq=faq,
             faq_title=f"Questions about the {subject.name} practice",
-            subjects=_links(subject.slug),
+            subjects=_links(counts, subject.slug),
+            mock_public=availability.mock_is_public(counts),
+            indexable=public,
             nodes=[
                 _app(canonical, f"JAMB {subject.name} CBT Practice Test", subject.description),
                 schema.faq_page(faq),
@@ -163,6 +176,7 @@ def subject_page(request):
             ],
         ),
     )
+    return response if public else _unlisted(response)
 
 
 @require_http_methods(["GET", "HEAD"])
@@ -170,7 +184,9 @@ def mock(request):
     """`/tools/cbt-practice/mock/`: English and three chosen subjects, 180 questions in 2 hours."""
     canonical = site_url() + request.path
     english = BY_SLUG[ENGLISH]
-    return site_page(
+    counts = availability.live_counts()
+    public = availability.mock_is_public(counts)
+    response = site_page(
         request,
         "practice/test.html",
         _tool(
@@ -179,7 +195,7 @@ def mock(request):
                 "mode": "mock",
                 "english": english.slug,
                 "english-name": english.name,
-                "options": json.dumps([{"slug": s.slug, "name": s.name} for s in MOCK_OPTIONS]),
+                "options": json.dumps([{"slug": s.slug, "name": s.name} for s in availability.mock_options(counts)]),
             },
             h1="Free JAMB UTME mock exam on a CBT screen",
             intro=(
@@ -195,7 +211,9 @@ def mock(request):
             ],
             faq=MOCK_FAQ,
             faq_title="Questions about the full mock",
-            subjects=_links(),
+            subjects=_links(counts),
+            mock_public=public,
+            indexable=public,
             nodes=[
                 _app(canonical, "JAMB UTME Mock Exam", MOCK[2]),
                 schema.faq_page(MOCK_FAQ),
@@ -203,6 +221,7 @@ def mock(request):
             ],
         ),
     )
+    return response if public else _unlisted(response)
 
 
 def _json(body, status=200):

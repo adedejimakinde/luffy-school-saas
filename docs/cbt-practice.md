@@ -17,6 +17,25 @@ The pace is the UTME's: 180 questions in 2 hours is 40 seconds a question, and a
 one-subject test keeps it. A subject with fewer live questions than its count gives what
 it has, at the same pace; a subject with none says so at Start.
 
+## When a subject is public
+
+A subject page is public only with enough **live** questions (drafts and retired ones do
+not count): `PRACTICE_MIN_LIVE_QUESTIONS`, 80, and `PRACTICE_MIN_LIVE_QUESTIONS_ENGLISH`,
+120 for Use of English (`settings.py`, or the environment variable of the same name).
+`practice/availability.py` counts them with one query, so every place below agrees and a
+subject that falls under the number is out at the next request.
+
+- **Below the number** the subject's page still answers for anyone with the link, but says
+  noindex (head and `X-Robots-Tag`), and it is left out of `sitemap.xml`, `llms.txt`,
+  `llms-full.txt`, the `/tools/cbt-practice/` list and the other subjects' links.
+- **The mock** offers only subjects that meet the number, and the paper route refuses a
+  mock naming one that does not. The mock page is public only when it can be sat: English
+  and at least three other subjects. Otherwise it is noindex, unlisted, and not linked.
+- The choice page, `/tools/cbt-practice/`, is always public.
+- Tests: `practice/tests/test_threshold.py`, at 79 and 80, 119 and 120, and the setting.
+  The site's other tests run with both numbers at 0 (`SiteSetUp`, `BlogSetUp`), so they
+  need no questions in the bank.
+
 ## Separation: the platform's, never a school's
 
 - `practice` is in `SHARED_APPS` and not in `TENANT_APPS`, so its two tables
@@ -106,8 +125,8 @@ a browser a stale module (`practice/tests/test_pages.py`, `TheSpeedBudgetTests`)
 ## Tests
 
 - `practice/tests/`: separation, only live served, selection and shuffle, counts and
-  privacy, the admin and the CSV import, the demo seed, and the pages (titles, JSON-LD,
-  FAQ, sitemap, `llms.txt`, words, dashes, budget).
+  privacy, the admin and the CSV import, the demo seed, the threshold, and the pages
+  (titles, JSON-LD, FAQ, sitemap, `llms.txt`, words, dashes, budget).
 - `tests/js/practice.test.js` (`npm test`): the sums, the screens, and the page against a
   fake site: the network dropping mid-test, a reload, the clock running out, and that
   only counts are ever sent.

@@ -61,7 +61,7 @@ page around the test steps aside (`practice.css`).
     <div class="land-text">
       <h2 id="more-title">More free practice</h2>
       <ul class="practice-subjects">
-        {% if subject %}<li><a href="/tools/cbt-practice/mock/">Full UTME mock</a> <span>180 questions, 2 hours</span></li>
+        {% if subject and mock_public %}<li><a href="/tools/cbt-practice/mock/">Full UTME mock</a> <span>180 questions, 2 hours</span></li>
         {% endif %}{% for path, name, questions in subjects %}<li><a href="{{ path }}">{{ name }}</a> <span>{{ questions }} questions</span></li>
         {% endfor %}
       </ul>
