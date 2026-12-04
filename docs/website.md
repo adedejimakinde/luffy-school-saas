@@ -332,7 +332,7 @@ first lines:
   are computed in `website.price.table()` from `PRICE_PER_STUDENT_NAIRA`, never
   typed, and the FAQ answer for 300 students and the SoftwareApplication offer
   (price, `NGN`, per student per term) read the same setting. The calculator under
-  the table (`static/website/cost.js`, tested in `tests/js/cost.test.js`) is
+  the table (`static/website/cost-app.js`, tested in `tests/js/cost.test.js`) is
   `hidden` until the script runs, so without JavaScript the table is the page. Its
   styles are `static/website/cost.css`, loaded on this page alone to keep the
   homepage inside its weight budget. Under 560px each row is three short lines.

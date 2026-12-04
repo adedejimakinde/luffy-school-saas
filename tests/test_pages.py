@@ -61,6 +61,7 @@ from schoolsite.editor import PHOTOS_MODULES as WEBSITE_PHOTOS_MODULES
 from schoolsite.editor import LOOK_MODULES as WEBSITE_LOOK_MODULES
 from timetable.views import TIMETABLE_MODULES
 from website.tools import CALCULATOR_MODULES, ON_DEMAND
+from website.views import COST_MODULES
 from cbt.sit_views import SIT_MODULES
 from practice.views import PRACTICE_MODULES
 from cbt.score_views import SCORES_MODULES
@@ -73,6 +74,7 @@ STATIC = Path(settings.BASE_DIR) / "static"
 
 #: Each page, by the name a failure should say out loud.
 PAGES = {
+    "pricing": COST_MODULES,
     "sign-in": SIGN_IN_MODULES,
     "staff-sign-in": STAFF_MODULES,
     "card": CARD_MODULES,
@@ -131,7 +133,7 @@ PAGES = {
 
 #: Pages whose modules build no markup of their own, and so import no escaping
 #: (`test_a_page_that_draws_no_markup_imports_no_escaping` says what holds them).
-DRAWS_NO_MARKUP = {"blog-editor", "school-site", "portal"} | {f"calculator-{n}" for n, p in ON_DEMAND.items() if p.endswith("-app.js")}
+DRAWS_NO_MARKUP = {"blog-editor", "school-site", "portal", "pricing"} | {f"calculator-{n}" for n, p in ON_DEMAND.items() if p.endswith("-app.js")}
 
 #: `from "./x.js"` and `from "../web/x.js"`, and `import("../web/x.js")` for
 #: the one module a page loads only if it can (`web/picker.js`): a dynamic

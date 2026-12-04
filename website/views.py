@@ -41,6 +41,10 @@ from .models import DemoRequest
 from .notify import demo_requested
 from .related import posts_for as related_posts
 
+#: The pricing page's one script, the calculator: no imports, so it is its own entry point
+#: (`tests/test_pages.py` holds every module on disk to a page's list).
+COST_MODULES = ("website/cost-app.js",)
+
 #: Each public page's title and description, by route name, in the order the
 #: sitemap lists them, as templates: `{price}` is the price's sentence and
 #: `{figure}` its figure (`website.price`), filled in on every request by

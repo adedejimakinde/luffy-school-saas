@@ -1,9 +1,9 @@
-/* The pricing page's calculator (static/website/cost.js). */
+/* The pricing page's calculator (static/website/cost-app.js). */
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { cost, MAX, naira, students } from "../../static/website/cost.js";
+import { cost, MAX, naira, students } from "../../static/website/cost-app.js";
 
 describe("the cost calculator", () => {
   test("300 students at 1,500: a term, the first session, every session after", () => {
