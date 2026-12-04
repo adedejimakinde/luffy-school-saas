@@ -1,0 +1,33 @@
+/* The pricing page's cost table and calculator, loaded on that page alone. The land table's own look, with
+   the figures set in tabular numerals and ruled to the right. Under 560px each
+   school size is a short list of three lines, so no figure is ever squeezed. */
+.cost-section { max-width: 760px; }
+.cost-section > h2 { margin: 0 0 12px; font-size: clamp(1.5rem, 1.1rem + 1.6vw, 2.125rem); }
+.cost-intro { margin: 0; color: var(--muted); font-size: var(--copy-lg); line-height: 1.6; max-width: 38em; }
+.cost-table table { table-layout: auto; }
+.cost-table thead th { vertical-align: bottom; }
+.cost-sub { display: block; margin-top: 2px; color: var(--text); font-size: var(--label-sm); font-weight: 400; line-height: 1.35; }
+.cost-table td { color: var(--text); font-variant-numeric: tabular-nums; }
+.cost-table .num { text-align: right; white-space: nowrap; }
+.cost-table thead th:not(:first-child) { text-align: right; }
+.cost-unit { font-weight: 400; }
+@media (max-width: 559px) {
+  .cost-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .cost-table table, .cost-table tbody, .cost-table tr, .cost-table th, .cost-table td { display: block; }
+  .cost-table tbody tr { padding: 12px 16px; border-top: 1px solid var(--divider); }
+  .cost-table tbody tr:first-child { border-top: 0; }
+  .cost-table tbody th, .cost-table tbody td { padding: 0; border: 0; }
+  .cost-table tbody th { margin-bottom: 4px; font-size: var(--copy-lg); }
+  .cost-table td { display: flex; justify-content: space-between; gap: 16px; padding: 4px 0; }
+  .cost-table td::before { content: attr(data-label); font-weight: 400; white-space: normal; }
+}
+.cost-calc { margin-top: 24px; padding: 20px var(--card-pad) var(--card-pad); background: var(--card); border: 1px solid var(--border); border-radius: 12px; }
+.cost-calc[hidden] { display: none; }
+.cost-calc h3 { margin: 0 0 16px; font-size: 1.25rem; }
+.cost-field { display: grid; gap: 8px; max-width: 16rem; margin-bottom: 20px; }
+.cost-field label { font-weight: 700; }
+.cost-out { display: grid; gap: 0; margin: 0; }
+.cost-out div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 10px 0; border-top: 1px solid var(--divider); }
+.cost-out dt { color: var(--text); }
+.cost-out dd { margin: 0; color: var(--text); font-weight: 700; font-variant-numeric: tabular-nums; }
+.cost-out div:first-child dd { color: var(--brand); }

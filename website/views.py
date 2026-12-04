@@ -41,6 +41,10 @@ from .models import DemoRequest
 from .notify import demo_requested
 from .related import posts_for as related_posts
 
+#: The pricing page's one script, the calculator: no imports, so it is its own entry point
+#: (`tests/test_pages.py` holds every module on disk to a page's list).
+COST_MODULES = ("website/cost-app.js",)
+
 #: Each public page's title and description, by route name, in the order the
 #: sitemap lists them, as templates: `{price}` is the price's sentence and
 #: `{figure}` its figure (`website.price`), filled in on every request by
@@ -417,6 +421,7 @@ def landing(request):
             ],
             "blog_posts": related_posts(page.name),
             "groups": groups() if page.pricing else None,
+            "stylesheets": ["website/cost.css"] if page.pricing else [],
             "whatsapp": solutions.whatsapp(),
             f"nav_{page.nav}": bool(page.nav),
         },
@@ -482,7 +487,7 @@ LASTMOD = {
     "site-cbt-practice": "2026-12-02",
     "site-cbt-practice-mock": "2026-12-02",
     **{subject.route: "2026-12-02" for subject in practice.SUBJECTS},
-    "site-pricing": "2026-11-30",
+    "site-pricing": "2026-12-04",
     "site-result-computation": "2026-11-30",
     "site-cbt": "2026-11-30",
     "site-school-result-checker": "2026-11-30",
