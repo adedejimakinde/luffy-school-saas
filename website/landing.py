@@ -182,8 +182,10 @@ def fill(text):
     """`{figure}`, `{price}`, `{email}`, `{location}` and `{phone}` (the support phone,
     `SITE_PHONE`) in `text`, from today's settings."""
     details = contact()
+    term, first, later = (price.naira(amount) for amount in price.cost(300))
     return text.format(figure=price.figure(), price=price.sentence(), email=details["email"],
-                       location=details["location"], phone=details["phone"])
+                       location=details["location"], phone=details["phone"],
+                       term300=term, first300=first, later300=later)
 
 
 #: The one line on the public site that names custom domains and school email:
@@ -515,6 +517,16 @@ LANDINGS = (
                 after=(ADD_ONS,),
             ),
             Section(
+                "School portal cost per student",
+                body=(
+                    "The cost of a school portal is easiest to compare per student. Classnode has one "
+                    "price, {figure} per student, per term, and pricing does not change with the size "
+                    "of your school or the features you switch on.",
+                    "Count the students on your roll and multiply. The table above does it for common "
+                    "school sizes, and the calculator under it does it for yours.",
+                ),
+            ),
+            Section(
                 "What a proprietor is paying for",
                 body=(
                     "School management software price in Nigeria is often quoted as a setup fee, a yearly "
@@ -550,6 +562,10 @@ LANDINGS = (
             ("Are CBT and the school website extra?",
              "No. CBT, the result checker, fees, registers, report cards and your school website on your "
              "school's classnode.co address are all in the same price, at no extra cost."),
+            ("How much does a school portal cost for 300 students?",
+             "The first term is free. After that, 300 students cost {term300} per term (300 students at "
+             "{figure} each). Your first session, with its 2 paid terms, costs {first300}, and every "
+             "session after that, with 3 terms, costs {later300}. There is no setup fee."),
             ("What happens after the free first term?",
              "From your second term, your school pays {figure} per student, per term. Your broadsheets "
              "download in Excel and your report cards as PDFs at any time."),

@@ -1,4 +1,4 @@
-{% extends "website/base.html" %}{% load typography %}
+{% extends "website/base.html" %}{% load static typography %}
 {% block main %}
 {% comment %}
 A solution page (`website.landing`): one template for all eight, the pricing
@@ -37,6 +37,44 @@ questions are the page's FAQPage structured data, from the same list
     </div>
     <p class="price-action"><a class="btn btn-lg btn-primary" href="/#demo">Start your free first term</a></p>
   </div>
+  <section class="cost-section" aria-labelledby="cost-title">
+    <h2 id="cost-title">What Classnode costs for your school</h2>
+    <p class="cost-intro">Your first term is free, so your first session has two paid terms. Every session after that has three.</p>
+    <div class="land-table cost-table">
+      <table aria-labelledby="cost-title">
+        <thead>
+          <tr>
+            <th scope="col">Students</th>
+            <th scope="col">Per term<span class="cost-sub">students &times; {{ price.figure }}</span></th>
+            <th scope="col">First session<span class="cost-sub">after the free term, 2 paid terms</span></th>
+            <th scope="col">Every session after<span class="cost-sub">3 terms</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for students, term, first, later in price.table %}<tr>
+            <th scope="row">{{ students }} <span class="cost-unit">students</span></th>
+            <td data-label="Per term" class="num">{{ term }}</td>
+            <td data-label="First session, 2 paid terms" class="num">{{ first }}</td>
+            <td data-label="Every session after, 3 terms" class="num">{{ later }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <form class="cost-calc" data-price="{{ price.amount }}" aria-labelledby="calc-title" hidden>
+      <h3 id="calc-title">Work out your own number</h3>
+      <div class="cost-field">
+        <label for="calc-students">Number of students</label>
+        <input id="calc-students" name="students" type="number" inputmode="numeric" min="1" max="100000" step="1" value="300" autocomplete="off">
+      </div>
+      <dl class="cost-out" aria-live="polite">
+        <div><dt>Per term</dt><dd data-out="term"></dd></div>
+        <div><dt>First session, 2 paid terms</dt><dd data-out="first"></dd></div>
+        <div><dt>Every session after, 3 terms</dt><dd data-out="later"></dd></div>
+      </dl>
+    </form>
+    <script type="module" src="{% static 'website/cost.js' %}"></script>
+  </section>
   <section class="included-section" aria-labelledby="included-title">
     <h2 id="included-title">Everything in the price</h2>
     <div class="included-groups">

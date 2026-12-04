@@ -325,6 +325,31 @@ first lines:
   `website.views.landing` is the one view. `/pricing/` is one of them, with the
   price card and the feature groups (`website.features`) drawn before its
   sections. A page added to the list is added to `urls_site.py` too.
+- **The pricing page's cost table and calculator.** "What Classnode costs for your
+  school" sits between the price card and "Everything in the price": 100, 200, 300,
+  500 and 1,000 students, with the cost per term, for the first session (the first
+  term is free, so 2 paid terms) and for every session after (3 terms). The rows
+  are computed in `website.price.table()` from `PRICE_PER_STUDENT_NAIRA`, never
+  typed, and the FAQ answer for 300 students and the SoftwareApplication offer
+  (price, `NGN`, per student per term) read the same setting. The calculator under
+  the table (`static/website/cost.js`, tested in `tests/js/cost.test.js`) is
+  `hidden` until the script runs, so without JavaScript the table is the page. Its
+  styles are `static/website/cost.css`, loaded on this page alone to keep the
+  homepage inside its weight budget. Under 560px each row is three short lines.
+
+## Checking the one address by hand
+
+Caddy answers these in production (`deploy/caddy/Caddyfile`); run them against the
+live site after a deploy. Each of the first four must show one `301` and the
+`location` below it, and the last two must show no `location` to `www.`:
+
+```
+for u in http://classnode.co/ https://classnode.co/ https://classnode.co/pricing/ \
+         https://classnode.co/faq/ "http://classnode.co/pricing/?utm=x"; do
+  curl -sI "$u" | grep -iE '^(HTTP|location)'; done
+curl -sI https://www.classnode.co/pricing/ | grep -i '^HTTP'      # 200
+curl -sI https://app.classnode.co/sign-in/  | grep -iE '^(HTTP|location)'  # unchanged
+```
 - **The homepage's look.** The light top band with the hero's type (words and
   buttons only, so the first screen has no picture to wait for), rows of words
   beside a screen on alternating grounds, the questions as native `<details>`,
