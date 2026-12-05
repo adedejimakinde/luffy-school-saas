@@ -330,11 +330,13 @@ class SeedUiTests(SendsThroughTheFake, TestCase):
         # it never submits, and the 320px phone's, which only opens pages and taps
         # into lists, and the free calculator's, which reads one public page of the site and
         # keeps its scores in the browser, writing nothing, and the CBT practice's, which
-        # answers its own paper and counts in the browser and writes nothing. Each must name
+        # answers its own paper and counts in the browser and writes nothing, and the exam paper shuffler's,
+        # which reads one public page and keeps the questions in the browser. Each must name
         # no class, which is what keeps it out of the others' way.
         classless = {"blog.test.js", "glyphs.test.js", "picker.test.js", "school_site.test.js",
                     "school_links.test.js", "password_reset.test.js", "sweep1.test.js", "dates.test.js",
-                    "phone_width.test.js", "class_position.test.js", "cbt_practice.test.js"}
+                    "phone_width.test.js", "class_position.test.js", "cbt_practice.test.js",
+                    "exam_paper_shuffler.test.js"}
         self.assertEqual(set(owners) | classless, set(files), "a browser test file with no class of its own")
         for file in classless:
             with self.subTest(file=file):
