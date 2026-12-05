@@ -52,7 +52,7 @@
 .sp-list li { margin: 6px 0; }
 .sp-list code { padding: 1px 6px; font-family: ui-monospace, Menlo, Consolas, monospace; background: var(--brand-wash); border-radius: 4px; overflow-wrap: anywhere; }
 #sp-print-area { display: none; }
-.sp-sheet { position: relative; width: 595.28pt; height: 841pt; overflow: hidden; background: #fff; color: #000; font-family: Helvetica, Arial, "Liberation Sans", sans-serif; }
+.sp-sheet { position: relative; width: 595.28pt; height: 841pt; overflow: hidden; background: var(--card); color: var(--text); font-family: Helvetica, Arial, "Liberation Sans", sans-serif; }
 .sp-t { position: absolute; white-space: pre; line-height: 1; }
 .sp-b { font-weight: 700; }
 .sp-l, .sp-r { position: absolute; box-sizing: border-box; }
