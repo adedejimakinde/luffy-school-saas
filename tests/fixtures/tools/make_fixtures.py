@@ -101,7 +101,61 @@ def pdf():
     blank.save()
 
 
+#: The exam paper shuffler's sample question files (tests/js/shuffler_files.test.js): the same five questions,
+#: once with a picture in the third. Question numbers are Word's own automatic list, so the reader has to write them out.
+QUESTIONS = [
+    ("Simplify 3x + 5x.", ["15x", "8x", "8x^2", "35x"], "B"),
+    ("What is the value of 3 \u00d7 4 + 6?", ["18", "30", "72", "42"], "A"),
+    ("Look at the triangle. What is the size of angle x?", ["40 degrees", "50 degrees", "60 degrees", "70 degrees"], "C"),
+    ("Which of the following are even numbers?", ["2", "4", "6", "All of the above"], "D"),
+    ("Express 0.75 as a fraction in its simplest form.", ["1/4", "3/4", "7/5", "None of the above"], "B"),
+]
+
+
+def picture():
+    """A 40 by 30 pixel PNG, made by hand so nothing needs an imaging library."""
+    import struct
+    import zlib
+
+    width, height = 40, 30
+    rows = b"".join(b"\x00" + bytes([30, 80, 160] * width) for _ in range(height))
+
+    def chunk(kind, data):
+        body = kind + data
+        return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body))
+
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
+
+
+def questions(with_picture):
+    import io
+
+    from docx import Document
+    from docx.shared import Cm
+
+    doc = Document()
+    doc.add_paragraph("Crestfield Demo College, JSS 2 Mathematics")
+    for n, (stem, options, answer) in enumerate(QUESTIONS):
+        doc.add_paragraph(stem, style="List Number")
+        if with_picture and n == 2:
+            doc.add_paragraph().add_run().add_picture(io.BytesIO(picture()), width=Cm(3))
+        if n == 1:
+            # Options on one paragraph, split by line breaks, as many teachers type them.
+            run = doc.add_paragraph().add_run()
+            for i, text in enumerate(options):
+                run.add_text(f"{'abcd'[i]}) {text}")
+                if i < 3:
+                    run.add_break()
+        else:
+            for letter, text in zip("ABCD", options):
+                doc.add_paragraph(f"{letter}. {text}")
+        doc.add_paragraph(f"Answer: {answer}")
+    doc.save(HERE / ("questions-with-picture.docx" if with_picture else "questions.docx"))
+
+
 if __name__ == "__main__":
     xlsx()
     docx()
     pdf()
+    questions(False)
+    questions(True)

@@ -30,17 +30,17 @@ from tests.test_budget import STATIC, served_files
 from website.crawlers import CLOSED_ROBOTS, ICONS, NOINDEX, SCHOOL_ROBOTS
 from website.tests.test_homepage import BARE, PORTAL, SITE, SiteSetUp, words
 from website.schema import LOGO
-from website.tools import CALCULATOR_TITLE_MAX
+from website.tools import CALCULATOR_TITLE_MAX, SHUFFLER_TITLE_MAX
 from website.views import FAQ, LEGAL_PAGES, pages
 
 #: Each page's title and description at the setting's price.
 PAGES = pages()
-#: The one title longer than 60 characters: the calculator's, as the owner wrote it (`website.tools`).
-LONG_TITLES = {"site-tool-class-position": CALCULATOR_TITLE_MAX}
-#: The pages the footer does not link to on every page: the calculator and the CBT practice
+#: The titles longer than 60 characters: the calculator's and the shuffler's, as the owner wrote them (`website.tools`).
+LONG_TITLES = {"site-tool-class-position": CALCULATOR_TITLE_MAX, "site-tool-exam-paper-shuffler": SHUFFLER_TITLE_MAX}
+#: The pages the footer does not link to on every page: the two free tools and the CBT practice
 #: are on `/tools/`, which every footer links to, and the practice's subjects and mock are on
 #: `/tools/cbt-practice/` (`practice/tests/test_pages.py` holds those links).
-NOT_IN_EVERY_FOOTER = {"site-tool-class-position", *practice_pages()}
+NOT_IN_EVERY_FOOTER = {"site-tool-class-position", "site-tool-exam-paper-shuffler", *practice_pages()}
 
 SCHOOL = "sunrise-school.classnode.testserver"
 PAGE_PATHS = {name: reverse(name, urlconf=settings.SITE_URLCONF) for name in PAGES}

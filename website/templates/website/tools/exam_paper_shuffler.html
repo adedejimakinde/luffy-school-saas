@@ -1,0 +1,240 @@
+{% extends "website/base.html" %}{% load static %}
+{% block head %}<script type="importmap">{{ import_map }}</script>
+{% endblock %}
+{% block main %}
+{% comment %}
+The exam paper shuffler (`website.tools`, `docs/website-tools.md`).
+
+Everything a search engine or an AI assistant should read is plain text here, drawn by the server: the short
+answer, how it works, what you get, the questions and the date. `static/website/tools/shuffler/app.js` (an external
+module, so the page carries no script of its own beyond the site's) adds the tool. What a teacher adds is read and
+shuffled in their browser and goes nowhere: nothing here posts a form, and the page has no form with an action.
+The addresses on `#sp-tool` are the modules fetched only when a .docx is chosen or a download is pressed.
+{% endcomment %}
+<div class="top-band">
+<section class="hero land-hero" aria-labelledby="sp-heading">
+  <div class="wrap">
+    <p class="eyebrow">Free tool for teachers</p>
+    <h1 id="sp-heading">Exam paper shuffler for Nigerian teachers</h1>
+    <p class="hero-lead" id="sp-answer">{{ answer }}</p>
+  </div>
+</section>
+</div>
+
+<section class="cp" id="sp-tool" aria-label="Exam paper shuffler"
+  data-open-file="{{ on_demand.open_file }}"
+  data-sample="{{ on_demand.sample }}"
+  data-options="{{ on_demand.options }}"
+  data-zip="{{ on_demand.zip }}"
+  data-output="{{ on_demand.output }}"
+  data-docx="{{ on_demand.docx }}">
+  <div class="wrap">
+    <p class="cp-privacy"><b>Private by design.</b> Everything runs in your browser. Your questions are never sent to our server, never logged and never stored, and no analytics tool reads them. Close the page or press Start again and they are gone.</p>
+    <noscript><p class="cp-message" data-kind="error">This tool needs JavaScript. Turn it on in your browser, or open this page in Chrome.</p></noscript>
+    <ol class="cp-steps" aria-label="Steps">
+      <li aria-current="step"><span>1</span> Add questions</li>
+      <li><span>2</span> Check answers</li>
+      <li><span>3</span> Download papers</li>
+    </ol>
+    <p id="sp-message" class="cp-message" role="alert" hidden></p>
+    <p id="sp-status" class="sr" role="status"></p>
+
+    <div class="cp-card">
+      <section id="sp-add" aria-labelledby="sp-add-title">
+        <h2 id="sp-add-title" tabindex="-1">Add your questions</h2>
+        <label class="cp-drop" id="sp-drop" for="sp-file">
+          <input class="cp-file" id="sp-file" type="file" accept=".docx,.txt,.doc,.odt,.rtf">
+          <span class="cp-drop-main">Tap to choose a file</span>
+          <span class="cp-drop-sub">or drag it here</span>
+          <span class="cp-drop-types">Word (.docx) or text (.txt)</span>
+        </label>
+        <p class="cp-or"><span>or paste your questions</span></p>
+        <label for="sp-paste">Paste your objective questions</label>
+        <textarea id="sp-paste" rows="9" spellcheck="false" autocomplete="off" placeholder="1. What is 25% of 240?&#10;A. 25&#10;B. 60&#10;C. 80&#10;D. 120&#10;Answer: B"></textarea>
+        <p class="cp-hint">Number each question (1. or Q1), add options (A. B. C. D.) and mark the answer: Answer: B, or * before the right option.</p>
+
+        <fieldset class="sp-fields">
+          <legend>Heading of the paper (all optional)</legend>
+          <p class="cp-field sp-wide"><label for="sp-school">School name</label> <input id="sp-school" type="text" maxlength="100" autocomplete="off"></p>
+          <p class="cp-field"><label for="sp-subject">Subject</label> <input id="sp-subject" type="text" maxlength="60" autocomplete="off" placeholder="Mathematics"></p>
+          <p class="cp-field"><label for="sp-class">Class</label> <input id="sp-class" type="text" maxlength="40" autocomplete="off" placeholder="JSS 2"></p>
+          <p class="cp-field"><label for="sp-term">Term</label> <input id="sp-term" type="text" maxlength="40" autocomplete="off" placeholder="First Term"></p>
+          <p class="cp-field"><label for="sp-session">Session</label> <input id="sp-session" type="text" maxlength="40" autocomplete="off" placeholder="2026/2027"></p>
+          <p class="cp-field sp-wide"><label for="sp-time">Time allowed</label> <input id="sp-time" type="text" maxlength="40" autocomplete="off" placeholder="1 hour 30 minutes"></p>
+          <p class="cp-field sp-wide"><label for="sp-instructions">Instructions</label> <textarea id="sp-instructions" rows="2" maxlength="400" autocomplete="off">Answer all questions. Choose the correct option.</textarea></p>
+        </fieldset>
+
+        <p class="cp-actions">
+          <button class="btn btn-primary" type="button" id="sp-use-paste">Use pasted questions</button>
+          <button class="btn btn-outline" type="button" id="sp-sample">Try sample questions</button>
+        </p>
+      </section>
+
+      <section id="sp-check" aria-labelledby="sp-check-title" hidden>
+        <h2 id="sp-check-title" tabindex="-1">Check your questions</h2>
+        <p id="sp-count" class="sp-count"></p>
+        <p>The correct answer is highlighted. Choose it from the list for any question that has none, and fix any text we could not read. We never guess an answer.</p>
+        <ul class="cp-notes" id="sp-check-notes"></ul>
+        <ol class="sp-cards" id="sp-cards"></ol>
+        <p class="cp-actions">
+          <button class="btn btn-primary" type="button" id="sp-to-options">Continue to options</button>
+          <button class="btn btn-outline" type="button" id="sp-back-add">Back</button>
+        </p>
+      </section>
+
+      <section id="sp-options" aria-labelledby="sp-options-title" hidden>
+        <h2 id="sp-options-title" tabindex="-1">Choose options and download</h2>
+        <div class="cp-options">
+          <fieldset>
+            <legend>Number of versions</legend>
+            <label class="cp-choice"><input type="radio" name="sp-versions" value="2" checked> 2 versions (Type A and B)</label>
+            <label class="cp-choice"><input type="radio" name="sp-versions" value="3"> 3 versions (Type A to C)</label>
+            <label class="cp-choice"><input type="radio" name="sp-versions" value="4"> 4 versions (Type A to D)</label>
+          </fieldset>
+          <fieldset>
+            <legend>Shuffle</legend>
+            <label class="cp-choice"><input type="checkbox" id="sp-shuffle-questions" checked> Shuffle question order</label>
+            <label class="cp-choice"><input type="checkbox" id="sp-shuffle-options" checked> Shuffle option order</label>
+          </fieldset>
+          <p class="cp-field sp-code"><label for="sp-code">Paper code</label> <span class="sp-code-row"><input id="sp-code" type="text" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false"> <button class="btn btn-outline" type="button" id="sp-new-code">New code</button></span></p>
+        </div>
+        <p class="cp-hint">The same questions and the same paper code always give the same papers. Write the code down to reprint later.</p>
+        <details class="sp-keep">
+          <summary>Keep some questions in place (optional)</summary>
+          <p class="cp-hint">A ticked question keeps its number on every type, for example questions about one passage. Its options still shuffle.</p>
+          <ul class="sp-keep-list" id="sp-keep-list"></ul>
+        </details>
+        <div id="sp-option-notes-box" hidden>
+          <p class="cp-hint">Some options stay put so their meaning stays right:</p>
+          <ul class="cp-notes" id="sp-option-notes"></ul>
+        </div>
+
+        <div id="sp-output" hidden>
+          <h3>Your papers</h3>
+          <p>Paper code <b id="sp-code-shown"></b>. The PDF and the print-out have the papers first, then the answer keys, then the marking sheet.</p>
+          <p id="sp-flat-note" class="cp-note" hidden>Both shuffles are off, so every type is the same paper.</p>
+          <p class="cp-actions cp-bar">
+            <button class="btn btn-primary" type="button" id="sp-pdf">Download all as PDF</button>
+            <button class="btn btn-primary" type="button" id="sp-print">Print</button>
+            <button class="btn btn-primary" type="button" id="sp-word">Download as Word</button>
+          </p>
+          <p id="sp-picture-note" class="cp-note" hidden></p>
+          <div id="sp-papers"></div>
+          <details class="sp-type">
+            <summary><b>Marking sheet</b> for every type</summary>
+            <div class="cp-scroll" tabindex="0" role="region" aria-label="Marking sheet">
+              <table class="cp-table cp-results">
+                <caption class="sr">The correct answer to each question number in every type</caption>
+                <thead id="sp-sheet-head"></thead>
+                <tbody id="sp-sheet-body"></tbody>
+              </table>
+            </div>
+          </details>
+        </div>
+        <p class="cp-actions">
+          <button class="btn btn-outline" type="button" id="sp-back-check">Back to the questions</button>
+          <button class="btn btn-outline" type="button" id="sp-restart">Start again</button>
+        </p>
+      </section>
+    </div>
+  </div>
+  <div id="sp-print-area" aria-hidden="true"></div>
+</section>
+
+<section class="land-row" id="how-it-works" aria-labelledby="sp-how-title">
+  <div class="wrap land">
+    <div class="land-text">
+      <h2 id="sp-how-title">How it works</h2>
+      <ol class="sp-how">
+        {% for name, text in steps %}<li><h3>{{ name }}</h3><p>{{ text }}</p></li>
+        {% endfor %}
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section class="land-row" aria-labelledby="sp-gets-title">
+  <div class="wrap land">
+    <div class="land-text">
+      <h2 id="sp-gets-title">What you get</h2>
+      <ul class="sp-list">
+        {% for line in gets %}<li>{{ line }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="land-row" aria-labelledby="sp-why-title">
+  <div class="wrap land">
+    <div class="land-text">
+      <h2 id="sp-why-title">Why schools use Type A and Type B papers</h2>
+      <ul class="cp-points">
+        {% for heading, line in why %}<li><h3>{{ heading }}</h3><p>{{ line }}</p></li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="land-row" aria-labelledby="sp-formats-title">
+  <div class="wrap land">
+    <div class="land-text">
+      <h2 id="sp-formats-title">Question formats it understands</h2>
+      <p>Type or paste your objective questions the way you already write them. These all work:</p>
+      <ul class="sp-list sp-formats">
+        {% for what, examples in formats %}<li>{{ what }}: {% for example in examples %}<code>{{ example }}</code>{% if not forloop.last %}, {% endif %}{% endfor %}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="land-row" aria-labelledby="sp-who-title">
+  <div class="wrap land">
+    <div class="land-text">
+      <h2 id="sp-who-title">Who it is for</h2>
+      <p>{{ who }}</p>
+      <ul class="cp-points">
+        {% for heading, line in points %}<li><h3>{{ heading }}</h3><p>{{ line }}</p></li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="section faq tint land-faq" aria-labelledby="faq-title">
+  <div class="wrap faq-inner">
+    <div class="section-head section-head-start">
+      <h2 id="faq-title">Questions teachers ask.</h2>
+    </div>
+    <div class="faq-list">
+      {% for question, answer in faq %}
+      <details>
+        <summary>{{ question }}</summary>
+        <p>{{ answer }}</p>
+      </details>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="land-row" aria-labelledby="sp-more-title">
+  <div class="wrap land">
+    <div class="land-text">
+      <h2 id="sp-more-title">More free tools</h2>
+      <p>Work out totals, grades and positions for a whole class with the <a href="/tools/class-position-calculator/">class position and grade calculator</a>, or see <a href="/tools/">all the free tools</a>.</p>
+      <p class="cp-hint">Last updated: <time datetime="{{ updated_iso }}">{{ updated }}</time></p>
+    </div>
+  </div>
+</section>
+
+<section class="cta" aria-labelledby="cta-title">
+  <div class="wrap cta-inner">
+    <h2 id="cta-title">Run your tests on phones instead of paper.</h2>
+    <p>Classnode CBT marks them for you. First term free.</p>
+    <p class="cta-actions"><a class="btn btn-lg btn-light" href="/">See how Classnode works</a></p>
+  </div>
+</section>
+<script type="module" src="{{ app_script }}"></script>
+{% endblock %}

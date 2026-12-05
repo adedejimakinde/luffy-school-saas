@@ -174,3 +174,130 @@ export async function readDocx(buffer) {
   const best = tables.sort((a, b) => size(b) - size(a))[0];
   return best && size(best) ? { rows: best } : { lines };
 }
+
+/* ---- The exam paper shuffler's reader (static/website/tools/shuffler): a Word file as the lines a teacher sees ---- */
+
+const ROMAN = [[1000, "m"], [900, "cm"], [500, "d"], [400, "cd"], [100, "c"], [90, "xc"], [50, "l"], [40, "xl"], [10, "x"], [9, "ix"], [5, "v"], [4, "iv"], [1, "i"]];
+const roman = (n) => ROMAN.reduce((s, [v, r]) => { while (n >= v) { s += r; n -= v; } return s; }, "");
+const letters = (n) => { let s = ""; for (; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(97 + ((n - 1) % 26)) + s; return s; };
+
+/** One counter's number written the way its list says: 1, a, A, i or I. */
+function numberAs(format, n) {
+  if (format === "lowerLetter") return letters(n);
+  if (format === "upperLetter") return letters(n).toUpperCase();
+  if (format === "lowerRoman") return roman(n);
+  if (format === "upperRoman") return roman(n).toUpperCase();
+  return String(n);
+}
+
+/** The numbered lists of word/numbering.xml: for each list id and level, its format, pattern and first number. */
+async function readNumbering(files) {
+  const xml = await textOf(files, "word/numbering.xml");
+  const abstracts = {}, nums = {};
+  if (!xml) return { abstracts, nums };
+  let abstract = null, level = null, num = null;
+  for (const t of tokens(xml)) {
+    if (t.open === "w:abstractNum") abstract = abstracts[attr(t.attrs, "w:abstractNumId")] = {};
+    else if (t.close === "w:abstractNum") abstract = null;
+    else if (t.open === "w:lvl" && abstract) level = abstract[attr(t.attrs, "w:ilvl")] = { format: "decimal", text: "%1.", start: 1 };
+    else if (t.open === "w:numFmt" && level) level.format = attr(t.attrs, "w:val");
+    else if (t.open === "w:lvlText" && level) level.text = attr(t.attrs, "w:val") ?? "";
+    else if (t.open === "w:start" && level) level.start = +attr(t.attrs, "w:val") || 1;
+    else if (t.close === "w:lvl") level = null;
+    else if (t.open === "w:num") num = nums[attr(t.attrs, "w:numId")] = { abstract: null };
+    else if (t.open === "w:abstractNumId" && num) num.abstract = attr(t.attrs, "w:val");
+    else if (t.close === "w:num") num = null;
+  }
+  return { abstracts, nums };
+}
+
+/** Paragraph styles that carry a list (Word's "List Number"): style id to {id, level}. */
+async function readStyleLists(files) {
+  const xml = await textOf(files, "word/styles.xml");
+  const styles = {};
+  if (!xml) return styles;
+  let style = null;
+  for (const t of tokens(xml)) {
+    if (t.open === "w:style") style = { id: attr(t.attrs, "w:styleId"), num: null, level: "0" };
+    else if (t.open === "w:numId" && style) style.num = attr(t.attrs, "w:val");
+    else if (t.open === "w:ilvl" && style) style.level = attr(t.attrs, "w:val") || "0";
+    else if (t.close === "w:style" && style) { if (style.num && style.num !== "0") styles[style.id] = { id: style.num, level: style.level }; style = null; }
+  }
+  return styles;
+}
+
+const PICTURE_MARK = "\uE000", EQUATION_MARK = "\uE001"; // shuffler/parse.js's PICTURE and EQUATION
+
+/**
+ * The paragraphs of a Word file, in order, as lines of text: `{lines}`. A line break inside a paragraph is a new line.
+ * Automatic numbering (1. 2. 3., a) b) c) and so on) is written out, because Word keeps it outside the text.
+ * A picture or drawing leaves a mark (\uE000) and a Word equation its plain text then a mark (\uE001): the questions page
+ * reads them as "this question had a picture" and "check this equation". Text in tables and boxes is read like any other.
+ */
+export async function readDocxLines(buffer) {
+  const files = unzip(buffer);
+  const xml = await textOf(files, "word/document.xml");
+  if (!xml) throw new Error("This does not look like a Word (.docx) file.");
+  const { abstracts, nums } = await readNumbering(files);
+  const styleLists = await readStyleLists(files);
+  const counters = {};
+  const lines = [];
+  const stack = []; // paragraphs, because a text box holds paragraphs inside a paragraph
+  let inText = false, math = 0, mathStack = [];
+  const push = (s) => { if (stack.length) stack[stack.length - 1].text += s; };
+  const finish = () => {
+    const para = stack.pop();
+    if (!para) return;
+    let label = "";
+    if (!para.num && para.style && styleLists[para.style]) para.num = styleLists[para.style];
+    const list = para.num && nums[para.num.id] && abstracts[nums[para.num.id].abstract];
+    const level = list && list[para.num.level];
+    if (level && level.format !== "bullet" && level.format !== "none") {
+      const key = para.num.id, depth = +para.num.level;
+      const have = (counters[key] ||= []);
+      have[depth] = have[depth] === undefined ? level.start : have[depth] + 1;
+      have.length = depth + 1;
+      label = level.text.replace(/%(\d)/g, (m, k) => {
+        const at = +k - 1, there = list[at];
+        return numberAs(there ? there.format : "decimal", have[at] ?? (there ? there.start : 1));
+      });
+    }
+    const text = (label ? `${label} ` : "") + para.text;
+    for (const line of text.split("\n")) lines.push(line.replace(/[ \t]+$/, ""));
+  };
+  for (const t of tokens(xml)) {
+    const para = stack[stack.length - 1];
+    if (t.open === "w:p") stack.push({ text: "", num: null });
+    else if (!para) continue;
+    else if (t.open === "w:pStyle") para.style = attr(t.attrs, "w:val");
+    else if (t.open === "w:numId") { if (attr(t.attrs, "w:val") !== "0") para.num = { id: attr(t.attrs, "w:val"), level: para.num ? para.num.level : "0" }; }
+    else if (t.open === "w:ilvl") para.num = { id: para.num ? para.num.id : null, level: attr(t.attrs, "w:val") || "0" };
+    else if (t.open === "w:drawing" || t.open === "w:pict" || t.open === "w:object") push(PICTURE_MARK);
+    else if (t.open === "m:oMath") { math++; mathStack = []; }
+    else if (t.close === "m:oMath") { if (!--math) push(EQUATION_MARK); }
+    else if (math && t.open) {
+      if (t.open === "m:t") { inText = true; continue; }
+      mathStack.push(t.open);
+      if (t.open === "m:rad") push("\u221a");
+      else if (t.open === "m:e" && mathStack.includes("m:rad")) push("(");
+      else if (t.open === "m:num" || t.open === "m:den") push("(");
+      else if (t.open === "m:sup") push("^(");
+      else if (t.open === "m:sub") push("_(");
+    } else if (math && t.close) {
+      if (t.close === "m:t") { inText = false; continue; }
+      if (t.close === "m:e" && mathStack.includes("m:rad")) push(")");
+      else if (t.close === "m:num") push(")/");
+      else if (t.close === "m:den" || t.close === "m:sup" || t.close === "m:sub") push(")");
+      mathStack.pop();
+    }
+    else if (t.open === "w:t") inText = true;
+    else if (t.close === "w:t") inText = false;
+    else if (t.open === "w:tab") push("\t");
+    else if (t.open === "w:br" && !/w:type="(?:page|column)"/.test(t.attrs || "")) push("\n");
+    else if (t.text !== undefined && inText) push(decode(t.text));
+    else if (t.close === "w:p") finish();
+  }
+  while (stack.length) finish();
+  // "(1)/(2)" and "x^(2)" are what the equation reader writes; plain "1/2" and "x^2" are what a person types.
+  return { lines: lines.map((l) => l.replace(/\((\w{1,4})\)\/\((\w{1,4})\)/g, "$1/$2").replace(/([\^_])\((\w{1,3})\)/g, "$1$2")) };
+}

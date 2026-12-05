@@ -60,7 +60,7 @@ from schoolsite.editor import EDITOR_MODULES as WEBSITE_EDITOR_MODULES
 from schoolsite.editor import PHOTOS_MODULES as WEBSITE_PHOTOS_MODULES
 from schoolsite.editor import LOOK_MODULES as WEBSITE_LOOK_MODULES
 from timetable.views import TIMETABLE_MODULES
-from website.tools import CALCULATOR_MODULES, ON_DEMAND
+from website.tools import CALCULATOR_MODULES, ON_DEMAND, SHUFFLER_MODULES
 from website.views import COST_MODULES
 from cbt.sit_views import SIT_MODULES
 from practice.views import PRACTICE_MODULES
@@ -123,6 +123,13 @@ PAGES = {
     # file of that kind is chosen or a download is pressed: each is an entry of its own with no import map.
     "class-position-calculator": CALCULATOR_MODULES,
     **{f"calculator-{name}": (path,) for name, path in ON_DEMAND.items() if path.endswith("-app.js")},
+    # The free exam paper shuffler: the page's own modules, then the ones it fetches when a step or a download needs them.
+    # `options-app.js` imports only `web/html.js`, which the page already has; the rest import nothing.
+    "exam-paper-shuffler": SHUFFLER_MODULES,
+    "shuffler-options": ("web/html.js", "website/tools/shuffler/options-app.js"),
+    "shuffler-sample": ("website/tools/shuffler/sample-app.js",),
+    "shuffler-output": ("website/tools/shuffler/output-app.js",),
+    "shuffler-docx": ("website/tools/shuffler/docx-app.js",),
     # The free CBT practice on classnode.co (`practice.views`): the exam screen is `/sit/`'s,
     # and `practice/exam.js` is fetched at Start, through this same map.
     "cbt-practice": PRACTICE_MODULES,
@@ -133,7 +140,7 @@ PAGES = {
 
 #: Pages whose modules build no markup of their own, and so import no escaping
 #: (`test_a_page_that_draws_no_markup_imports_no_escaping` says what holds them).
-DRAWS_NO_MARKUP = {"blog-editor", "school-site", "portal", "pricing"} | {f"calculator-{n}" for n, p in ON_DEMAND.items() if p.endswith("-app.js")}
+DRAWS_NO_MARKUP = {"blog-editor", "school-site", "portal", "pricing", "shuffler-sample", "shuffler-output", "shuffler-docx"} | {f"calculator-{n}" for n, p in ON_DEMAND.items() if p.endswith("-app.js")}
 
 #: `from "./x.js"` and `from "../web/x.js"`, and `import("../web/x.js")` for
 #: the one module a page loads only if it can (`web/picker.js`): a dynamic
@@ -241,7 +248,7 @@ class EveryPagesMapCoversItsWholeGraphTests(SimpleTestCase):
 
 #: Public pages whose selects stay the browser's own: the picker is the portal's
 #: (`web/picker.css` is part of `design.css`'s staff look) and classnode.co does not carry it.
-NATIVE_SELECTS = {"class-position-calculator"}
+NATIVE_SELECTS = {"class-position-calculator", "exam-paper-shuffler"}
 
 
 class EverySelectOpensThePickerTests(SimpleTestCase):

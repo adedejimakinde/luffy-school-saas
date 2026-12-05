@@ -49,6 +49,7 @@ PUBLIC_NAMES = [
     "site-blog",
     "site-tools",
     "site-tool-class-position",
+    "site-tool-exam-paper-shuffler",
     "site-cbt-practice",
     "site-cbt-practice-mock",
     "site-cbt-practice-use-of-english",
