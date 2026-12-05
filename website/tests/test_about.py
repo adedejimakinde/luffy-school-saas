@@ -41,7 +41,7 @@ class TheAboutPageTests(SiteSetUp):
 
     def test_the_contacts_come_from_the_settings(self):
         page = self.page()
-        for href in ("mailto:hello@classnode.co", "tel:+2349030269294",
+        for href in ("mailto:hello@classnode.co", "tel:+2348119677219",
                      "https://www.linkedin.com/company/classnode/",
                      "https://share.google/1MOPiuTETX2wehGWA"):
             with self.subTest(href=href):
@@ -54,7 +54,7 @@ class TheAboutPageTests(SiteSetUp):
 
     def test_the_faq_reads_the_same_contacts(self):
         faq = self.get("/faq/").content.decode().split('<section id="more">', 1)[1]
-        for href in ("tel:+2349030269294", "https://www.linkedin.com/company/classnode/",
+        for href in ("tel:+2348119677219", "https://www.linkedin.com/company/classnode/",
                      "https://share.google/1MOPiuTETX2wehGWA"):
             self.assertIn(f'href="{href}"', faq)
         with override_settings(SITE_PHONE="+2348000000000"):

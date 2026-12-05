@@ -107,10 +107,10 @@ SITE_REGISTERED_ADDRESS = os.environ.get("SITE_REGISTERED_ADDRESS", "").strip()
 #: **Classnode's contact details: the one place they are written.** The support
 #: phone line, the LinkedIn page and the Google Business Profile. The footer, the
 #: About page, the FAQ, `/llms.txt` and the structured data all read them through
-#: `website/contact.py`. The phone is the support number until the dedicated line
-#: exists; set `SITE_PHONE` then and nothing else changes. Each profile is a full
+#: `website/contact.py`. The phone is Classnode's business line (0811 967 7219),
+#: the same number on every listing (Trustpilot, Google). Each profile is a full
 #: `https://` address; a deployment may set one to empty to leave it out.
-SITE_PHONE = os.environ.get("SITE_PHONE", "+2349030269294").strip()
+SITE_PHONE = os.environ.get("SITE_PHONE", "+2348119677219").strip()
 SITE_LINKEDIN_URL = os.environ.get("SITE_LINKEDIN_URL", "https://www.linkedin.com/company/classnode/").strip()
 SITE_GOOGLE_BUSINESS_URL = os.environ.get("SITE_GOOGLE_BUSINESS_URL", "https://share.google/1MOPiuTETX2wehGWA").strip()
 

@@ -426,11 +426,11 @@ curl -sI https://app.classnode.co/sign-in/  | grep -iE '^(HTTP|location)'  # unc
 - **Contacts come from one place**, `settings.py`, read through
   `website/contact.py` by the footer (support phone and LinkedIn only; the Google Business Profile
   is on `/about/` and in the structured data, not in the footer), `/about/`,
-  `/faq/`, `/llms.txt` and the structured data: `SITE_PHONE` (the support number, `+2349030269294` until
-  the dedicated line exists; set it then and nothing else changes),
+  `/faq/`, `/llms.txt` and the structured data: `SITE_PHONE` (the business line, `+2348119677219`, the same
+  number as on Trustpilot and Google),
   `SITE_LINKEDIN_URL` and `SITE_GOOGLE_BUSINESS_URL`. A value set to empty is
   left out everywhere; a profile that is not `https://` is never linked. The
-  phone is shown grouped (`+234 903 026 9294`) and linked as `tel:`.
+  phone is shown grouped (`+234 811 967 7219`) and linked as `tel:`.
 - **Where Classnode is based, and who it is for.** `SITE_LOCATION` (default
   `Lagos, Nigeria`) is the one setting the About page, `/llms.txt` and the
   structured data read for the business location. The market is "school

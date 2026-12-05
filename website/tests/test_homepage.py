@@ -432,7 +432,7 @@ class TheFooterTests(SiteSetUp):
         self.assertEqual(
             [(href, words(label)) for href, label in re.findall(r'<a href="([^"]+)"[^>]*>(.*?)</a>', bottom, flags=re.S)],
             [("/faq/", "FAQ"), ("/privacy/", "Privacy"), ("/terms/", "Terms"), ("mailto:hello@classnode.co", "hello@classnode.co"),
-             ("tel:+2349030269294", "+234 903 026 9294"),
+             ("tel:+2348119677219", "+234 811 967 7219"),
              ("https://www.linkedin.com/company/classnode/", "LinkedIn")],
         )
 
@@ -451,7 +451,7 @@ class TheFooterTests(SiteSetUp):
         # The Google Business Profile is on the About page, not in the footer.
         self.assertNotIn("Google", words(footer))
         self.assertNotIn("example.com/g", footer)
-        self.assertNotIn("9030269294", footer)
+        self.assertNotIn("8119677219", footer)
 
     def test_it_has_one_logo_and_no_second_call_to_action(self):
         footer = self.footer()

@@ -50,7 +50,7 @@ class TheFullFileTests(BlogSetUp):
     def test_every_page_has_its_updated_date_and_its_title_as_a_heading(self):
         text = self.text()
         self.assertEqual(len(re.findall(r"^Updated: \d{4}-\d{2}-\d{2}$", text, flags=re.M)), len(PUBLIC_NAMES))
-        self.assertIn("# Classnode: School software for Nigerian schools", text)
+        self.assertIn("# Classnode: School Management Software in Nigeria", text)
         self.assertIn("# Classnode at a glance: facts for Nigerian schools", text)
 
     def test_it_says_what_the_pages_say(self):
