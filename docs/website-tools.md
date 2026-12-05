@@ -1,7 +1,8 @@
 # Free tools on classnode.co
 
 `/tools/` lists them: the **class position and grade calculator**,
-`/tools/class-position-calculator/`, which this file is about, and the free JAMB-style
+`/tools/class-position-calculator/`, the **exam paper shuffler**,
+`/tools/exam-paper-shuffler/` (its own section at the end), and the free JAMB-style
 **CBT practice**, `/tools/cbt-practice/`, which `docs/cbt-practice.md` is about. Public, no sign in, on the site host only
 (`website/tools.py`, `urls_site.py`). Each page's title and description are in
 `website.views._PAGES`, so the sitemap and `/llms.txt` list them with the rest.
@@ -95,3 +96,51 @@ screen keep the name exactly. A sheet of more than eight columns turns landscape
 
 The blog post `/blog/calculate-class-positions-nigerian-report-card/` links here
 through `blog.views.FREE_TOOLS`, because a post's words live in the database.
+
+## Exam paper shuffler
+
+`/tools/exam-paper-shuffler/`: paste or upload objective questions (.docx or .txt), check them, and get 2 to 4
+versions (Type A to D) as A4 papers with an answer key for each type and a combined marking sheet, as PDF, print
+or Word. It shares the calculator's page layout, privacy wording, file reader and `tools.css`, and runs wholly in
+the browser: the same rules and the same tests as above hold (`website/tests/test_shuffler.py`,
+`NothingLeavesTheBrowserTests`). The calculator's own rules moved to `calculator.css` so this page does not carry
+them; the shuffler's are in `shuffler.css`.
+
+`static/website/tools/shuffler/`:
+
+| module | what it is | loaded |
+|---|---|---|
+| `parse.js` | questions from text: numbers (`1.` `1)` `Q1`), options (`A.` `(a)` `a)` `A)`, on lines or in one line), answers (`Answer: B`, `Ans: B`, `*B. 60`), the problems checker, editing a question | with the page |
+| `app.js` | steps 1 and 2: paste, upload, sample, the preview cards and the answer drop-down | with the page |
+| `sample-app.js` | the ten JSS 2 Mathematics sample questions | when Try sample questions is pressed |
+| `options-app.js` | the seeded shuffle and step 3's screen (fixed options, keep in place, paper code, previews, marking sheet) | when Continue is pressed |
+| `output-app.js` | the A4 layout, the PDF writer and the print renderer | when a PDF or print is asked for |
+| `docx-app.js` | a Word file, written as a stored zip with the calculator's zip writer | when Download as Word is pressed |
+
+`open-file-app.js` reads .docx for both tools; `readDocxLines` gives the shuffler its lines, with Word's automatic
+list numbers written out (from `numbering.xml` and the paragraph styles) and a private mark where a picture or an
+equation sits. The on-demand modules are `import()`ed from `data-*` addresses on `#sp-tool` and are not in the page's
+import map, so they do not count towards the 170 KB budget (`TheSpeedBudgetTests`); the page is about 168 KB with
+everything it asks for.
+
+**Rules the shuffle keeps.** The seed is the paper code, so the same questions, options and code give the same
+papers (FNV-1a into mulberry32; best of 40 tries to keep questions from landing in the same place in every type).
+"All of the above", "None of the above", "Both A and B", "A and C" and the like never move. An option that names
+others by letter freezes the order of that question's options. "Keep in place" pins a question's number. The answer
+key is computed from the original option text after the shuffle, never from a letter, and the tests check it on
+many random papers. A missing answer is never guessed: the question is an error until the teacher picks one, and
+Continue is blocked until none is left.
+
+**Differences between the outputs.** The PDF uses the standard Helvetica fonts, so signs outside WinAnsi (for
+example a square root or pi) are written in words and the page says so. The Word file has the page number in its
+footer but no "Turn over", because Word cannot know where its own pages end. **Pictures are not copied.** The
+preview and the page after the papers name the questions that had a picture, with the number each has in every
+type, so the teacher can add them by hand.
+
+**CBT export.** There is no "Download for Classnode CBT" button, because the CBT cannot import questions from a file
+today (`docs/cbt.md`, "Left for later"). Add it when an import exists.
+
+Tests: `tests/js/shuffler_parse.test.js`, `shuffler_shuffle.test.js`, `shuffler_files.test.js` (the two sample
+.docx files, with and without a picture, made by `tests/fixtures/tools/make_fixtures.py`, and the PDF and Word
+files read back), `website/tests/test_shuffler.py`, and `tests/ui/exam_paper_shuffler.test.js` (the whole flow at
+320, 360 and 390 wide and at 130% text, and that no request carries a question).

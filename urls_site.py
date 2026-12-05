@@ -19,7 +19,7 @@ from practice.subjects import SUBJECTS as PRACTICE_SUBJECTS
 from schools.pwa import site_manifest
 from website import indexnow
 from website.llms import llms, llms_full
-from website.tools import class_position_calculator, tools
+from website.tools import class_position_calculator, exam_paper_shuffler, tools
 from website.views import about, faq, facts, homepage, landing, privacy, sitemap, terms
 
 urlpatterns = [
@@ -34,6 +34,7 @@ urlpatterns = [
     # The free tools (`website.tools`): a list, and the class position and grade calculator.
     path("tools/", tools, name="site-tools"),
     path("tools/class-position-calculator/", class_position_calculator, name="site-tool-class-position"),
+    path("tools/exam-paper-shuffler/", exam_paper_shuffler, name="site-tool-exam-paper-shuffler"),
     # The free JAMB-style CBT practice (`practice`, `docs/cbt-practice.md`): the choice, the
     # full mock, a page per subject, and the two routes the test calls.
     path("tools/cbt-practice/", practice.home, name="site-cbt-practice"),

@@ -100,6 +100,11 @@ _PAGES = {
         "Free class position and grade calculator. Upload or paste scores for totals, grades and "
         "positions. It runs in your browser, so scores stay private.",
     ),
+    "site-tool-exam-paper-shuffler": (
+        "Exam Paper Shuffler for Nigerian Schools: Type A and Type B (Free) | Classnode",
+        "Free exam paper shuffler for Nigerian teachers: make Type A and Type B papers and answer keys from your "
+        "objective questions, all in your browser.",
+    ),
     # The free CBT practice (`practice.subjects`): the choice, the mock and a page per subject.
     **practice.pages(),
     **solutions.pages(),
@@ -482,8 +487,9 @@ LASTMOD = {
     "site-privacy": "2026-11-30",
     "site-terms": "2026-11-30",
     "site-blog": "2026-11-30",
-    "site-tools": "2026-11-30",
-    "site-tool-class-position": "2026-11-30",
+    "site-tools": "2026-12-05",
+    "site-tool-class-position": "2026-12-05",
+    "site-tool-exam-paper-shuffler": "2026-12-05",  # `website.tools.SHUFFLER_UPDATED`, which a test holds equal (this module cannot import it)
     "site-cbt-practice": "2026-12-02",
     "site-cbt-practice-mock": "2026-12-02",
     **{subject.route: "2026-12-02" for subject in practice.SUBJECTS},
