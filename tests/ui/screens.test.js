@@ -596,12 +596,13 @@ function measureSite({ width }) {
     // The footer on a phone: short, all of it on the left, small type, and every
     // link a thumb tall by its height. It was about 330px; the About link and
     // the contacts (support phone, LinkedIn) each add a wrapped 44px row on a
-    // phone, and the Solutions group (the eight solution pages, `website.landing`)
-    // adds its label and four or five rows. The caps are the smallest that pass:
-    // about 641px at 320, 597px from 360 to 390 and 576px at 414 wide, with a
-    // pixel spare; lower them if a row is removed.
+    // phone, and the Solutions group (the eight solution pages, `website.landing`,
+    // and the Ibadan and Oyo hub, `website.local`) adds its label and four or
+    // five rows; the hub's link wraps to one more 44px row from 360 to 390. The
+    // caps are the smallest that pass: about 641px at 320, 641px from 360 to 390
+    // and 576px at 414 wide, with a pixel spare; lower them if a row is removed.
     const foot = document.querySelector(".site-foot");
-    const limit = width < 360 ? 642 : width < 400 ? 598 : 577;
+    const limit = width < 360 ? 642 : width < 400 ? 642 : 577;
     if (box(foot).height > limit) problems.push(`the footer is ${Math.round(box(foot).height)}px tall, over ${limit}`);
     for (const el of foot.querySelectorAll("*")) {
       if (["right", "end", "center"].includes(getComputedStyle(el).textAlign)) {
