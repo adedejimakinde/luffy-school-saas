@@ -10,7 +10,7 @@ the browser fetches the file twice.
 
 Every page that draws from here asks search engines to leave it alone, unless
 its view says it is the public site's (`indexable`, which only `website.views`
-sets). Default deny, so a new staff page cannot be indexed by forgetting:
+sets), which says `index, follow` in so many words. Default deny, so a new staff page cannot be indexed by forgetting:
 `website/crawlers.py` sends the same as a header on every host but the site's.
 
 The icons are the header's mark (`scripts/favicons.py`), at fixed addresses at
@@ -20,7 +20,8 @@ of it (or on a door there: its view passes `door`), the tab's icon is the school
 and its colour replaces the brand blue: `brand_head` in `menu.py`, and
 `schools/brand.py` for who is shown what.
 {% endcomment %}
-{% if not indexable %}<meta name="robots" content="noindex, nofollow">
+{% if indexable %}<meta name="robots" content="index, follow">
+{% else %}<meta name="robots" content="noindex, nofollow">
 {% endif %}{% brand_head %}
 <link rel="preload" href="{% static 'web/fonts/hanken-grotesk-400.woff2' %}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{% static 'web/design.css' %}">

@@ -1,7 +1,7 @@
 """Classnode's contact details, read from one place: `settings`.
 
 Where Classnode is based (`SITE_LOCATION`), the support phone (`SITE_PHONE`), the LinkedIn page (`SITE_LINKEDIN_URL`), the
-Google Business Profile (`SITE_GOOGLE_BUSINESS_URL`) and the `hello@` address.
+Google Business Profile (`SITE_GOOGLE_BUSINESS_URL`), the YouTube channel (`SITE_YOUTUBE_URL`) and the `hello@` address.
 The footer, the About page, the FAQ, `/llms.txt` and the structured data all
 read them through `contact()`, so none of them types a number or an address.
 A value that is not set is left out everywhere; a profile that is not an
@@ -34,4 +34,5 @@ def contact():
         "tel": "tel:" + re.sub(r"[^\d+]", "", phone) if phone else "",
         "linkedin": https(settings.SITE_LINKEDIN_URL),
         "google": https(settings.SITE_GOOGLE_BUSINESS_URL),
+        "youtube": https(settings.SITE_YOUTUBE_URL),
     }

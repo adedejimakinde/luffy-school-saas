@@ -96,7 +96,8 @@ class APublishedPostTests(BlogSetUp):
         self.assertIn("<title>A post for search</title>", self.page)
         self.assertEqual(self.head("description"), "What a search result says about the post.")
         self.assertIn('<link rel="canonical" href="https://www.classnode.testserver/blog/five-checks/">', self.page)
-        self.assertNotIn('name="robots"', self.page)
+        self.assertIn('<meta name="robots" content="index, follow">', self.page)
+        self.assertNotIn("noindex", self.page)
         self.assertNotIn("X-Robots-Tag", self.site("/blog/five-checks/"))
 
     def test_its_open_graph_image_is_its_cover(self):
@@ -114,7 +115,7 @@ class APublishedPostTests(BlogSetUp):
     def test_its_article_structured_data(self):
         (block,) = re.findall(r'<script type="application/ld\+json">(.*?)</script>', self.page, re.S)
         graph = {node["@type"]: node for node in json.loads(block)["@graph"]}
-        self.assertEqual(set(graph), {"Organization", "WebSite", "Article", "BreadcrumbList"})
+        self.assertEqual(set(graph), {"Organization", "WebSite", "SoftwareApplication", "Article", "BreadcrumbList"})
         data = graph["Article"]
         self.assertEqual(data["headline"], self.post_.title)
         self.assertEqual(data["description"], self.post_.seo_description)

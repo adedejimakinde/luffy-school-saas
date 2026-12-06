@@ -19,7 +19,16 @@ from django.utils.html import format_html
 
 from .contact import contact
 from .features import FEATURES
-from . import price
+from . import local, price
+
+#: Where Classnode works, said once here and in the same words on the Ibadan and Oyo
+#: State pages (`website.local`) and in `/llms.txt`.
+AREAS_SERVED = "Classnode serves secondary schools across Nigeria."
+IN_PERSON = "In person setup and training are available in Ibadan and Oyo State."
+SETUP_TIME = (
+    "A school in Ibadan or Oyo State is set up within 48 hours of sending its student list, "
+    "and its staff are trained in person."
+)
 
 #: What Classnode does not do today. Written as plain facts, not as promises:
 #: no dates, no "soon".
@@ -72,6 +81,19 @@ def sections():
             "A CBT test saves each answer through a network drop or a power cut.",
             "Classnode keeps its pages light, so they open quickly on a cheap phone and a slow connection.",
         ]),
+        ("areas", "Areas served", [
+            AREAS_SERVED,
+            IN_PERSON,
+            SETUP_TIME,
+            *(
+                format_html('{}: <a href="{}">{}</a>.', label, page.path, page.title.split(" | ")[0])
+                for label, page in zip(
+                    ("Classnode for schools in Ibadan and Oyo State", "CBT in Ibadan", "Results in Ibadan",
+                     "School websites in Ibadan"),
+                    local.PAGES,
+                )
+            ),
+        ]),
         ("data", "Data protection and backups", [
             "Each school's records are kept apart from every other school's.",
             "Staff see only their own part of a school's records, by role.",
@@ -91,6 +113,8 @@ def sections():
               if details["phone"] else []),
             *([format_html('Classnode is on <a href="{}" rel="noopener">LinkedIn</a>.', details["linkedin"])]
               if details["linkedin"] else []),
+            *([format_html('Classnode is on <a href="{}" rel="noopener">YouTube</a>.', details["youtube"])]
+              if details["youtube"] else []),
             format_html(
                 'A school can <a href="/#demo">book a demo</a>, and Classnode calls within two working days.'
             ),
@@ -99,4 +123,4 @@ def sections():
     ]
 
 
-__all__ = ["NOT_AVAILABLE", "sections"]
+__all__ = ["AREAS_SERVED", "IN_PERSON", "NOT_AVAILABLE", "SETUP_TIME", "sections"]

@@ -22,8 +22,8 @@ URL = re.compile(r"^https://[^\s]+$")
 
 #: Every kind of public page, by address, and the node types its graph holds after the first two.
 PAGE_TYPES = {
-    "/": ["SoftwareApplication", "FAQPage"],
-    "/pricing/": ["SoftwareApplication", "FAQPage"],
+    "/": ["FAQPage"],
+    "/pricing/": ["FAQPage"],
     "/faq/": ["FAQPage"],
     "/about/": [],
     "/facts/": [],
@@ -64,7 +64,8 @@ class EveryPageTypeCarriesValidStructuredDataTests(BlogSetUp):
         for path, extra in PAGE_TYPES.items():
             with self.subTest(path=path):
                 graph, _ = self.graph(path)
-                self.assertEqual([node["@type"] for node in graph], ["Organization", "WebSite", *extra])
+                self.assertEqual([node["@type"] for node in graph],
+                                 ["Organization", "WebSite", "SoftwareApplication", *extra])
 
     def test_the_script_cannot_be_broken_out_of_and_has_no_dash(self):
         for path in PAGE_TYPES:
@@ -116,15 +117,22 @@ class EveryPageTypeCarriesValidStructuredDataTests(BlogSetUp):
                 self.assertEqual(then["description"], "₦1,500 per student, per term. No setup fee.")
                 self.assertEqual(app["publisher"], {"@id": f"https://{SITE}/#organization"})
 
-    def test_the_software_is_on_no_other_page(self):
+    def test_the_software_is_the_same_one_node_on_every_page(self):
+        """Site-wide, after the organization and the site: one product, one price, everywhere."""
+        home = {n["@type"]: n for n in self.graph("/")[0]}["SoftwareApplication"]
+        self.assertEqual(home["applicationCategory"], "EducationalApplication")
+        self.assertEqual(home["operatingSystem"], "Web")
+        self.assertEqual(home["areaServed"], {"@type": "Country", "name": "Nigeria"})
+        self.assertEqual(home["@id"], f"https://{SITE}/#software")
         for path in PAGE_TYPES:
-            if path not in ("/", "/pricing/"):
-                with self.subTest(path=path):
-                    self.assertNotIn("SoftwareApplication", self.graph(path)[1])
+            with self.subTest(path=path):
+                graph = self.graph(path)[0]
+                apps = [n for n in graph if n["@type"] == "SoftwareApplication"]
+                self.assertEqual(apps, [home])
 
     def test_the_faq_page_is_the_pages_visible_questions(self):
         graph, _ = self.graph("/faq/")
-        faq = graph[2]
+        faq = {n["@type"]: n for n in graph}["FAQPage"]
         self.assertEqual(len(faq["mainEntity"]), 11)
         page = self.site("/faq/").content.decode()
         for question in faq["mainEntity"]:

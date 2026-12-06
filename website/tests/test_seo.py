@@ -27,6 +27,7 @@ from practice.subjects import pages as practice_pages
 from schools.models import Domain
 from schools.tests.tenants import make_school
 from tests.test_budget import STATIC, served_files
+from website import local
 from website.crawlers import CLOSED_ROBOTS, ICONS, NOINDEX, SCHOOL_ROBOTS
 from website.tests.test_homepage import BARE, PORTAL, SITE, SiteSetUp, words
 from website.schema import LOGO
@@ -40,7 +41,10 @@ LONG_TITLES = {"site-tool-class-position": CALCULATOR_TITLE_MAX, "site-tool-exam
 #: The pages the footer does not link to on every page: the two free tools and the CBT practice
 #: are on `/tools/`, which every footer links to, and the practice's subjects and mock are on
 #: `/tools/cbt-practice/` (`practice/tests/test_pages.py` holds those links).
-NOT_IN_EVERY_FOOTER = {"site-tool-class-position", "site-tool-exam-paper-shuffler", *practice_pages()}
+#: The Ibadan and Oyo State pages under the hub are linked from `/ibadan/`, which every footer links
+#: to (`website/tests/test_local.py` holds those links).
+NOT_IN_EVERY_FOOTER = {"site-tool-class-position", "site-tool-exam-paper-shuffler", *practice_pages(),
+                       *local.CHILDREN}
 
 SCHOOL = "sunrise-school.classnode.testserver"
 PAGE_PATHS = {name: reverse(name, urlconf=settings.SITE_URLCONF) for name in PAGES}
@@ -119,7 +123,8 @@ class NoindexOffThePublicSiteTests(SchoolSetUp):
                 response = self.get(path)
                 self.assertEqual(response.status_code, 200)
                 self.assertFalse(response.has_header("X-Robots-Tag"))
-                self.assertEqual(ROBOTS_META.findall(response.content.decode()), [])
+                page = response.content.decode()
+                self.assertEqual(ROBOTS_META.findall(page), ["index, follow"] if "<html" in page else [])
 
     def test_robots_txt_closes_every_host_but_the_site(self):
         # The portal's, word for word as it always was; a school's names the
@@ -162,7 +167,8 @@ class TheSharedHeadIsNoindexByDefaultTests(SimpleTestCase):
 
     def test_noindex_unless_indexable(self):
         self.assertEqual(ROBOTS_META.findall(render_to_string("design/head.html")), [NOINDEX])
-        self.assertEqual(ROBOTS_META.findall(render_to_string("design/head.html", {"indexable": True})), [])
+        self.assertEqual(ROBOTS_META.findall(render_to_string("design/head.html", {"indexable": True})),
+                         ["index, follow"])
 
 
 class OneAddressTests(SiteSetUp):
@@ -282,8 +288,10 @@ class TheShareCardTests(SiteSetUp):
                 self.assertEqual(meta(page, "property", "og:image:width"), ["1200"])
                 self.assertEqual(meta(page, "property", "og:image:height"), ["630"])
                 self.assertTrue(meta(page, "property", "og:image:alt")[0])
-        self.assertTrue(image.startswith(f"https://{SITE}{settings.STATIC_URL}"), image)
-        self.assertEqual(served_files()[image.removeprefix(f"https://{SITE}")], "website/share.png")
+                self.assertTrue(image.startswith(f"https://{SITE}{settings.STATIC_URL}"), image)
+                # The Ibadan and Oyo State pages each have their own card (`website.local`).
+                own = f"website/share/{name}.png" if name in local.BY_NAME else "website/share.png"
+                self.assertEqual(served_files()[image.removeprefix(f"https://{SITE}")], own)
 
     def test_the_share_image_is_1200_by_630_and_small(self):
         path = STATIC / "website" / "share.png"
@@ -356,7 +364,8 @@ class TheStructuredDataTests(SiteSetUp):
         self.assertNotRegex(json.dumps(structured(self.page), ensure_ascii=False), DASHES)
         for path in ("/privacy/", "/terms/"):
             page = self.get(path).content.decode()
-            self.assertEqual([i["@type"] for i in structured(page)["@graph"]], ["Organization", "WebSite"])
+            self.assertEqual([i["@type"] for i in structured(page)["@graph"]],
+                             ["Organization", "WebSite", "SoftwareApplication"])
 
 
 class ThePagesReadInOrderTests(SiteSetUp):
