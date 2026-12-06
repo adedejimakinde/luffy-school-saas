@@ -20,6 +20,7 @@ from datetime import timedelta
 from django.conf import settings
 from django.db import transaction
 from django.shortcuts import redirect, render
+from django.templatetags.static import static
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.safestring import mark_safe
@@ -31,6 +32,7 @@ from schools.hosts import portal_host
 from .contact import contact
 from .crawlers import NOINDEX, site_url
 from . import landing as solutions
+from . import local
 from . import price
 from . import schema
 from .features import FEATURES, feature, groups
@@ -108,6 +110,8 @@ _PAGES = {
     # The free CBT practice (`practice.subjects`): the choice, the mock and a page per subject.
     **practice.pages(),
     **solutions.pages(),
+    # The Ibadan and Oyo State pages (`website.local`): the hub and its three.
+    **local.pages(),
 }
 
 
@@ -392,7 +396,7 @@ def homepage(request):
                 (reverse(name, urlconf=settings.SITE_URLCONF), label, solutions.fill(line))
                 for name, label, line in solutions.SOLUTIONS
             ],
-            "nodes": [schema.software_application(site_url()), schema.faq_page(FAQ)],
+            "nodes": [schema.faq_page(FAQ)],
         },
         status=status,
     )
@@ -416,10 +420,7 @@ def landing(request):
             "lead": fill(page.lead),
             "sections": [solutions.drawn(section, index) for index, section in enumerate(page.sections)],
             "faq": [(question, mark_safe(answer)) for question, answer in faq],
-            "nodes": [
-                *([schema.software_application(site_url())] if page.pricing else []),
-                schema.faq_page(faq),
-            ],
+            "nodes": [schema.faq_page(faq)],
             "related": [
                 (reverse(name, urlconf=settings.SITE_URLCONF), titles[name][0].split(" | ")[0])
                 for name in page.related
@@ -429,6 +430,74 @@ def landing(request):
             "stylesheets": ["website/cost.css"] if page.pricing else [],
             "whatsapp": solutions.whatsapp(),
             f"nav_{page.nav}": bool(page.nav),
+        },
+    )
+
+
+@require_http_methods(["GET", "HEAD"])
+def local_page(request):
+    """An Ibadan and Oyo State page (`website.local`): the hub or one of its three.
+
+    One view and one template (`website/local.html`). Its structured data is the
+    page's WebPage, its BreadcrumbList (Home, Ibadan, the page), its FAQPage from
+    the same list the page draws, and on a child page the Service it offers.
+    """
+    page = local.BY_NAME[request.resolver_match.url_name]
+    site = site_url()
+    titles = pages()
+    faq = local.faq(page)
+    hub = local.BY_NAME["site-ibadan"]
+    trail = [("Home", "/"), ("Ibadan", hub.path)]
+    if page is not hub:
+        trail.append((page.short, page.path))
+    description = titles[page.name][1]
+    nodes = [
+        schema.webpage(site, path=page.path, name=titles[page.name][0], description=description,
+                       published=local.PUBLISHED, modified=local.MODIFIED, breadcrumb=True),
+        schema.breadcrumbs(site, trail),
+        schema.faq_page(faq),
+    ]
+    if page.service_type:
+        nodes.append(schema.service(
+            site, path=page.path, name=f"{page.short} for schools in Ibadan and Oyo State",
+            service_type=page.service_type, description=local.answer(page),
+            cities=("Ibadan",), regions=(local.REGION,),
+        ))
+    links = [
+        (path, label)
+        for path, label in (
+            *((local.BY_NAME[name].path, titles[name][0].split(" | ")[0]) for name in local.CHILDREN
+              if page is hub),
+            *(((hub.path, "School management software in Ibadan and Oyo State"),) if page is not hub else ()),
+            *(((reverse(page.twin, urlconf=settings.SITE_URLCONF),
+                titles[page.twin][0].split(" | ")[0] + " (all of Nigeria)"),) if page.twin else ()),
+            *(((local.BY_NAME[page.sibling].path, titles[page.sibling][0].split(" | ")[0]),)
+              if page.sibling else ()),
+            ("/pricing/", "Classnode pricing: the first term free, then one price per student"),
+        )
+    ]
+    return site_page(
+        request,
+        "website/local.html",
+        {
+            "page": page,
+            "answer": local.answer(page),
+            "hero": local.hero(page),
+            "parts": [local.drawn(part, index) for index, part in enumerate(page.parts)],
+            "statement": page.statement,
+            "faq": faq,
+            "case_study": local.case_study(),
+            "trail": trail,
+            "updated": local.updated(),
+            "modified": local.MODIFIED,
+            "links": links,
+            "whatsapp": solutions.whatsapp(),
+            "stylesheets": ["website/local.css"],
+            "og_image": site + static(f"website/share/{page.name}.png"),
+            "og_image_type": "image/png",
+            "og_image_alt": f"{page.h1}. Classnode, for secondary schools in Ibadan and Oyo State.",
+            "nodes": nodes,
+            "nav_ibadan": page is hub,
         },
     )
 
@@ -483,7 +552,7 @@ LASTMOD = {
     "site-home": "2026-11-30",
     "site-faq": "2026-11-30",
     "site-about": "2026-11-30",
-    "site-facts": "2026-11-30",
+    "site-facts": "2026-12-06",
     "site-privacy": "2026-11-30",
     "site-terms": "2026-11-30",
     "site-blog": "2026-11-30",
@@ -501,6 +570,8 @@ LASTMOD = {
     "site-school-website": "2026-11-30",
     "site-lagos": "2026-11-30",
     "site-excel-vs-software": "2026-11-30",
+    # The day each page's "Last updated" line and its WebPage's `dateModified` say.
+    **{page.name: local.MODIFIED for page in local.PAGES},
 }
 
 

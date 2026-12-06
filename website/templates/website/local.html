@@ -1,0 +1,176 @@
+{% extends "website/base.html" %}{% load typography %}
+{% block main %}
+{% comment %}
+The Ibadan and Oyo State pages (`website.local`): the "local landing" look, one
+template for the hub and its three pages. Styles are `website/local.css`, loaded
+on these pages alone.
+
+Everything here is drawn by the server: the answer, every part, the questions
+and the links are in the HTML, and the one script on the page (the site's own,
+in `base.html`) moves nothing on it. Parts fade and rise as they scroll in by
+CSS alone, and only under `prefers-reduced-motion: no-preference`.
+
+The hero's first picture is the page's largest image and the only one loaded
+eagerly, at high priority; every other picture is lazy. Every picture has its
+width and height, so nothing moves when it arrives. The questions are an open
+list, not an accordion, and are the page's FAQPage word for word. The case study
+is drawn only when `case_study` is set (`website.local.case_study`): off, there
+is no trace of it in the page.
+{% endcomment %}
+<div class="lp">
+<section class="lp-hero" aria-labelledby="lp-title">
+  <div class="lp-wrap lp-hero-grid">
+    <div class="lp-hero-text">
+      <nav class="lp-crumbs" aria-label="Breadcrumb">
+        <ol>
+          {% for name, path in trail %}<li>{% if forloop.last %}<a href="{{ path }}" aria-current="page">{{ name }}</a>{% else %}<a href="{{ path }}">{{ name }}</a>{% endif %}</li>
+          {% endfor %}
+        </ol>
+      </nav>
+      <p class="lp-eyebrow">{{ page.eyebrow }}</p>
+      <h1 id="lp-title">{{ page.h1 }}</h1>
+      <p class="lp-answer">{{ answer|nobreak }}</p>
+      <p class="lp-actions">
+        <a class="lp-btn lp-btn-primary" href="/#demo">Start your free first term</a>
+        {% if whatsapp %}<a class="lp-btn lp-btn-quiet" href="{{ whatsapp }}" rel="noopener"><svg class="lp-icon" aria-hidden="true"><use href="#i-comments"/></svg>WhatsApp us</a>{% endif %}
+      </p>
+      <p class="lp-updated">Last updated <time datetime="{{ modified }}">{{ updated }}</time></p>
+    </div>
+    <div class="lp-hero-shot{% if hero|length > 1 %} lp-hero-pair{% endif %}">
+      {% for shot in hero %}{% if shot.phone %}<div class="lp-phone">
+        <img src="{{ shot.src }}" srcset="{{ shot.srcset }}" sizes="(min-width: 900px) 240px, 220px" width="{{ shot.width }}" height="{{ shot.height }}" {% if forloop.first %}fetchpriority="high" {% endif %}loading="eager" decoding="async" alt="{{ shot.alt }}">
+      </div>{% else %}<div class="lp-laptop">
+        <div class="lp-screen"><img src="{{ shot.src }}" srcset="{{ shot.srcset }}" sizes="(min-width: 1240px) 640px, (min-width: 900px) 52vw, calc(100vw - 40px)" width="{{ shot.width }}" height="{{ shot.height }}" {% if forloop.first %}fetchpriority="high" {% endif %}loading="eager" decoding="async" alt="{{ shot.alt }}"></div>
+      </div>{% endif %}
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+{% for part in parts %}
+<section class="lp-part{% if forloop.counter|divisibleby:2 %} lp-tint{% endif %}" id="{{ part.id }}" aria-labelledby="{{ part.id }}-title">
+  <div class="lp-wrap lp-wide">
+    <div class="lp-text">
+      <h2 id="{{ part.id }}-title">{{ part.heading }}</h2>
+      {% for paragraph in part.body %}<p>{{ paragraph|nobreak }}</p>
+      {% endfor %}
+      {% if part.sources %}<p class="lp-sources">Sources:
+        {% for title, outlet, href in part.sources %}<a href="{{ href }}" rel="noopener">{{ outlet }}: {{ title }}</a>{% if not forloop.last %}; {% endif %}{% endfor %}.</p>{% endif %}
+    </div>
+    {% if part.roles %}<div class="lp-roles">
+      {% for heading, line in part.roles %}<div class="lp-role">
+        <h3>{{ heading }}</h3>
+        <p>{{ line|nobreak }}</p>
+      </div>
+      {% endfor %}
+    </div>{% endif %}
+    {% if part.cards %}<ul class="lp-cards">
+      {% for heading, href, line in part.cards %}<li class="lp-card">
+        <h3><a href="{{ href }}">{{ heading }}</a></h3>
+        <p>{{ line|nobreak }}</p>
+        <svg class="lp-icon lp-card-arrow" aria-hidden="true"><use href="#i-arrow"/></svg>
+      </li>
+      {% endfor %}
+    </ul>{% endif %}
+    {% if part.steps %}<ol class="lp-steps">
+      {% for heading, line in part.steps %}<li>
+        <h3>{{ heading }}</h3>
+        <p>{{ line|nobreak }}</p>
+      </li>
+      {% endfor %}
+    </ol>{% endif %}
+    {% if part.picture %}{% with shot=part.picture %}<div class="lp-annotated">
+      <figure class="lp-figure{% if shot.phone %} lp-figure-phone{% endif %}">
+        <div class="{% if shot.phone %}lp-phone{% else %}lp-browser{% endif %}">
+          {% if not shot.phone %}<div class="lp-browser-bar" aria-hidden="true"><i></i><i></i><i></i></div>{% endif %}
+          <div class="lp-marked">
+            <img src="{{ shot.src }}" srcset="{{ shot.srcset }}" sizes="(min-width: 1240px) 700px, (min-width: 900px) 58vw, calc(100vw - 40px)" width="{{ shot.width }}" height="{{ shot.height }}" loading="lazy" decoding="async" alt="{{ shot.alt }}">
+            {% for mark in part.callouts %}<span class="lp-mark" style="left:{{ mark.x }}%;top:{{ mark.y }}%" aria-hidden="true">{{ forloop.counter }}</span>
+            {% endfor %}
+          </div>
+        </div>
+      </figure>
+      <ol class="lp-callouts">
+        {% for mark in part.callouts %}<li><span class="lp-num" aria-hidden="true">{{ forloop.counter }}</span><p>{{ mark.text|nobreak }}</p></li>
+        {% endfor %}
+      </ol>
+    </div>{% endwith %}{% endif %}
+    {% if part.rows %}<div class="lp-table">
+      <table>
+        <caption class="lp-sr">{{ part.heading }}</caption>
+        <thead><tr><td></td>{% for cell in part.header %}<th scope="col"{% if forloop.last %} class="lp-ours"{% endif %}>{{ cell }}</th>{% endfor %}</tr></thead>
+        <tbody>
+          {% for row in part.rows %}<tr><th scope="row">{{ row.subject }}</th>{% for label, cell in row.cells %}<td data-label="{{ label }}"{% if forloop.last %} class="lp-ours"{% endif %}>{{ cell }}</td>{% endfor %}</tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>{% endif %}
+    {% if part.after %}<div class="lp-text lp-after">
+      {% for paragraph in part.after %}<p>{{ paragraph|nobreak }}</p>
+      {% endfor %}
+    </div>{% endif %}
+  </div>
+</section>
+{% if forloop.counter == 2 %}
+<section class="lp-statement" aria-label="What Classnode believes">
+  <div class="lp-wrap">
+    <p>{{ statement|nobreak }}</p>
+  </div>
+</section>
+{% if case_study %}<section class="lp-case" aria-labelledby="lp-case-title">
+  <div class="lp-wrap lp-wide">
+    <h2 id="lp-case-title">How {{ case_study.school }} uses Classnode</h2>
+    <figure class="lp-case-quote">
+      <blockquote><p>{{ case_study.quote }}</p></blockquote>
+      <figcaption><b>{{ case_study.name }}</b>{% if case_study.role %}, {{ case_study.role }}{% endif %}{% if case_study.school %}, {{ case_study.school }}{% endif %}</figcaption>
+    </figure>
+    {% if case_study.photos %}<div class="lp-case-photos">
+      {% for photo in case_study.photos %}<img src="{{ photo.src }}" width="{{ photo.width }}" height="{{ photo.height }}" loading="lazy" decoding="async" alt="{{ photo.alt }}">
+      {% endfor %}
+    </div>{% endif %}
+  </div>
+</section>{% endif %}
+{% endif %}
+{% endfor %}
+
+<section class="lp-part lp-faq" id="questions" aria-labelledby="questions-title">
+  <div class="lp-wrap lp-wide lp-faq-grid">
+    <h2 id="questions-title">Questions schools in Ibadan and Oyo State ask</h2>
+    <div class="lp-faq-list">
+      {% for question, answer in faq %}<div class="lp-qa">
+        <h3>{{ question }}</h3>
+        <p>{{ answer }}</p>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<nav class="lp-part lp-links" aria-labelledby="links-title">
+  <div class="lp-wrap lp-wide">
+    <h2 id="links-title">Read next</h2>
+    <ul>
+      {% for href, label in links %}<li><a href="{{ href }}">{{ label }}<svg class="lp-icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></li>
+      {% endfor %}
+    </ul>
+  </div>
+</nav>
+
+<section class="lp-cta" aria-labelledby="lp-cta-title">
+  <div class="lp-wrap">
+    <h2 id="lp-cta-title">Start your free first term.</h2>
+    <p>Leave your details and Classnode will call you within two working days. Your school is set up within 48 hours of sending your student list, and your staff are trained in person.</p>
+    <p class="lp-actions">
+      <a class="lp-btn lp-btn-light" href="/#demo">Start your free first term</a>
+      {% if whatsapp %}<a class="lp-btn lp-btn-onblue" href="{{ whatsapp }}" rel="noopener">WhatsApp us</a>{% endif %}
+    </p>
+    <p class="lp-cta-mail">Or email <a href="mailto:{{ contact.email }}">{{ contact.email }}</a>. Support is by WhatsApp and email, Monday to Friday.</p>
+  </div>
+</section>
+
+<div class="lp-sticky">
+  {% if whatsapp %}<a class="lp-btn lp-btn-quiet" href="{{ whatsapp }}" rel="noopener"><svg class="lp-icon" aria-hidden="true"><use href="#i-comments"/></svg><span class="lp-sticky-label">WhatsApp</span></a>{% endif %}
+  <a class="lp-btn lp-btn-primary" href="/#demo">Start your free first term</a>
+</div>
+</div>
+{% endblock %}

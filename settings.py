@@ -113,6 +113,24 @@ SITE_REGISTERED_ADDRESS = os.environ.get("SITE_REGISTERED_ADDRESS", "").strip()
 SITE_PHONE = os.environ.get("SITE_PHONE", "+2348119677219").strip()
 SITE_LINKEDIN_URL = os.environ.get("SITE_LINKEDIN_URL", "https://www.linkedin.com/company/classnode/").strip()
 SITE_GOOGLE_BUSINESS_URL = os.environ.get("SITE_GOOGLE_BUSINESS_URL", "https://share.google/1MOPiuTETX2wehGWA").strip()
+#: Classnode's YouTube channel (@Classnode), given to search engines as one of the
+#: Organization's `sameAs` profiles (`website.schema`). Empty leaves it out.
+SITE_YOUTUBE_URL = os.environ.get("SITE_YOUTUBE_URL", "https://www.youtube.com/@Classnode").strip()
+
+#: **The case study on the Ibadan and Oyo pages** (`website.local`): one school's
+#: own words, shown only with that school's written permission. Off by default,
+#: and off means the section is not drawn at all, with no heading and no empty
+#: markup. Set `IBADAN_CASE_STUDY_ENABLED=1` and fill the slots below to show it;
+#: it is still left out while the quote is empty. `photos` is a list of
+#: (static path, alt text, width, height), each a WebP under `static/`.
+IBADAN_CASE_STUDY = {
+    "enabled": os.environ.get("IBADAN_CASE_STUDY_ENABLED", "0") == "1",
+    "quote": os.environ.get("IBADAN_CASE_STUDY_QUOTE", "").strip(),
+    "name": os.environ.get("IBADAN_CASE_STUDY_NAME", "").strip(),
+    "role": os.environ.get("IBADAN_CASE_STUDY_ROLE", "").strip(),
+    "school": os.environ.get("IBADAN_CASE_STUDY_SCHOOL", "").strip(),
+    "photos": [],
+}
 
 #: **IndexNow** (Bing, Yandex and others learn of a changed page at once, instead
 #: of on their next visit): the key file is served at `/<key>.txt` on the public

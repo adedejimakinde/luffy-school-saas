@@ -125,7 +125,7 @@ class AfterThePublishTests(PublicSiteSetUp):
                 page = response.content.decode()
                 self.assertEqual(response.status_code, 200)
                 self.assertNotIn("X-Robots-Tag", response)
-                self.assertEqual(ROBOTS_META.findall(page), [])
+                self.assertEqual(ROBOTS_META.findall(page), ["index, follow"])
                 self.assertIn(f"<title>{title}</title>", page)
                 self.assertIn(f'<link rel="canonical" href="https://{ST_MARYS}{path}">', page)
         home = self.get("/").content.decode()

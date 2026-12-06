@@ -1,7 +1,7 @@
 """What the **public site host** serves (`settings.SITE_HOST`, `www.` and the domain).
 
 Classnode's own pages for a school that is not a customer yet, its solution
-pages (`website.landing`), its free tools and CBT practice (`practice`), its about and security page, its questions and answers, its facts page, privacy notice and terms, its blog, the sitemap that lists them,
+pages (`website.landing`), its Ibadan and Oyo State pages (`website.local`), its free tools and CBT practice (`practice`), its about and security page, its questions and answers, its facts page, privacy notice and terms, its blog, the sitemap that lists them,
 `/llms.txt` and `/llms-full.txt` for AI search tools, IndexNow's key file, and nothing else: no API, no admin, no sign-in. The doors are linked from here and stay on
 the portal, for the reason `urls_public.py` gives. Chosen by
 `schools.middleware.PlatformTenantMiddleware`, which is the only thing that
@@ -20,7 +20,7 @@ from schools.pwa import site_manifest
 from website import indexnow
 from website.llms import llms, llms_full
 from website.tools import class_position_calculator, exam_paper_shuffler, tools
-from website.views import about, faq, facts, homepage, landing, privacy, sitemap, terms
+from website.views import about, faq, facts, homepage, landing, local_page, privacy, sitemap, terms
 
 urlpatterns = [
     path("", homepage, name="site-home"),
@@ -51,6 +51,12 @@ urlpatterns = [
     path("school-website-design/", landing, name="site-school-website"),
     path("school-management-software-lagos/", landing, name="site-lagos"),
     path("excel-vs-school-software/", landing, name="site-excel-vs-software"),
+    # The Ibadan and Oyo State pages (`website.local`): a hub and three under it,
+    # one view and one template.
+    path("ibadan/", local_page, name="site-ibadan"),
+    path("ibadan/cbt-software-for-schools/", local_page, name="site-ibadan-cbt"),
+    path("ibadan/result-computation-software/", local_page, name="site-ibadan-results"),
+    path("ibadan/school-website-design/", local_page, name="site-ibadan-website"),
     path("blog/page/<int:page>/", blog.index, name="blog-page"),
     re_path(r"^blog/images/(?P<key>[0-9a-f]{32})\.webp$", blog.image, name="blog-image"),
     re_path(r"^blog/images/(?P<key>[0-9a-f]{32})-small\.webp$", blog.image_small, name="blog-image-small"),

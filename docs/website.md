@@ -337,6 +337,50 @@ first lines:
   styles are `static/website/cost.css`, loaded on this page alone to keep the
   homepage inside its weight budget. Under 560px each row is three short lines.
 
+## Ibadan and Oyo State
+
+Four pages for schools in Ibadan and the rest of Oyo State, under one hub:
+
+| address | main search phrase | its national page |
+| --- | --- | --- |
+| `/ibadan/` | school management software in Ibadan | (the hub) |
+| `/ibadan/cbt-software-for-schools/` | CBT software for schools in Ibadan | `/cbt-software-for-schools/` |
+| `/ibadan/result-computation-software/` | result computation software in Ibadan | `/result-computation-software/` |
+| `/ibadan/school-website-design/` | school website design in Ibadan | `/school-website-design/` |
+
+- **One list, one template, one view.** `website/local.py` holds every page's words
+  (`PAGES`): title, description, h1, the two or three sentence answer under the h1,
+  the parts (cards, steps, a screenshot with numbered callouts, a two column
+  comparison table), the line in the quote band and the questions.
+  `website/templates/website/local.html` draws them, `website.views.local_page` is
+  the view, and the styles are `static/website/local.css`, loaded on these pages
+  alone. Only what Classnode does today is described: the steps and callouts name
+  screens that exist.
+- **Links.** The hub links its three pages and `/pricing/`; each page links its
+  national page, the hub and one sibling, all with words that say where they go. The
+  footer's Solutions group ends with "Ibadan and Oyo", on every page.
+- **Pictures.** The hero is a Crestfield (demo school) screenshot in a laptop or phone
+  frame, loaded eagerly at `fetchpriority="high"`; every other picture is lazy, and
+  each has its width and height. The school website pictures are cut from the demo's
+  own site by `scripts/local_shots.py`, from parts with no photos and no address.
+  Each page has its own 1200 by 630 share card in `static/website/share/`, drawn by
+  `scripts/local_share.mjs`.
+- **Search.** Each page carries WebPage, BreadcrumbList (Home, Ibadan, the page) and
+  FAQPage, the FAQ word for word the visible questions; the three pages under the hub
+  add a Service (provider Classnode Edtech Limited; areaServed Ibadan, Oyo State and
+  Nigeria). There is no LocalBusiness and no address in Ibadan. "Last updated" on the
+  page is `local.MODIFIED`, the same day as `dateModified` and the sitemap's lastmod:
+  change it when the words change.
+- **The case study** is off (`IBADAN_CASE_STUDY` in `settings.py`). Off, or with no
+  quote, the page has no trace of it. To show one, fill in the quote, name, role,
+  school and photos there and set `IBADAN_CASE_STUDY_ENABLED=1`, only with the
+  school's written permission.
+- **On a phone** a bar at the foot of the screen offers WhatsApp (the support phone)
+  and "Start your free first term". Parts fade and rise as they scroll in, by CSS
+  alone, and only where the reader has not asked for reduced motion.
+- `/facts/` lists the areas served and links the four pages; `/llms.txt` has an
+  "Ibadan and Oyo State" section. Tests: `website/tests/test_local.py`.
+
 ## Checking the one address by hand
 
 Caddy answers these in production (`deploy/caddy/Caddyfile`); run them against the
@@ -479,16 +523,18 @@ The site is the only thing on the platform a search engine is asked to index.
   `SITE_HOST`: the portal (`app.`), its sign-in pages, `/platform/`, every
   school's host, demo schools and test schools alike, and a host nobody owns.
   `templates/design/head.html` writes the same meta tag unless the view sets
-  `indexable`, which only `website.views.site_page` does; the 403 page carries
+  `indexable`, which only `website.views.site_page` does, and an indexable page
+  says so in the open (`<meta name="robots" content="index, follow">`); the 403 page carries
   it itself. `/healthz/` answers above all of this and marks itself. A school's
   own website (`docs/school-sites.md`) will be the one exception: on a school's
   host the header is left off only a response its view marks, on one of the
   website's paths (`schools.paths.PUBLIC_SITE`), and never on the portal. No
   view marks one yet.
 - **robots.txt** is answered on every host by the same middleware: on the site
-  it names the search and AI crawlers it welcomes (Googlebot, GPTBot,
-  OAI-SearchBot, ChatGPT-User, ClaudeBot, Claude-SearchBot, PerplexityBot,
-  Google-Extended and Bingbot: `website.crawlers.AI_CRAWLERS`, one group, because
+  it names the search and AI crawlers it welcomes (Googlebot, Bingbot,
+  Google-Extended, GPTBot, OAI-SearchBot, ChatGPT-User, ClaudeBot,
+  Claude-SearchBot, Claude-User, PerplexityBot, Perplexity-User, Applebot and
+  Applebot-Extended: `website.crawlers.AI_CRAWLERS`, one group, because
   a crawler obeys the group that names it and no other), closes the private
   paths to them and to everyone else (`PRIVATE_PATHS`: every portal path a
   school's host routes, plus `/admin/`, `/platform/`, `/write/`, `/dev/` and
@@ -536,10 +582,12 @@ The site is the only thing on the platform a search engine is asked to index.
   `hello@classnode.co`, and an address that is the town of `SITE_LOCATION` and
   Nigeria with no street, since there is no public office; `areaServed` is
   Nigeria) and WebSite. The Organization also carries `telephone` and `sameAs`
-  (the LinkedIn page and the Google Business Profile) from the contact settings
+  (the LinkedIn page, the Google Business Profile and the YouTube channel,
+  `SITE_YOUTUBE_URL`, `@Classnode` by default) from the contact settings
   below (a `sameAs` address that is not `https://` is dropped, and one set to
-  empty is left out). The homepage and the pricing page add SoftwareApplication
-  (EducationalApplication, a free first term then ₦1,500 per student per term).
+  empty is left out). Every page also carries SoftwareApplication, the same node
+  everywhere (`#software`: EducationalApplication, operatingSystem Web, areaServed
+  Nigeria, a free first term then ₦1,500 per student per term).
   `/faq/`, the homepage and every solution page add FAQPage, drawn from the same
   list as the visible questions (`website.views.FAQ`, `faq_page`, `website.landing`).
   A blog post adds Article (headline, datePublished, dateModified, the writer as a
@@ -582,7 +630,10 @@ The site is the only thing on the platform a search engine is asked to index.
   (`settings.INDEXNOW_KEY`); a blog post published, saved, given a cover or
   unpublished is sent to IndexNow after its transaction commits (a Celery task, never
   failing the save), and `manage.py indexnow` sends the public pages whose date is today or
-  yesterday, which `deploy/deploy.sh` runs after a healthy deploy. Only the site's
+  yesterday (`--days`), or on or after a given day (`--since YYYY-MM-DD`).
+  `deploy/deploy.sh` runs it after a healthy deploy with `--since` the commit date of
+  the release it replaced, so every page dated since the last deploy is sent however
+  long ago that was (`--days 1` when there was no earlier release). Only the site's
   public addresses are ever sent. Off unless `INDEXNOW_ENABLED=1`
   (`deploy/production.env`).
 - **Internal links** (`website/related.py`): every post links to the solution page it

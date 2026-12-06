@@ -194,6 +194,13 @@ class TheCommandTests(BlogSetUp):
             sent, _ = self.run_command()
         self.assertNotIn(f"https://{SITE}/faq/", sent[0])
 
+    def test_since_sends_every_page_changed_on_or_after_that_day(self):
+        with mock.patch.dict("website.views.LASTMOD", {"site-faq": "2026-11-20", "site-about": "2026-11-19"}):
+            sent, _ = self.run_command("--since", "2026-11-20")
+        self.assertIn(f"https://{SITE}/faq/", sent[0])
+        self.assertNotIn(f"https://{SITE}/about/", sent[0])
+        self.assertIn(f"https://{SITE}/ibadan/", sent[0])
+
     def test_all_sends_every_public_page_and_post(self):
         self.published(slug="a-live-post")
         sent, _ = self.run_command("--all")
@@ -228,6 +235,9 @@ class TheSettingsAndTheDeployTests(SimpleTestCase):
     def test_the_deploy_tells_indexnow_after_it_is_healthy_and_never_fails_on_it(self):
         script = (self.ROOT / "deploy/deploy.sh").read_text()
         self.assertLess(script.index('echo "DEPLOYED $SHA"'), script.index("manage.py indexnow"))
-        self.assertRegex(script, r"if ! docker compose exec -T web python manage.py indexnow --days 1; then")
+        self.assertRegex(script, r'if ! docker compose exec -T web python manage.py indexnow "\$\{INDEXNOW_SINCE\[@\]\}"; then')
+        # Since the day of the commit that ran before, or today and yesterday when there was none.
+        self.assertIn('git -C .. log -1 --format=%cs "$PREVIOUS"', script)
+        self.assertIn("INDEXNOW_SINCE=(--days 1)", script)
         self.assertNotRegex(re.sub(r"if ! docker compose exec[^\n]*\n[^\n]*\nfi", "", script),
                             r"(?m)^docker compose exec -T web python manage.py indexnow")

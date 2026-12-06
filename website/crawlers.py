@@ -57,18 +57,23 @@ ICONS = (
 #: has to wonder whether they are welcome. Training and live fetches both:
 #: Google's (`Googlebot` and its AI token `Google-Extended`), Bing's,
 #: OpenAI's (`GPTBot`, `OAI-SearchBot`, `ChatGPT-User`), Anthropic's
-#: (`ClaudeBot`, `Claude-SearchBot`) and Perplexity's. Only the site's robots.txt names them; every
+#: (`ClaudeBot`, `Claude-SearchBot`, `Claude-User`), Perplexity's (`PerplexityBot`,
+#: `Perplexity-User`) and Apple's (`Applebot`, `Applebot-Extended`). Only the site's robots.txt names them; every
 #: other host's closes the rest to them as it does to everyone.
 AI_CRAWLERS = (
     "Googlebot",
+    "Bingbot",
+    "Google-Extended",
     "GPTBot",
     "OAI-SearchBot",
     "ChatGPT-User",
     "ClaudeBot",
     "Claude-SearchBot",
+    "Claude-User",
     "PerplexityBot",
-    "Google-Extended",
-    "Bingbot",
+    "Perplexity-User",
+    "Applebot",
+    "Applebot-Extended",
 )
 
 #: What the site's `robots.txt` closes to every crawler, the named ones too:

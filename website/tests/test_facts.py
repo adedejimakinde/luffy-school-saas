@@ -35,7 +35,8 @@ class TheFactsPageTests(BlogSetUp):
     def test_the_sections_come_in_the_order_the_brief_gives(self):
         self.assertEqual(
             re.findall(r"<h2>(.*?)</h2>", self.page),
-            ["What Classnode is", "Live today", "Price", "Where it works", "Data protection and backups",
+            ["What Classnode is", "Live today", "Price", "Where it works", "Areas served",
+             "Data protection and backups",
              "The company", "Contact", "Not available yet", "More"],
         )
 

@@ -73,6 +73,10 @@ PUBLIC_NAMES = [
     "site-school-website",
     "site-lagos",
     "site-excel-vs-software",
+    "site-ibadan",
+    "site-ibadan-cbt",
+    "site-ibadan-results",
+    "site-ibadan-website",
 ]
 
 #: `(host, path)` of everything private. A path under a host that has no route for
@@ -117,6 +121,8 @@ PRIVATE = [
 ]
 
 ROBOTS_META = re.compile(r'<meta name="robots" content="([^"]*)">')
+#: What a public page says to search engines, in its own meta tag.
+INDEX = "index, follow"
 LASTMOD = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
@@ -125,7 +131,8 @@ def assert_open(test, response):
     test.assertEqual(response.status_code, 200)
     test.assertFalse(response.has_header("X-Robots-Tag"), response.get("X-Robots-Tag"))
     page = response.content.decode()
-    test.assertEqual(ROBOTS_META.findall(page), [])
+    # A page says so in so many words; a file (the sitemap, robots.txt, llms.txt) has no meta tag.
+    test.assertEqual(ROBOTS_META.findall(page), [INDEX] if "<html" in page else [])
     test.assertNotRegex(page.lower(), r"noindex")
 
 
@@ -287,7 +294,7 @@ class TheLegalPagesWaitForTheLawyerTests(IndexingSetUp):
                 with self.subTest(path=path):
                     response = self.site(path)
                     self.assertFalse(response.has_header("X-Robots-Tag"))
-                    self.assertEqual(ROBOTS_META.findall(response.content.decode()), [])
+                    self.assertEqual(ROBOTS_META.findall(response.content.decode()), [INDEX])
                     self.assertIn(f"https://{SITE}{path}", listed)
 
 

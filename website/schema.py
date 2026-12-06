@@ -5,10 +5,12 @@ One `<script type="application/ld+json">` per page, written once in
 publishes the site (`organization`) and the site itself (`website`), then
 whatever the page adds (`site_page(..., {"nodes": [...]})`).
 
-- **Every page**: Organization (name, legal name, address in Lagos, email, logo,
-  the LinkedIn page) and WebSite.
-- **The homepage and the pricing page**: SoftwareApplication, with the offer: the
-  first term free, then the price per student, per term (`software_application`).
+- **Every page**: Organization (name, legal name, address in Lagos, email, phone,
+  logo, and the LinkedIn page, the Google Business Profile and the YouTube channel
+  as `sameAs`), WebSite, and SoftwareApplication with the offer: the first term
+  free, then the price per student, per term (`software_application`).
+- **The Ibadan and Oyo pages** (`website.local`): WebPage, BreadcrumbList and, on
+  the three child pages, Service (`webpage`, `breadcrumbs`, `service`).
 - **The questions** (`/faq/`, the homepage and each solution page): FAQPage, from
   the same list the page draws (`faq_page`).
 - **A blog post**: Article, and BreadcrumbList (`article`, `breadcrumbs`). Tool
@@ -93,7 +95,7 @@ def organization(site):
         }
     if settings.SITE_PHONE:
         node["telephone"] = settings.SITE_PHONE
-    profiles = [url for url in (details["linkedin"], details["google"]) if url]
+    profiles = [url for url in (details["linkedin"], details["google"], details["youtube"]) if url]
     if profiles:
         node["sameAs"] = profiles
     return node
@@ -115,16 +117,17 @@ def software_application(site):
     """The product and its price: the first term free, then the price per student, per term."""
     return {
         "@type": "SoftwareApplication",
-        "@id": f"{site}/#software",
+        "@id": software_id(site),
         "name": NAME,
         "url": f"{site}/",
         "applicationCategory": "EducationalApplication",
-        "operatingSystem": "Web browser",
+        "operatingSystem": "Web",
         "inLanguage": LANGUAGE,
         "description": "School management software for secondary schools across Nigeria: "
                        "results and report cards, fees and registers in one place. "
                        + price.sentence(),
         "publisher": {"@id": organization_id(site)},
+        "areaServed": {"@type": "Country", "name": "Nigeria"},
         "offers": [
             {
                 "@type": "Offer",
@@ -175,6 +178,7 @@ def breadcrumbs(site, trail):
     """
     return {
         "@type": "BreadcrumbList",
+        "@id": f"{site}{trail[-1][1]}#breadcrumb",
         "itemListElement": [
             {"@type": "ListItem", "position": position, "name": name, "item": site + path}
             for position, (name, path) in enumerate(trail, start=1)
@@ -219,17 +223,85 @@ def article(site, *, post, canonical, image):
     }
 
 
+def software_id(site):
+    return f"{site}/#software"
+
+
+def webpage(site, *, path, name, description, published, modified, breadcrumb=None):
+    """WebPage for one page: its address, words, dates, and what it is part of and about.
+
+    `published` and `modified` are ISO dates (`2026-12-06`); `modified` is the date the
+    page prints as "Last updated", so the two cannot differ. `about` is the product
+    (`software_application`, which every page carries) and `isPartOf` the site.
+    """
+    url = site + path
+    node = {
+        "@type": "WebPage",
+        "@id": f"{url}#webpage",
+        "url": url,
+        "name": name,
+        "description": description,
+        "inLanguage": LANGUAGE,
+        "datePublished": published,
+        "dateModified": modified,
+        "isPartOf": {"@id": f"{site}/#website"},
+        "about": {"@id": software_id(site)},
+        "publisher": {"@id": organization_id(site)},
+    }
+    if breadcrumb:
+        node["breadcrumb"] = {"@id": f"{url}#breadcrumb"}
+    return node
+
+
+def service(site, *, path, name, service_type, description, cities=(), regions=()):
+    """Service for a page that offers one thing in named places, by Classnode Edtech Limited.
+
+    `cities` are `City` names and `regions` `AdministrativeArea` names; Nigeria, the
+    `Country`, is always last. No street address anywhere: there is no public office.
+    """
+    return {
+        "@type": "Service",
+        "@id": f"{site}{path}#service",
+        "name": name,
+        "serviceType": service_type,
+        "description": description,
+        "url": site + path,
+        "provider": {
+            "@type": "Organization",
+            "@id": organization_id(site),
+            "name": NAME,
+            "legalName": LEGAL_NAME,
+        },
+        "areaServed": [
+            *({"@type": "City", "name": city} for city in cities),
+            *({"@type": "AdministrativeArea", "name": region} for region in regions),
+            {"@type": "Country", "name": "Nigeria"},
+        ],
+        "offers": {
+            "@type": "Offer",
+            "price": str(settings.PRICE_PER_STUDENT_NAIRA),
+            "priceCurrency": "NGN",
+            "description": price.sentence(),
+            "url": f"{site}/pricing/",
+        },
+    }
+
+
 def graph(site=None, nodes=()):
-    """The page's whole JSON-LD: Organization, WebSite, then `nodes`, as safe text."""
+    """The page's whole JSON-LD: Organization, WebSite and SoftwareApplication, then `nodes`, as safe text.
+
+    The three are on every page, once each: who publishes the site, the site, and the
+    product with its price, which a page's WebPage is `about`.
+    """
     site = site or site_url()
     return json_ld({
         "@context": "https://schema.org",
-        "@graph": [organization(site), website(site), *nodes],
+        "@graph": [organization(site), website(site), software_application(site), *nodes],
     })
 
 
 __all__ = [
     "ARTICLE_AUTHOR", "LANGUAGE", "LEGAL_NAME", "LOGO", "NAME",
     "article", "breadcrumbs", "faq_page", "graph", "json_ld", "logo", "organization",
-    "organization_id", "software_application", "website",
+    "organization_id", "service", "software_application", "software_id", "webpage", "website",
 ]

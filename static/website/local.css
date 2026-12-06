@@ -1,0 +1,251 @@
+/* The Ibadan and Oyo State pages (`website/local.html`, `website.local`): the
+ * "local landing" look, loaded on those pages alone.
+ *
+ * Premium and calm: a wide layout, generous space, a large h1, two font weights
+ * (400 and 700, the site's Hanken Grotesk, preloaded by `base.html` and
+ * `design/head.html` with `font-display: swap`), and One Blue used sparingly:
+ * the eyebrow, links, the primary button, the step and callout numbers, the
+ * statement band and the final band. Every colour is a `design.css` or
+ * `website.css` token or a mix of them; words on every ground are 4.5:1 or
+ * better (`website/tests/test_local.py`).
+ *
+ * Nothing here moves a box after it is drawn: every picture has its size, the
+ * device frames are drawn by CSS around them, and the fade and rise on scroll
+ * is opacity and transform only, inside `prefers-reduced-motion:
+ * no-preference` and `@supports (animation-timeline: view())`, so a reader who
+ * asks for less motion, or a browser without scroll timelines, sees every part
+ * finished.
+ */
+
+.lp {
+  --lp-wrap: 1240px;
+  --lp-text: 720px;
+  --lp-pad: 20px;
+  --lp-space: 72px;
+  --lp-ink-soft: color-mix(in srgb, var(--text) 80%, var(--card));
+  --lp-line: color-mix(in srgb, var(--text) 10%, var(--card));
+  --lp-ground: color-mix(in srgb, var(--brand) 3%, var(--card));
+  color: var(--text);
+}
+@media (min-width: 900px) { .lp { --lp-pad: 40px; --lp-space: 120px; } }
+
+.lp-wrap { max-width: var(--lp-text); margin: 0 auto; padding: 0 var(--lp-pad); box-sizing: content-box; }
+.lp-wide { max-width: var(--lp-wrap); }
+.lp-wide > .lp-text { max-width: var(--lp-text); }
+
+.lp p { font-size: var(--copy-lg); line-height: 1.7; color: var(--lp-ink-soft); margin: 0 0 16px; text-wrap: pretty; }
+.lp h1, .lp h2, .lp h3 { font-weight: 700; color: var(--text); text-wrap: balance; }
+.lp h2 { font-size: clamp(1.625rem, 1rem + 2.2vw, 2.5rem); line-height: 1.15; margin: 0 0 20px; letter-spacing: -0.02em; }
+.lp h3 { font-size: 1.125rem; line-height: 1.35; margin: 0 0 8px; letter-spacing: -0.01em; }
+.lp a { color: var(--brand); text-underline-offset: 3px; }
+.lp a:hover { color: var(--brand-strong); }
+.lp-icon { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.lp-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Buttons: 48px tall, so every tap target is over 44px. */
+.lp-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 48px; padding: 0 22px; border-radius: 10px; border: 1.5px solid transparent;
+  font-size: 1rem; font-weight: 700; text-decoration: none; white-space: nowrap;
+}
+.lp .lp-btn-primary { color: var(--card); background: var(--brand); }
+.lp .lp-btn-primary:hover { color: var(--card); background: var(--brand-strong); }
+.lp .lp-btn-quiet { color: var(--text); background: var(--card); border-color: var(--lp-line); }
+.lp .lp-btn-quiet:hover { color: var(--text); border-color: var(--brand-soft); }
+.lp .lp-btn-light { color: var(--brand); background: var(--card); }
+.lp .lp-btn-light:hover { color: var(--brand-strong); background: var(--brand-tint); }
+.lp .lp-btn-onblue { color: var(--card); border-color: color-mix(in srgb, var(--card) 55%, var(--brand)); }
+.lp .lp-btn-onblue:hover { color: var(--card); background: color-mix(in srgb, var(--card) 10%, var(--brand)); }
+.lp a:focus-visible, .lp .lp-btn:focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; border-radius: 6px; }
+.lp-cta a:focus-visible, .lp-statement a:focus-visible { outline-color: var(--card); }
+
+/* The hero: words, then the product in a device frame. */
+.lp-hero { padding: 32px 0 48px; background: var(--lp-ground); }
+.lp-hero-grid { max-width: var(--lp-wrap); display: grid; gap: 48px; align-items: center; }
+@media (min-width: 900px) {
+  .lp-hero { padding-top: 48px; }
+  .lp-hero-grid { grid-template-columns: minmax(0, 11fr) minmax(0, 13fr); gap: 64px; }
+}
+.lp-crumbs ol { display: flex; flex-wrap: wrap; gap: 0 4px; list-style: none; margin: 0 0 24px; padding: 0; font-size: var(--label-sm); }
+.lp-crumbs li { display: flex; align-items: center; }
+.lp-crumbs li + li::before { content: "/"; margin: 0 6px 0 2px; color: var(--muted); }
+.lp-crumbs a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; color: var(--muted); text-decoration: none; }
+.lp-crumbs a:hover { text-decoration: underline; }
+.lp-crumbs a[aria-current] { color: var(--text); }
+.lp-eyebrow { margin: 0 0 12px; font-size: var(--label-sm); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.lp .lp-eyebrow { color: var(--brand); line-height: 1.4; }
+.lp h1 { font-size: clamp(2rem, 1.2rem + 3.4vw, 3.5rem); line-height: 1.08; letter-spacing: -0.03em; margin: 0 0 24px; }
+.lp .lp-answer { font-size: 1.125rem; line-height: 1.65; color: var(--text); margin: 0 0 28px; max-width: 40em; }
+.lp-actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 20px; }
+.lp .lp-updated { font-size: var(--label-sm); color: var(--muted); margin: 0; }
+
+.lp-hero-shot { position: relative; display: flex; justify-content: center; }
+.lp-hero { overflow-x: clip; }
+.lp-laptop { width: 100%; max-width: 680px; }
+.lp-screen {
+  padding: 10px 10px 12px; border-radius: 14px 14px 4px 4px; background: var(--text);
+  box-shadow: var(--shadow-frame);
+}
+.lp-screen img, .lp-phone img, .lp-marked img { display: block; width: 100%; height: auto; }
+.lp-screen img { border-radius: 4px; }
+/* The laptop's base, drawn under the screen. */
+.lp-laptop::after {
+  content: ""; display: block; height: 14px; margin: 0 -6%;
+  border-radius: 0 0 14px 14px; background: color-mix(in srgb, var(--text) 24%, var(--card));
+}
+.lp-phone {
+  width: min(240px, 70vw); padding: 8px; border-radius: 34px; background: var(--text);
+  box-shadow: var(--shadow-frame);
+}
+.lp-phone img { border-radius: 26px; }
+.lp-hero-pair { padding: 0 0 40px; }
+.lp-hero-pair .lp-phone { position: absolute; right: 0; bottom: 0; width: min(170px, 34%); padding: 6px; border-radius: 26px; }
+.lp-hero-pair .lp-phone img { border-radius: 20px; }
+.lp-hero-pair .lp-laptop { margin-right: 14%; }
+
+/* The parts. */
+.lp-part { padding: var(--lp-space) 0; }
+.lp-tint { background: var(--lp-ground); }
+.lp-after { margin-top: 32px; }
+
+.lp-roles, .lp-cards { display: grid; gap: 16px; margin: 40px 0 0; padding: 0; list-style: none; }
+@media (min-width: 760px) { .lp-roles, .lp-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; } }
+.lp-role { padding-top: 20px; border-top: 2px solid var(--brand); }
+.lp-role p { margin: 0; }
+.lp-card {
+  position: relative; padding: 28px 28px 64px; border-radius: 16px; background: var(--card);
+  border: 1px solid var(--lp-line); box-shadow: var(--shadow-soft);
+}
+.lp-card a { color: var(--text); text-decoration: none; }
+/* The whole card is the link's target, for a thumb. */
+.lp-card a::after { content: ""; position: absolute; inset: 0; border-radius: 16px; }
+.lp-card:hover { border-color: var(--brand-soft); }
+.lp-card:hover a { color: var(--brand); }
+.lp-card p { margin: 0; }
+.lp-card-arrow { position: absolute; left: 28px; bottom: 24px; color: var(--brand); }
+
+.lp-steps { counter-reset: step; display: grid; gap: 0; margin: 40px 0 0; padding: 0; list-style: none; }
+@media (min-width: 760px) { .lp-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 48px; } }
+@media (min-width: 1100px) { .lp-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.lp-steps li { counter-increment: step; position: relative; padding: 24px 0 24px 60px; border-top: 1px solid var(--lp-line); }
+.lp-steps li::before {
+  content: counter(step); position: absolute; left: 0; top: 22px; width: 40px; height: 40px;
+  display: grid; place-items: center; border-radius: 50%; background: var(--brand-tint);
+  color: var(--brand); font-weight: 700; font-size: 1rem;
+}
+.lp-steps p { margin: 0; }
+
+/* A screenshot with numbered marks, and the list that says what each points at. */
+.lp-annotated { display: grid; gap: 32px; margin: 40px 0 0; align-items: start; }
+@media (min-width: 900px) { .lp-annotated { grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: 56px; } }
+.lp-figure { margin: 0; }
+.lp-figure-phone { justify-self: center; }
+.lp-browser { border-radius: 12px; overflow: hidden; background: var(--card); border: 1px solid var(--lp-line); box-shadow: var(--shadow-frame); }
+.lp-browser-bar { display: flex; gap: 6px; padding: 10px 12px; background: color-mix(in srgb, var(--text) 4%, var(--card)); border-bottom: 1px solid var(--lp-line); }
+.lp-browser-bar i { width: 10px; height: 10px; border-radius: 50%; background: color-mix(in srgb, var(--text) 16%, var(--card)); }
+.lp-marked { position: relative; }
+.lp-mark, .lp-num {
+  display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  background: var(--brand); color: var(--card); font-size: 0.875rem; font-weight: 700; line-height: 1;
+}
+.lp-mark { position: absolute; transform: translate(-50%, -50%); box-shadow: 0 0 0 3px var(--card), 0 4px 12px color-mix(in srgb, var(--text) 30%, transparent); }
+.lp-callouts { margin: 0; padding: 0; list-style: none; display: grid; gap: 20px; }
+.lp-callouts li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 14px; align-items: start; }
+.lp-callouts p { margin: 2px 0 0; }
+
+/* The two-column comparison: the row's subject, then the two columns. */
+.lp-table { margin: 40px 0 0; overflow-x: auto; border-radius: 16px; border: 1px solid var(--lp-line); background: var(--card); }
+.lp-table table { width: 100%; border-collapse: collapse; font-size: 1rem; line-height: 1.5; }
+.lp-table th, .lp-table td { padding: 18px 20px; text-align: left; vertical-align: top; border-top: 1px solid var(--lp-line); }
+.lp-table thead th, .lp-table thead td { border-top: 0; font-size: var(--label-sm); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.lp-table tbody th { font-weight: 700; color: var(--text); width: 24%; }
+.lp-table td { color: var(--lp-ink-soft); }
+.lp-table .lp-ours { background: var(--brand-wash); color: var(--text); }
+.lp-table thead .lp-ours { color: var(--brand); }
+@media (max-width: 639px) {
+  /* On a phone each row is a short card: its subject, then the two answers labelled. */
+  .lp-table { border: 0; background: none; border-radius: 0; }
+  .lp-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .lp-table tr { display: block; margin: 0 0 12px; border: 1px solid var(--lp-line); border-radius: 14px; overflow: hidden; background: var(--card); }
+  .lp-table th, .lp-table td { display: block; width: auto; border-top: 0; padding: 12px 16px; }
+  .lp-table tbody th { width: auto; padding-bottom: 4px; }
+  .lp-table td::before { content: attr(data-label); display: block; font-size: var(--label-sm); font-weight: 700; color: var(--muted); }
+  .lp-table td.lp-ours::before { color: var(--brand); }
+}
+
+.lp-sources { font-size: var(--label-sm); }
+.lp .lp-sources { font-size: 0.875rem; line-height: 1.6; color: var(--muted); }
+
+/* The statement band: one large line on One Blue. */
+.lp-statement { padding: var(--lp-space) 0; background: var(--brand); }
+.lp-statement .lp-wrap { max-width: 980px; }
+.lp .lp-statement p {
+  margin: 0; color: var(--card); font-size: clamp(1.625rem, 1rem + 2.6vw, 2.75rem);
+  line-height: 1.25; font-weight: 700; letter-spacing: -0.02em; text-wrap: balance;
+}
+
+/* The case study, when the owner turns it on. */
+.lp-case { padding: var(--lp-space) 0; }
+.lp-case-quote { margin: 0; }
+.lp-case-quote blockquote { margin: 0 0 16px; }
+.lp .lp-case-quote blockquote p { font-size: clamp(1.25rem, 1rem + 1.2vw, 1.75rem); line-height: 1.4; color: var(--text); }
+.lp-case-quote figcaption { color: var(--muted); }
+.lp-case-photos { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-top: 32px; }
+.lp-case-photos img { width: 100%; height: auto; border-radius: 14px; }
+
+/* The questions: an open list, every answer on the page. */
+.lp-faq-grid { display: grid; gap: 32px; }
+@media (min-width: 900px) { .lp-faq-grid { grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 64px; } }
+.lp-faq-list { display: grid; gap: 0; }
+.lp-qa { padding: 24px 0; border-top: 1px solid var(--lp-line); }
+.lp-qa:first-child { padding-top: 0; border-top: 0; }
+.lp-qa p { margin: 0; }
+
+.lp-links ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+@media (min-width: 760px) { .lp-links ul { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 48px; } }
+.lp-links li { border-top: 1px solid var(--lp-line); }
+.lp-links a { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; padding: 8px 0; font-weight: 700; text-decoration: none; }
+.lp-links a:hover { text-decoration: underline; }
+
+.lp-cta { padding: var(--lp-space) 0; background: var(--brand-deeper); text-align: center; }
+.lp .lp-cta h2 { color: var(--card); }
+.lp .lp-cta p { color: var(--on-deep); }
+.lp-cta .lp-actions { justify-content: center; margin: 28px 0 20px; }
+.lp .lp-cta a:not(.lp-btn) { color: var(--card); }
+.lp .lp-cta-mail { font-size: 0.9375rem; margin: 0; }
+
+/* The sticky bar on a phone: WhatsApp and the free first term, always in reach. */
+.lp-sticky { display: none; }
+@media (max-width: 899px) {
+  .lp-sticky {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; gap: 8px;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--card);
+    border-top: 1px solid var(--lp-line); box-shadow: 0 -6px 20px color-mix(in srgb, var(--text) 8%, transparent);
+  }
+  .lp-sticky .lp-btn { flex: 1 1 auto; padding: 0 12px; font-size: 0.9375rem; }
+  .lp-sticky .lp-btn-quiet { flex: 0 0 auto; }
+  /* The bar never covers the footer's last line. */
+  body.site:has(.lp-sticky) { padding-bottom: 76px; }
+}
+/* On the narrowest phones WhatsApp keeps its icon and its name, for a screen
+   reader, so the free first term fits beside it on one line. */
+@media (max-width: 399px) {
+  .lp-sticky .lp-btn-quiet { position: relative; width: 48px; padding: 0; }
+  .lp-sticky-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+
+/* Fade and rise as each part scrolls in. Opacity and transform only, so no
+   layout moves; finished as soon as it is a third of the way in. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .lp-part > .lp-wrap, .lp-statement p, .lp-cta .lp-wrap {
+      animation: lp-rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 35%;
+    }
+  }
+}
+@keyframes lp-rise {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: none; }
+}

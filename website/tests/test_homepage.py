@@ -421,7 +421,9 @@ class TheFooterTests(SiteSetUp):
                            ("/school-fees-management-software/", "School fees"),
                            ("/school-website-design/", "School website"), ("/pricing/", "Pricing"),
                            ("/school-management-software-lagos/", "Schools in Lagos"),
-                           ("/excel-vs-school-software/", "Excel vs software")]),
+                           ("/excel-vs-school-software/", "Excel vs software"),
+                           # The Ibadan and Oyo State hub (`website.local`).
+                           ("/ibadan/", "Ibadan and Oyo")]),
             ("Sign in", [(f"//{PORTAL}/staff-sign-in/", "Staff sign in"),
                          (f"//{PORTAL}/sign-in/", "Parent sign in")]),
         ])

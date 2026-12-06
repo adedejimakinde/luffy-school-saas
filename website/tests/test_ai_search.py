@@ -31,8 +31,8 @@ PRICE = price.sentence()
 
 #: The crawlers the brief names, spelled as their operators publish them.
 NAMED = [
-    "Googlebot", "GPTBot", "OAI-SearchBot", "ChatGPT-User", "ClaudeBot", "Claude-SearchBot",
-    "PerplexityBot", "Google-Extended", "Bingbot",
+    "Googlebot", "Bingbot", "Google-Extended", "GPTBot", "OAI-SearchBot", "ChatGPT-User", "ClaudeBot",
+    "Claude-SearchBot", "Claude-User", "PerplexityBot", "Perplexity-User", "Applebot", "Applebot-Extended",
 ]
 
 #: The eleven questions, in the order the page asks them.
@@ -162,7 +162,8 @@ class LlmsTxtTests(BlogSetUp):
 
     def test_it_is_short_and_leaves_the_features_to_the_facts_and_the_full_text(self):
         text = self.text()
-        self.assertLess(len(text.splitlines()), 45)
+        # The Ibadan and Oyo State section (`website.local`) adds its line and four links.
+        self.assertLess(len(text.splitlines()), 60)
         self.assertNotIn("oming soon", text)
         self.assertIn(f"(https://{SITE}/facts/)", text)
         self.assertIn(f"(https://{SITE}/llms-full.txt)", text)
@@ -322,7 +323,8 @@ class StructuredDataTests(SiteSetUp):
         org = self.organization()
         self.assertEqual(org["telephone"], "+2348119677219")
         self.assertEqual(org["sameAs"], ["https://www.linkedin.com/company/classnode/",
-                                         "https://share.google/1MOPiuTETX2wehGWA"])
+                                         "https://share.google/1MOPiuTETX2wehGWA",
+                                         "https://www.youtube.com/@Classnode"])
 
     @override_settings(SITE_PHONE="")
     def test_a_deployment_may_leave_the_phone_out(self):
@@ -332,6 +334,7 @@ class StructuredDataTests(SiteSetUp):
         SITE_PHONE="+234 800 000 0000",
         SITE_LINKEDIN_URL="https://www.linkedin.com/company/classnode",
         SITE_GOOGLE_BUSINESS_URL="https://g.page/classnode",
+        SITE_YOUTUBE_URL="",
     )
     def test_they_are_named_when_they_are(self):
         org = self.organization()
@@ -340,11 +343,12 @@ class StructuredDataTests(SiteSetUp):
         for url in org["sameAs"]:
             self.assertRegex(url, self.URL)
 
-    @override_settings(SITE_LINKEDIN_URL="", SITE_GOOGLE_BUSINESS_URL="https://g.page/classnode")
+    @override_settings(SITE_LINKEDIN_URL="", SITE_GOOGLE_BUSINESS_URL="https://g.page/classnode", SITE_YOUTUBE_URL="")
     def test_one_profile_is_enough(self):
         self.assertEqual(self.organization()["sameAs"], ["https://g.page/classnode"])
 
-    @override_settings(SITE_LINKEDIN_URL="javascript:alert(1)", SITE_GOOGLE_BUSINESS_URL="http://g.page/classnode")
+    @override_settings(SITE_LINKEDIN_URL="javascript:alert(1)", SITE_GOOGLE_BUSINESS_URL="http://g.page/classnode",
+                       SITE_YOUTUBE_URL="http://www.youtube.com/@Classnode")
     def test_an_address_that_is_not_https_is_never_given(self):
         self.assertNotIn("sameAs", self.organization())
 
@@ -402,7 +406,8 @@ class StructuredDataTests(SiteSetUp):
             with self.subTest(path=path):
                 page = self.get(path).content.decode()
                 self.assertEqual(page.count("application/ld+json"), 1)
-                self.assertEqual([i["@type"] for i in structured(page)["@graph"]], ["Organization", "WebSite"])
+                self.assertEqual([i["@type"] for i in structured(page)["@graph"]],
+                                 ["Organization", "WebSite", "SoftwareApplication"])
 
 
 class FaqPageTests(SiteSetUp):

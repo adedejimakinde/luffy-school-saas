@@ -3,7 +3,7 @@
 **`/llms.txt`** is short: the format is llmstxt.org's, a title, a one-paragraph
 summary in a quote, then short sections of links. It says what Classnode is and
 who it is for, the price, and links the key pages (the facts page first), the
-solution pages and the free tools (the CBT practice's subjects on its one line), the latest blog posts and the contact details, plus the full
+solution pages, the Ibadan and Oyo State pages (under their own heading) and the free tools (the CBT practice's subjects on its one line), the latest blog posts and the contact details, plus the full
 text below. Written for ChatGPT, Gemini, Perplexity, Claude and the like to read
 in one go, and answered on `settings.SITE_HOST` only, like every page in
 `urls_site.py`.
@@ -32,7 +32,8 @@ from django.views.decorators.http import require_http_methods
 
 from practice import subjects as practice
 
-from . import price
+from . import local, price
+from .facts import AREAS_SERVED, IN_PERSON, SETUP_TIME
 from .contact import contact
 from .crawlers import site_url
 from .plaintext import page_text
@@ -101,7 +102,7 @@ def llms_text():
     ]
     practice_home, practice_more = practice.HOME[0], set(practice.pages()) - {practice.HOME[0]}
     for name, (title, about) in meta.items():
-        if name in LEGAL_PAGES or name in KEY_PAGES or name in practice_more:
+        if name in LEGAL_PAGES or name in KEY_PAGES or name in practice_more or name in local.BY_NAME:
             continue
         line = _link(title, site + reverse(name), about)
         if name == practice_home:
@@ -113,6 +114,12 @@ def llms_text():
                 + "."
             )
         lines.append(line)
+    # The Ibadan and Oyo State pages, under their own heading, in the words `/facts/` uses.
+    lines += ["", "## Ibadan and Oyo State", "", f"{AREAS_SERVED} {IN_PERSON} {SETUP_TIME}", ""]
+    lines += [
+        _link(meta[page.name][0], site + page.path, meta[page.name][1])
+        for page in local.PAGES
+    ]
     posts = list(
         Post.objects.published()
         .order_by("-published_at")
@@ -145,6 +152,8 @@ def llms_text():
         lines.append(f"- LinkedIn: {details['linkedin']}")
     if details["google"]:
         lines.append(f"- Google Business Profile: {details['google']}")
+    if details["youtube"]:
+        lines.append(f"- YouTube: {details['youtube']}")
     lines.append("")
     return "\n".join(lines)
 

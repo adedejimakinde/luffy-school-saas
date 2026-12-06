@@ -112,10 +112,14 @@ echo "$SHA" > deployed-sha
 echo "DEPLOYED $SHA"
 
 # Healthy and recorded: tell Bing and the other IndexNow search engines which
-# public pages changed today or yesterday (their sitemap date, `website.views.LASTMOD`).
+# public pages changed (their sitemap date, `website.views.LASTMOD`) since the day
+# of the commit that was running before, read from this checkout, so a page merged
+# days before a deploy is still sent; today or yesterday when there was none before.
 # A search engine that cannot be told waits for its next visit, so this never
 # fails a deploy that has already succeeded (`website/indexnow.py`).
-if ! docker compose exec -T web python manage.py indexnow --days 1; then
+SINCE="$(git -C .. log -1 --format=%cs "$PREVIOUS" 2>/dev/null || true)"
+if [[ "$SINCE" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then INDEXNOW_SINCE=(--since "$SINCE"); else INDEXNOW_SINCE=(--days 1); fi
+if ! docker compose exec -T web python manage.py indexnow "${INDEXNOW_SINCE[@]}"; then
   echo "IndexNow was not told (the deploy itself succeeded)." >&2
 fi
 
