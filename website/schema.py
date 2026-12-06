@@ -39,12 +39,6 @@ LOGO = "/icon-512.png"
 #: registered company (RC 9926572).
 NAME = "Classnode"
 LEGAL_NAME = "Classnode Edtech Limited"
-#: Says which Classnode this is, for a search engine that also knows classnode.app
-#: and the ClassNode types in Java and Ruby libraries.
-DESCRIPTION = (
-    "Classnode is school management software for Nigerian secondary schools: results, "
-    "report cards, CBT, fees and attendance, by Classnode Edtech Limited, Lagos."
-)
 
 #: Who is credited with a blog post's Article when it has no writer with a name:
 #: the team, as an Organization. A post with a named writer credits that Person,
@@ -85,8 +79,7 @@ def organization(site):
         "@id": organization_id(site),
         "name": NAME,
         "legalName": LEGAL_NAME,
-        "alternateName": ["Classnode Nigeria", "Classnode Edtech", "classnode.co"],
-        "description": DESCRIPTION,
+        "alternateName": ["Classnode Nigeria", "Classnode Edtech"],
         "url": f"{site}/",
         "logo": logo(site),
         "email": price.CONTACT_EMAIL,
