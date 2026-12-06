@@ -79,6 +79,7 @@ def organization(site):
         "@id": organization_id(site),
         "name": NAME,
         "legalName": LEGAL_NAME,
+        "alternateName": ["Classnode Nigeria", "Classnode Edtech"],
         "url": f"{site}/",
         "logo": logo(site),
         "email": price.CONTACT_EMAIL,

@@ -82,10 +82,10 @@ class TheFactsPageTests(BlogSetUp):
     def test_the_contact_details_are_links_that_work(self):
         contact = " ".join(self.section("contact"))
         self.assertIn("hello@classnode.co", contact)
-        self.assertIn("+234 903 026 9294", contact)
+        self.assertIn("+234 811 967 7219", contact)
         self.assertIn("LinkedIn", contact)
         self.assertIn('href="mailto:hello@classnode.co"', self.page)
-        self.assertIn('href="tel:+2349030269294"', self.page)
+        self.assertIn('href="tel:+2348119677219"', self.page)
         self.assertIn('href="/#demo"', self.page)
 
     def test_the_three_things_that_are_not_available_are_listed_and_only_there(self):

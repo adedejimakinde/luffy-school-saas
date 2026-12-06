@@ -230,7 +230,7 @@ class TitlesAndDescriptionsTests(SiteSetUp):
     def test_the_homepage_title_is_whole_in_a_search_result_and_starts_with_the_name(self):
         (title,) = re.findall(r"<title>([^<]*)</title>", self.get().content.decode())
         title = html.unescape(title)
-        self.assertEqual(title, "Classnode: School software for Nigerian schools")
+        self.assertEqual(title, "Classnode: School Management Software in Nigeria")
         self.assertLessEqual(len(title), 60)
         self.assertTrue(title.startswith("Classnode: "), title)
 

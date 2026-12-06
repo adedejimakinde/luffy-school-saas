@@ -135,7 +135,7 @@ class LlmsTxtTests(BlogSetUp):
         self.assertIn("CBT", text)
         self.assertIn("/blog/a-live-post/", text)
         self.assertNotIn("a-draft-post", text)
-        for needed in ("+234 903 026 9294", "hello@classnode.co", f"https://{SITE}/faq/",
+        for needed in ("+234 811 967 7219", "hello@classnode.co", f"https://{SITE}/faq/",
                        "private secondary schools across Nigeria"):
             self.assertIn(needed.lower(), text.lower())
 
@@ -244,7 +244,7 @@ class LlmsTxtTests(BlogSetUp):
         self.assertIn("): One line. Another line.\n", self.text())
 
     def test_the_phone_is_classnodes_own_unless_a_deployment_sets_another(self):
-        self.assertIn("- Support phone: +234 903 026 9294\n", self.text())
+        self.assertIn("- Support phone: +234 811 967 7219\n", self.text())
         with override_settings(SITE_PHONE="+2348000000000"):
             self.assertIn("- Support phone: +234 800 000 0000\n", self.text())
         with override_settings(SITE_PHONE=""):
@@ -320,7 +320,7 @@ class StructuredDataTests(SiteSetUp):
 
     def test_the_phone_and_profiles_are_classnodes_own_by_default(self):
         org = self.organization()
-        self.assertEqual(org["telephone"], "+2349030269294")
+        self.assertEqual(org["telephone"], "+2348119677219")
         self.assertEqual(org["sameAs"], ["https://www.linkedin.com/company/classnode/",
                                          "https://share.google/1MOPiuTETX2wehGWA"])
 

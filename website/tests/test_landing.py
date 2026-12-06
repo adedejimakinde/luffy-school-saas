@@ -168,7 +168,7 @@ class TheWordsTests(SchoolSetUp):
         text = self.text("/school-management-software-lagos/")
         for phrase in ("Lagos, Nigeria", "set up within 48 hours of receiving your student list",
                        "Staff trained in person at your school", "WhatsApp and email, Monday to Friday",
-                       "+234 903 026 9294", "hello@classnode.co"):
+                       "+234 811 967 7219", "hello@classnode.co"):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, text)
         self.assertGreaterEqual(text.count("Lagos"), 12)
@@ -252,7 +252,7 @@ class TheActionsAndLinksTests(SchoolSetUp):
                 page = main(self.get(path).content.decode())
                 self.assertGreaterEqual(
                     len(re.findall(r'<a class="btn[^"]*" href="/#demo">Start your free first term</a>', page)), 2)
-                self.assertGreaterEqual(page.count('href="https://wa.me/2349030269294" rel="noopener"'), 2)
+                self.assertGreaterEqual(page.count('href="https://wa.me/2348119677219" rel="noopener"'), 2)
                 self.assertIn('href="mailto:hello@classnode.co"', page)
 
     def test_whatsapp_is_the_support_phone_setting(self):
@@ -314,4 +314,4 @@ class TheScreensTests(SchoolSetUp):
         self.assertEqual(named, set(SHOTS))
 
     def test_whatsapp_address_comes_from_the_setting(self):
-        self.assertEqual(landing.whatsapp(), "https://wa.me/2349030269294")
+        self.assertEqual(landing.whatsapp(), "https://wa.me/2348119677219")

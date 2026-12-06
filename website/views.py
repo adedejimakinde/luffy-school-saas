@@ -56,7 +56,7 @@ COST_MODULES = ("website/cost-app.js",)
 #: its main search phrase first, and listed after these.
 _PAGES = {
     "site-home": (
-        "Classnode: School software for Nigerian schools",
+        "Classnode: School Management Software in Nigeria",
         "Results, report cards, fees and registers for Nigerian secondary schools. {price}",
     ),
     "site-faq": (

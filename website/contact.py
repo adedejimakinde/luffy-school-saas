@@ -18,7 +18,7 @@ _NIGERIAN = re.compile(r"^\+234(\d{3})(\d{3})(\d{4})$")
 
 
 def phone_display(number):
-    """`+2349030269294` as `+234 903 026 9294`; any other number as it was given."""
+    """`+2348119677219` as `+234 811 967 7219`; any other number as it was given."""
     found = _NIGERIAN.match(re.sub(r"[\s-]", "", number))
     return "+234 " + " ".join(found.groups()) if found else number
 
