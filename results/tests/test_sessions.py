@@ -52,6 +52,7 @@ from results.models import (
 )
 from results.tests.test_positions import PASSWORD, make_school
 from schools.tests.tenants import connected_to
+from tests.staging import a_released_mark_changed_anyway
 from results import unmarked
 
 SESSION = "2025/2026"
@@ -1278,21 +1279,24 @@ class TheYearIsTheCardsThatWentHomeTests(SessionSetUp):
     def change_the_live_mark(self, term_name, membership, value):
         """Move the child to another arm for that term, then rewrite her Exam mark.
 
-        The database refuses to change a mark of a class whose term is released
-        (`gradebook`'s guard), so a mark cannot simply be edited under a card.
-        The way a live mark does move after a card went home is this one: the
-        office moves the child to another arm, whose sheet is still open, and
-        the mark is changed there. Her card for the term is untouched by it.
+        The database refuses to change a mark under a card that went home
+        (`gradebook`'s guard). This used to be staged by moving the child to an
+        arm whose sheet was open and changing the mark there, which was audit
+        finding H-11's hole: the trigger now asks the card and refuses that too.
+        So the guard is stood down for the one statement that sets the scene
+        (`tests/staging.py`). Her card for the term is untouched by it, which is
+        what the tests here are about.
         """
         with connected_to(self.stmarys):
             term = self.term(self.stmarys, term_name)
             other, _ = ClassGroup.objects.get_or_create(name="JSS 1B", defaults={"level": 1})
             move_student(other, term, membership)
-            changed = Score.objects.filter(
-                assessment__term=term,
-                assessment__subject_id=self.maths_id[self.stmarys.pk],
-                student_membership_id=membership.pk,
-            ).update(value=value)
+            with a_released_mark_changed_anyway():
+                changed = Score.objects.filter(
+                    assessment__term=term,
+                    assessment__subject_id=self.maths_id[self.stmarys.pk],
+                    student_membership_id=membership.pk,
+                ).update(value=value)
         self.assertEqual(changed, 1, "the live mark was not there to change")
         return other
 

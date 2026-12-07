@@ -41,6 +41,7 @@ from results.tests.test_card_api import HOST, THEIR_HOST, ReportCardApiSetUp
 from results.tests.test_conduct_settings import AFFECTIVE, PSYCHOMOTOR, URL, ConductSetUp
 from results.tests.test_ogun_card import OgunCardSetUp
 from schools.tests.tenants import connected_to
+from tests.staging import a_released_mark_changed_anyway
 
 FIRST, SECOND, THIRD = (name.value for name in (TermName.FIRST, TermName.SECOND, TermName.THIRD))
 SESSION = "2025/2026"
@@ -452,10 +453,10 @@ class SettingsHoldStillInTheChainTests(ConductSetUp):
 class TheYearFollowsARevisedCardTests(ReportCardApiSetUp):
     """Grace Academy, three terms released: Ngozi's Mathematics 90, 60 and 75.
 
-    The earlier card's figure is moved the only way a mark under a released
-    card can move today (`test_sessions.change_the_live_mark()` has the
-    argument): the office moves the child to another arm, whose sheet is open,
-    the mark is changed there, and she is moved back. It stands in for any
+    The earlier card's figure is moved under its released card with the
+    release trigger stood down for that one statement (`tests/staging.py`;
+    `test_sessions.change_the_live_mark()` has the argument). Moving the child
+    to an open arm used to be enough, and was audit finding H-11's hole. It stands in for any
     correction that reaches an earlier card: what is under test is what a
     reissue of that card then does to the year.
     """
@@ -481,9 +482,10 @@ class TheYearFollowsARevisedCardTests(ReportCardApiSetUp):
             home = self.group_of(school)
             other, _ = ClassGroup.objects.get_or_create(name="JSS 1B", defaults={"level": 1})
             move_student(other, term, child)
-            changed = Score.objects.filter(
-                assessment__term=term, student_membership_id=child.pk
-            ).update(value=value)
+            with a_released_mark_changed_anyway():
+                changed = Score.objects.filter(
+                    assessment__term=term, student_membership_id=child.pk
+                ).update(value=value)
             move_student(home, term, child)
         self.assertEqual(changed, 1, "the live mark was not there to change")
 

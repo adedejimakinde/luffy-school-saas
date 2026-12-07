@@ -260,9 +260,18 @@ class ConflictOut(Schema):
     `current` is null when the row has been cleared since the client was shown
     it — a real outcome and a different one from "it now reads 17", which is
     why the field is nullable rather than the endpoint having two error shapes.
+
+    **Both values, and the word.** `outcome` is always `"conflict"`, `yours` is
+    the mark this request sent (null for a clear) and `current` is the one the
+    server kept, so a phone replaying its outbox hours later can show the teacher
+    both numbers without having kept its own copy (audit finding H-01). The
+    server's value is the one that stands; nothing in this request was applied,
+    and `services.record_conflict()` has written the refusal down.
     """
 
+    outcome: str = "conflict"
     detail: str
+    yours: Optional[int] = None
     current: Optional[ScoreOut]
 
 
@@ -672,22 +681,50 @@ def save_score(
     assessment = get_object_or_404(Assessment, pk=assessment_id)
     student = _student_here(school, student_membership_id)
 
+    refused = []
     if payload.key is None:
-        return _save_score(request, assessment, student, payload)
-    try:
-        return receipts.once(
-            key=payload.key,
-            actor=request.user,
-            write=f"PUT {request.path}",
-            request=payload.model_dump(mode="json", exclude={"key"}),
-            act=lambda: _save_score(request, assessment, student, payload),
+        answer = _save_score(request, assessment, student, payload, refused)
+    else:
+        try:
+            answer = receipts.once(
+                key=payload.key,
+                actor=request.user,
+                write=f"PUT {request.path}",
+                request=payload.model_dump(mode="json", exclude={"key"}),
+                act=lambda: _save_score(request, assessment, student, payload, refused),
+            )
+        except receipts.KeyAlreadyUsed as exc:
+            return 422, MessageOut(detail=str(exc))
+    _record_the_conflicts(
+        refused, assessment, student, payload.value, payload.expected_version, request.user
+    )
+    return answer
+
+
+def _record_the_conflicts(refused, assessment, student, sent, expected, actor):
+    """Write down each `ScoreChangedMeanwhile` this request was answered 409 for.
+
+    Here, after the write's transaction, and not inside it: `receipts.once()`
+    rolls back everything a refused attempt did, so a row written there would
+    go with the receipt. See `services.record_conflict()`.
+    """
+    for error in refused:
+        services.record_conflict(
+            assessment,
+            student.pk,
+            sent_value=sent,
+            expected_version=expected,
+            error=error,
+            by=actor,
         )
-    except receipts.KeyAlreadyUsed as exc:
-        return 422, MessageOut(detail=str(exc))
 
 
-def _save_score(request, assessment, student, payload):
-    """`save_score()`'s write, once the caller and the cell are known."""
+def _save_score(request, assessment, student, payload, refused):
+    """`save_score()`'s write, once the caller and the cell are known.
+
+    A conflict it answers 409 for is appended to `refused`, for the caller to
+    write down once the transaction it may be running in is over.
+    """
     try:
         score = services.set_score_as(
             request.user,
@@ -711,8 +748,10 @@ def _save_score(request, assessment, student, payload):
                     _total_for(assessment, student.pk),
                 )
             )
+        refused.append(exc)
         return 409, ConflictOut(
             detail=str(exc),
+            yours=payload.value,
             current=None
             if exc.current is None
             else ScoreOut(
@@ -767,6 +806,13 @@ def clear_score(
     just changed and the row on the screen showing it is still there. A 204
     would be honest about the mark and leave the total stale, which is the bug
     this feature exists to fix.
+
+    **A resend needs no key, because the version never repeats.** The outbox
+    sends a clear again when its answer was lost. That clear carries the version
+    the phone was shown, and a mark entered since starts above the version the
+    clear left (`Score.version`, audit finding H-01), so the resend cannot match
+    it: somebody else's new mark is kept and the phone gets a 409 naming it. The
+    clear's own retry, with nothing entered since, is still the 200 it was.
     """
     school = _school_of(request)
     refused = _refuse_non_markers(request, school)
@@ -785,9 +831,15 @@ def clear_score(
     except services.NotAllowedToMark as exc:
         return 403, MessageOut(detail=str(exc))
     except services.ScoreChangedMeanwhile as exc:
+        _record_the_conflicts(
+            [exc], assessment, student, None, expected_version, request.user
+        )
         return 409, ConflictOut(
             detail=str(exc),
-            current=ScoreOut(
+            yours=None,
+            current=None
+            if exc.current is None
+            else ScoreOut(
                 **_cell(
                     assessment,
                     student.pk,

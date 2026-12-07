@@ -13,6 +13,9 @@ only if* a teacher has entered a value:
   nothing; the thirty students with no mark are absent from the table, not
   present with a null.
 - Clearing a score deletes the row, rather than writing a zero or a null.
+  What the row leaves behind is a `ClearedMark`: not a mark, only the version
+  the cell had reached, so the next mark entered there carries on counting
+  instead of starting again at 1 (audit finding H-01).
 
 The naive implementation — materialise a row per student when the assessment is
 created, fill them in later — is what makes the two states indistinguishable,
@@ -227,13 +230,25 @@ class Score(models.Model):
 
     #: NOT NULL, and that is the load-bearing line in this file. A nullable
     #: score would let a row mean "no mark yet", which is the conflation the
-    #: module docstring is about. Clearing a mark deletes the row.
+    #: module docstring is about. Clearing a mark deletes the row, and leaves a
+    #: `ClearedMark` behind to carry the version on.
     value = models.PositiveSmallIntegerField()
 
     #: Bumped on every write that changes the value. A client is handed this
     #: with the sheet and must hand it back to save; a write carrying a stale
     #: one is refused rather than silently overwriting whoever moved first.
     #: See `services.set_score()`.
+    #:
+    #: **It never repeats for one cell**, and the database holds that, not this
+    #: default. Clearing a mark and entering it again used to make a new row at
+    #: version 1, so an edit queued offline against the *old* version 1 matched
+    #: the new mark and overwrote it, and a resent clear deleted it (audit
+    #: finding H-01). The trigger in
+    #: `migrations/0007_a_marks_version_never_repeats` writes a `ClearedMark` when
+    #: a row is deleted and starts any later row for that cell above it; it also
+    #: refuses an UPDATE that takes the version backwards, and moves it on for
+    #: an UPDATE that changes the value without saying so. The `1` here is only
+    #: what a cell that has never been cleared starts at.
     version = models.PositiveIntegerField(default=1)
 
     # Bare ids again, same reasoning. Nullable because a score can arrive from
@@ -296,6 +311,107 @@ class Score(models.Model):
                     )
                 }
             )
+
+
+class ClearedMark(models.Model):
+    """Where a cleared mark's version had got to, so the next mark starts above it.
+
+    **Not a mark.** `Score` keeps its rule that a row exists if and only if a
+    value was entered; this row says only that one *was*, and was taken back. Nothing
+    that reads marks reads this table, so "not marked yet" still means no `Score`
+    row, and every total, position and frozen card is unchanged by it.
+
+    **Why it exists (audit finding H-01).** A clear deleted the `Score` row, and the
+    next mark entered was a new row at version 1. A phone that had been shown the old
+    mark at version 1 and queued an edit offline then matched the new mark and
+    overwrote it with a 200; a clear whose answer was lost, sent again by the outbox,
+    deleted somebody else's new mark the same way. Neither teacher was told. The
+    version is how the gradebook tells "the mark you were shown" from "a mark entered
+    since", so it must never repeat for one (assessment, child).
+
+    **Written by the database, not by the service.** The trigger in
+    `migrations/0007_a_marks_version_never_repeats` writes or moves this row forward
+    on every DELETE from `gradebook_score`, and starts every INSERT for the cell above
+    it. So the rule holds for a shell, an import or a test staging rows, not only for
+    `services.clear_score()`, which adds only who cleared it.
+
+    One row per cell, moved forward by each clear: `version` is the version the clear
+    itself took (the cleared row's plus one), and `value` what was taken back. That is
+    all the history the versions need. It goes with its paper if the paper is
+    deleted, which only a paper with no marks can be (`curriculum.delete_paper_as()`).
+    """
+
+    assessment = models.ForeignKey(
+        Assessment, related_name="cleared_marks", on_delete=models.CASCADE
+    )
+    student_membership_id = models.PositiveBigIntegerField()
+    #: The version the clear took. The next mark entered in this cell is above it.
+    version = models.PositiveIntegerField()
+    #: The mark that was taken back.
+    value = models.PositiveSmallIntegerField()
+    #: Stamped by `services.clear_score()`; empty for a delete that went round it.
+    cleared_by_id = models.PositiveBigIntegerField(null=True, blank=True)
+    cleared_at = models.DateTimeField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["assessment", "student_membership_id"],
+                name="one_cleared_mark_per_student_per_assessment",
+            ),
+        ]
+
+    def __str__(self):
+        return f"cleared {self.value} on {self.assessment_id} (version {self.version})"
+
+
+class ScoreConflict(models.Model):
+    """A write to a mark that was refused because the mark had moved. Append-only.
+
+    **A refusal leaves nothing else behind** (`docs/operating-rules.md` rule 8). The
+    409 is drawn on the phone that sent the write, and only while that page is open;
+    the server keeps its own value and writes no receipt for a refusal
+    (`sync.receipts.once()`). So without this row, a teacher's queued 17 that was
+    refused because somebody had cleared the 10 and entered 12 leaves no trace that
+    it was ever sent, and a school asking later why a mark is not the one a teacher
+    remembers typing has nothing to look at. Audit finding H-01.
+
+    Both values are kept: what the phone sent (`sent_value`, empty for a clear) and
+    what the server kept (`kept_value`, empty when the mark had been cleared). The
+    names are copied at write time (rule 2) and the ids are bare, as in
+    `SubjectTeacherChange`, so the row still reads correctly, and still exists, after
+    a paper is renamed or removed.
+
+    Written by `services.record_conflict()`, which `gradebook.api` calls once the
+    refused write's own transaction is over. A trigger refuses UPDATE and DELETE
+    (`migrations/0007_a_marks_version_never_repeats`).
+    """
+
+    class Kind(models.TextChoices):
+        EDIT = "edit", "Edit"
+        CLEAR = "clear", "Clear"
+
+    assessment_id = models.PositiveBigIntegerField(db_index=True)
+    assessment_name = models.CharField(max_length=64)
+    student_membership_id = models.PositiveBigIntegerField()
+    kind = models.CharField(max_length=5, choices=Kind)
+    #: The mark the phone sent. Empty for a clear.
+    sent_value = models.PositiveSmallIntegerField(null=True, blank=True)
+    #: The version the phone had been shown. Empty means it was shown no mark.
+    expected_version = models.PositiveIntegerField(null=True, blank=True)
+    #: The mark the server kept. Empty when the mark had been cleared.
+    kept_value = models.PositiveSmallIntegerField(null=True, blank=True)
+    kept_version = models.PositiveIntegerField(null=True, blank=True)
+    #: The 409's sentence, as the phone was given it.
+    detail = models.CharField(max_length=500)
+    by_id = models.PositiveBigIntegerField(null=True, blank=True)
+    at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-at", "-id"]
+
+    def __str__(self):
+        return f"{self.kind} refused on {self.assessment_name} ({self.at:%Y-%m-%d})"
 
 
 class SubjectTeacher(models.Model):
