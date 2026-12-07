@@ -9,8 +9,10 @@ St Mary's and Grace Academy, through the real HTTP routes against Postgres.
   that arrives after the class's sheet left draft, or after release, is refused with
   a 423 and a sentence; a queued write sent twice, or a run of writes cut off part
   way and sent again, leaves each mark present once with the value that landed.
-- **`known_gap` tests** assert the safe behaviour for a gap found here (H-01). They
-  are expected failures until the fix lands; see `tests/known_gaps.py`.
+- **H-01's two proof tests** were `known_gap` tests until the fix: a mark cleared and
+  entered again is not overwritten by a stale queued edit, and a resent clear does not
+  take back somebody else's new mark. They are ordinary tests now, and
+  `gradebook/tests/test_versions_never_repeat.py` holds the rest of the fix's tests.
 """
 
 import json
@@ -28,7 +30,6 @@ from results import services as results_services
 from schools.models import Domain
 from schools.tests.tenants import connected_to
 from sync.models import SyncReceipt
-from tests.known_gaps import known_gap
 
 HOST = "st-marys.testserver"
 GRACE_HOST = "grace.testserver"
@@ -130,14 +131,14 @@ class TwoOfflineEditsOfOneMarkTests(OfflineMarksSetUp):
                 self.assertEqual(phone_two.json()["current"]["value"], 15)
                 self.assertEqual(self.stored(school, paper, child), [15])
 
-    @known_gap("H-01")
     def test_a_mark_cleared_and_entered_again_is_not_overwritten_by_a_stale_edit(self):
-        """H-01. The version restarts at 1 when a mark is cleared and entered again.
+        """H-01, fixed. The version no longer restarts when a mark is cleared and entered again.
 
         The phone was shown 10 at version 1 and queued 17 against version 1. While
-        it was offline, somebody cleared the 10 and entered 12: a new row, at
-        version 1 again. The queued 17 claims version 1, matches, and overwrites the
-        12 with a 200. Nobody is told. Safe: a 409 naming the 12, and the 12 kept.
+        it was offline, somebody cleared the 10 and entered 12. That used to be a new
+        row at version 1 again, which the queued 17 matched and overwrote with a 200.
+        Now the 12 starts above the version the clear left, so the 17 is a 409
+        naming both values, and the 12 is kept.
         """
         for school, host, first, second, child, paper in self.schools:
             with self.subTest(school=school.name):
@@ -149,21 +150,23 @@ class TwoOfflineEditsOfOneMarkTests(OfflineMarksSetUp):
                 self.assertEqual(self.delete(host, paper, child, shown).status_code, 200)
                 again = self.put(host, paper, child, 12, None)
                 self.assertEqual(again.status_code, 200)
-                self.assertEqual(again.json()["version"], 1)  # the reuse itself
+                self.assertGreater(again.json()["version"], shown)  # no reuse
 
                 self.as_(first)
                 stale = self.put(host, paper, child, 17, shown, key=uuid.uuid4())
                 self.assertEqual(self.stored(school, paper, child), [12])
                 self.assertEqual(stale.status_code, 409, stale.content)
+                self.assertEqual(stale.json()["outcome"], "conflict")
+                self.assertEqual(stale.json()["yours"], 17)
+                self.assertEqual(stale.json()["current"]["value"], 12)
 
-    @known_gap("H-01")
     def test_a_resent_clear_does_not_take_back_somebody_elses_new_mark(self):
-        """H-01, the DELETE half. A clear carries no key, and the version is reused.
+        """H-01, the DELETE half, fixed. A resent clear cannot match a mark entered since.
 
         The phone cleared the 10 (version 1); the clear landed and its answer was
-        lost. Somebody entered 18, which is version 1 again. The phone sends the
-        clear again, as the outbox does with an unanswered write, and the 18 is
-        deleted with a 200. Safe: the 18 stays, and the phone is told.
+        lost. Somebody entered 18, which used to be version 1 again. The phone sends
+        the clear again, as the outbox does with an unanswered write. The 18 stays,
+        and the phone is told with a 409 naming it.
         """
         for school, host, first, second, child, paper in self.schools:
             with self.subTest(school=school.name):
@@ -175,8 +178,11 @@ class TwoOfflineEditsOfOneMarkTests(OfflineMarksSetUp):
                 self.assertEqual(self.put(host, paper, child, 18, None).status_code, 200)
 
                 self.as_(first)
-                self.delete(host, paper, child, shown)  # the resend
+                resent = self.delete(host, paper, child, shown)  # the resend
                 self.assertEqual(self.stored(school, paper, child), [18])
+                self.assertEqual(resent.status_code, 409, resent.content)
+                self.assertEqual(resent.json()["outcome"], "conflict")
+                self.assertEqual(resent.json()["current"]["value"], 18)
 
 
 class AQueuedEditMeetsTheChainTests(OfflineMarksSetUp):

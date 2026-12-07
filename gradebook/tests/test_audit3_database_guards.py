@@ -6,12 +6,12 @@ production (`deploy/production.env`, `POSTGRES_USER=classnode`) that role is the
 the Postgres image creates from `POSTGRES_USER`: a superuser that also owns every
 table.
 
-- `known_gap` (H-11, part 1's F-06 left open): the trigger
-  `gradebook_scores_stop_at_release` still asks `results_releasedtraitrating`. At a
-  school with the conduct section off, a child whose card went home and who was then
-  moved to a class still in draft can have the released mark changed by any write
-  that goes round the service. The service refuses it (`a_card_went_home()`); the
-  database does not.
+- H-11 (part 1's F-06, database half), fixed: the trigger
+  `gradebook_scores_stop_at_release` used to ask `results_releasedtraitrating`, so at
+  a school with the conduct section off a child whose card went home and who was then
+  moved to a class still in draft could have the released mark changed by any write
+  that went round the service. `gradebook/migrations/0008_the_release_trigger_asks_the_card`
+  moved it to `results_releasedcard`, and this test was its `known_gap` until then.
 - `known_gap` (H-10): the application's role can switch every trigger off for its
   own session (`session_replication_role = replica`), and with it change a released
   mark and rewrite a fee ledger entry; it can also disable a trigger and drop a table.
@@ -129,9 +129,8 @@ class TheReleaseTriggerAfterAClassMoveTests(TwoSchoolsWithAReleasedCard):
                         )
                     self.assertEqual(self.mark_of(story), 15)
 
-    @known_gap("H-11")
     def test_the_database_refuses_it_too_with_the_conduct_section_off(self):
-        """H-11 (F-06's open half). An import, a shell or any `.update()` changes it."""
+        """H-11 (F-06's database half), fixed: the trigger asks the released card."""
         for story in self.stories.values():
             with self.subTest(school=story["school"].name):
                 self.release_and_move(story)

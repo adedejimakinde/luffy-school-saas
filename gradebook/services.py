@@ -44,7 +44,7 @@ from accounts.models import Role
 from accounts.students import why_not_a_student_here
 
 from . import assignments
-from .models import Score
+from .models import ClearedMark, Score, ScoreConflict
 
 
 class GradebookError(Exception):
@@ -86,6 +86,12 @@ class ScoreChangedMeanwhile(GradebookError):
     The refusal that makes a shared sheet safe. Carries `current` — the `Score`
     as it now stands, or `None` if the mark has since been cleared — so the
     caller can say *what* changed rather than only that something did.
+
+    **The server's value is never touched by the write this refuses.** That is
+    the whole promise, and since audit finding H-01 it holds after a mark is
+    cleared and entered again: versions never repeat for one cell (`Score.version`),
+    so a queued edit or a resent clear made against an earlier version cannot
+    match the new mark. `record_conflict()` writes it down.
     """
 
     def __init__(self, message, current=None):
@@ -322,6 +328,20 @@ def _current(assessment, membership_id):
     ).first()
 
 
+def _created(**fields):
+    """`Score.objects.create()`, with the version the database actually gave it.
+
+    The insert asks for the column's default, 1, and the trigger in
+    `migrations/0007_a_marks_version_never_repeats` raises it above the cell's last
+    clear. `create()` returns only the primary key, so without this read the
+    caller would be handed 1 and the phone would save its next edit against a
+    version the row never had.
+    """
+    score = Score.objects.create(**fields)
+    score.refresh_from_db(fields=["version"])
+    return score
+
+
 #: SQLSTATE 23505. Named rather than spelled inline at two call sites.
 _UNIQUE_VIOLATION = "23505"
 
@@ -410,7 +430,7 @@ def _insert_first_mark(assessment, membership_id, value, by):
         # `transaction.atomic()` and catches ScoreChangedMeanwhile could
         # otherwise not go on to write the next student.
         with transaction.atomic():
-            return Score.objects.create(
+            return _created(
                 assessment=assessment,
                 student_membership_id=membership_id,
                 value=value,
@@ -461,14 +481,16 @@ def _update_the_mark_shown(assessment, membership_id, value, expected_version, b
         current = _current(assessment, membership_id)
         if current is None:
             raise ScoreChangedMeanwhile(
-                "That mark has been cleared since you were shown it. Enter it "
-                "afresh if it should be there.",
+                f"Conflict: you sent {value} against version {expected_version}, "
+                f"and that mark has been cleared since you were shown it. Your "
+                f"{value} was not saved. Enter it afresh if it should be there.",
                 current=None,
             )
         raise ScoreChangedMeanwhile(
-            f"You were shown version {expected_version}; it now stands at "
-            f"{current.value}/{assessment.max_score} (version {current.version}). "
-            f"Reload before saving.",
+            f"Conflict: you sent {value} against version {expected_version}, and "
+            f"this mark now stands at {current.value}/{assessment.max_score} "
+            f"(version {current.version}). {current.value} was kept and your "
+            f"{value} was not saved. Reload before saving.",
             current=current,
         )
     return Score.objects.get(
@@ -499,7 +521,7 @@ def _write_regardless(assessment, membership_id, value, by):
             )
         try:
             with transaction.atomic():
-                return Score.objects.create(
+                return _created(
                     assessment=assessment,
                     student_membership_id=membership_id,
                     value=value,
@@ -522,8 +544,33 @@ def _write_regardless(assessment, membership_id, value, by):
     raise AssertionError("unreachable")  # pragma: no cover
 
 
+def _cleared_since(assessment, membership_id, expected_version) -> bool:
+    """Has this empty cell been entered and cleared again since `expected_version`?
+
+    A clear made against version *v* leaves the cell's `ClearedMark` at *v* + 1.
+    Anything higher means a mark was entered after that and cleared too, so a clear
+    still carrying *v* is stale. `ANY_VERSION` and "shown no mark" have nothing to
+    be stale against.
+    """
+    if expected_version is ANY_VERSION or expected_version is None:
+        return False
+    cleared = ClearedMark.objects.filter(
+        assessment=assessment, student_membership_id=membership_id
+    ).first()
+    return cleared is not None and cleared.version > expected_version + 1
+
+
+def _entered_and_cleared_again(expected_version):
+    return ScoreChangedMeanwhile(
+        f"Conflict: you cleared this mark against version {expected_version}, and "
+        f"since then it has been entered again and cleared again. Nothing was "
+        f"changed. Reload to see it as it stands.",
+        current=None,
+    )
+
+
 def clear_score(assessment, membership, *, expected_version, by=None):
-    """Take back a mark. Returns nothing; the row is gone.
+    """Take back a mark. Returns nothing; the row is gone, and its version is not.
 
     A delete, not a zero and not a null. That is the module's whole premise:
     "not marked yet" is the absence of a row, so un-marking is removing one. A
@@ -535,9 +582,21 @@ def clear_score(assessment, membership, *, expected_version, by=None):
     prevent, and it is not worth a convenient spelling. `ANY_VERSION` is
     accepted for the callers that genuinely have no sheet.
 
+    **The version carries on.** The trigger in
+    `migrations/0007_a_marks_version_never_repeats` writes a `ClearedMark` at the
+    deleted row's version plus one, and the next mark entered in this cell starts
+    above it. So a stale edit or a resent clear made against the old mark can never
+    match a new one (audit finding H-01). This function adds only who cleared it.
+
     Clearing a mark that is already gone is a no-op rather than an error: the
     end state the caller asked for is the end state that holds, and a retried
-    request should not fail because it succeeded the first time.
+    request should not fail because it succeeded the first time. **But only when
+    nothing has happened to the cell since the caller was shown it.** A clear sent
+    against version 1 of a cell that has since been entered again and cleared
+    again is not this caller's clear arriving twice; it is a stale write, and it is
+    refused as a conflict like any other, though the cell is empty either way. The
+    `ClearedMark` is what tells the two apart: the caller's own clear left it at
+    exactly the version they sent plus one.
 
     **That promise survives the sheet guard, and it took an ordering to keep
     it.** The guards run *after* the check for a mark to delete, not before. Run
@@ -557,7 +616,12 @@ def clear_score(assessment, membership, *, expected_version, by=None):
 
     with transaction.atomic():
         if _current(assessment, membership.pk) is None:
-            return  # Already clear. Nothing to write, so nothing to guard.
+            if not _cleared_since(assessment, membership.pk, expected_version):
+                return  # Already clear. Nothing to write, so nothing to guard.
+            # Refused either way; a closed sheet is the more final answer.
+            _require_this_card_has_not_gone_home(assessment, membership)
+            _require_the_sheet_is_open(assessment, membership)
+            raise _entered_and_cleared_again(expected_version)
 
         _require_this_card_has_not_gone_home(assessment, membership)
         _require_the_sheet_is_open(assessment, membership)
@@ -569,17 +633,53 @@ def clear_score(assessment, membership, *, expected_version, by=None):
             rows = rows.filter(version=expected_version)
 
         deleted, _ = rows.delete()
+        if deleted and by is not None:
+            ClearedMark.objects.filter(
+                assessment=assessment, student_membership_id=membership.pk
+            ).update(cleared_by_id=_stamp(by))
     if deleted:
         return
 
     current = _current(assessment, membership.pk)
     if current is None:
+        if _cleared_since(assessment, membership.pk, expected_version):
+            raise _entered_and_cleared_again(expected_version)
         return  # Already clear. Nothing to do and nothing to complain about.
     raise ScoreChangedMeanwhile(
-        f"You were shown version {expected_version}; this mark now stands at "
-        f"{current.value}/{assessment.max_score} (version {current.version}) and "
-        f"has not been cleared. Reload before clearing it.",
+        f"Conflict: you cleared this mark against version {expected_version}, and "
+        f"it now stands at {current.value}/{assessment.max_score} (version "
+        f"{current.version}). {current.value} was kept and has not been cleared. "
+        f"Reload before clearing it.",
         current=current,
+    )
+
+
+def record_conflict(assessment, membership_id, *, sent_value, expected_version, error, by=None):
+    """Write down a write that `ScoreChangedMeanwhile` refused. Returns the row.
+
+    `sent_value` is the mark the phone sent, or `None` for a clear; `error` is
+    the refusal, which carries the mark the server kept. Rule 8: a refusal leaves
+    nothing else behind (see `ScoreConflict`).
+
+    **Called by the caller, after the refused write's transaction is over**, not
+    from inside `set_score()` or `clear_score()`. The refusal is an exception, so
+    a row written inside their atomic block would roll back with it; and a keyed
+    write from the outbox runs inside `sync.receipts.once()`, which rolls back
+    everything a refused attempt did, on purpose, so that its receipt goes too.
+    `gradebook.api` calls this once `once()` has answered.
+    """
+    current = error.current
+    return ScoreConflict.objects.create(
+        assessment_id=assessment.pk,
+        assessment_name=assessment.name,
+        student_membership_id=getattr(membership_id, "pk", membership_id),
+        kind=ScoreConflict.Kind.CLEAR if sent_value is None else ScoreConflict.Kind.EDIT,
+        sent_value=sent_value,
+        expected_version=expected_version,
+        kept_value=None if current is None else current.value,
+        kept_version=None if current is None else current.version,
+        detail=str(error)[: ScoreConflict._meta.get_field("detail").max_length],
+        by_id=_stamp(by),
     )
 
 
@@ -734,6 +834,7 @@ __all__ = [
     "can_enter_marks",
     "clear_score",
     "clear_score_as",
+    "record_conflict",
     "set_score",
     "set_score_as",
 ]

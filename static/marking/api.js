@@ -130,8 +130,10 @@ export async function saveScore({
   const url = scoreUrl(assessmentId, studentMembershipId);
   let answer;
   try {
-    // An emptied box is "" and takes the mark back (DELETE, which names no key: clearing what
-    // is gone is a 200 no-op, so a resend is safe). With no version there is no mark to take.
+    // An emptied box is "" and takes the mark back (DELETE, which names no key and needs none:
+    // a mark's version never repeats, so a resend after somebody entered a new mark is a 409
+    // naming it, and a resend with nothing in between is the 200 no-op it was; audit H-01).
+    // With no version there is no mark to take.
     answer =
       value !== ""
         ? await putJson(url, body, { fetchImpl })
