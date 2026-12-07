@@ -38,7 +38,7 @@ against Postgres.
 
 | ID | Severity | Issue | Effort | Model |
 | --- | --- | --- | --- | --- |
-| H-01 | High | A mark that was cleared and entered again restarts at version 1, so a stale queued edit or a resent clear overwrites or deletes the new mark, and nobody is told | M | Opus |
+| H-01 | High | A mark that was cleared and entered again restarts at version 1, so a stale queued edit or a resent clear overwrites or deletes the new mark, and nobody is told. **Fixed in PR #380** | M | Opus |
 | H-02 | Medium | Nothing reconciles what phones sent against what the server kept; a refused or lost queued write leaves no trace on the server | M | Opus |
 | H-03 | Medium | CBT: an answer the server cannot read is neither acked nor refused, and a submit with over 500 queued choices records the first 500, closes the attempt, and the computer deletes the rest | M | Opus |
 | H-04 | Low | Register: a child the phone showed and marked, who has since left the class, appears in no list of the server's answer, so the teacher is not told the mark was not written | S | Opus |
@@ -48,11 +48,11 @@ against Postgres.
 | H-08 | Medium | No restore has ever been timed or recorded, so recovery time is unknown (**needs server check**) | S | Sonnet |
 | H-09 | Low | Class broadsheets and class ID-card PDFs, kept on disk for one day, go into the media backup and stay in B2 for up to 12 months | S | Sonnet |
 | H-10 | High | The app connects as a Postgres superuser that owns every table, so it can switch off, drop or walk round the fee-ledger and gradebook guards (**needs server check** to confirm on the live role) | L | Opus |
-| H-11 | Medium | Part 1's F-06 is half open: the database trigger that stops released marks being edited still keys on the conduct ratings table, so a child's released mark can be edited at a school with conduct switched off after the child changes class | S | Opus |
+| H-11 | Medium | Part 1's F-06 is half open: the database trigger that stops released marks being edited still keys on the conduct ratings table, so a child's released mark can be edited at a school with conduct switched off after the child changes class. **Fixed in PR #380** | S | Opus |
 
 Part 1 findings re-verified (section 4): F-10, F-11, F-12, F-14, F-15 and F-16 are
 **still open**. F-13 is **still open**, though the code now records it as a deliberate
-choice. The F-06 trigger is **still open** (H-11).
+choice. The F-06 trigger was **still open** (H-11), and is fixed in PR #380.
 
 ## 2. What each check found
 
@@ -108,7 +108,7 @@ The tests are:
 - `attendance/tests/test_audit3_offline_registers.py`;
 - `cbt/tests/test_audit3_offline_answers.py`.
 
-A clear (DELETE) sent twice is **not** safe. It is part of H-01.
+A clear (DELETE) sent twice was **not** safe. It is part of H-01, fixed in PR #380.
 
 ### Check 4. Sync reconciliation
 
@@ -221,6 +221,15 @@ See section 4. The F-06 trigger is H-11.
 ## 3. Findings
 
 ### H-01. A cleared and re-entered mark reuses version 1, so stale queued writes land silently (High)
+
+**Status.** Fixed in PR #380. A clear now leaves a `ClearedMark` at the cleared
+version plus one, and the next mark starts above it, held by a trigger
+(`gradebook/migrations/0007_a_marks_version_never_repeats`). A stale edit or resent
+clear is a 409 saying "conflict" with both values, the server keeps its value, and
+`ScoreConflict` records the refusal. The two proof tests are ordinary tests now;
+`gradebook/tests/test_versions_never_repeat.py` holds the rest. The "better still"
+below (each queued write carrying the value it replaced) was not needed and is not
+done.
 
 **What is wrong.** After a mark is cleared and entered again, a queued edit or a
 resent clear from before the clear still matches its version number, so it
@@ -828,6 +837,11 @@ integrity, money, results).
 
 ### H-11. F-06's database trigger still keys on the conduct ratings table (Medium)
 
+**Status.** Fixed in PR #380. `gradebook/migrations/0008_the_release_trigger_asks_the_card`
+asks `results_releasedcard` (child, term). The proof test is an ordinary test now,
+and `ConductOffAndAClassMoveAfterReleaseTests` adds INSERT and DELETE and a second
+school.
+
 **What is wrong.** The trigger that stops a released mark from being changed asks
 whether the child has a *released conduct rating*, not whether the child has a
 *released card*. So at a school with the conduct section switched off, a child
@@ -871,7 +885,7 @@ Keep the current sheet-state branch for children who have not moved. Remove the
 
 | Part 1 | Status now | Evidence |
 | --- | --- | --- |
-| F-06 database trigger | **Still open** | H-11: proof test above. The trigger at `gradebook/migrations/0002_a_released_mark_stays_released.py:97-108` still joins `results_releasedtraitrating`. The service half is fixed and tested |
+| F-06 database trigger | **Still open** (fixed since in PR #380) | H-11: proof test above. The trigger at `gradebook/migrations/0002_a_released_mark_stays_released.py:97-108` still joins `results_releasedtraitrating`. The service half is fixed and tested |
 | F-10 CSP and hand escaping | **Still open** | A Content-Security-Policy is still sent only by `schoolsite/views.py:128`, `schoolsite/editor.py:140` and `files/views.py:60`. No middleware in `settings.MIDDLEWARE` adds one, so the signed-in app pages send none. `static/signin/app.js:129` still writes `${school.name ? \`${school.name}. \` : ""}` without `esc()` |
 | F-11 `no-store` on card and fee answers | **Still open** | Locally, `GET /api/results/cards/{child}/{term}/` as the parent of a child with a released card gave `200 Cache-Control = None`. `no-store` is set route by route (the health copy at `results/card_api.py:1617`, `ogsera_api.py:177`, `chain_api.py:835`, the CBT, enrolment and ID-card routes). There is no general `/api/` rule, and the fee JSON (`fees/api.py`) sets none |
 | F-12 checker PINs as plain SHA-256 | **Still open** | `results/checker.py:257` stores `hash_token(pin)`. `schools/models.py:236-238` defines that as `hashlib.sha256(raw).hexdigest()`, with no key |
