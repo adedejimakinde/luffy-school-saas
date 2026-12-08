@@ -31,6 +31,14 @@ export const HEARTBEAT_MS = 20_000;
 export const SEND_SOON_MS = 400;
 /** After the time is up and the school cannot be reached, it is asked again this often. */
 export const RETRY_MS = 5_000;
+/**
+ * The most answers one sync carries: `cbt.sitting.MAX_BATCH`. The school reads no more
+ * than this per sync and names the rest `unread`, so the computer sends no more. A submit
+ * carries everything (the school reads all of it, audit H-03); one too large to carry is
+ * refused with a 413 and nothing closed, and the page sends a batch by sync and submits
+ * again.
+ */
+export const MAX_BATCH = 500;
 
 /** A short description of this seat for the sitting log: browser, system and width. */
 export function seatOf(nav = globalThis.navigator, screen = globalThis.screen) {
@@ -263,11 +271,24 @@ export function mount(
     }
   }
 
+  /**
+   * The attempt is closed: drop what the school answered, and clear this computer only
+   * if that was everything. **Only what the school confirmed leaves** (audit H-03): an
+   * answer it did not answer by number stays kept, and the finished screen counts it
+   * so the student can tell the teacher.
+   */
+  async function closeHere(acks, eventAcks) {
+    const left = await outbox.acknowledge(acks || [], eventAcks || []);
+    if (left.length) return left.length;
+    await forget();
+    return 0;
+  }
+
   async function closedByTheSchool(body, kept = null) {
     const attempt = kept || (await outbox.attempt());
     const items = attempt ? attempt.paper.items.length : 0;
     const answered = attempt ? Object.values(attempt.answers || {}).filter((v) => v !== null && v !== undefined).length : 0;
-    await forget();
+    const unsent = await closeHere([], []);
     return show({
       step: "finished",
       finished: {
@@ -278,6 +299,7 @@ export function mount(
         questions: items,
         received: body.received ?? null,
         byClock: body.ended_by === "clock",
+        unsent,
       },
     });
   }
@@ -300,7 +322,8 @@ export function mount(
     sending = true;
     again = false;
     try {
-      const answers = await outbox.pending();
+      // No more than the school reads in one sync: the rest go with the next one.
+      const answers = (await outbox.pending()).slice(0, MAX_BATCH);
       const events = await outbox.events();
       const sentAt = monotonic();
       const answer = await api.sync({ answers, events, fetchImpl });
@@ -363,7 +386,8 @@ export function mount(
         const items = kept ? kept.paper.items.length : 0;
         const answered = kept ? Object.values(kept.answers || {}).filter((v) => v !== null && v !== undefined).length : 0;
         const started = kept && kept.startedAt ? Date.parse(kept.startedAt) : null;
-        await forget();
+        // Only what the school answered by number leaves this computer (audit H-03).
+        const unsent = await closeHere(answer.body.acks, answer.body.event_acks);
         return show({
           step: "finished",
           finished: {
@@ -375,8 +399,26 @@ export function mount(
             received: answer.body.received,
             byClock: byClock || answer.body.ended_by === "clock",
             minutes: started ? Math.max(1, Math.round((Date.parse(answer.body.submitted_at) - started) / 60000)) : null,
+            unsent,
           },
         });
+      }
+      if (answer.status === 413 && answer.body.too_many) {
+        // More than one submit carries. Nothing was recorded and nothing closed: send a
+        // batch by sync, keep what it did not confirm, and submit again.
+        const batch = (await outbox.pending()).slice(0, answer.body.max_batch || MAX_BATCH);
+        const part = await api.sync({ answers: batch, events, fetchImpl });
+        if (part.status === 200) {
+          await outbox.acknowledge(part.body.acks || [], part.body.event_acks || []);
+          continue;
+        }
+        if (part.status === 0) {
+          if (state.step === "exam") show({ step: "waiting" });
+          await new Promise((done) => setTimer(done, RETRY_MS));
+          continue;
+        }
+        answer.status = part.status;
+        answer.body = part.body;
       }
       if (answer.status === 409 && answer.body.replaced) return show({ step: "replaced" });
       if (answer.status === 401) {

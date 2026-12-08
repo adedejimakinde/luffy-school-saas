@@ -935,6 +935,18 @@ arrival (marked `tie`). No row is updated: a winner names whom it replaced
 write that touches it; there is no background job, so a log read or a sync is what
 writes the close, stamped at the time it was due).
 
+**Every answer is answered by number** (audit part 3, H-03). Each sync and submit says,
+per sequence number, `applied`, `duplicate` or `refused` with a reason (`results`), and
+the computer drops from its outbox only what was answered. An answer the school cannot
+read (no such item on the paper, an option the item does not have, a value that is not a
+number) is refused `unreadable`: there is no row to keep it in, so the refusal is
+counted on the attempt's log as an `unreadable` event. A sync reads at most `MAX_BATCH`
+(500) answers and names the rest `unread`, and the computer sends no more than that per
+sync. A submit reads every answer it carries, up to `MAX_SUBMIT`; one carrying more is
+refused with a 413 before anything is recorded or closed, and the computer sends a batch
+by sync and submits again. The finished screen says if anything the school did not
+answer is still on the computer.
+
 **The screen.** To the approved design (see "Notes on the mockups"): on a computer or a
 tablet a white top bar with the school's crest, the test and the school on the left, a
 large countdown in the middle, the student, number and class on the right; the question

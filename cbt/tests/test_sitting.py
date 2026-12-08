@@ -391,10 +391,14 @@ class AnswersTests(SittingSetUp):
         self.answer(2, item, None, when=self.in_window(7))
         self.assertEqual(self.counted(), {item: None})
 
-    def test_an_answer_for_another_tests_item_or_an_option_it_has_not_is_ignored(self):
+    def test_an_answer_for_another_tests_item_or_an_option_it_has_not_is_refused_and_kept_nowhere(self):
+        """Audit H-03: refused by number as `unreadable`, never silently ignored, and no
+        row is written for it (there is no item on this paper to hang one on)."""
         item = self.started()["paper"]["items"][0]["id"]
-        self.assertEqual(self.answer(1, item + 999, 1).json()["acks"], [])
-        self.assertEqual(self.answer(2, item, 7).json()["acks"], [])
+        for seq, wrong_item, option in ((1, item + 999, 1), (2, item, 7)):
+            body = self.answer(seq, wrong_item, option).json()
+            self.assertEqual(body["acks"], [seq])
+            self.assertEqual(body["refused"], [{"seq": seq, "why": "unreadable"}])
         with connected_to(self.stmarys):
             self.assertEqual(AnswerEvent.objects.count(), 0)
 
