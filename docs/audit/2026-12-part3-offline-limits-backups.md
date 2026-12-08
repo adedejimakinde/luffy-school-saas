@@ -40,8 +40,8 @@ against Postgres.
 | --- | --- | --- | --- | --- |
 | H-01 | High | A mark that was cleared and entered again restarts at version 1, so a stale queued edit or a resent clear overwrites or deletes the new mark, and nobody is told. **Fixed in PR #380** | M | Opus |
 | H-02 | Medium | Nothing reconciles what phones sent against what the server kept; a refused or lost queued write leaves no trace on the server | M | Opus |
-| H-03 | Medium | CBT: an answer the server cannot read is neither acked nor refused, and a submit with over 500 queued choices records the first 500, closes the attempt, and the computer deletes the rest | M | Opus |
-| H-04 | Low | Register: a child the phone showed and marked, who has since left the class, appears in no list of the server's answer, so the teacher is not told the mark was not written | S | Opus |
+| H-03 | Medium | CBT: an answer the server cannot read is neither acked nor refused, and a submit with over 500 queued choices records the first 500, closes the attempt, and the computer deletes the rest. **Fixed in PR "Audit part 3: H-03, H-04 and sync conflicts"** | M | Opus |
+| H-04 | Low | Register: a child the phone showed and marked, who has since left the class, appears in no list of the server's answer, so the teacher is not told the mark was not written. **Fixed in PR "Audit part 3: H-03, H-04 and sync conflicts"** | S | Opus |
 | H-05 | High | No limit on slow or concurrent requests anywhere: four slow unauthenticated uploads tie up all four Gunicorn workers and stop every school (proven locally) | M | Sonnet |
 | H-06 | Medium | No per-account or per-address limit on uploads, signed-in APIs, PDF builds, CBT sync or the practice counter; upload size is checked only after the whole body arrives; the address limits may all count one Cloudflare address (**needs server check**) | M | Sonnet |
 | H-07 | Medium | The weekly restore drill counts one school, saves no counts with each backup, keeps no history, does not email on failure, does not check disk first, and has never been tried against a broken backup | M | Sonnet |
@@ -346,6 +346,22 @@ what was on it.
 
 ### H-03. CBT: unreadable answers are never answered, and submit drops choices past 500 (Medium)
 
+**Status.** Fixed in PR "Audit part 3: H-03, H-04 and sync conflicts". Every answer in
+a sync or submit is answered by sequence number in `results` as `applied`, `duplicate`
+or `refused` with a reason; an unreadable one is refused `unreadable` (still in `acks`,
+so the computer drops it) and counted on the attempt's log as a new `unreadable` event
+(`cbt/migrations/0007`). A sync reads `MAX_BATCH` and names the rest `unread`; the
+computer sends no more than that per sync. A submit reads every answer up to
+`MAX_SUBMIT` (10,000); past that it is a 413 before anything is written or closed, and
+the computer sends a batch by sync and submits again. On a submit's 200 the computer
+drops only what was answered by number, and the finished screen counts anything left.
+**Not changed, and still open:** `keep()` emptying `pending` when another session
+starts, and a 401 clearing the outbox. Both still delete answers the school never
+confirmed; neither can simply keep them (the old session's cookie is gone, and the
+next student on a shared computer must not inherit them), so the remedy needs a
+decision. No issue is open for it yet: one should be (operating rules, "Track anything
+found-but-not-fixed in a GitHub issue").
+
 **What is wrong.** An answer the server cannot read gets neither an ack nor a
 refusal. A submit carrying more than 500 queued choices records only the first 500
 and closes the attempt, and the exam computer then deletes the rest, which include
@@ -412,6 +428,11 @@ The tests are in `cbt/tests/test_audit3_offline_answers.py`.
 **Effort:** M. **Model:** Opus (exam results).
 
 ### H-04. Register: a child who left the class is not named in the answer (Low)
+
+**Status.** Fixed in PR "Audit part 3: H-03, H-04 and sync conflicts".
+`not_on_the_roster` is now every child sent (`shown_ids` or `absent_ids`) who is not on
+the roster, and `refused` names each with what the teacher sent and the reason "left
+the class". The phone keeps it as "Not saved, left the class: …" until dismissed.
 
 **What is wrong.** A register taken offline names a child as present, and that
 child is moved to another class before it arrives. That child is not written and
@@ -836,6 +857,16 @@ Add the matching default rule in the migration that creates such a table.
 integrity, money, results).
 
 ### H-11. F-06's database trigger still keys on the conduct ratings table (Medium)
+
+**Follow-up: a card withheld for fees.** Checked after PR #380: a child whose card is
+held back for fees after (or before) the class's release keeps the same protection as
+every other child on it. `release()` freezes a `ReleasedCard` for every child
+whatever the fees say, and the trigger asks that card and the class's sheet state,
+never the withholding log. `gradebook/tests/test_audit3_withheld_card_marks.py` proves
+it at two schools with the conduct section off: UPDATE, DELETE and INSERT round the
+service are refused with the child still in the class and after a move to a draft
+class, and the service refuses too. Standing the trigger's card check down turns the
+two moved-child tests red at both schools.
 
 **Status.** Fixed in PR #380. `gradebook/migrations/0008_the_release_trigger_asks_the_card`
 asks `results_releasedcard` (child, term). The proof test is an ordinary test now,
