@@ -41,7 +41,7 @@ def hero(heading, link="/about/"):
     return {"heading": heading, "buttons": [{"label": "About us", "link": link}]}
 
 
-@override_settings(SITE_HOST=SITE, ALLOWED_HOSTS=[".classnode.testserver", "testserver"])
+@override_settings(SITE_HOST=SITE, CANONICAL_ORIGIN=f"https://{SITE}", ALLOWED_HOSTS=[".classnode.testserver", "testserver"])
 class PublicSiteSetUp(TestCase):
     @classmethod
     def setUpTestData(cls):

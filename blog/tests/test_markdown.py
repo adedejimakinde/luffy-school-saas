@@ -42,11 +42,11 @@ class TheSanitiserTests(SimpleTestCase):
         self.assertIn('href="https://example.com"', html)
 
     def test_only_web_and_mail_links(self):
-        html = render("[a](javascript:alert(1)) [b](data:text/html,x) [c](mailto:hello@classnode.co) [d](https://classnode.co)")
+        html = render("[a](javascript:alert(1)) [b](data:text/html,x) [c](mailto:hello@classnode.co) [d](https://www.classnode.co)")
         self.assertNotIn("javascript:", html)
         self.assertNotIn("data:", html)
         self.assertIn('href="mailto:hello@classnode.co"', html)
-        self.assertIn('href="https://classnode.co"', html)
+        self.assertIn('href="https://www.classnode.co"', html)
         self.assertIn('rel="noopener noreferrer"', html)
 
     def test_a_code_block_shows_markup_as_text(self):

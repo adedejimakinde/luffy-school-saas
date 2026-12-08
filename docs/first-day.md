@@ -566,7 +566,7 @@ ss -tulnH | awk '{print $1, $5}' | sort -u
 `docker compose ps` lists `caddy`, `web`, `worker`, `db`, `redis` all `Up`. The last
 command lists what is listening: only **22, 80, 443** (and local-only addresses
 starting `127.`). Anything else is wrong: stop and ask. In a browser,
-`https://classnode.co/` shows the Classnode page with a padlock.
+`https://www.classnode.co/` shows the Classnode page with a padlock.
 
 **If it says `NOT HEALTHY`** the first time: look at `docker compose logs caddy`
 (with the `export` line above). If it says it is still obtaining a certificate, wait

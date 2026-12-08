@@ -95,6 +95,17 @@ SITE_HOST = os.environ.get("SITE_HOST", "").strip().lower() or (
 )
 SITE_URLCONF = "urls_site"
 
+#: **The one origin every absolute address of the public site is built from**:
+#: canonical links, `og:url`, JSON-LD `url` and `@id`, the sitemap's `<loc>`s,
+#: robots.txt's `Sitemap:` line, `/llms.txt`, and the target of the redirect from
+#: the bare domain. `https://` plus `SITE_HOST`, so `https://www.` plus the domain
+#: in production, unless a deployment names another. Never taken from a
+#: request's Host header (`website.crawlers.site_url()` is the one reader).
+CANONICAL_ORIGIN = (
+    os.environ.get("CANONICAL_ORIGIN", "").strip().lower().rstrip("/")
+    or (f"https://{SITE_HOST}" if SITE_HOST else None)
+)
+
 #: **Where Classnode is based** (the business location), said wherever the site,
 #: `/llms.txt`, the FAQ and the footer say so. Not the market: Classnode serves
 #: secondary schools across Nigeria. `website/contact.py` reads it.
@@ -346,8 +357,8 @@ MIDDLEWARE = [
     # before any tenant is resolved — see `schools/health.py`.
     "schools.health.HealthCheckMiddleware",
     # Next, so it sees every response below it: `/robots.txt` on every host,
-    # `www.` on the public site sent to the bare domain in one hop (ahead of
-    # the HTTPS redirect for that reason), and `X-Robots-Tag: noindex` on
+    # the bare domain sent to `www.` in one hop (ahead of the HTTPS redirect
+    # for that reason, and ahead of the tenant lookup), and `X-Robots-Tag: noindex` on
     # everything that is not the public site. See `website/crawlers.py`.
     "website.crawlers.CrawlerMiddleware",
     # First of the real stack, as Django asks: it is the one that can end a

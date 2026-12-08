@@ -10,6 +10,14 @@ Classnode's own homepage, for a school that is not a customer yet. It lives on
 `/llms.txt`, `/llms-full.txt` and IndexNow's key file are on it too, and nothing
 else is. The November 2026 audit and what it changed: `docs/seo-audit-2026-11.md`.
 
+Every absolute address the site writes (canonical links, `og:url`, JSON-LD `url` and
+`@id`, the sitemap's `<loc>`s, robots.txt's `Sitemap:` line, `/llms.txt`) is built from
+one setting, `CANONICAL_ORIGIN` (`https://` plus `SITE_HOST`, so `https://www.classnode.co`),
+through `website.crawlers.site_url()`; never from the request's Host header. The site's
+host is answered before any `Domain` lookup (`schools/middleware.py`), so a `Domain` row
+left on the bare domain cannot make `www.` serve the portal. Held by
+`website/tests/test_canonical_origin.py`, under the production hostnames.
+
 Running it locally under `PLATFORM_DOMAIN=classnode.test` (the demo, the screens job,
 the screenshot scripts) the site's host is `www.classnode.test` and `http://classnode.test`
 redirects to it, which no browser test can follow over plain HTTP. Set

@@ -120,8 +120,12 @@ SCHOOL_ROBOTS = (
 
 
 def site_url():
-    """The public site's own address: `https://` and `www.` plus the domain."""
-    return f"https://{settings.SITE_HOST}"
+    """The public site's own address, `settings.CANONICAL_ORIGIN`: `https://www.classnode.co`.
+
+    The only source of an absolute address for the site. Never the request's
+    Host header, which is whatever the client typed.
+    """
+    return settings.CANONICAL_ORIGIN or f"https://{settings.SITE_HOST}"
 
 
 def alias_host(site):
