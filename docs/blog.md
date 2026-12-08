@@ -31,7 +31,7 @@ tag pages, deleting a post.
   the Article data, which no browser runs.
 - **Each post's head is its own**: its SEO title (or its title) as `<title>`,
   its SEO description (or its summary) as the description, its canonical
-  address (`https://classnode.co/blog/<slug>/`), `og:type` article, and its
+  address (`https://www.classnode.co/blog/<slug>/`), `og:type` article, and its
   cover as the Open Graph and X image (1200 x 630, which is what the cover is
   cut to), with the cover's description as the image's alt. **Article
   structured data**: headline, description, image, first published, last

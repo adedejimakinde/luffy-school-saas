@@ -126,6 +126,7 @@ def words(fragment):
 
 @override_settings(
     SITE_HOST=SITE,
+    CANONICAL_ORIGIN=f"https://{SITE}",
     ALLOWED_HOSTS=[".classnode.testserver", "testserver"],
     EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
     DEMO_REQUESTS_PER_HOUR=3,

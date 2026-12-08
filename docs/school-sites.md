@@ -36,7 +36,7 @@ visual quality, and the speed budgets are tests, not hopes.
 ### Caddy and TLS
 
 - One wildcard certificate for `classnode.co` and `*.classnode.co`, validated by DNS-01 through Cloudflare (decided 2026-09-23, partly so the list of schools never shows up in Certificate Transparency logs). Caddy 2.11.4 with `caddy-dns/cloudflare` v0.2.4, both pinned.
-- Plain `http://` and `www.` go to `https://classnode.co` in one hop. `encode zstd gzip`. `reverse_proxy web:8000`, with **no `trusted_proxies`**: Caddy overwrites `X-Forwarded-For`, which is what makes `TRUSTED_PROXY_COUNT=1` safe.
+- Plain `http://` and the bare domain go to `https://www.classnode.co` in one hop. `encode zstd gzip`. `reverse_proxy web:8000`, with **no `trusted_proxies`**: Caddy overwrites `X-Forwarded-For`, which is what makes `TRUSTED_PROXY_COUNT=1` safe.
 - **No on-demand TLS and no block for any host outside `classnode.co`.** Today a custom domain cannot get a certificate.
 
 ### Django settings that a custom domain runs into

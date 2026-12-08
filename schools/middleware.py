@@ -19,12 +19,32 @@ reads the connection's tenant, which is the public one.
 """
 
 from django.conf import settings
+from django.core.exceptions import DisallowedHost
+from django.db import connection
 from django.urls import set_urlconf
 from django_tenants.middleware.main import TenantMainMiddleware
 from django_tenants.utils import remove_www
 
 
 class PlatformTenantMiddleware(TenantMainMiddleware):
+    def process_request(self, request):
+        # The site's own host is answered before any `Domain` lookup. django-tenants
+        # strips `www.` before it looks a host up, so `www.classnode.co` is looked up
+        # as `classnode.co`: a `Domain` row left on the bare domain (the portal's
+        # address before `app.`) would otherwise win, and the public site's address
+        # would serve the portal's urlconf. Nothing is looked up for this host.
+        site_host = getattr(settings, "SITE_HOST", None)
+        try:
+            host = request.get_host().split(":")[0].lower()
+        except DisallowedHost:
+            host = ""
+        if site_host and host == site_host.lower():
+            connection.set_schema_to_public()
+            request.urlconf = settings.SITE_URLCONF
+            set_urlconf(request.urlconf)
+            return None
+        return super().process_request(request)
+
     def no_tenant_found(self, request, hostname):
         # `hostname` has its `www.` taken off (django-tenants routes `www.x` and
         # `x` to the same tenant), so the site's host is compared the same way. The

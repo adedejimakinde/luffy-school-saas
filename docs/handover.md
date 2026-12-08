@@ -2,7 +2,7 @@
 
 **What happened.** Deploys #12 and #13 were both started with `d895d50ab55c2d1b43a12f996966fd08957a909c` in the SHA box: PR #268, 12 October. Both went green, and production went back past #269 to #274: the browser-test split, the public site's SEO, the blog and its accounts, and the favicon. The run list showed `b4396458…` beside both runs, because GitHub names a dispatched run after its branch's newest commit, not after what it was given. The blog's migration stayed in the database; the older code does not read it, so nothing was lost.
 
-**To put production right**, if it has not been done: run the deploy button with `b4396458769f0029a786c9a9c6c1635fa338a789` (#274) or any later green commit on `main`, rollback unticked. Then, on the server, `cat /opt/classnode/deploy/deployed-sha` prints that SHA, and https://classnode.co/favicon.ico shows the blue mark.
+**To put production right**, if it has not been done: run the deploy button with `b4396458769f0029a786c9a9c6c1635fa338a789` (#274) or any later green commit on `main`, rollback unticked. Then, on the server, `cat /opt/classnode/deploy/deployed-sha` prints that SHA, and https://www.classnode.co/favicon.ico shows the blue mark.
 
 **What changed in the button** (`.github/workflows/deploy.yml`, `docs/deployment.md` "Deploying", `docs/first-day.md` step 16):
 

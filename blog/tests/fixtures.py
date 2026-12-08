@@ -50,6 +50,7 @@ def complete(post, by, *, slug=None, body="Words a reader reads.\n\n## A heading
 
 @override_settings(
     SITE_HOST=SITE,
+    CANONICAL_ORIGIN=f"https://{SITE}",
     ALLOWED_HOSTS=[".classnode.testserver", "testserver"],
     MESSAGING_PROVIDERS={"email": "messaging.fake.FakeProvider", "phone": "messaging.fake.FakeProvider"},
 )

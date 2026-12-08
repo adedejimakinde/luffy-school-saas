@@ -58,12 +58,12 @@ test("the keyboard's height: none where the page shrinks for it, the gap where i
   assert.equal(keyboardHeight(800, 900, 0), 0);
 });
 
-const ENDING = `<hr><h2>Before you print</h2><ul><li><strong>Marks:</strong> every subject has one</li><li><strong>Comments</strong> are written</li></ul><p>Questions? <a href="https://classnode.co/help">Read the guide</a>.</p>`;
+const ENDING = `<hr><h2>Before you print</h2><ul><li><strong>Marks:</strong> every subject has one</li><li><strong>Comments</strong> are written</li></ul><p>Questions? <a href="https://www.classnode.co/help">Read the guide</a>.</p>`;
 
 test("the HTML at the end of a post becomes clean Markdown", () => {
   assert.equal(
     pasteAsMarkdown(ENDING, "Before you print ..."),
-    "---\n\n## Before you print\n\n- **Marks:** every subject has one\n- **Comments** are written\n\nQuestions? [Read the guide](https://classnode.co/help).",
+    "---\n\n## Before you print\n\n- **Marks:** every subject has one\n- **Comments** are written\n\nQuestions? [Read the guide](https://www.classnode.co/help).",
   );
   // Tags in the pasted text itself count too, with no HTML on the clipboard.
   assert.equal(pasteAsMarkdown("", ENDING), pasteAsMarkdown(ENDING, ""));

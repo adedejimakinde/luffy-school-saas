@@ -1,7 +1,7 @@
 """What search engines and shared links are told, on every host.
 
 The public site is the one thing to index: each page with its own title and
-description, one canonical address on the bare domain over https, a sitemap
+description, one canonical address on `www.` over https, a sitemap
 and a robots.txt that points to it, structured data that says only what the
 page says, a card for a shared link, and the icon beside a search result. Every other host (the portal, every
 school's, a demo school's) and `/healthz/` say noindex, in a header and in the

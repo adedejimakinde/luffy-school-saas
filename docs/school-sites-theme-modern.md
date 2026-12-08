@@ -25,7 +25,7 @@ with per-school options.
   hide headings under the bar (scroll-margin). Works without JavaScript (menu
   falls back to a plain list).
 - **Footer:** compact, "Powered by Classnode" is a link to
-  https://classnode.co in the primary colour, bold.
+  https://www.classnode.co in the primary colour, bold.
 - **Hero:** left panel (admissions pill, headline, intro, two buttons) with
   animated line art behind; right a rounded photo slideshow: 1 to 5 school
   photos, 700 ms crossfade, auto-advance every 4 s, dots to jump, pauses while
@@ -185,7 +185,7 @@ three stock photos of adult staff on Classnode's own site, used for the demo onl
   `stroke-dashoffset`, `aria-hidden`, coloured from the palette, still under
   reduced motion, and each in a `content-visibility: auto` box, so the browser
   skips it off screen.
-- **Footer**: compact; "Powered by Classnode" links to https://classnode.co in
+- **Footer**: compact; "Powered by Classnode" links to https://www.classnode.co in
   the main colour, at 800.
 
 ### The editor
