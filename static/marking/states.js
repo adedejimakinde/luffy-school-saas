@@ -20,6 +20,7 @@ import { copyNote } from "../web/snapshots.js";
  */
 export function choose({
   term = "", assessments = [], classes = [], asOf = null, timeZone, now, held = [], may_set_up = false, narrowed, pairs = [],
+  conflicts = [],
 } = {}) {
   // Only from a live answer: never from a failed fetch or the phone's copy.
   if ((!assessments.length || !(narrowed || classes.length)) && !asOf) {
@@ -44,6 +45,7 @@ export function choose({
     "<h1>Enter marks</h1>",
     copyNote(asOf, { timeZone, now }),
     heldNote(held),
+    conflictList(conflicts),
     `<p class="term">${esc(term)}</p>`,
     "<p>Which paper?</p>",
     '<ul class="assessments">',
@@ -64,6 +66,38 @@ export function choose({
         (g) =>
           `<li><button type="button" data-action="pick-class" ` +
           `data-class="${esc(g.id)}">${esc(g.name)}</button></li>`,
+      )
+      .join(""),
+    "</ul>",
+    "</section>",
+  ].join("");
+}
+
+/** A value for a sentence: a number, or what an emptied box meant. */
+const valueText = (value, cleared) => (value === null || value === undefined || value === "" ? cleared : String(value));
+
+/**
+ * Every mark of this teacher's the school refused as a conflict (409), wherever its
+ * sheet is: the child, the paper, their value and the school's, and the two answers.
+ * Not sent again until the teacher chooses (follow-up to #380, `docs/offline.md` D5).
+ */
+export function conflictList(conflicts = []) {
+  if (!conflicts.length) return "";
+  return [
+    '<section class="conflicts" role="alert">',
+    `<h2>${conflicts.length === 1 ? "A mark was not saved" : `${conflicts.length} marks were not saved`}</h2>`,
+    "<p>Somebody else changed these marks before yours arrived. The school's mark stands until you choose.</p>",
+    '<ul class="conflict-list">',
+    conflicts
+      .map(
+        (c) =>
+          '<li class="conflict">' +
+          `<p><strong>${esc(c.child) || "A child"}</strong>, ${esc(c.paper) || "a paper"}: ` +
+          `you entered ${esc(valueText(c.yours, "a cleared box"))}; ` +
+          `the school has ${esc(valueText(c.theirs, "no mark"))}.</p>` +
+          `<button type="button" data-action="keep-theirs" data-cell="${esc(c.cell)}">Keep the school's</button>` +
+          `<button type="button" data-action="use-mine" data-cell="${esc(c.cell)}">Use mine</button>` +
+          "</li>",
       )
       .join(""),
     "</ul>",
@@ -192,9 +226,14 @@ function cell(row, { locked, max_score, note, held }) {
     held && held.retry && !locked
       ? `<button type="button" class="retry" data-action="retry" data-child="${esc(id)}">Try again</button>`
       : "",
-    held && !held.queued
-      ? `<button type="button" class="dismiss" data-action="dismiss" data-child="${esc(id)}">Dismiss</button>`
-      : "",
+    // A conflict is two answers, both named: the school's mark stays, or the teacher's
+    // goes over it as a fresh edit (follow-up to #380).
+    held && !held.queued && note && note.kind === "conflict"
+      ? `<button type="button" class="dismiss" data-action="keep-theirs" data-child="${esc(id)}">Keep the school's</button>` +
+        `<button type="button" class="retry" data-action="use-mine" data-child="${esc(id)}">Use mine</button>`
+      : held && !held.queued
+        ? `<button type="button" class="dismiss" data-action="dismiss" data-child="${esc(id)}">Dismiss</button>`
+        : "",
     "</li>",
   ].join("");
 }

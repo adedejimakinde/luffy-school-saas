@@ -191,7 +191,9 @@ test("a conflict keeps the teacher's number in the note, and the box is theirs",
   // The box is the other person's mark and version, so overwriting is deliberate.
   assert.match(html, /id="mark-2"[^>]*value="17"[^>]*data-version="5"/);
   assert.match(html, /Saved as 17 by somebody else\. You entered 19\./);
-  assert.match(html, /data-action="dismiss" data-child="2"/);
+  // Two answers, both named: the school's stays, or the teacher's goes over it.
+  assert.match(html, /data-action="keep-theirs" data-child="2">Keep the school&#39;s|data-action="keep-theirs" data-child="2">Keep the school's/);
+  assert.match(html, /data-action="use-mine" data-child="2">Use mine/);
 });
 
 test("a locked sheet keeps the number that did not land", () => {

@@ -899,6 +899,7 @@ class AttemptEvent(models.Model):
         CLOCK_SUBMIT = "clock_submit", "Time ran out"
         TEACHER_SUBMIT = "teacher_submit", "Ended when the sitting was closed"
         LATE_REFUSED = "late_refused", "An answer arrived too late"
+        UNREADABLE = "unreadable", "An answer the school could not read was refused"
         EXTRA_TIME = "extra_time", "Given extra time"
         RETAKE = "retake", "Allowed a retake"
 
@@ -923,7 +924,7 @@ class AttemptEvent(models.Model):
                 condition=Q(
                     kind__in=[
                         "start", "not_me", "resume", "replaced", "disconnect", "reconnect", "left_page", "submit",
-                        "clock_submit", "teacher_submit", "late_refused", "extra_time", "retake",
+                        "clock_submit", "teacher_submit", "late_refused", "unreadable", "extra_time", "retake",
                     ]
                 ),
                 name="an_attempt_event_is_of_a_known_kind",

@@ -18,7 +18,8 @@
  *
  * A register that lands may still need the teacher (D5): a child two people
  * answered differently (`conflicts`), a child who joined after the screen was
- * drawn (`appeared`), an absentee no longer in the class (`not_on_the_roster`).
+ * drawn (`appeared`), a child the phone sent who has left the class (`refused`, with
+ * what the teacher sent and the reason, "left the class": audit H-04).
  * The entry is then kept as a **report** until the teacher has answered each
  * conflict and dismissed the rest. A conflict is answered either way: keep the
  * school's, or send theirs again with the school's answer as the base, which is
@@ -128,6 +129,7 @@ export function settle(entries, id, answer, { now = Date.now(), mint = newKey } 
       conflicts,
       appeared: entry.resolving ? [] : taken.appeared || [],
       notOnTheRoster: taken.not_on_the_roster || [],
+      refused: refusedOf(taken, entry),
     };
     if (!report.conflicts.length && !report.appeared.length && !report.notOnTheRoster.length) {
       return without(entries, at);
@@ -147,6 +149,22 @@ export function settle(entries, id, answer, { now = Date.now(), mint = newKey } 
   }
   if (answer.toTheBack) return [...without(entries, at), entry];
   return entries;
+}
+
+/**
+ * Every child the school did not write because they are not in the class now, with
+ * what the teacher sent and why. From `refused` where the school says it; from
+ * `not_on_the_roster` and the entry's own absent set where an older school does not.
+ * Kept on the report, as not saved, until the teacher dismisses it (audit H-04).
+ */
+function refusedOf(taken, entry) {
+  if (Array.isArray(taken.refused)) return taken.refused;
+  const absent = new Set(entry.absentIds || []);
+  return (taken.not_on_the_roster || []).map((sid) => ({
+    student_membership_id: sid,
+    yours: absent.has(sid) ? ABSENT : PRESENT,
+    why: "left the class",
+  }));
 }
 
 /** The base a retake is sent with after its first attempt landed. */

@@ -177,6 +177,46 @@ test("using the teacher's answer writes it over the school's, for that child alo
 
 // -- requirement 1: a resend lands once ---------------------------------------
 
+// -- audit H-04: a child who left the class is refused by name, never dropped ----
+
+test("a child who left the class before the register arrived is kept on the phone as not saved", async () => {
+  for (const server of schools()) {
+    const shelf = new Map();
+    const page = await open(server, shelf);
+    server.offline = true;
+    await page.root.click({ "data-action": "toggle", "data-child": "1" });
+    await page.root.click({ "data-action": "submit" });
+    // The office moves the second child, marked present on the phone, to another class.
+    server.left.add(2);
+    server.offline = false;
+    await page.online[0]();
+    await page.root.click({ "data-action": "back" });
+
+    const name = server.names[1];
+    assert.match(page.root.innerHTML, new RegExp(`Not saved, left the class: ${name} \\(you marked present\\)`), server.host);
+    assert.equal(server.marks.has(2), false, `${server.host}: nothing written for the leaver`);
+    assert.equal(server.marks.get(1).status, "absent", `${server.host}: the rest landed`);
+    const [entry] = onThePhone(shelf, server.host);
+    assert.equal(entry.held.kind, REPORT, server.host);
+    assert.deepEqual(entry.held.refused, [{ student_membership_id: 2, yours: "present", why: "left the class" }], server.host);
+
+    // Still there after a reload, until the teacher dismisses it.
+    const again = await open(server, shelf, { classOpen: false });
+    assert.match(again.root.innerHTML, /Not saved, left the class/, server.host);
+    await again.root.click({ "data-action": "dismiss", "data-entry": entry.id });
+    assert.deepEqual(onThePhone(shelf, server.host), [], `${server.host}: gone only when dismissed`);
+  }
+});
+
+test("an older school's answer with only not_on_the_roster is still kept as not saved", () => {
+  const [entry] = enqueue([], { classGroupId: 11, termId: 7, on: DAY, absentIds: [3], shownIds: [1, 2, 3], base: { absent_ids: [], present_ids: [] } }, { mint: keys() });
+  const after = settle([{ ...entry, sent: true }], entry.id, { landed: true, taken: { conflicts: [], appeared: [], not_on_the_roster: [2, 3] } });
+  assert.deepEqual(after[0].held.refused, [
+    { student_membership_id: 2, yours: "present", why: "left the class" },
+    { student_membership_id: 3, yours: "absent", why: "left the class" },
+  ]);
+});
+
 test("a register whose answer was lost is sent again with the same key", async () => {
   for (const server of schools()) {
     const shelf = new Map();

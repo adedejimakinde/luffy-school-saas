@@ -27,6 +27,7 @@ import {
   HELD,
   STOPPED,
   cellOf,
+  conflictsOf,
   dismiss as dismissQueued,
   drain,
   enqueue,
@@ -36,15 +37,16 @@ import {
   outboxName,
   release,
   retryDelay,
+  useMine,
 } from "./outbox.js";
 import * as states from "./states.js";
 import { heldElsewhere, indexedDbStore, memoryStore, othersOf, rememberWho } from "../web/store.js";
 
 /** The markup for one state. Pure, so every branch is testable. */
-export function htmlFor(state, { portal = "", timeZone, now, held = [] } = {}) {
+export function htmlFor(state, { portal = "", timeZone, now, held = [], conflicts = [] } = {}) {
   switch (state.step) {
     case "choose":
-      return states.choose({ ...state, timeZone, now, held });
+      return states.choose({ ...state, timeZone, now, held, conflicts });
     case "no-term":
       return states.noTerm();
     case "sheet":
@@ -410,6 +412,8 @@ export async function mount(
   let shelf = null;
   let showingCopy = false;
   let held = [];
+  // This teacher's outbox as last read or written, for the conflicts on the paper list.
+  let entriesNow = [];
   // Set at sign-out: nothing is kept after that, however late an answer comes.
   let leaving = false;
 
@@ -423,7 +427,7 @@ export async function mount(
     // Replacing a focused box makes the browser blur it, which is not the teacher leaving it:
     // the blur handler must not save the half-typed number it carries.
     drawing = true;
-    root.innerHTML = htmlFor(state, { portal, timeZone, now: new Date(now()), held });
+    root.innerHTML = htmlFor(state, { portal, timeZone, now: new Date(now()), held, conflicts: conflictsOf(entriesNow, papers()) });
     drawing = false;
     const back = kept && doc.getElementById(kept.id);
     if (back) {
@@ -462,20 +466,40 @@ export async function mount(
   /** A change to the outbox that a failing store cannot lose. */
   const change = async (update) => {
     try {
-      return await outbox.update(update);
+      entriesNow = await outbox.update(update);
     } catch (error) {
       keptInMemoryFromNowOn(error);
-      return outbox.update(update);
+      entriesNow = await outbox.update(update);
     }
+    return entriesNow;
   };
 
   const readOutbox = async () => {
     try {
-      return await outbox.read();
+      entriesNow = await outbox.read();
     } catch (error) {
       keptInMemoryFromNowOn(error);
-      return [];
+      entriesNow = [];
     }
+    return entriesNow;
+  };
+
+  /** Each paper's name, from `/where/`, for a conflict queued before entries kept one. */
+  const papers = () =>
+    Object.fromEntries(
+      ((where && where.assessments) || []).map((a) => [
+        a.id,
+        `${a.subject} · ${a.name}${a.class_group ? `, ${a.class_group}` : ""}`,
+      ]),
+    );
+
+  /** The child and the paper a cell on the open sheet is, for its outbox entry. */
+  const labelOf = (id) => {
+    const row = (state.rows || []).find((r) => r.student_membership_id === id);
+    return {
+      child: (row && row.student) || "",
+      paper: `${state.subject || ""} · ${state.assessment || ""}${state.class_group ? `, ${state.class_group}` : ""}`,
+    };
   };
 
   const drawSheet = async (answer) => {
@@ -563,6 +587,7 @@ export async function mount(
           },
           send: (entry) => sendQueued(entry, { fetchImpl }),
           onChange: (entries, entry, answer) => {
+            entriesNow = entries;
             state = afterSend(state, entries, entry, answer);
             // A resent write that landed may be answered from its receipt,
             // which says what the *first* arrival did (`sync/receipts.py`),
@@ -651,6 +676,7 @@ export async function mount(
     // Another person's unsent work on this phone: said, never shown (D7).
     await rememberWho(openStore, host, owner, where.full_name);
     held = await heldElsewhere(openStore, host, owner);
+    await readOutbox();
     if (!kept) {
       warnings = [VOLATILE];
     } else if (storageMayBeCleared(userAgent)) {
@@ -695,6 +721,32 @@ export async function mount(
       draw();
       return;
     }
+    // A conflict (409): the school's mark stays, or the teacher's goes over it as a
+    // fresh edit. From the sheet by child, from the paper list by cell.
+    if (action === "keep-theirs" || action === "use-mine") {
+      const onSheet = state.step === "sheet";
+      if (!onSheet && state.step !== "choose") return;
+      if (onSheet && action === "use-mine" && state.locked) return;
+      const id = onSheet ? Number(hit.dataset.child) : null;
+      const cell = onSheet ? cellOf(picked.assessmentId, id) : hit.dataset.cell;
+      if (action === "keep-theirs") {
+        const left = await change((entries) => dismissQueued(entries, cell));
+        if (onSheet) state = withOutbox(dismiss(state, id), left.filter((entry) => entry.cell === cell), { now: now() });
+        draw();
+        return;
+      }
+      // On the sheet the school's version is the row's, fresh from the server.
+      const row = onSheet ? (state.rows || []).find((r) => r.student_membership_id === id) : null;
+      const version = row ? (row.version === undefined ? null : row.version) : undefined;
+      const left = await change((entries) => useMine(entries, cell, { version, now: now(), mint }));
+      if (onSheet) {
+        const mine = left.find((entry) => entry.cell === cell);
+        if (mine) state = queued(dismiss(state, id), id, mine.value);
+      }
+      draw();
+      await kick();
+      return;
+    }
     if (action === "retry" && state.step === "sheet" && !state.locked) {
       const cell = cellOf(picked.assessmentId, Number(hit.dataset.child));
       await change((entries) => release(entries, cell, { mint }));
@@ -731,6 +783,7 @@ export async function mount(
           studentMembershipId: id,
           value,
           expectedVersion: version === "" ? null : Number(version),
+          label: labelOf(id),
         },
         { now: now(), mint },
       ),
