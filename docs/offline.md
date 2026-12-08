@@ -210,6 +210,16 @@ client keeps no refused value at all — a transport failure replaces the whole 
 (`static/marking/app.js:118`) and the typed mark is gone — and that has to change before anything
 else in this document is built, because it is the online version of the same loss.
 
+**As built (December 2026, follow-up to #380).** A held 409 is never sent again. On
+the sheet, the child's row says "Saved as {theirs} by somebody else. You entered
+{yours}." with two buttons: **Keep the school's** forgets the teacher's value, and
+**Use mine** sends it as a fresh edit claiming the school's current version (new key,
+`outbox.useMine()`), so it lands unless somebody moves the mark again. The same list,
+naming the child and the paper, is on the paper list (`states.conflictList()`), so a
+conflict that came back while another sheet, or no sheet, was open is not waiting
+unseen. Each outbox entry keeps the child's name and the paper's as the sheet drew
+them, on the phone only.
+
 **Registers.** A child in conflict under D4 is listed by name on the register page
 the next time the teacher opens it, with both answers ("you marked Ada absent; the
 office has her present since 10:12"), and the teacher chooses. The existing

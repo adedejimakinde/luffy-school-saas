@@ -224,6 +224,10 @@ def _api(view):
             return _said(409, str(exc), replaced=True)
         except sitting.Closed as exc:
             return _with_device(_said(409, str(exc)), request, exc)
+        except sitting.SubmitTooLarge as exc:
+            # Nothing recorded and nothing closed: the computer keeps every answer, sends
+            # them by sync in batches of `max_batch`, and submits again (audit H-03).
+            return _said(413, str(exc), too_many=True, max_batch=sitting.MAX_BATCH)
 
     wrapped.__name__ = view.__name__
     wrapped.__doc__ = view.__doc__

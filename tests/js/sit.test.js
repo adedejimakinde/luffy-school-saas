@@ -14,7 +14,7 @@ import { press, START } from "../../static/sit/calculator.js";
 import { formatLeft, makeClock, spokenLeft, WARN_MS } from "../../static/sit/clock.js";
 import { makeOutbox, memoryStorage } from "../../static/sit/outbox.js";
 import * as states from "../../static/sit/states.js";
-import { keepsTooLittle, mount, seatOf } from "../../static/sit/app.js";
+import { keepsTooLittle, MAX_BATCH, mount, seatOf } from "../../static/sit/app.js";
 import { fakeRoot } from "./fake_dom.js";
 
 // -- the clock -------------------------------------------------------------------------
@@ -226,6 +226,12 @@ function fakeSchool() {
     replaced: false,
     calls: [],
     deadline: DEADLINE,
+    // As `cbt.sitting`: a sync reads `maxBatch`, a submit reads all up to `maxSubmit`.
+    maxBatch: 500,
+    maxSubmit: Infinity,
+    // Sequence numbers the school leaves out of its answer, to stand for one it cannot name.
+    unanswered: new Set(),
+    syncSizes: [],
   };
   school.fetch = async (url, init = {}) => {
     const path = url.replace("/sit/api/", "");
@@ -235,9 +241,10 @@ function fakeSchool() {
     const answers = () => Object.fromEntries([...school.received.values()].map((a) => [String(a.item), a.chosen]));
     const reply = (status, json) => ({ status, json: async () => json });
     const state = () => ({ now: NOW, deadline: school.deadline, late_window: 120, closed: Boolean(school.submitted), replaced: school.replaced, submitted_at: school.submitted, ended_by: school.submitted ? school.endedBy : "" });
-    const take = () => {
+    const take = (limit = Infinity) => {
       const acks = [];
-      for (const a of body.answers || []) {
+      for (const a of (body.answers || []).slice(0, limit)) {
+        if (school.unanswered.has(a.seq)) continue;
         const key = `${school.session}:${a.seq}`;
         if (!school.received.has(key)) {
           school.received.set(key, a);
@@ -265,8 +272,12 @@ function fakeSchool() {
       case "attempt/":
         return school.started ? reply(200, payload()) : reply(401, { detail: "You are not signed in." });
       case "sync/":
-        return reply(200, { ...take(), ...state() });
+        school.syncSizes.push((body.answers || []).length);
+        return reply(200, { ...take(school.maxBatch), ...state() });
       case "submit/": {
+        if ((body.answers || []).length > school.maxSubmit) {
+          return reply(413, { detail: "Too many", too_many: true, max_batch: school.maxBatch });
+        }
         const out = take();
         if (school.replaced) return reply(409, { detail: "Replaced", replaced: true });
         school.submitted = NOW;
@@ -443,6 +454,52 @@ test("submitting asks first, then sends the outbox and clears this computer", as
   assert.equal(page.state().step, "finished");
   assert.match(root.innerHTML, /Received by the school<\/dt><dd>All 1</);
   assert.equal(storage.data.size, 0, "nothing about this test is left on this computer");
+});
+
+test("a sync carries no more than MAX_BATCH answers, and the rest go with the next one", async () => {
+  const { page, school } = await signedIn();
+  school.online = false;
+  for (let i = 0; i < MAX_BATCH + 2; i++) await page.outbox.choose(100 + (i % 20), i % 4, Date.parse(NOW));
+  school.online = true;
+  school.syncSizes = [];
+  await page.flush();
+  assert.deepEqual(school.syncSizes, [MAX_BATCH]);
+  assert.equal((await page.outbox.pending()).length, 2, "what was not sent is still kept");
+  await page.flush();
+  assert.deepEqual(school.syncSizes, [MAX_BATCH, 2]);
+  assert.deepEqual(await page.outbox.pending(), []);
+});
+
+test("a submit too large for the school closes nothing: a batch goes by sync, then it submits again", async () => {
+  const { root, page, school, storage } = await signedIn();
+  school.online = false;
+  for (let i = 0; i < 7; i++) await page.outbox.choose(100 + i, i % 4, Date.parse(NOW));
+  school.online = true;
+  school.maxBatch = 3;
+  school.maxSubmit = 3;
+  school.syncSizes = [];
+  await page.finish();
+  assert.deepEqual(school.syncSizes, [3, 3], "two batches by sync, then a submit of the last one");
+  assert.equal(school.received.size, 7, "every choice reached the school");
+  assert.equal(school.endedBy, "student");
+  assert.equal(page.state().step, "finished");
+  assert.match(root.innerHTML, /Nothing about this test is left on this computer/);
+  assert.equal(storage.data.size, 0);
+});
+
+test("after a submit, an answer the school did not answer by number stays on this computer and is said", async () => {
+  const { root, page, school, storage } = await signedIn();
+  school.online = false;
+  await page.outbox.choose(100, 1, Date.parse(NOW));
+  await page.outbox.choose(101, 2, Date.parse(NOW));
+  school.online = true;
+  school.unanswered.add(2);
+  await page.finish();
+  assert.equal(page.state().step, "finished");
+  assert.deepEqual((await page.outbox.pending()).map((a) => a.seq), [2], "only the confirmed one left");
+  assert.match(root.innerHTML, /1 choice on this computer did not reach the school/);
+  assert.doesNotMatch(root.innerHTML, /Nothing about this test is left/);
+  assert.ok(storage.data.size > 0);
 });
 
 test("a computer that has been replaced says so and cannot submit", async () => {

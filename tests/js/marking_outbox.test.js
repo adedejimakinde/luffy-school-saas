@@ -16,7 +16,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { mount, storageMayBeCleared } from "../../static/marking/app.js";
-import { FLAG_AFTER_MS, HELD, enqueue, openOutbox, outboxName } from "../../static/marking/outbox.js";
+import { FLAG_AFTER_MS, HELD, cellOf, conflictsOf, enqueue, openOutbox, outboxName, settle, useMine } from "../../static/marking/outbox.js";
 import { memoryStore } from "../../static/web/store.js";
 import { forgetToken } from "../../static/web/http.js";
 import { fakeRoot } from "./fake_dom.js";
@@ -116,10 +116,12 @@ for (const { kind, typed, refuse, shown } of REFUSALS) {
       // The tab is closed and opened again.
       const again = await openPage(server, shelf);
       assert.match(again.root.innerHTML, shown, `${server.host}: on screen after the reload`);
-      assert.match(again.root.innerHTML, /data-action="dismiss" data-child="2"/, server.host);
+      // A conflict is put away by keeping the school's mark; the rest by Dismiss.
+      const putAway = kind === HELD.CONFLICT ? "keep-theirs" : "dismiss";
+      assert.match(again.root.innerHTML, new RegExp(`data-action="${putAway}" data-child="2"`), server.host);
       assert.equal(server.puts.length, 1, `${server.host}: and not sent again by the reload`);
 
-      await again.root.click({ "data-action": "dismiss", "data-child": "2" });
+      await again.root.click({ "data-action": putAway, "data-child": "2" });
       assert.doesNotMatch(again.root.innerHTML, shown, `${server.host}: dismissed`);
       assert.deepEqual(await onThePhone(shelf, server.host), [], `${server.host}: and gone from the phone`);
 
@@ -128,6 +130,94 @@ for (const { kind, typed, refuse, shown } of REFUSALS) {
     }
   });
 }
+
+// -- a conflict (409) on the phone: follow-up to #380 ----------------------------
+
+/** At `server`: the teacher types 17 over a mark somebody else has since moved to 15. */
+async function aConflictOnThePhone(server, shelf) {
+  const page = await openPage(server, shelf);
+  const shown = versionOf(server, 2);
+  server.marks.set(2, { value: 15, version: shown + 1, by: TUNDE });
+  await page.root.blur({ "data-child": "2", "data-version": String(shown) }, "17");
+  return page;
+}
+
+test("a conflict is not sent again, and the paper list names the child, the paper and both values", async () => {
+  for (const server of bothSchools()) {
+    const shelf = new Map();
+    const page = await aConflictOnThePhone(server, shelf);
+    await page.root.click({ "data-action": "back" });
+    const said = /Emeka Nwosu<\/strong>, Mathematics · First CA, JSS 1A: you entered 17; the school has 15\./;
+    assert.match(page.root.innerHTML, said, `${server.host}: on the paper list`);
+    assert.match(page.root.innerHTML, /data-action="keep-theirs" data-cell="3:2"/, server.host);
+    assert.match(page.root.innerHTML, /data-action="use-mine" data-cell="3:2"/, server.host);
+
+    // A reload that never opens the sheet: still said, and still not sent.
+    forgetToken();
+    const root = fakeRoot({});
+    await mount(root, {
+      fetchImpl: (url, options) => server.fetch(url, options), host: server.host,
+      openStore: async (name) => memoryStore(name, shelf), schedule: () => {}, whenOnline: () => {}, mint: keys(),
+    });
+    assert.match(root.innerHTML, said, `${server.host}: after a reload`);
+    assert.equal(server.puts.length, 1, `${server.host}: the refused write is never resent`);
+    assert.equal(server.marks.get(2).value, 15, `${server.host}: the school's mark stands`);
+  }
+});
+
+test("Use mine sends the teacher's value again as a fresh edit over the school's, from the sheet", async () => {
+  for (const server of bothSchools()) {
+    const shelf = new Map();
+    const page = await aConflictOnThePhone(server, shelf);
+    const [refused] = server.puts;
+    await page.root.click({ "data-action": "use-mine", "data-child": "2" });
+    await until(() => server.puts.length === 2, "the fresh edit");
+    const [, fresh] = server.puts;
+    assert.equal(fresh.value, 17, server.host);
+    assert.equal(fresh.expected_version, versionOf(server, 2) - 1, `${server.host}: claims the school's version`);
+    assert.notEqual(fresh.key, refused.key, `${server.host}: a new write, not the refused one resent`);
+    await until(() => server.marks.get(2).value === 17, "the teacher's mark lands");
+    assert.deepEqual(await onThePhone(shelf, server.host), [], server.host);
+  }
+});
+
+test("from the paper list: Use mine lands the teacher's value, Keep the school's sends nothing", async () => {
+  for (const server of bothSchools()) {
+    for (const choice of ["use-mine", "keep-theirs"]) {
+      const shelf = new Map();
+      const page = await aConflictOnThePhone(server, shelf);
+      const school = server.marks.get(2).value;
+      await page.root.click({ "data-action": "back" });
+      await page.root.click({ "data-action": choice, "data-cell": "3:2" });
+      if (choice === "use-mine") {
+        await until(() => server.marks.get(2).value === 17, "the teacher's mark lands");
+      } else {
+        assert.equal(server.marks.get(2).value, school, `${server.host}: the school's mark stands`);
+        assert.equal(server.puts.length, 1, `${server.host}: nothing sent`);
+      }
+      assert.deepEqual(await onThePhone(shelf, server.host), [], `${server.host} ${choice}`);
+      assert.doesNotMatch(page.root.innerHTML, /marks? (was|were) not saved/, `${server.host} ${choice}`);
+      // Tidy for the next choice at this school: put the school's mark back.
+      server.marks.set(2, { value: school, version: versionOf(server, 2) + 1, by: TUNDE });
+      server.puts.length = 0;
+    }
+  }
+});
+
+test("useMine claims the version it is given, else the 409's; anything but a conflict is left alone", () => {
+  const cell = cellOf(3, 2);
+  let entries = enqueue([], { assessmentId: 3, studentMembershipId: 2, value: 17, expectedVersion: 4, label: { child: "Emeka", paper: "Maths" } }, { mint: keys() });
+  entries = settle(entries, cell, { held: HELD.CONFLICT, current: { value: 15, version: 6 } });
+  assert.deepEqual(conflictsOf(entries), [{ cell, child: "Emeka", paper: "Maths", yours: 17, theirs: 15 }]);
+  assert.equal(useMine(entries, cell, { mint: () => "k" })[0].expectedVersion, 6);
+  assert.equal(useMine(entries, cell, { version: 7, mint: () => "k" })[0].expectedVersion, 7);
+  assert.equal(useMine(entries, cell, { mint: () => "k" })[0].held, null);
+  const locked = settle(enqueue([], { assessmentId: 3, studentMembershipId: 2, value: 17, expectedVersion: 4 }, { mint: keys() }), cell, { held: HELD.LOCKED });
+  assert.equal(useMine(locked, cell), locked);
+  // An entry queued before labels were kept is named from the paper list.
+  const old = settle(enqueue([], { assessmentId: 3, studentMembershipId: 2, value: 17, expectedVersion: 4 }, { mint: keys() }), cell, { held: HELD.CONFLICT, current: null });
+  assert.deepEqual(conflictsOf(old, { 3: "Mathematics · First CA" }), [{ cell, child: "", paper: "Mathematics · First CA", yours: 17, theirs: null }]);
+});
 
 test("requirement 8: a refusal of authority keeps the number on screen, and on the phone", async () => {
   for (const server of bothSchools()) {

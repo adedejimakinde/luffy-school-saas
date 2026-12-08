@@ -28,6 +28,7 @@ export function registerSchool(host, { names, signedIn = KEMI, markers = [KEMI, 
     offline: false,
     loseNextAnswer: false,
     refuseWith: null, // [status, detail] for the next PUT
+    left: new Set(), // children moved out of the class since the phone drew it
   };
   const reply = (status, body) => ({ status, json: async () => body });
   const ids = names.map((_, i) => i + 1);
@@ -44,7 +45,7 @@ export function registerSchool(host, { names, signedIn = KEMI, markers = [KEMI, 
     const base = body.base;
     const was = (sid) =>
       base.absent_ids.includes(sid) ? "absent" : base.present_ids.includes(sid) ? "present" : null;
-    for (const sid of ids.filter((id) => shown.has(id))) {
+    for (const sid of ids.filter((id) => shown.has(id) && !server.left.has(id))) {
       const yours = absent.has(sid) ? "absent" : "present";
       const before = was(sid);
       if (yours === before) {
@@ -111,8 +112,12 @@ export function registerSchool(host, { names, signedIn = KEMI, markers = [KEMI, 
         class_group_id: 11,
         taken_on: hit[1],
         ...merged,
-        appeared: ids.filter((sid) => !body.shown_ids.includes(sid)),
-        not_on_the_roster: [],
+        appeared: ids.filter((sid) => !body.shown_ids.includes(sid) && !server.left.has(sid)),
+        // As `take_register()` since audit H-04: every child sent who left, refused by name.
+        not_on_the_roster: body.shown_ids.filter((sid) => server.left.has(sid)),
+        refused: body.shown_ids
+          .filter((sid) => server.left.has(sid))
+          .map((sid) => ({ student_membership_id: sid, yours: body.absent_ids.includes(sid) ? "absent" : "present", why: "left the class" })),
       }];
       if (body.key) server.receipts.set(body.key, answer);
     }

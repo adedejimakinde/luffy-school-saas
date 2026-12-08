@@ -253,7 +253,7 @@ function when(iso) {
  * Submitted. **No score**: `docs/cbt.md` keeps scores until the teacher releases them
  * (step 5), so the screen says when the student will see it.
  */
-export function finished({ school = {}, name = "", title = "", submittedAt = null, answered = 0, questions = 0, received = null, byClock = false, minutes = null }) {
+export function finished({ school = {}, name = "", title = "", submittedAt = null, answered = 0, questions = 0, received = null, byClock = false, minutes = null, unsent = 0 }) {
   const first = String(name || "").split(" ")[0];
   const facts = [
     ["Submitted", when(submittedAt)],
@@ -269,7 +269,11 @@ export function finished({ school = {}, name = "", title = "", submittedAt = nul
     `<p class="sit-small">${esc(title)}</p>`,
     `<dl class="sit-who">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>`,
     "<p>Your score will show when your teacher releases it. Your parents see it then too.</p>",
-    '<p class="sit-small">Nothing about this test is left on this computer.</p>',
+    // Audit H-03: the computer keeps what the school did not answer, and says so.
+    unsent
+      ? `<p class="sit-unsent" role="alert">${plural(unsent, "choice", "choices")} on this computer did not reach the school. ` +
+        "They are kept here. Tell your teacher before anyone else uses this computer.</p>"
+      : '<p class="sit-small">Nothing about this test is left on this computer.</p>',
     '<button type="button" class="submit" data-action="done">Done</button>',
     "</section>",
   ].join("");

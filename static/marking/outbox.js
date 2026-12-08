@@ -9,7 +9,9 @@
  *   later value waits in `next`. Every attempt carries a key; a changed body gets a new one.
  * - Some answers are final (D6): 423, 422 and 403 hold the entry, and so does a 409 (D5). The
  *   teacher's value stays on the phone and on screen until they dismiss it. A failed
- *   connection, a 5xx or a lapsed session waits.
+ *   connection, a 5xx or a lapsed session waits. A held 409 is never sent again: the
+ *   teacher keeps the school's value (`dismiss()`) or sends theirs as a fresh edit over
+ *   it (`useMine()`), from the sheet or from the paper list (`conflictsOf()`).
  * - An outbox belongs to one person at one school host (`outboxName()`, D7, D8), and `drain()`
  *   sends it only while that person is signed in.
  */
@@ -103,7 +105,7 @@ export function newKey(source = globalThis.crypto) {
  */
 export function enqueue(
   entries,
-  { assessmentId, studentMembershipId, value, expectedVersion },
+  { assessmentId, studentMembershipId, value, expectedVersion, label = null },
   { now = Date.now(), mint = newKey } = {},
 ) {
   const cell = cellOf(assessmentId, studentMembershipId);
@@ -113,6 +115,9 @@ export function enqueue(
     studentMembershipId,
     value,
     expectedVersion,
+    // The child and the paper, as the sheet named them, so a conflict can be shown
+    // away from the sheet (`conflictsOf()`). Kept on this phone only; never sent.
+    label,
     key: mint(),
     sent: false,
     next: null,
@@ -215,6 +220,46 @@ export function release(entries, cell, { mint = newKey } = {}) {
   const at = entries.findIndex((entry) => entry.cell === cell && entry.held);
   if (at === -1) return entries;
   return replaceAt(entries, at, { ...entries[at], held: null, sent: false, key: mint() });
+}
+
+/**
+ * A conflict (409) the teacher answers with **their** value: a fresh edit of the value
+ * they kept, claiming the version the school's mark has now, so it lands unless
+ * somebody changes the mark again first. New key, never the refused write resent
+ * (`docs/offline.md` D5). `version` is the school's version as the sheet shows it now;
+ * without it, the one the 409 named. Anything but a held conflict is left alone.
+ */
+export function useMine(entries, cell, { version, now = Date.now(), mint = newKey } = {}) {
+  const at = entries.findIndex((entry) => entry.cell === cell && entry.held && entry.held.kind === HELD.CONFLICT);
+  if (at === -1) return entries;
+  const entry = entries[at];
+  const current = entry.held.current;
+  const claimed = version !== undefined ? version : current ? current.version : null;
+  return [
+    ...without(entries, at),
+    { ...entry, expectedVersion: claimed, held: null, sent: false, next: null, key: mint(), queuedAt: now },
+  ];
+}
+
+/**
+ * Every conflict held on this phone: the child, the paper, the teacher's value and the
+ * school's, for the paper list to show (follow-up to #380). `papers` names a paper by
+ * id where an entry kept no label.
+ */
+export function conflictsOf(entries, papers = {}) {
+  return entries
+    .filter((entry) => entry.held && entry.held.kind === HELD.CONFLICT)
+    .map((entry) => {
+      const label = entry.label || {};
+      const current = entry.held.current;
+      return {
+        cell: entry.cell,
+        child: label.child || "",
+        paper: label.paper || papers[entry.assessmentId] || "",
+        yours: entry.value,
+        theirs: current ? current.value : null,
+      };
+    });
 }
 
 /** The teacher is done with a held value: forget it. Only they can decide that. */

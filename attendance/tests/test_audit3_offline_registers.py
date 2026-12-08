@@ -8,8 +8,9 @@ one entry per register per day with a key and a base (`static/register/outbox.js
   registers cut off part way and sent again leaves each register and mark once; a
   child the office changed since the phone's base is a conflict for that child alone,
   named with both answers.
-- `known_gap` (H-04): a child the phone showed and marked present, who has since left
-  the class, is in no list of the answer: neither written nor reported.
+- H-04, fixed: a child the phone showed and marked, who has since left the class, is
+  refused by name with the reason "left the class", and every child the phone sent is
+  in exactly one list of the answer.
 """
 
 import json
@@ -28,7 +29,6 @@ from gradebook.tests.fixtures import PASSWORD, MarkingSetUp
 from schools.models import Domain
 from schools.tests.tenants import connected_to
 from sync.models import SyncReceipt
-from tests.known_gaps import known_gap
 
 HOST = "st-marys.testserver"
 GRACE_HOST = "grace.testserver"
@@ -146,12 +146,12 @@ class RegistersSentTwiceOrInPartTests(OfflineRegistersSetUp):
         # And the other school's register for the same day is untouched by any of it.
         self.assertEqual(self.marks(self.grace, self.grace_group_id), [])
 
-    @known_gap("H-04")
     def test_every_child_the_phone_sent_is_accounted_for(self):
         """H-04. Emeka was on the phone's register and marked present. He was moved to
-        JSS 1B before it arrived. The answer names him in no list, so neither the phone
-        nor the teacher learns that his mark was not written. Safe: every id in
-        `shown_ids` or `absent_ids` is in exactly one list of the answer."""
+        JSS 1B before it arrived. The answer used to name him in no list, so neither the
+        phone nor the teacher learned that his mark was not written. Now every id in
+        `shown_ids` or `absent_ids` is in exactly one list of the answer, and the leaver
+        is refused with a reason the teacher can read."""
         for school, host, teacher, group, term, roster in self.schools:
             with self.subTest(school=school.name):
                 leaver = self.leavers[school.pk]
@@ -170,6 +170,34 @@ class RegistersSentTwiceOrInPartTests(OfflineRegistersSetUp):
                 named += [c["student_membership_id"] for c in body["conflicts"]]
                 self.assertIn(stayer, body["absent"])
                 self.assertIn(leaver.pk, named)
+                self.assertEqual(sorted(named), sorted(roster), "each child in exactly one list")
+                self.assertEqual(
+                    body["refused"],
+                    [{"student_membership_id": leaver.pk, "yours": "present", "why": "left the class"}],
+                )
+                with connected_to(school):
+                    self.assertFalse(
+                        AttendanceMark.objects.filter(student_membership_id=leaver.pk).exists()
+                    )
 
+    def test_an_absentee_who_left_is_refused_too_with_or_without_a_base(self):
+        """The old half of the rule, now refused with a reason as well: an absentee who
+        left, sent by a phone (with a base) and by a page with none."""
+        for school, host, teacher, group, term, roster in self.schools:
+            with self.subTest(school=school.name):
+                leaver = self.leavers[school.pk]
+                with connected_to(school):
+                    elsewhere = ClassGroup.objects.create(name="JSS 1C", level=1)
+                    academics.move_student(elsewhere, Term.objects.get(pk=term), leaver)
+                for base in (self.EMPTY_BASE, None):
+                    answer = self.take(host, teacher, group, term, A_SCHOOL_DAY, [leaver.pk],
+                                       roster, base, uuid.uuid4())
+                    self.assertEqual(answer.status_code, 200, answer.content)
+                    body = answer.json()
+                    self.assertEqual(body["not_on_the_roster"], [leaver.pk])
+                    self.assertEqual(
+                        body["refused"],
+                        [{"student_membership_id": leaver.pk, "yours": "absent", "why": "left the class"}],
+                    )
 
 __all__ = []

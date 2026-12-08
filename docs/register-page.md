@@ -101,8 +101,11 @@ says every child was there.
 and means "whatever the roster is now" — right for an import, wrong for a phone,
 which knows exactly which names it drew. Sending it is what makes the two
 reports possible: a child who joined the group while the screen was open comes
-back in `appeared`, **unmarked and named**, and an absentee moved out of the
-group comes back in `not_on_the_roster`. Neither fails the request, because a
+back in `appeared`, **unmarked and named**, and a child the phone sent (absent or
+present) who has since moved out of the group comes back in `not_on_the_roster` and,
+since audit H-04, in `refused` with what the teacher sent and the reason "left the
+class". The phone keeps that as "Not saved, left the class: …" until the teacher
+dismisses it. Neither fails the request, because a
 teacher in front of a class should not lose a register over one child the office
 moved while she was marking — but a screen told only a count could say neither
 sentence.

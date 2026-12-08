@@ -141,8 +141,22 @@ TICKET_SECONDS = 10 * 60
 TIE_SECONDS = 2
 #: A heartbeat comes every 20 seconds; a gap longer than this is a disconnect.
 GAP_SECONDS = 60
-#: The most answers or events one sync carries.
+#: The most answers or events one sync reads. Answers past it are named in `unread`,
+#: answered nothing else, and stay on the computer for the next sync (audit H-03).
 MAX_BATCH = 500
+#: The most answers one submit reads. A submit closes the attempt, so it reads **every**
+#: answer it carries up to this, and one carrying more is refused whole before anything
+#: is recorded or closed (`SubmitTooLarge`): the computer keeps all of them, sends
+#: `MAX_BATCH` by sync and submits again. Not `MAX_BATCH`: past the deadline only the
+#: computer's first contact is believed (`in_first_contact_after_time`), so a submit
+#: split across several contacts would have its later parts refused as after time.
+MAX_SUBMIT = 20 * MAX_BATCH
+
+#: Why an answer was refused without being kept: the server could not read it (no item
+#: on this paper, an option the item does not have, a number that is not one). There is
+#: no row to keep it in, because a row names a real item, so the refusal is told to the
+#: computer by sequence number and logged as an `unreadable` event (audit H-03).
+UNREADABLE = "unreadable"
 
 #: The one refusal, for every failure of the code, the number and the PIN.
 NOT_OPENED = (
@@ -161,6 +175,16 @@ NOT_FROM_A_PARENT = (
 
 class SitError(Exception):
     """A refusal from this module, carrying the sentence to show."""
+
+
+class SubmitTooLarge(SitError):
+    """A submit carrying more answers than `MAX_SUBMIT`. Nothing recorded, nothing closed."""
+
+    def __init__(self):
+        super().__init__(
+            "This computer is holding more answers than one submit can carry. "
+            "Nothing has been closed: it is sending them in parts, then it submits again."
+        )
 
 
 class NotOpened(SitError):
@@ -712,26 +736,35 @@ def in_first_contact_after_time(previous_contact, deadline) -> bool:
     return previous_contact < deadline + timedelta(seconds=TIE_SECONDS)
 
 
-def _record_answer(session, attempt, test, items, raw, now, deadline, previous_contact):
-    """One answer from the outbox: (seq, refusal or '', whether it is new here)."""
+def _record_answer(session, attempt, test, items, raw, now, deadline, previous_contact, kept):
+    """One answer from the outbox: (seq, result, refusal or '').
+
+    `result` is `applied`, `duplicate` or `refused`; every answer that names a sequence
+    number gets one (audit H-03). `kept` is `seq -> refusal` for the rows this session
+    already has, read once per batch. An answer with no usable sequence number answers
+    `(None, refused, unreadable)`: there is nothing the computer could drop it by."""
     try:
         seq = int(raw.get("seq"))
-        item_id = int(raw.get("item"))
     except (TypeError, ValueError, AttributeError):
-        return None
-    if seq < 0 or item_id not in items:
-        return None
-    existing = AnswerEvent.objects.filter(session=session, client_seq=seq).first()
-    if existing is not None:
-        return seq, existing.refusal, False
+        return None, REFUSED, UNREADABLE
+    if seq < 0:
+        return None, REFUSED, UNREADABLE
+    if seq in kept:
+        return seq, DUPLICATE, kept[seq]
+    try:
+        item_id = int(raw.get("item"))
+    except (TypeError, ValueError):
+        return seq, REFUSED, UNREADABLE
+    if item_id not in items:
+        return seq, REFUSED, UNREADABLE
     chosen = raw.get("chosen")
     if chosen is not None:
         try:
             chosen = int(chosen)
         except (TypeError, ValueError):
-            return None
+            return seq, REFUSED, UNREADABLE
         if not 0 <= chosen < items[item_id]:
-            return None
+            return seq, REFUSED, UNREADABLE
     chosen_at = _when(raw.get("chosen_at"), now)
     if not attempt.is_open:
         refusal = AnswerEvent.Refusal.AFTER_SUBMIT
@@ -756,7 +789,14 @@ def _record_answer(session, attempt, test, items, raw, now, deadline, previous_c
             won, tie = _wins(session.pk, seq, chosen_at, current)
             fields.update(tie=tie, **({"supersedes": current} if won else {"superseded_by": current}))
     AnswerEvent.objects.create(**fields)
-    return seq, refusal, True
+    kept[seq] = str(refusal)
+    return seq, (REFUSED if refusal else APPLIED), str(refusal)
+
+
+#: What became of one answer, by its sequence number (audit H-03). `applied` and
+#: `duplicate` are the school's to keep; `refused` carries `why`. The computer drops all
+#: three from its outbox, and nothing else.
+APPLIED, DUPLICATE, REFUSED = "applied", "duplicate", "refused"
 
 
 _DEVICE_KINDS = {"disconnect": Kind.DISCONNECT, "reconnect": Kind.RECONNECT, "left_page": Kind.LEFT_PAGE}
@@ -805,26 +845,55 @@ def _heartbeat(session, attempt, now):
     return previous
 
 
-def _sync_locked(session, answers, events, now):
+def _sync_locked(session, answers, events, now, *, limit=MAX_BATCH):
     attempt = session.attempt
     test = attempt.test
     settle(attempt, test, now)
     previous_contact = _heartbeat(session, attempt, now)
     deadline = deadline_of(attempt)
     items = {i: len(o) for i, o in TestItem.objects.filter(test_id=test.pk).values_list("pk", "options")}
-    acks, refused, why = [], [], {}
-    for raw in sorted((answers or [])[:MAX_BATCH], key=lambda a: a.get("seq", 0) if isinstance(a, dict) else 0):
+    batch = [(at, raw) for at, raw in enumerate(answers or [])]
+    read, unread = batch[:limit], batch[limit:]
+    seqs = set()
+    for _, raw in read:
+        try:
+            seqs.add(int(raw.get("seq")))
+        except (TypeError, ValueError, AttributeError):
+            pass
+    kept = dict(
+        AnswerEvent.objects.filter(session=session, client_seq__in=seqs).values_list("client_seq", "refusal")
+    )
+    acks, refused, results, why, unreadable = [], [], [], {}, 0
+
+    def order(entry):
+        at, raw = entry
+        try:
+            return (0, int(raw.get("seq")), at)
+        except (TypeError, ValueError, AttributeError):
+            return (1, 0, at)
+
+    for at, raw in sorted(read, key=order):
         if not isinstance(raw, dict):
-            continue
-        done = _record_answer(session, attempt, test, items, raw, now, deadline, previous_contact)
-        if done is None:
-            continue
-        seq, refusal, new = done
-        acks.append(seq)
+            seq, result, refusal = None, REFUSED, UNREADABLE
+        else:
+            seq, result, refusal = _record_answer(
+                session, attempt, test, items, raw, now, deadline, previous_contact, kept
+            )
+        out = {"seq": seq, "result": result}
         if refusal:
-            refused.append({"seq": seq, "why": refusal})
-            if new:
-                why[refusal] = why.get(refusal, 0) + 1
+            out["why"] = refusal
+        if seq is None:
+            # Nothing to drop it by: named by where it sat in the batch instead.
+            out["at"] = at
+        results.append(out)
+        if seq is not None:
+            acks.append(seq)
+        if refusal:
+            refused.append({k: v for k, v in out.items() if k != "result"})
+        if result == REFUSED and refusal == UNREADABLE:
+            unreadable += 1
+        elif result == REFUSED:
+            why[refusal] = why.get(refusal, 0) + 1
     if why:
         AttemptEvent.objects.create(
             test_id=test.pk, student_membership_id=attempt.student_membership_id, attempt=attempt, session=session,
@@ -832,9 +901,30 @@ def _sync_locked(session, answers, events, now):
             detail={"count": sum(why.values()), "why": why, "deadline": deadline.isoformat(),
                     "last_contact": previous_contact.isoformat()},
         )
+    if unreadable:
+        # Kept nowhere else: there is no item to hang a row on. Counted, never the answer.
+        AttemptEvent.objects.create(
+            test_id=test.pk, student_membership_id=attempt.student_membership_id, attempt=attempt, session=session,
+            kind=Kind.UNREADABLE, said_by=AttemptEvent.SaidBy.SERVER, at=now, detail={"count": unreadable},
+        )
     event_acks = [s for s in (_record_event(session, attempt, e, now) for e in (events or [])[:MAX_BATCH] if isinstance(e, dict)) if s is not None]
     session.refresh_from_db(fields=["ended_at", "ended_by"])
-    return {"acks": acks, "refused": refused, "event_acks": event_acks, **state_of(session, now)}
+    return {
+        "acks": acks,
+        "refused": refused,
+        "results": results,
+        # Not read this time, and not answered: still the computer's to send.
+        "unread": [_seq_or_none(raw) for _, raw in unread],
+        "event_acks": event_acks,
+        **state_of(session, now),
+    }
+
+
+def _seq_or_none(raw):
+    try:
+        return int(raw.get("seq"))
+    except (TypeError, ValueError, AttributeError):
+        return None
 
 
 def sync(school, token, *, answers=(), events=(), now=None) -> dict:
@@ -846,11 +936,19 @@ def sync(school, token, *, answers=(), events=(), now=None) -> dict:
 
 
 def submit(school, token, *, answers=(), events=(), by_clock=False, now=None) -> dict:
-    """The outbox, then the close. A replaced computer cannot submit: the other holds it."""
+    """The outbox, then the close. A replaced computer cannot submit: the other holds it.
+
+    **Every answer it carries is read**, up to `MAX_SUBMIT`, because the close that
+    follows is final: an answer a submit left unread could never be sent again. One
+    carrying more is refused before anything is written, and the attempt stays open
+    (audit H-03)."""
     now = now or timezone.now()
+    answers = list(answers or [])
+    if len(answers) > MAX_SUBMIT:
+        raise SubmitTooLarge()
     with transaction.atomic():
         session = session_for(school, token, lock=True)
-        out = _sync_locked(session, list(answers or []), list(events or []), now)
+        out = _sync_locked(session, answers, list(events or []), now, limit=MAX_SUBMIT)
         attempt = session.attempt
         if attempt.is_open:
             if session.ended_by == AttemptSession.EndedBy.REPLACED:
@@ -885,6 +983,7 @@ __all__ = [
     "needs_pin",
     "SitError",
     "Started",
+    "SubmitTooLarge",
     "TooManyAttempts",
     "WAIT",
     "class_of",
