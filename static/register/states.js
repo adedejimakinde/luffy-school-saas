@@ -178,6 +178,7 @@ export function done({
   absent = [],
   appeared = [],
   not_on_the_roster = [],
+  refused = null,
   marked_elsewhere = [],
   names = {},
 } = {}) {
@@ -192,8 +193,7 @@ export function done({
         "again to include them.</p>"
       : "",
     not_on_the_roster.length
-      ? '<p class="warn">Marked absent but no longer in this class, so nothing ' +
-        `was recorded for them: ${not_on_the_roster.map(nameOf).join(", ")}.</p>`
+      ? `<p class="warn unsaved" role="alert">${notSaved(refusedOn({ refused, notOnTheRoster: not_on_the_roster }), nameOf)}</p>`
       : "",
     // A day is one mark for a child, whichever class took it (audit G-11).
     marked_elsewhere.length
@@ -222,6 +222,26 @@ export function kept({ class_group = "", taken_on = "" } = {}) {
 }
 
 const said = { absent: "absent", present: "present" };
+
+/** The children a register sent who were not written, from a report or an answer. */
+function refusedOn({ refused = null, notOnTheRoster = [] } = {}) {
+  if (Array.isArray(refused)) return refused;
+  return notOnTheRoster.map((sid) => ({ student_membership_id: sid, yours: null, why: "left the class" }));
+}
+
+/**
+ * "Not saved, they left the class: Emeka Obi (you marked present)." Audit H-04: a child
+ * the phone sent is never silently dropped, and the teacher is told what they sent.
+ */
+function notSaved(refused, nameOf) {
+  const byWhy = new Map();
+  for (const r of refused) {
+    const why = r.why || "left the class";
+    if (!byWhy.has(why)) byWhy.set(why, []);
+    byWhy.get(why).push(`${nameOf(r.student_membership_id)}${r.yours ? ` (you marked ${said[r.yours] || esc(r.yours)})` : ""}`);
+  }
+  return [...byWhy.entries()].map(([why, who]) => `Not saved, ${esc(why)}: ${who.join(", ")}.`).join(" ");
+}
 
 /**
  * Every register on this phone that has not landed, or landed with something
@@ -277,10 +297,9 @@ function item(entry, { timeZone, now, late }) {
         `<p class="warn">Not marked, because they were not on the screen: ${held.appeared.map(nameOf).join(", ")}.</p>`,
       );
     }
-    if (held.notOnTheRoster.length) {
-      lines.push(
-        `<p class="warn">Marked absent but no longer in this class: ${held.notOnTheRoster.map(nameOf).join(", ")}.</p>`,
-      );
+    const refused = refusedOn(held);
+    if (refused.length) {
+      lines.push(`<p class="warn unsaved" role="alert">${notSaved(refused, nameOf)}</p>`);
     }
     if (!held.conflicts.length) lines.push(button("dismiss", "Dismiss"));
   }

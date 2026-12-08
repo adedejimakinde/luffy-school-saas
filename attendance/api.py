@@ -134,8 +134,11 @@ class RegisterTakenOut(Schema):
     absent: List[int]
     #: On the roster now, not on the screen then, and therefore not marked.
     appeared: List[int]
-    #: Submitted as absent, not on the roster now. Nothing written for them.
+    #: Sent by the phone, shown or absent, and not in the class now. Nothing written.
     not_on_the_roster: List[int]
+    #: The same children, each with what the teacher sent and why it was not saved
+    #: ("left the class"), for the phone to keep as not saved (audit H-04).
+    refused: List["RegisterRefusalOut"] = []
     #: On the roster, already marked that day by another class. Not marked here.
     marked_elsewhere: List[int] = []
     #: With a base: not changed by the teacher, so not written.
@@ -144,6 +147,14 @@ class RegisterTakenOut(Schema):
     already: List[int] = []
     #: With a base: changed by somebody else since the teacher was shown it.
     conflicts: List["RegisterConflictOut"] = []
+
+
+class RegisterRefusalOut(Schema):
+    """One child whose mark was not written, and why, in words a teacher can read."""
+
+    student_membership_id: int
+    yours: str
+    why: str
 
 
 class RegisterConflictOut(Schema):
@@ -455,6 +466,10 @@ def _take(request, group, term, on, payload):
         absent=taken.absent,
         appeared=taken.appeared,
         not_on_the_roster=taken.not_on_the_roster,
+        refused=[
+            RegisterRefusalOut(student_membership_id=r.student_membership_id, yours=r.yours, why=r.why)
+            for r in taken.refused
+        ],
         marked_elsewhere=taken.marked_elsewhere,
         untouched=taken.untouched,
         already=taken.already,

@@ -142,8 +142,13 @@ class RegisterTaken:
     absent: list[int] = field(default_factory=list)
     #: On the roster now, not on the screen then, and therefore **not marked**.
     appeared: list[int] = field(default_factory=list)
-    #: Submitted as absent, not on the roster now. Nothing written for them.
+    #: Sent by the phone, shown or marked absent, and not on the roster now: they
+    #: left the class. Nothing written for them (audit H-04: a child shown and left
+    #: present used to drop out of every list).
     not_on_the_roster: list[int] = field(default_factory=list)
+    #: The same children, each refused with what the teacher sent and a reason the
+    #: teacher can read (`LEFT_THE_CLASS`), so the phone keeps the mark as not saved.
+    refused: list["RegisterRefusal"] = field(default_factory=list)
     #: On the roster, and another class's register already marked them that
     #: day. **Not marked** here: a day is one mark (G-11).
     marked_elsewhere: list[int] = field(default_factory=list)
@@ -160,6 +165,20 @@ class RegisterTaken:
     @property
     def marked(self) -> int:
         return len(self.present) + len(self.absent)
+
+
+#: Why a child's mark was not written because they are not in the class now.
+LEFT_THE_CLASS = "left the class"
+
+
+@dataclass(frozen=True)
+class RegisterRefusal:
+    """One child the phone sent whose mark was not written. `yours` is what the teacher
+    sent ("present" or "absent"), `why` a reason a teacher can read."""
+
+    student_membership_id: int
+    yours: str
+    why: str = LEFT_THE_CLASS
 
 
 @dataclass(frozen=True)
@@ -309,8 +328,19 @@ def take_register(
     absent = sorted(absent_set & looked_at)
     present = sorted(looked_at - absent_set)
     appeared = sorted(roster_set - shown - held_back)
-    not_on_the_roster = sorted(absent_set - roster_set)
-    left_out = {"marked_elsewhere": sorted(held_back)}
+    # Every child the phone sent, absent or shown, who is not in the class now: each
+    # is answered, never dropped (audit H-04).
+    not_on_the_roster = sorted((absent_set | shown) - roster_set)
+    left_out = {
+        "marked_elsewhere": sorted(held_back),
+        "refused": [
+            RegisterRefusal(
+                student_membership_id=sid,
+                yours=(AttendanceStatus.ABSENT if sid in absent_set else AttendanceStatus.PRESENT).value,
+            )
+            for sid in not_on_the_roster
+        ],
+    }
 
     if base is not None:
         taken = _merge_register(
