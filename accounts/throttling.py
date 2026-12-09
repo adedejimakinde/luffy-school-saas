@@ -60,12 +60,16 @@ _COUNTER_COLLISION = "one_signin_counter_per_key"
 #: "Forgot password"'s two scopes, which count requests over an hour
 #: (`accounts.password_reset`), not wrong answers over a quarter of one.
 _RESET_SCOPES = (SignInScope.RESET_ACCOUNT, SignInScope.RESET_ADDRESS)
+#: Self sign-up's and the join link's, which count requests over an hour too.
+_SIGNUP_SCOPES = (SignInScope.SIGNUP_ADDRESS, SignInScope.SIGNUP_EMAIL, SignInScope.JOIN_ADDRESS)
 
 
 def _window(scope=None) -> timedelta:
     """The counting window, read per call so `override_settings` is honoured."""
     if scope in _RESET_SCOPES:
         return timedelta(seconds=settings.PASSWORD_RESET_THROTTLE_WINDOW)
+    if scope in _SIGNUP_SCOPES:
+        return timedelta(seconds=settings.SIGNUP_THROTTLE_WINDOW)
     return timedelta(seconds=settings.SIGN_IN_THROTTLE_WINDOW)
 
 
@@ -93,6 +97,12 @@ def _limit(scope) -> int:
         return settings.PASSWORD_RESET_MAX_PER_ACCOUNT
     if scope == SignInScope.RESET_ADDRESS:
         return settings.PASSWORD_RESET_MAX_PER_ADDRESS
+    if scope == SignInScope.SIGNUP_ADDRESS:
+        return settings.SIGNUP_MAX_PER_ADDRESS
+    if scope == SignInScope.SIGNUP_EMAIL:
+        return settings.SIGNUP_MAX_PER_EMAIL
+    if scope == SignInScope.JOIN_ADDRESS:
+        return settings.JOIN_MAX_PER_ADDRESS
     return settings.SIGN_IN_MAX_FAILURES_PER_IDENTIFIER
 
 
@@ -149,7 +159,13 @@ def key_for(scope, value: str) -> str:
     its caller has already made one key for one account
     (`accounts.password_reset._account_key`).
     """
-    if scope in (SignInScope.ADDRESS, SignInScope.CHECKER_ADDRESS, SignInScope.RESET_ADDRESS):
+    if scope in (
+        SignInScope.ADDRESS,
+        SignInScope.CHECKER_ADDRESS,
+        SignInScope.RESET_ADDRESS,
+        SignInScope.SIGNUP_ADDRESS,
+        SignInScope.JOIN_ADDRESS,
+    ):
         return value
     if scope in (SignInScope.CHECKER_NUMBER, SignInScope.RESET_ACCOUNT):
         return hashlib.sha256((value or "").encode("utf-8")).hexdigest()

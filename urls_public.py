@@ -21,6 +21,7 @@ from blog import write_views as write
 from fees.webhook_view import paystack_webhook
 from onboarding.views import handover_page
 from schools.views import platform_page
+from signup import views as signup
 from urls import handler403, handler500, urlpatterns as tenant_urlpatterns
 
 urlpatterns = [
@@ -43,6 +44,13 @@ urlpatterns = [
     # New school handover: each school's checklist and its welcome message.
     # Here and only here, and platform staff only (`onboarding.handover`).
     path("platform/handover/", handover_page, name="platform-handover"),
+    # A school signing itself up (`signup`, `docs/signup.md`): the form, the
+    # emailed code and "Preparing your school". Here and only here: the school
+    # does not exist yet, so there is no school's host to put it on.
+    path("signup/", signup.sign_up, name="signup"),
+    path("signup/code/", signup.code, name="signup-code"),
+    path("signup/code/resend/", signup.resend, name="signup-resend"),
+    path("signup/preparing/", signup.preparing, name="signup-preparing"),
     # Paystack's webhook: here and only here, and signed instead of logged in.
     path("api/paystack/webhook/", paystack_webhook, name="paystack-webhook"),
     # Classnode's blog, the writing side (`blog.write_views`): here and only

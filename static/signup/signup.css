@@ -1,0 +1,449 @@
+/*
+ * Self sign-up and the short setup (`docs/signup.md`): the doors (sign-up,
+ * the email code, preparing, a teacher's join page) and the three steps.
+ * Drawn from the approved mockups in docs/mockups/signup/. Every colour, the
+ * font, the fields and the buttons are web/design.css's: nothing here
+ * declares a colour.
+ *
+ * The look ("Layered Calm"): the #EEF2F8 page, white cards with no border and
+ * a layered shadow, 16px on inner cards and 20px on the main one, navy for
+ * the one main button, Hanken Grotesk 400 and 700. Five type sizes and no
+ * more: 15 (secondary lines), 16 (body, labels, buttons), 20 (card titles),
+ * 24 (the heading on a phone) and 28 (the heading on a desk). Spacing is
+ * design.css's scale. Motion is CSS only, and none under reduced motion.
+ */
+
+:root {
+  --fs-15: 0.9375rem;
+  --fs-16: 1rem;
+  --fs-20: 1.25rem;
+  --fs-24: 1.5rem;
+  --fs-28: 1.75rem;
+  /* The main card's lift: a tight edge, a mid shadow and a wide faint one. */
+  --shadow-3: 0 1px 2px color-mix(in srgb, var(--text) 5%, transparent),
+    0 6px 16px -6px color-mix(in srgb, var(--text) 8%, transparent),
+    0 24px 48px -16px color-mix(in srgb, var(--text) 10%, transparent);
+  --track: color-mix(in srgb, var(--muted) 22%, var(--page));
+  --scrim: color-mix(in srgb, var(--text) 32%, transparent);
+}
+
+/* == The frame: no sidebar while setting up == */
+
+body.flow {
+  min-height: 100vh;
+  margin: 0;
+  padding: 0;
+  background: var(--page);
+  font-variant-numeric: tabular-nums;
+}
+
+.flow-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-16);
+  max-width: 1080px;
+  min-height: 64px;
+  margin: 0 auto;
+  padding: var(--sp-8) var(--sp-16);
+}
+.flow-bar .logo { display: inline-flex; align-items: center; gap: 10px; color: var(--brand); font-size: var(--fs-20); font-weight: 700; text-decoration: none; }
+.flow-bar .logo-mark { width: 28px; height: 28px; }
+.flow-bar .spacer { flex: 1; }
+.flow-bar .later { display: inline-flex; align-items: center; min-height: var(--control); font-size: var(--fs-15); font-weight: 700; text-decoration: none; }
+
+.saved { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: var(--fs-15); }
+.saved .icon { width: 18px; height: 18px; color: var(--ok); }
+
+body.flow > main.flow-main {
+  max-width: 1080px;
+  margin: 0 auto;
+  background: none;
+  border-radius: 0;
+  box-shadow: none;
+  padding: var(--sp-8) var(--sp-16) var(--sp-32);
+}
+
+@media (min-width: 640px) {
+  .flow-bar { padding: var(--sp-16) var(--sp-24); }
+  body.flow > main.flow-main { padding: var(--sp-16) var(--sp-24) 64px; }
+}
+
+/* == Step X of 3: three bars with their names == */
+
+.steps { margin: 0 0 var(--sp-24); }
+.steps-count { margin: 0 0 var(--sp-12); font-size: var(--fs-15); font-weight: 700; }
+.steps ol { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-8); margin: 0; padding: 0; list-style: none; }
+.steps li { display: grid; gap: var(--sp-8); color: var(--muted); font-size: var(--fs-15); }
+.steps li::before { content: ""; height: 4px; border-radius: 2px; background: var(--track); }
+.steps li.done::before, .steps li.now::before { background: var(--brand); }
+.steps li.now { color: var(--text); font-weight: 700; }
+.steps .step-name { display: none; }
+@media (min-width: 640px) { .steps .step-name { display: block; } }
+
+/* == The layout: the step's card, and beside it on a desk what it will make == */
+
+.flow-grid { display: grid; gap: var(--sp-16); align-items: start; }
+@media (min-width: 1024px) {
+  .flow-grid { grid-template-columns: minmax(0, 1fr) 340px; gap: var(--sp-24); }
+  .flow-grid > aside { position: sticky; top: var(--sp-24); }
+}
+
+.panel {
+  padding: var(--sp-24) var(--sp-20);
+  background: var(--card);
+  border-radius: var(--radius-hero);
+  box-shadow: var(--shadow-3);
+  animation: rise 240ms ease both;
+}
+@media (min-width: 640px) { .panel { padding: var(--sp-32); } }
+
+.side {
+  padding: var(--sp-20);
+  background: var(--card);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-1);
+}
+.side h2 { margin: 0 0 var(--sp-4); font-size: var(--fs-16); }
+.side > p { margin: 0 0 var(--sp-16); color: var(--muted); font-size: var(--fs-15); }
+
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+.flow h1 { margin: 0 0 var(--sp-8); font-size: var(--fs-24); line-height: 1.25; letter-spacing: -0.01em; text-wrap: balance; }
+.lede { margin: 0 0 var(--sp-24); color: var(--muted); font-size: var(--fs-16); text-wrap: pretty; }
+@media (min-width: 1024px) { .flow h1 { font-size: var(--fs-28); } }
+
+.panel, .group > *, .join > *, .flow-grid > * { min-width: 0; }
+.group { display: grid; gap: var(--sp-12); padding: var(--sp-24) 0 0; margin: var(--sp-24) 0 0; border-top: 1px solid var(--divider); }
+.group:first-of-type { padding-top: 0; margin-top: 0; border-top: 0; }
+.group-head h2 { margin: 0; font-size: var(--fs-20); }
+.group-head p { margin: var(--sp-4) 0 0; color: var(--muted); font-size: var(--fs-15); }
+
+.flow .field label, .flow .field > span { font-size: var(--fs-16); }
+.flow .field input, .flow .field select { min-height: var(--control-lg); padding: 12px 14px; }
+.flow .hint { font-size: var(--fs-15); }
+.fields { display: grid; gap: var(--sp-20); }
+@media (min-width: 640px) { .fields.two { grid-template-columns: 1fr 1fr; } }
+
+/* A field with its own ending: the school's address. */
+.affix { display: flex; align-items: stretch; border: 1px solid var(--field-border); border-radius: var(--radius); overflow: hidden; background: var(--card); }
+.affix input { min-height: 46px !important; flex: 1; min-width: 0; border: 0 !important; border-radius: 0 !important; outline-offset: -2px; }
+.affix span { display: grid; place-items: center; padding: 0 14px; color: var(--muted); background: var(--bg); font-weight: 400; white-space: nowrap; }
+
+/* == Sections: one row each, ticked, with how many arms == */
+
+.sections { display: grid; gap: var(--sp-8); margin: 0; padding: 0; list-style: none; }
+.section {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-12);
+  min-height: 72px;
+  padding: var(--sp-12) var(--sp-16);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  transition: border-color var(--ease), background-color var(--ease);
+}
+.section.on { border-color: var(--brand); background: var(--brand-tint); }
+.section label { display: contents; cursor: pointer; }
+.section strong { display: block; }
+.section small { display: block; color: var(--muted); }
+.section input[type="checkbox"] { margin: 0; }
+.section-arms { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-8); padding-top: var(--sp-8); border-top: 1px solid var(--brand-soft); }
+@media (min-width: 640px) { .section-arms { grid-column: auto; padding-top: 0; border-top: 0; justify-content: flex-end; } }
+.section-arms > span { font-size: var(--fs-15); color: var(--muted); }
+
+.stepper { display: inline-flex; align-items: center; background: var(--card); border: 1px solid var(--field-border); border-radius: var(--radius); }
+.stepper button { min-width: 44px; padding: 0; border: 0; background: none; font-size: var(--fs-20); color: var(--brand); }
+.stepper output { min-width: 28px; text-align: center; font-weight: 700; }
+
+/* == Lists of what will be made, or what was found == */
+
+.facts { display: grid; margin: 0; padding: 0; list-style: none; }
+.facts li { display: flex; justify-content: space-between; align-items: baseline; gap: var(--sp-16); padding: var(--sp-12) 0; border-top: 1px solid var(--divider); }
+.facts li:first-child { border-top: 0; padding-top: 0; }
+.facts li > span { flex: none; color: var(--muted); }
+.facts li strong { text-align: right; }
+.facts .more { display: block; margin-top: var(--sp-4); color: var(--muted); font-weight: 400; font-size: var(--fs-15); text-align: right; }
+
+.side .note { margin: var(--sp-16) 0 0; padding-top: var(--sp-16); border-top: 1px solid var(--divider); color: var(--muted); font-size: var(--fs-15); }
+
+.inline-change { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-8) var(--sp-16); padding: var(--sp-16); background: var(--bg); border-radius: var(--radius-card); }
+.inline-change p { margin: 0; }
+.inline-change small { display: block; color: var(--muted); }
+.inline-change a { text-decoration: none; display: inline-flex; align-items: center; min-height: var(--control); font-weight: 700; }
+
+/* == The step's foot: back, and the one main button == */
+
+.flow-foot {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: var(--sp-8);
+  margin: var(--sp-32) 0 0;
+  padding-top: var(--sp-24);
+  border-top: 1px solid var(--divider);
+}
+.flow-foot .btn-primary { width: 100%; }
+.flow-foot .btn-quiet { font-weight: 700; }
+@media (min-width: 640px) {
+  .flow-foot { flex-direction: row; align-items: center; justify-content: space-between; }
+  .flow-foot .btn-primary { width: auto; min-width: 200px; }
+}
+
+.btn-primary .icon, .btn .icon { width: 18px; height: 18px; }
+button, .btn { font-size: var(--fs-16); }
+
+/* == Step 2: the spreadsheet == */
+
+.drop {
+  display: grid;
+  justify-items: center;
+  gap: var(--sp-8);
+  padding: var(--sp-24) var(--sp-16);
+  text-align: center;
+  background: var(--bg);
+  border: 1px dashed var(--field-border);
+  border-radius: var(--radius-card);
+}
+.drop .icon { width: 28px; height: 28px; color: var(--brand); }
+.drop p { margin: 0; color: var(--muted); font-size: var(--fs-15); }
+
+.file {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-12);
+  padding: var(--sp-12) var(--sp-16);
+  background: var(--bg);
+  border-radius: var(--radius-card);
+}
+.file .icon { width: 24px; height: 24px; color: var(--brand); }
+.file div { flex: 1; min-width: 0; }
+.file strong { display: block; overflow-wrap: anywhere; }
+.file small { color: var(--muted); }
+.file a { text-decoration: none; display: inline-flex; align-items: center; min-height: var(--control); font-weight: 700; font-size: var(--fs-15); }
+
+.found { display: grid; gap: var(--sp-4); margin: 0; padding: 0; list-style: none; }
+.found li { display: flex; justify-content: space-between; gap: var(--sp-16); padding: var(--sp-8) 0; border-top: 1px solid var(--divider); }
+.found li:first-child { border-top: 0; }
+.found li span { color: var(--muted); }
+
+.look {
+  display: grid;
+  gap: var(--sp-8);
+  padding: var(--sp-16);
+  background: var(--action-bg);
+  border-radius: var(--radius-card);
+}
+.look h3 { margin: 0; font-size: var(--fs-16); }
+.look ul { display: grid; gap: var(--sp-8); margin: 0; padding: 0; list-style: none; }
+.look li { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: var(--sp-8); font-size: var(--fs-15); }
+.look li b { font-weight: 700; }
+
+.or { display: flex; align-items: center; gap: var(--sp-12); color: var(--muted); font-size: var(--fs-15); }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--divider); }
+
+.text-link { display: inline-flex; align-items: center; gap: 6px; min-height: var(--control); font-weight: 700; text-decoration: none; }
+.text-link .icon { width: 18px; height: 18px; }
+
+/* == Step 3: the join link and the teachers waiting == */
+
+.join {
+  display: grid;
+  gap: var(--sp-12);
+  padding: var(--sp-16);
+  background: var(--bg);
+  border-radius: var(--radius-card);
+}
+.join-url { display: flex; align-items: center; gap: var(--sp-8); min-height: var(--control-lg); padding: 0 var(--sp-12) 0 var(--sp-16); background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); }
+.join-url code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 var(--fs-16) var(--font); }
+.join .actions .btn { flex: 1 1 auto; }
+.join .meta { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--sp-8); margin: 0; color: var(--muted); font-size: var(--fs-15); }
+.join .meta button { min-height: var(--control); padding: 0; font-size: var(--fs-15); }
+
+.people { margin: 0; padding: 0; list-style: none; }
+.people li { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: var(--sp-8) var(--sp-12); align-items: center; padding: var(--sp-12) 0; border-top: 1px solid var(--divider); }
+.people li:first-child { border-top: 0; }
+.people .who strong { display: block; }
+.people .who small { display: block; color: var(--muted); overflow-wrap: anywhere; }
+.people .actions { grid-column: 2; }
+.people .actions .btn { min-width: 112px; }
+@media (min-width: 640px) {
+  .people li { grid-template-columns: 40px minmax(0, 1fr) auto; }
+  .people .actions { grid-column: auto; }
+}
+.initials { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--bg); color: var(--text); font-size: var(--fs-15); font-weight: 700; }
+
+.invite-rows { display: grid; gap: var(--sp-12); }
+.invite-row { display: grid; gap: var(--sp-8); }
+@media (min-width: 640px) { .invite-row { grid-template-columns: minmax(0, 1fr) 200px; } }
+
+/* == The doors: sign-up, the code, preparing, joining, ready == */
+
+body.door-flow { min-height: 100vh; margin: 0; padding: var(--sp-24) var(--sp-16) var(--sp-32); background: var(--page); font-variant-numeric: tabular-nums; }
+.door-top { display: flex; justify-content: center; margin: 0 0 var(--sp-24); }
+.door-top .logo { display: inline-flex; align-items: center; gap: 10px; min-height: var(--control); color: var(--brand); font-size: var(--fs-20); font-weight: 700; text-decoration: none; }
+.door-top .logo-mark { width: 32px; height: 32px; }
+.door-card { width: 100%; max-width: 460px; margin: 0 auto; padding: var(--sp-24) var(--sp-20); background: var(--card); border-radius: var(--radius-hero); box-shadow: var(--shadow-3); animation: rise 240ms ease both; }
+@media (min-width: 640px) {
+  body.door-flow { padding-top: 56px; }
+  .door-top { margin-bottom: var(--sp-32); }
+  .door-card { padding: var(--sp-32); }
+}
+.door-card .btn-primary { width: 100%; }
+.door-card form { display: grid; gap: var(--sp-20); }
+.door-foot-line { max-width: 460px; margin: var(--sp-16) auto 0; color: var(--muted); font-size: var(--fs-15); text-align: center; }
+.door-foot-line a { display: inline-flex; align-items: center; min-height: var(--control); font-weight: 700; }
+.small-print { margin: 0; color: var(--muted); font-size: var(--fs-15); text-align: center; }
+
+/* The honeypot: off screen, out of the tab order, named for nobody. */
+.hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+
+/* Cloudflare's box is drawn by Cloudflare; this is its place in the form. */
+.turnstile { display: flex; align-items: center; gap: var(--sp-12); min-height: 65px; padding: 0 var(--sp-16); border: 1px solid var(--border); border-radius: var(--radius); color: var(--muted); font-size: var(--fs-15); }
+.turnstile .icon { color: var(--ok); }
+
+.pw { position: relative; }
+.pw input { padding-right: 76px !important; }
+.pw button { position: absolute; right: 2px; top: 2px; bottom: 2px; min-height: 0; padding: 0 14px; border: 0; background: none; color: var(--brand); font-size: var(--fs-15); font-weight: 700; }
+
+/* Sign-up on a desk: what happens next on the left, the form on the right. */
+.signup { display: grid; gap: var(--sp-24); max-width: 1040px; margin: 0 auto; }
+.signup-intro h1 { margin: 0 0 var(--sp-8); }
+.signup-intro .lede { margin-bottom: 0; }
+.how { display: none; }
+@media (min-width: 1024px) {
+  .signup { grid-template-columns: minmax(0, 1fr) 460px; gap: 64px; align-items: center; padding-top: var(--sp-32); }
+  .signup .door-card { margin: 0; }
+  .signup-intro h1 { font-size: 2.25rem; }
+  .how { display: block; margin: var(--sp-32) 0 0; }
+}
+.how ol { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; counter-reset: how; }
+.how li { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: var(--sp-16); padding: var(--sp-16) 0; border-top: 1px solid var(--track); counter-increment: how; }
+.how li:first-child { border-top: 0; }
+.how li::before { content: counter(how); color: var(--brand); font-weight: 700; font-size: var(--fs-20); line-height: 1.2; }
+.how strong { display: block; font-size: var(--fs-16); }
+.how span { color: var(--muted); font-size: var(--fs-15); }
+.how .trust { display: flex; gap: var(--sp-12); margin: var(--sp-16) 0 0; padding-top: var(--sp-16); border-top: 1px solid var(--track); color: var(--muted); font-size: var(--fs-15); }
+.how .trust .icon { color: var(--brand); }
+
+/* The code: six boxes over one field. */
+.code { display: grid; grid-template-columns: repeat(6, 1fr); gap: var(--sp-8); }
+.code span { display: grid; place-items: center; height: 56px; border: 1px solid var(--field-border); border-radius: var(--radius); font-size: var(--fs-24); font-weight: 700; }
+.code span.at { border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 25%, transparent); }
+.code span.at::after { content: ""; width: 2px; height: 26px; background: var(--brand); animation: caret 1s steps(1) infinite; }
+@keyframes caret { 50% { opacity: 0; } }
+.to { margin: 0 0 var(--sp-24); padding: var(--sp-12) var(--sp-16); background: var(--bg); border-radius: var(--radius); }
+.to strong { overflow-wrap: anywhere; }
+.code-input { width: 100%; height: 64px; padding: 0 var(--sp-16); font-size: var(--fs-28); font-weight: 700; letter-spacing: 0.5em; text-align: center; font-variant-numeric: tabular-nums; }
+.resend form { margin: 0; }
+.resend button { min-height: var(--control); padding: 0; border: 0; background: none; color: var(--brand); font-size: var(--fs-15); font-weight: 700; }
+.resend { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--sp-8); align-items: center; font-size: var(--fs-15); color: var(--muted); }
+.resend a { display: inline-flex; align-items: center; min-height: var(--control); font-weight: 700; }
+
+/* Preparing: a bar that moves and three lines that tick in turn. */
+.bar { height: 6px; margin: 0 0 var(--sp-24); overflow: hidden; border-radius: 3px; background: var(--track); }
+.bar::before { content: ""; display: block; width: 40%; height: 100%; border-radius: 3px; background: var(--brand); animation: slide 1.6s ease-in-out infinite; }
+@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+.ticks { display: grid; gap: 0; margin: 0 0 var(--sp-24); padding: 0; list-style: none; }
+.ticks li { display: flex; align-items: center; gap: var(--sp-12); min-height: 48px; border-top: 1px solid var(--divider); }
+.ticks li:first-child { border-top: 0; }
+.ticks .icon { width: 22px; height: 22px; }
+.ticks .done .icon { color: var(--ok); }
+.ticks .now { font-weight: 700; }
+.ticks .now .icon { color: var(--brand); animation: spin 1s linear infinite; }
+.ticks .wait { color: var(--muted); }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Joining: the school's crest or its initials heads the card. */
+.school-head { display: flex; flex-direction: column; align-items: center; gap: var(--sp-12); margin: 0 0 var(--sp-24); text-align: center; }
+.school-head .crest { display: grid; place-items: center; width: 56px; height: 56px; border-radius: var(--radius-card); background: var(--brand); color: var(--card); font-size: var(--fs-20); font-weight: 700; box-shadow: var(--shadow-1); }
+.school-head p { margin: 0; color: var(--muted); font-size: var(--fs-15); }
+.door-card h1 { text-align: left; }
+
+/* Ready. */
+.ready { max-width: 560px; }
+.done-list { display: grid; margin: 0 0 var(--sp-24); padding: 0; list-style: none; }
+.done-list li { display: flex; gap: var(--sp-12); align-items: flex-start; padding: var(--sp-12) 0; border-top: 1px solid var(--divider); }
+.done-list li:first-child { border-top: 0; }
+.done-list .icon { width: 22px; height: 22px; margin-top: 1px; color: var(--ok); }
+.done-list small { display: block; color: var(--muted); }
+.first-job { display: grid; gap: var(--sp-12); padding: var(--sp-20); margin: 0 0 var(--sp-16); background: var(--bg); border-radius: var(--radius-card); }
+.first-job h2 { margin: 0; font-size: var(--fs-20); }
+.first-job p { margin: 0; color: var(--muted); }
+.address { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-12); padding: var(--sp-12) 0 0; }
+.address small { display: block; color: var(--muted); }
+.address strong { overflow-wrap: anywhere; }
+.address > div { flex: 1 1 220px; min-width: 0; }
+
+/* == Just in time: a card that asks once, where the job needs it == */
+
+.scrim { position: fixed; inset: 0; z-index: 40; background: var(--scrim); }
+.ask {
+  position: fixed;
+  z-index: 41;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-height: 88vh;
+  overflow: auto;
+  padding: var(--sp-8) var(--sp-20) calc(var(--sp-24) + env(safe-area-inset-bottom, 0px));
+  background: var(--card);
+  border-radius: var(--radius-hero) var(--radius-hero) 0 0;
+  box-shadow: var(--shadow-3);
+  animation: up 220ms ease both;
+}
+.ask::before { content: ""; display: block; width: 40px; height: 4px; margin: 0 auto var(--sp-16); border-radius: 2px; background: var(--track); }
+@keyframes up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (min-width: 640px) {
+  .ask { left: 50%; right: auto; top: 50%; bottom: auto; width: 520px; padding: var(--sp-32); border-radius: var(--radius-hero); transform: translate(-50%, -50%); animation: pop 220ms ease both; }
+  .ask::before { display: none; }
+  @keyframes pop { from { opacity: 0; transform: translate(-50%, calc(-50% + 8px)); } to { opacity: 1; transform: translate(-50%, -50%); } }
+}
+.ask h2 { margin: 0 0 var(--sp-8); font-size: var(--fs-20); }
+.ask > p { margin: 0 0 var(--sp-20); color: var(--muted); }
+.ask .fields { margin: 0 0 var(--sp-20); }
+.ask-foot { display: flex; flex-direction: column; gap: var(--sp-8); }
+.ask-foot .btn-quiet { font-weight: 700; }
+.ask-foot .btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+@media (min-width: 640px) { .ask-foot { flex-direction: row-reverse; justify-content: flex-start; } }
+
+.compare { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-12); margin: 0 0 var(--sp-20); }
+.compare figure { margin: 0; display: grid; gap: var(--sp-8); }
+.compare figcaption { color: var(--muted); font-size: var(--fs-15); }
+.card-top { display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-12); border: 1px solid var(--border); border-radius: var(--radius); }
+.card-top .seal { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--brand); color: var(--card); font-size: var(--fs-15); font-weight: 700; }
+.card-top .seal.none { background: var(--card); border: 1px dashed var(--field-border); color: var(--muted); }
+.card-top .seal.none .icon { width: 18px; height: 18px; }
+.card-top b { display: block; font-size: var(--fs-15); line-height: 1.25; }
+.card-top i { display: block; height: 6px; width: 70%; margin-top: 6px; border-radius: 3px; background: var(--divider); }
+
+.resolved { display: flex; align-items: center; gap: var(--sp-8); margin-top: var(--sp-8); padding: var(--sp-12) var(--sp-16); background: var(--ok-bg); border-radius: var(--radius); color: var(--ok); font-weight: 700; }
+.resolved .icon { width: 18px; height: 18px; }
+
+/* The page behind the card, drawn quietly. */
+.behind h1 { margin: 0 0 var(--sp-4); font-size: var(--fs-24); }
+.behind .page-sub { margin: 0 0 var(--sp-20); color: var(--muted); }
+.behind .rows { display: grid; gap: var(--sp-12); }
+.behind .row-card { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-16); padding: var(--sp-16) var(--sp-20); background: var(--card); border-radius: var(--radius-card); box-shadow: var(--shadow-1); }
+.behind .row-card small { display: block; color: var(--muted); }
+
+@media (prefers-reduced-motion: reduce) {
+  .panel, .door-card, .ask, .bar::before, .ticks .now .icon, .code span.at::after { animation: none; }
+  .section { transition: none; }
+}
+
+/* Mockup frame only: a note under the page, never shipped. */
+
+/* Sign-up: the offer under the main button, and the demo beside sign in. */
+.cta { display: grid; gap: var(--sp-8); }
+.free { margin: 0; font-size: var(--fs-15); font-weight: 700; text-align: center; }
+.door-foot-line .sep { display: inline-block; width: 1px; height: 16px; margin: 0 var(--sp-12); vertical-align: middle; background: var(--track); }
+@media (max-width: 639.98px) {
+  .door-foot-line .sep { display: block; width: 0; height: 0; margin: 0; }
+}
+
+/* The fees card: what connecting means, in three lines. */
+.ask .facts.terms { margin: 0 0 var(--sp-20); padding: var(--sp-16); background: var(--bg); border-radius: var(--radius-card); font-size: var(--fs-15); }
+
+/* A refusal, said once, above the field it is about. */
+.door-card .problem { margin: 0; }
+.door-card .problem + .field, .door-card .field .problem { margin-top: 0; }

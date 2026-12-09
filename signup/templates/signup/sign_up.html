@@ -1,0 +1,56 @@
+{% extends "signup/door.html" %}
+{% block title %}Sign up your school{% endblock %}
+{% block extra_head %}{% if turnstile_key %}<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>{% endif %}{% endblock %}
+{% block body %}
+{% comment %}
+The portal's sign-up (`signup.views.sign_up`). Nothing is made until the email
+is confirmed: a sign-up is one row until then (`signup.service`).
+
+`website` is the honeypot: off screen, out of the tab order and hidden from
+screen readers, so only a script fills it. Cloudflare's box is drawn only when
+its keys are set (`signup.turnstile`), and its script is the one this page
+loads from anywhere but here.
+{% endcomment %}
+<div class="signup">
+  <div class="signup-intro">
+    <h1>Bring your school onto Classnode</h1>
+    <p class="lede">Registers, marks, report cards and school fees for secondary schools, JSS 1 to SS 3. Setup takes about 10 minutes.</p>
+    <div class="how">
+      <ol>
+        <li><div><strong>Sign up and confirm your email</strong><span>We send a 6-digit code.</span></div></li>
+        <li><div><strong>Tell us about your school</strong><span>Your JSS and SS arms. We make the classes, the term and the subjects.</span></div></li>
+        <li><div><strong>Add your students</strong><span>Upload your Excel list or type names in.</span></div></li>
+        <li><div><strong>Invite your teachers</strong><span>Share one link. You approve each teacher.</span></div></li>
+      </ol>
+      <p class="trust"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg><span>Your school's records are kept apart from every other school's. Only people you let in can see them.</span></p>
+    </div>
+  </div>
+  <main class="door-card">
+    {% if closed %}
+    <h1>Sign-up is closed for now</h1>
+    <p class="lede">Write to <a href="mailto:{{ support }}">{{ support }}</a> and we will set your school up.</p>
+    {% else %}
+    <form method="post" action="" novalidate>
+      {% csrf_token %}
+      <div>
+        <h1>Sign up your school</h1>
+        <p class="lede" style="margin:0">You will be the school's administrator.</p>
+      </div>
+      {% if error and not error_field %}<p class="problem field-error" role="alert"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><span>{{ error }}</span></p>{% endif %}
+      <div class="field"><label for="full_name">Your full name</label><input id="full_name" name="full_name" autocomplete="name" maxlength="200" required value="{{ form.full_name }}"{% if error_field == "full_name" %} aria-invalid="true" aria-describedby="full_name-error"{% endif %}>{% if error_field == "full_name" %}<p class="problem field-error" id="full_name-error" role="alert"><span>{{ error }}</span></p>{% endif %}</div>
+      <div class="field"><label for="school_name">School name</label><input id="school_name" name="school_name" autocomplete="organization" maxlength="200" required value="{{ form.school_name }}"{% if error_field == "school_name" %} aria-invalid="true" aria-describedby="school_name-error"{% endif %}>{% if error_field == "school_name" %}<p class="problem field-error" id="school_name-error" role="alert"><span>{{ error }}</span></p>{% endif %}</div>
+      <div class="field"><label for="email">Your email</label><input id="email" name="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" required value="{{ form.email }}" aria-describedby="email-hint{% if error_field == 'email' %} email-error{% endif %}"{% if error_field == "email" %} aria-invalid="true"{% endif %}><span class="hint" id="email-hint">We send a code here to confirm it is yours.</span>{% if error_field == "email" %}<p class="problem field-error" id="email-error" role="alert"><span>{{ error }}</span></p>{% endif %}</div>
+      <div class="field"><label for="password">Choose a password</label><input id="password" name="password" type="password" autocomplete="new-password" minlength="10" required aria-describedby="password-hint{% if error_field == 'password' %} password-error{% endif %}"{% if error_field == "password" %} aria-invalid="true"{% endif %}><span class="hint" id="password-hint">At least 10 characters.</span>{% if error_field == "password" %}<p class="problem field-error" id="password-error" role="alert"><span>{{ error }}</span></p>{% endif %}</div>
+      <div class="hp" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
+      {% if turnstile_key %}<div class="cf-turnstile" data-sitekey="{{ turnstile_key }}" data-size="flexible"></div>{% endif %}
+      <div class="cta">
+        <button type="submit" class="btn-primary">Create school account</button>
+        <p class="free">First term free. No card needed.</p>
+      </div>
+      <p class="small-print">By signing up you agree to our <a href="{{ terms_href }}">terms</a> and <a href="{{ privacy_href }}">privacy policy</a>.</p>
+    </form>
+    {% endif %}
+  </main>
+</div>
+<p class="door-foot-line">{% if demo_href %}<a href="{{ demo_href }}">Explore the demo school first</a><span class="sep" aria-hidden="true"></span>{% endif %}Already on Classnode? <a href="{{ sign_in_href }}">Sign in</a></p>
+{% endblock %}

@@ -146,6 +146,26 @@ class School(TenantMixin):
     #: until it is given. Null when it was never put off.
     contact_email_later_at = models.DateTimeField(null=True, blank=True)
     crest_later_at = models.DateTimeField(null=True, blank=True)
+    #: One of the blank schools kept ready for self sign-up (`signup.pool`):
+    #: migrated, with no name of its own, no `Domain` and nobody in it. Always
+    #: inactive (the constraint below), so it is never served or listed until a
+    #: sign-up claims it and this goes False.
+    in_pool = models.BooleanField(default=False)
+    #: The Nigerian state the school is in, chosen on setup step 1
+    #: (`signup.nigeria.STATES`). It picks the report card (Ogun State's sheet
+    #: in Ogun) and the Nigerian language among the default subjects. Blank for a
+    #: school set up before step 1 asked.
+    state = models.CharField(max_length=32, blank=True, default="")
+    #: Setup step 1's answers as they are typed (`onboarding.flow`), saved on
+    #: every change so the administrator can stop and come back to them. Only a
+    #: draft: what step 1 makes is the school's own rows, read from there.
+    setup_answers = models.JSONField(default=dict, blank=True)
+    #: When setup step 1 first made the school's classes, term and subjects.
+    #: For the platform's sign-up funnel (`signup.funnel`); the step itself is
+    #: judged from the school's own tables, like every step.
+    school_step_done_at = models.DateTimeField(null=True, blank=True)
+    #: When the administrator chose "Skip for now" on setup step 2 (students).
+    students_later_at = models.DateTimeField(null=True, blank=True)
     #: The date the signed pilot agreement came back, recorded by platform
     #: staff on the handover page (`onboarding.handover`), with who recorded it
     #: and when. Never shown to the school. All three are set together or not
@@ -202,6 +222,11 @@ class School(TenantMixin):
                     )
                 )
                 | models.Q(pilot_agreement_signed_on__isnull=True),
+            ),
+            # A school waiting in the pool is never served: nobody has claimed it.
+            models.CheckConstraint(
+                name="a_pooled_school_is_inactive",
+                condition=models.Q(in_pool=False) | models.Q(is_active=False),
             ),
             # `schools.crestfield.SLUG`, spelled out: a constraint cannot import it.
             models.CheckConstraint(

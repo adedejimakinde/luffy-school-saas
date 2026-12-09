@@ -1200,6 +1200,11 @@ class SignInScope(models.TextChoices):
     #: their own (`settings.PASSWORD_RESET_THROTTLE_WINDOW`, an hour).
     RESET_ACCOUNT = "reset_account", "Password reset account"
     RESET_ADDRESS = "reset_address", "Password reset network address"
+    #: Self sign-up (`signup.service`) and the teacher join link
+    #: (`signup.join`): requests asked, counted over an hour, as a reset is.
+    SIGNUP_ADDRESS = "signup_address", "Sign-up network address"
+    SIGNUP_EMAIL = "signup_email", "Sign-up email"
+    JOIN_ADDRESS = "join_address", "Join link network address"
 
 
 class SignInAttempts(models.Model):
