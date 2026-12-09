@@ -6,7 +6,7 @@ whether or not anybody has joined yet.
 {% endcomment %}
 <div class="flow-grid">
   <section class="panel">
-    <h1>Invite your teachers</h1>
+    <h1>{% if standalone %}Teachers joining{% else %}Invite your teachers{% endif %}</h1>
     <p class="lede">Send one link to your staff WhatsApp group. Each teacher fills in their details and you approve them.</p>
     {% if not may_do %}
     <p class="msg">{{ here.step.done_by|capfirst }} invites the teachers and approves them.</p>
@@ -22,12 +22,12 @@ whether or not anybody has joined yet.
           <button type="button" class="btn" data-copy hidden><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy link</span></button>
           <a class="btn" href="https://wa.me/?text={{ "Join "|add:school_name|add:" on Classnode: https://"|add:link_url|urlencode }}" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg>Share on WhatsApp</a>
         </div>
-        <div class="meta"><span>Anyone with the link can ask to join. Nobody gets in until you approve.</span><form method="post" action="/start/teachers/">{% csrf_token %}<button type="submit" class="btn-quiet" name="action" value="turn-off">Turn off link</button></form></div>
+        <div class="meta"><span>Anyone with the link can ask to join. Nobody gets in until you approve.</span><form method="post" action="{{ here_path }}">{% csrf_token %}<button type="submit" class="btn-quiet" name="action" value="turn-off">Turn off link</button></form></div>
       </div>
       {% else %}
       <div class="join">
         <p class="meta"><span>Make one link for your staff group. You can turn it off at any time.</span></p>
-        <form method="post" action="/start/teachers/">{% csrf_token %}<button type="submit" class="btn" name="action" value="make-link"><svg class="icon" aria-hidden="true"><use href="#i-link"/></svg>Make a join link</button></form>
+        <form method="post" action="{{ here_path }}">{% csrf_token %}<button type="submit" class="btn" name="action" value="make-link"><svg class="icon" aria-hidden="true"><use href="#i-link"/></svg>Make a join link</button></form>
       </div>
       {% endif %}
     </div>
@@ -36,23 +36,25 @@ whether or not anybody has joined yet.
     <div class="group">
       <div class="group-head"><h2>Waiting for you ({{ waiting|length }})</h2><p>Approve the ones you know.</p></div>
       <ul class="people">
-        {% for r in waiting %}<li><span class="initials" aria-hidden="true">{{ r.full_name|slice:":1"|upper }}{{ r.full_name|cut:" "|slice:"1:2"|upper }}</span><div class="who"><strong>{{ r.full_name }}</strong><small>{{ r.email }}{% if r.phone %}, {{ r.phone }}{% endif %}{% if r.subjects %}, {{ r.subjects }}{% endif %}</small></div><div class="actions"><form method="post" action="/start/teachers/">{% csrf_token %}<input type="hidden" name="request" value="{{ r.pk }}"><button type="submit" class="btn" name="action" value="decline">Decline</button><button type="submit" class="btn btn-primary" name="action" value="approve">Approve</button></form></div></li>{% endfor %}
+        {% for r in waiting %}<li><span class="initials" aria-hidden="true">{{ r.full_name|slice:":1"|upper }}{{ r.full_name|cut:" "|slice:"1:2"|upper }}</span><div class="who"><strong>{{ r.full_name }}</strong><small>{{ r.email }}{% if r.phone %}, {{ r.phone }}{% endif %}{% if r.subjects %}, {{ r.subjects }}{% endif %}</small></div><div class="actions"><form method="post" action="{{ here_path }}">{% csrf_token %}<input type="hidden" name="request" value="{{ r.pk }}"><button type="submit" class="btn" name="action" value="decline">Decline</button><button type="submit" class="btn btn-primary" name="action" value="approve">Approve</button></form></div></li>{% endfor %}
       </ul>
     </div>
     {% endif %}
 
     <div class="group">
       <div class="group-head"><h2>Or invite by email</h2></div>
-      <form class="invite-rows" method="post" action="/start/teachers/">
+      <form class="invite-rows" method="post" action="{{ here_path }}">
         {% csrf_token %}
         <div class="invite-row"><div class="field"><label for="invite-email">Teacher's email</label><input id="invite-email" name="email" type="email" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="teacher@email.com"></div><div class="field"><span class="label-gap" aria-hidden="true"></span><button type="submit" class="btn" name="action" value="invite">Send invitation</button></div></div>
       </form>
     </div>
     {% endif %}
+    {% if not standalone %}
     <div class="flow-foot">
       <a class="btn btn-quiet" href="/start/students/">Back</a>
-      {% if may_do %}<form method="post" action="/start/teachers/">{% csrf_token %}<button type="submit" class="btn-primary" name="action" value="finish">Finish setup</button></form>{% endif %}
+      {% if may_do %}<form method="post" action="{{ here_path }}">{% csrf_token %}<button type="submit" class="btn-primary" name="action" value="finish">Finish setup</button></form>{% endif %}
     </div>
+    {% endif %}
   </section>
   <aside>
     <div class="side">
@@ -63,7 +65,7 @@ whether or not anybody has joined yet.
         <li><span>Waiting for you</span><strong>{{ waiting|length }}</strong></li>
         <li><span>Invited by email</span><strong>{{ invited }}</strong></li>
       </ul>
-      <p class="note">You can do this later from Staff. The link stays the same until you turn it off.</p>
+      <p class="note">{% if standalone %}The link stays the same until you turn it off.{% else %}You can do this later from Staff. The link stays the same until you turn it off.{% endif %}</p>
     </div>
   </aside>
 </div>

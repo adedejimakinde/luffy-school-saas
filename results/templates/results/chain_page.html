@@ -17,6 +17,7 @@ opens the URL — there is no `login_required`, for the oracle reason
 <link rel="stylesheet" href="{% static 'results/results.css' %}">
 <script type="importmap">{{ import_map|safe }}</script>
 <script type="module" defer src="{% static 'results/app.js' %}"></script>
+{% if crest_ask %}<script type="module" src="{% static 'results/crest-app.js' %}"></script>{% endif %}
 
 {% comment %}
 `data-portal` is the portal's hostname and the only thing the server writes
@@ -34,4 +35,5 @@ link — `schools.hosts.portal_host()` states the rule.
       </noscript>
       <p class="state state-loading">Finding your classes&hellip;</p>
     </main>
+    {% if crest_ask %}{% include "results/parts/crest_ask.html" %}{% endif %}
 {% shell_close "results" %}

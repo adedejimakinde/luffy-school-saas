@@ -49,6 +49,7 @@ from results.views import (
     BROADSHEET_MODULES,
     CARD_MODULES,
     CHAIN_MODULES,
+    CREST_MODULES,
     CHECKER_MODULES,
     COMMENTS_MODULES,
     INDEX_MODULES,
@@ -84,6 +85,8 @@ PAGES = {
     "register": REGISTER_MODULES,
     "marking": MARKING_MODULES,
     "results-chain": CHAIN_MODULES,
+    # The crest, asked once before the first print: no imports, no map (`onboarding.crest_ask`).
+    "results-crest": CREST_MODULES,
     "comments": COMMENTS_MODULES,
     "setup": SETUP_MODULES,
     "promotion": PROMOTION_MODULES,
@@ -142,7 +145,7 @@ PAGES = {
 
 #: Pages whose modules build no markup of their own, and so import no escaping
 #: (`test_a_page_that_draws_no_markup_imports_no_escaping` says what holds them).
-DRAWS_NO_MARKUP = {"blog-editor", "school-site", "portal", "pricing", "setup-flow", "shuffler-sample", "shuffler-output", "shuffler-docx"} | {f"calculator-{n}" for n, p in ON_DEMAND.items() if p.endswith("-app.js")}
+DRAWS_NO_MARKUP = {"blog-editor", "school-site", "portal", "pricing", "setup-flow", "results-crest", "shuffler-sample", "shuffler-output", "shuffler-docx"} | {f"calculator-{n}" for n, p in ON_DEMAND.items() if p.endswith("-app.js")}
 
 #: `from "./x.js"` and `from "../web/x.js"`, and `import("../web/x.js")` for
 #: the one module a page loads only if it can (`web/picker.js`): a dynamic

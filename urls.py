@@ -36,7 +36,8 @@ from fees.views import bank_page, fees_log_page, fees_page
 from gradebook.views import marking_page, subject_teachers_page, subject_teachers_seen, teaching_page
 from home.views import home_page
 from idcards.views import id_cards_page, verify_page
-from onboarding.flow import start_here, step_page
+from onboarding import crest_ask
+from onboarding.flow import staff_join_page, start_here, step_page
 from onboarding.views import help_page, start_again_page
 from signup.views import join_page
 from notices.views import settings_page
@@ -156,6 +157,8 @@ urlpatterns = [
     path("roll/", roll_page, name="roll"),
     path("roll/import/", roll_import_page, name="roll-import"),
     path("staff/", staff_page, name="staff"),
+    # The join link and the teachers waiting for approval (`signup.join`).
+    path("staff/join/", staff_join_page, name="staff-join"),
     path("notices/settings/", settings_page, name="notices-settings"),
     path("register/", register_page, name="register"),
     # Who is absent too often: the principal's, on the broadsheet's terms.
@@ -164,6 +167,8 @@ urlpatterns = [
     path("marking/", marking_page, name="marking"),
     # The third staff surface, on the same terms as the two above.
     path("results/", chain_page, name="results-chain"),
+    # "Print without a crest", asked once before the first print (`onboarding.crest_ask`).
+    path("results/crest-later/", crest_ask.print_without, name="results-crest-later"),
     path("broadsheet/", broadsheet_page, name="broadsheet"),
     # One class's master broadsheet: the table, and its PDF and Excel files.
     path(

@@ -245,7 +245,19 @@ def students_step(request):
 # -- Step 3, Invite teachers -----------------------------------------------------
 
 
-def teachers_step(request):
+def staff_join_page(request):
+    """`/staff/join/`: the join link and the teachers waiting, after setup as well.
+
+    Step 3's own content without the step around it: where the dashboard's
+    "waiting for you" item and the staff page send the administrator."""
+    refused = _guard(request)
+    if refused is not None:
+        return refused
+    return teachers_step(request, standalone=True)
+
+
+def teachers_step(request, *, standalone=False):
+    here_path = "/staff/join/" if standalone else "/start/teachers/"
     school = request.school
     may = steps.may_do(steps.BY_KEY["teachers"], request.school_roles)
     note = error = ""
@@ -268,7 +280,7 @@ def teachers_step(request):
             elif action == "invite":
                 sent = _invite(request, school)
                 note = f"Invitation sent to {sent}." if sent else ""
-            elif action == "finish":
+            elif action == "finish" and not standalone:
                 School.objects.filter(pk=school.pk, setup_completed_at__isnull=True).update(
                     setup_completed_at=timezone.now()
                 )
@@ -281,7 +293,7 @@ def teachers_step(request):
             error = "That request is not waiting any more."
         if not error:
             request.session["setup.note"] = note
-            return redirect("/start/teachers/")
+            return redirect(here_path)
     note = note or request.session.pop("setup.note", "")
     link = join.live_link(school) if may else None
     host = school_host(school)
@@ -297,7 +309,11 @@ def teachers_step(request):
         "invited": teachers.filter(status=MembershipStatus.INVITED).count(),
         "note": note,
         "error": error,
+        "standalone": standalone,
+        "here_path": here_path,
     })
+    if standalone:
+        context["key"] = "join"
     return render(request, FLOW, context, status=400 if error else 200)
 
 
@@ -358,4 +374,4 @@ def ready_page(request):
     return render(request, FLOW, context)
 
 
-__all__ = ["start_here", "step_page"]
+__all__ = ["staff_join_page", "start_here", "step_page"]

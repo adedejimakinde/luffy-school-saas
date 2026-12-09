@@ -204,14 +204,25 @@ def chain_page(request):
     **No `login_required`**, for the reason the card page gives: a redirect on
     a guessable URL is an oracle. The fetch inside the page meets the question.
     """
+    from onboarding import crest_ask
+    from results.look import initials
+
     return render(
         request,
         "results/chain_page.html",
         {
             "import_map": pages.import_map(*CHAIN_MODULES),
             "portal_host": sign_in_host(request),
+            # The crest, asked for once before the first print (`onboarding.crest_ask`).
+            "crest_ask": crest_ask.due(request),
+            "initials": initials(request.school.name) if getattr(request, "school", None) else "",
         },
     )
+
+
+#: The dialog that asks for the crest before the first print: no imports, so
+#: its own entry point (`onboarding.crest_ask`).
+CREST_MODULES = ("results/crest-app.js",)
 
 
 #: The broadsheet page's own modules.

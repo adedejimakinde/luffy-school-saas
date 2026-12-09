@@ -104,6 +104,13 @@ def turn_off_as(actor, school):
     )
 
 
+def _forget_facts(school):
+    """The dashboard's "waiting for you" count is read from cached facts."""
+    from home.facts import forget
+
+    transaction.on_commit(lambda: forget(school))
+
+
 def waiting(school):
     return JoinRequest.objects.filter(school=school, decided_at__isnull=True).order_by("created_at", "pk")
 
@@ -153,6 +160,7 @@ def ask(link, data):
                 request.save()
         except IntegrityError:
             raise Refused("You have already asked to join. Your school will approve you soon.") from None
+        _forget_facts(link.school)
     return request
 
 
@@ -194,6 +202,7 @@ def approve_as(actor, school, request_id):
     request.save()
     request_id = request.pk
     transaction.on_commit(lambda: tasks.publish(tasks.send_join_approved, [request_id]))
+    _forget_facts(school)
     return request
 
 
@@ -205,6 +214,7 @@ def decline_as(actor, school, request_id):
     request.decided_by = actor
     request.password = ""
     request.save()
+    _forget_facts(school)
     return request
 
 

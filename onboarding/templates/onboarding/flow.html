@@ -1,7 +1,7 @@
 {% include "design/doc_open.html" %}{% load static %}
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% if state == "step" %}{{ here.step.title }}, step {{ number }} of 3{% elif state == "ready" %}{{ school_name }} is ready{% else %}Set up your school{% endif %}</title>
+<title>{% if key == "join" %}Teachers joining{% elif state == "step" %}{{ here.step.title }}, step {{ number }} of 3{% elif state == "ready" %}{{ school_name }} is ready{% else %}Set up your school{% endif %}</title>
 {% comment %}
 The setup flow (`onboarding.flow`): Step 1 of 3, Step 2 of 3, Step 3 of 3 and
 "Your school is ready". No sidebar while setting up: the mark, "Saved", and
@@ -20,16 +20,16 @@ every form posts back and works without it.
   <a class="logo" href="/home/"><svg class="logo-mark" aria-hidden="true"><use href="#i-brand-mark"/></svg>classnode</a>
   <span class="spacer"></span>
   <span class="saved" role="status" data-saved hidden><svg class="icon" aria-hidden="true"><use href="#i-tick"/></svg>Saved</span>
-  <a class="later" href="/home/">Finish later</a>
+  {% if key == "join" %}<a class="later" href="/staff/">Back to Staff</a>{% else %}<a class="later" href="/home/">Finish later</a>{% endif %}
 </header>
 <main class="flow-main">
-<nav class="steps" aria-label="Setup progress">
+{% if key != "join" %}<nav class="steps" aria-label="Setup progress">
   <p class="steps-count">Step {{ number }} of 3</p>
   <ol>{% for s in progress.steps %}<li class="{% if s.step.key == key %}now{% elif s.done %}done{% endif %}"{% if s.step.key == key %} aria-current="step"{% endif %}><a class="step-name" href="{{ s.step.href }}">{{ s.step.title }}</a></li>{% endfor %}</ol>
-</nav>
+</nav>{% endif %}
 {% if key == "school" %}{% include "onboarding/parts/flow_school.html" %}
 {% elif key == "students" %}{% include "onboarding/parts/flow_students.html" %}
-{% elif key == "teachers" %}{% include "onboarding/parts/flow_teachers.html" %}{% endif %}
+{% elif key == "teachers" or key == "join" %}{% include "onboarding/parts/flow_teachers.html" %}{% endif %}
 </main>
 {% elif state == "ready" %}
 {% include "onboarding/parts/flow_ready.html" %}

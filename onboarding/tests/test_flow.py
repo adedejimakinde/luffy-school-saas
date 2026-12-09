@@ -393,6 +393,44 @@ class StepThreeAndTheJoinLink(TwoNewSchools):
         self.assertContains(response, "Too many requests from here", status_code=400)
         self.assertEqual(JoinRequest.objects.count(), 2)
 
+    def test_the_dashboard_tells_the_administrator_at_once(self):
+        # During setup Step 3 shows who is waiting; once a school has students
+        # the dashboard does.
+        for school in (self.a, self.b):
+            pupil = User.objects.create_user(f"pupil-{school.slug}", PASSWORD, full_name="A Pupil")
+            grant_membership(pupil, school, Role.STUDENT)
+        link = self.make_link()
+        # A dashboard loaded first caches the facts; asking must not wait 5 minutes.
+        self.assertNotIn("waiting for you to approve", self.get(self.admin_a, "/home/").content.decode())
+        self.ask(link.code)
+        html = self.get(self.admin_a, "/home/").content.decode()
+        self.assertIn("1 teacher waiting for you to approve", html)
+        self.assertIn('href="/staff/join/"', html)
+        # Only those who may let staff in, and only in this school.
+        self.assertNotIn("waiting for you to approve", self.get(self.teacher_a, "/home/").content.decode())
+        self.assertNotIn("waiting for you to approve", self.get(self.admin_b, "/home/", host=HOST_B).content.decode())
+        request = JoinRequest.objects.get()
+        self.post(self.admin_a, "/staff/join/", {"action": "approve", "request": request.pk})
+        self.assertNotIn("waiting for you to approve", self.get(self.admin_a, "/home/").content.decode())
+
+    def test_the_staff_join_page_works_after_setup(self):
+        link = self.make_link()
+        self.ask(link.code)
+        html = self.get(self.admin_a, "/staff/join/").content.decode()
+        self.assertIn("Teachers joining", html)
+        self.assertIn("Ibrahim Musa", html)
+        self.assertNotIn("Step 3 of 3", html)
+        request = JoinRequest.objects.get()
+        response = self.post(self.admin_a, "/staff/join/", {"action": "decline", "request": request.pk})
+        self.assertRedirects(response, "/staff/join/", fetch_redirect_response=False)
+        # Finishing setup belongs to Step 3, not to this page.
+        self.post(self.admin_a, "/staff/join/", {"action": "finish"})
+        self.assertIsNone(self.refreshed(self.a).setup_completed_at)
+        for member, host in ((self.teacher_a, HOST_A), (self.bursar_a, HOST_A)):
+            with self.subTest(role=member.role):
+                self.assertEqual(self.get(member, "/staff/join/", host=host).status_code, 403)
+        self.assertNotIn("Ibrahim Musa", self.get(self.admin_b, "/staff/join/", host=HOST_B).content.decode())
+
     def test_finish_ends_setup_and_shows_the_ready_page(self):
         self.step_one()
         response = self.post(self.admin_a, "/start/teachers/", {"action": "finish"})
@@ -441,3 +479,57 @@ class TheStepsAreLight(TwoNewSchools):
                 html = self.client.get(path, HTTP_HOST=host).content.decode()
                 connection.set_schema_to_public()
                 self.assertLess(self.weight(html), 150 * 1024)
+
+
+class TheCrestIsAskedForBeforeTheFirstPrint(TwoNewSchools):
+    def asks(self, member, host=HOST_A):
+        return 'id="crest-ask"' in self.get(member, "/results/", host=host).content.decode()
+
+    def test_the_office_is_asked_and_nobody_else(self):
+        html = self.get(self.admin_a, "/results/").content.decode()
+        self.assertIn('id="crest-ask"', html)
+        self.assertIn("results/crest-app.js", html)
+        self.assertIn('href="/setup/#report-card"', html)
+        self.assertIn(">SC<", html)
+        dialog = html[html.index("<dialog"):html.index("</dialog>")]
+        self.assertNotIn("fee", dialog.lower())
+        self.assertTrue(self.asks(self.principal_a))
+        for member in (self.teacher_a, self.bursar_a):
+            with self.subTest(role=member.role):
+                self.assertFalse(self.asks(member))
+                self.assertNotIn("crest-app.js", self.get(member, "/results/").content.decode())
+        self.client.logout()
+        self.assertNotIn("crest-ask", self.client.get("/results/", HTTP_HOST=HOST_A).content.decode())
+
+    def test_print_without_a_crest_is_remembered_for_this_school_only(self):
+        response = self.post(self.admin_a, "/results/crest-later/", HTTP_X_REQUESTED_WITH="fetch")
+        self.assertEqual(response.status_code, 204)
+        self.assertIsNotNone(self.refreshed(self.a).crest_later_at)
+        self.assertIsNone(self.refreshed(self.b).crest_later_at)
+        self.assertFalse(self.asks(self.admin_a))
+        self.assertTrue(self.asks(self.admin_b, host=HOST_B))
+
+    def test_without_script_the_form_comes_back_to_results(self):
+        response = self.post(self.admin_a, "/results/crest-later/")
+        self.assertRedirects(response, "/results/", fetch_redirect_response=False)
+        self.assertIsNotNone(self.refreshed(self.a).crest_later_at)
+
+    def test_only_the_office_may_put_it_off(self):
+        for member in (self.teacher_a, self.bursar_a):
+            with self.subTest(role=member.role):
+                self.assertEqual(self.post(member, "/results/crest-later/").status_code, 403)
+        # Harbour's administrator, at Sunrise's address.
+        self.assertEqual(self.post(self.admin_b, "/results/crest-later/").status_code, 403)
+        self.assertIsNone(self.refreshed(self.a).crest_later_at)
+        self.assertEqual(self.get(self.admin_a, "/results/crest-later/").status_code, 405)
+
+    def test_a_school_that_has_released_cards_is_not_asked(self):
+        from results.models import ResultSheet, SheetState
+
+        self.step_one()
+        with connected_to(self.a):
+            ResultSheet.objects.create(
+                class_group=ClassGroup.objects.first(), term=Term.objects.first(), state=SheetState.RELEASED,
+            )
+        self.assertFalse(self.asks(self.admin_a))
+        self.assertTrue(self.asks(self.admin_b, host=HOST_B))
