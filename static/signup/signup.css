@@ -493,3 +493,11 @@ button[type="submit"].btn:not(.btn-primary):not(.btn-quiet):hover { color: var(-
 button[type="submit"].btn:not(.btn-primary):not(.btn-quiet):hover { border-color: var(--field-border); }
 button[type="submit"].btn-quiet,
 button[type="submit"].btn-quiet:hover { min-height: var(--control); padding: 0 var(--sp-12); color: var(--brand); background: none; border-color: transparent; font-weight: 700; }
+
+/* == "I agree to the terms and the privacy policy" ==
+   The label is the whole row and at least 44px tall, so the box and its words
+   are one tap target. The tick is design.css's: the same navy as Step 1's. */
+.agree-field { gap: var(--sp-4); }
+.agree { display: flex; align-items: flex-start; gap: var(--sp-12); min-height: 44px; padding: 10px 0; font-weight: 400; cursor: pointer; }
+.agree input[type="checkbox"] { flex: none; width: 20px; height: 20px; margin: 2px 0 0; }
+.agree a { font-weight: 700; }

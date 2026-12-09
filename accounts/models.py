@@ -211,6 +211,13 @@ class User(AbstractBaseUser, PermissionsMixin):
     #: (`onboarding.signals`). The first-day cards count fourteen days from it;
     #: `last_login` moves on every sign-in and cannot answer that.
     first_signed_in_at = models.DateTimeField(null=True, blank=True)
+    #: When this person agreed to the terms and the privacy policy, and to which
+    #: wording of each (`website.legal.version`). Today only a school's first
+    #: administrator who signed it up has them, copied from the sign-up when the
+    #: email was confirmed (`signup.service.confirm`). Blank for everybody else.
+    agreed_terms_at = models.DateTimeField(null=True, blank=True)
+    agreed_terms_version = models.CharField(max_length=40, blank=True)
+    agreed_privacy_version = models.CharField(max_length=40, blank=True)
 
     objects = UserManager()
 

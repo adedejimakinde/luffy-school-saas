@@ -39,6 +39,13 @@ class SignUp(models.Model):
     #: which addresses have an account.
     existing_account = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
+    #: When the box "I agree to the terms and the privacy policy" was ticked and
+    #: sent, and which wording of each (`website.legal.version`). Every sign-up
+    #: has them: `signup.service.start` refuses the form without the tick. Kept
+    #: when an unconfirmed sign-up is emptied: none of it is personal.
+    agreed_at = models.DateTimeField(null=True, blank=True)
+    terms_version = models.CharField(max_length=40, blank=True)
+    privacy_version = models.CharField(max_length=40, blank=True)
     verified_at = models.DateTimeField(null=True, blank=True)
     #: Confirmed while no ready school was waiting: a school is being made for
     #: it in the background (`signup.tasks.prepare_school`).
@@ -65,6 +72,12 @@ class SignUp(models.Model):
                 name="a_removed_signup_keeps_nothing_personal",
                 condition=Q(removed_at__isnull=True)
                 | Q(email="", full_name="", school_name="", password="", code_hash=""),
+            ),
+            # Nobody is confirmed without having agreed, to a wording that is named.
+            models.CheckConstraint(
+                name="a_confirmed_signup_agreed_to_the_terms",
+                condition=Q(verified_at__isnull=True)
+                | (Q(agreed_at__isnull=False) & ~Q(terms_version="") & ~Q(privacy_version="")),
             ),
             models.CheckConstraint(
                 name="a_signup_is_confirmed_or_removed_not_both",

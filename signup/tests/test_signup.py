@@ -18,7 +18,7 @@ from schools.tests.tenants import connected_to
 from signup import pool, service, tasks
 from signup.models import SignUp
 
-from .helpers import PASSWORD, PORTAL, SignupCase
+from .helpers import PASSWORD, PORTAL, SignupCase, agreed
 
 CODE = "123456"
 
@@ -293,7 +293,7 @@ class Pool(SignupCase):
         user = User.objects.create_user("adaeze@example.com", PASSWORD, email="adaeze@example.com")
         SignUp.objects.create(
             email="adaeze@example.com", full_name="Adaeze Okafor", school_name="Sunrise College",
-            verified_at=timezone.now(), preparing_since=timezone.now(), user=user,
+            verified_at=timezone.now(), preparing_since=timezone.now(), user=user, **agreed(),
         )
         call_command("signup_housekeeping", stdout=StringIO())
         school = SignUp.objects.get().school
@@ -321,7 +321,7 @@ class Cleanup(SignupCase):
 
     def test_a_confirmed_sign_up_is_never_emptied(self):
         signup = self.make("kept@example.com", 30)
-        SignUp.objects.filter(pk=signup.pk).update(verified_at=timezone.now(), code_hash="", password="")
+        SignUp.objects.filter(pk=signup.pk).update(verified_at=timezone.now(), code_hash="", password="", **agreed())
         self.assertEqual(service.remove_unconfirmed(), 0)
 
     def test_the_email_is_free_again_once_emptied(self):

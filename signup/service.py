@@ -7,7 +7,11 @@
 2. **The limits**, before anything else is looked at: sign-ups per network
    address and per email in `SIGNUP_THROTTLE_WINDOW` (`accounts.throttling`).
 3. **Turnstile**, when its keys are set (`signup.turnstile`).
-4. **The fields**, then the request is counted against both limits.
+4. **The fields**, then the request is counted against both limits. The last
+   is the box "I agree to the terms and the privacy policy" (`AGREE`): without
+   the tick nothing is saved and nothing is sent. With it, the time and the
+   version of each page agreed to are kept with the sign-up
+   (`website.legal.version`) and copied to the new login on confirming.
 5. **One pending school per email.** A second sign-up with an email that is
    still waiting for its code replaces the first's details and sends a new code,
    within the resend rules. The constraint `one_pending_signup_per_email` holds
@@ -47,6 +51,8 @@ from accounts import throttling
 from accounts.models import MembershipStatus, Role, SignInScope, User
 from accounts.services import grant_membership
 
+from website import legal
+
 from . import addresses, codes, pool, turnstile
 from .models import SignUp
 
@@ -54,6 +60,9 @@ logger = logging.getLogger(__name__)
 
 #: The honeypot's field name. Looks like a field a form filler wants to fill.
 HONEYPOT = "website"
+#: The box "I agree to the terms and the privacy policy". Ticked, it sends "1".
+AGREE = "agree"
+NOT_AGREED = "Tick this box to agree to the terms and privacy policy."
 
 
 class Refused(Exception):
@@ -108,6 +117,9 @@ def _clean(data):
         validate_password(password, User(username=email, email=email, full_name=full_name))
     except DjangoValidationError as exc:
         raise Refused(" ".join(exc.messages), field="password") from None
+    # The browser asks for the tick too (`required`); this is the check that counts.
+    if (data.get(AGREE) or "") != "1":
+        raise Refused(NOT_AGREED, field=AGREE)
     return full_name, school_name, email, password
 
 
@@ -140,6 +152,9 @@ def start(data, *, address):
             signup = SignUp(email=email)
         signup.full_name = full_name
         signup.school_name = school_name
+        signup.agreed_at = timezone.now()
+        signup.terms_version = legal.version("terms")
+        signup.privacy_version = legal.version("privacy")
         signup.existing_account = existing
         signup.password = "" if existing else make_password(password)
         try:
@@ -256,7 +271,12 @@ def confirm(signup_id, typed):
 
         user = User.objects.create_user(signup.email, None, email=signup.email, full_name=signup.full_name)
         user.password = signup.password
-        user.save(update_fields=["password"])
+        # What the person agreed to at sign-up goes with them: they are the
+        # school's first administrator.
+        user.agreed_terms_at = signup.agreed_at
+        user.agreed_terms_version = signup.terms_version
+        user.agreed_privacy_version = signup.privacy_version
+        user.save(update_fields=["password", "agreed_terms_at", "agreed_terms_version", "agreed_privacy_version"])
         signup.user = user
         signup.password = ""
         signup.code_hash = ""

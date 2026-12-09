@@ -70,11 +70,11 @@ def _pending(request):
 @require_http_methods(["GET", "POST"])
 def sign_up(request):
     closed = not settings.SIGNUP_OPEN
-    form = {"full_name": "", "school_name": "", "email": ""}
+    form = {"full_name": "", "school_name": "", "email": "", "agree": ""}
     if request.method == "GET" and request.GET.get("again"):
         pending = _pending(request)
         if pending is not None and pending.verified_at is None:
-            form = {"full_name": pending.full_name, "school_name": pending.school_name, "email": ""}
+            form = {"full_name": pending.full_name, "school_name": pending.school_name, "email": "", "agree": ""}
     error = error_field = None
     if request.method == "POST" and not closed:
         form = {key: request.POST.get(key, "").strip() for key in form}

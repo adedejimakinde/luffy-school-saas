@@ -9,7 +9,7 @@ from are in `docs/mockups/signup/` (screenshots in `docs/signup-shots/`).
 
 | Page | Where | What |
 |---|---|---|
-| `/signup/` | the portal | name, school name, email, password. "First term free. No card needed." and a link to the demo school (`SIGNUP_DEMO_HOST`) |
+| `/signup/` | the portal | name, school name, email, password, and the box "I agree to the terms and the privacy policy". "First term free. No card needed." and a link to the demo school (`SIGNUP_DEMO_HOST`) |
 | `/signup/code/` | the portal | the 6-digit code from the email, with "send a new code" and "Change email" |
 | `/signup/preparing/` | the portal | "Preparing your school", only when no ready school was free; refreshes itself every few seconds (meta refresh, no script) |
 | `/start/school/` and on | the school's own address | the three setup steps (`docs/onboarding.md`) |
@@ -29,6 +29,17 @@ budget (`tests/test_budget.py`, `onboarding/tests/test_flow.py`).
    so the form cannot be used to find out who has an account. A second form for
    the same email while one is waiting **replaces** the first: one pending
    sign-up per email (`one_pending_signup_per_email`).
+   **The agreement box** is unticked to start with and must be ticked: the
+   server refuses the form without it ("Tick this box to agree to the terms and
+   privacy policy.", under the box), and then nothing is saved, nothing is sent
+   and nothing is counted against the limits. Ticked, the sign-up keeps when
+   (`agreed_at`) and which wording of each page (`terms_version`,
+   `privacy_version`). A version is the first 12 hex characters of the SHA-256
+   of the page's template (`website.legal`): it changes whenever the wording
+   does, and hashing the template at any commit finds the wording it names. A
+   confirmed sign-up without them cannot be saved
+   (`a_confirmed_signup_agreed_to_the_terms`). They stay when an unconfirmed
+   sign-up is emptied; none of it is personal.
 2. **The code.** Six digits, kept only as a hash (`SignUp.code_hash`), sealed
    on the broker on its way to the worker (`messaging.seal`). It lasts 30
    minutes (`SIGNUP_CODE_TTL`). Five wrong codes end it
@@ -36,7 +47,9 @@ budget (`tests/test_budget.py`, `onboarding/tests/test_flow.py`).
    so a refused code cannot roll it back. A new code at most once a minute and
    five in all (`SIGNUP_RESEND_AFTER`, `SIGNUP_MAX_CODES`).
 3. **Confirmed** (`service.confirm`). Under a row lock: the user is made with
-   the password hash the form kept (never the password), a ready school is
+   the password hash the form kept (never the password) and with what was
+   agreed (`User.agreed_terms_at`, `agreed_terms_version`,
+   `agreed_privacy_version`, copied from the sign-up), a ready school is
    claimed from the pool and named, its address made from the school's name
    (`sunrisecollege`, then `sunrisecollege2` when taken), the person made its
    administrator, and the school's contact email set. The school is **inactive

@@ -14,6 +14,13 @@ PORTAL = "testserver"
 PASSWORD = "a-long-password-1"
 
 
+def agreed():
+    """What a sign-up made directly in a test needs to be confirmed: an agreement."""
+    from django.utils import timezone
+
+    return {"agreed_at": timezone.now(), "terms_version": "terms-test", "privacy_version": "privacy-test"}
+
+
 def cloned(school):
     """`signup.pool.build_schema` for the tests: the template copied, not migrated."""
     school.auto_create_schema = False
@@ -61,6 +68,7 @@ class SignupCase(TestCase):
             "email": "adaeze@example.com",
             "password": PASSWORD,
             "website": "",
+            "agree": "1",
         }
         data.update(overrides)
         return data

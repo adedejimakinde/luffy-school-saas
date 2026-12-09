@@ -15,6 +15,7 @@ from schools.models import Domain, School
 from schools.tests.tenants import connected_to, make_school
 from signup import funnel
 from signup.models import JoinLink, JoinRequest, SignUp
+from signup.tests.helpers import agreed
 
 PASSWORD = "a-long-password-1"
 PORTAL = "testserver"
@@ -43,12 +44,12 @@ class TheFunnel(TestCase):
         cls.admin_b = admin("bisi", cls.b)
         for school, user in ((cls.a, cls.admin_a), (cls.b, cls.admin_b)):
             SignUp.objects.create(email=user.email, full_name=user.full_name, school_name=school.name,
-                                  verified_at=now, school=school, user=user)
+                                  verified_at=now, school=school, user=user, **agreed())
         # Never verified; then one removed after 7 days; then someone who already had an account.
         SignUp.objects.create(email="slow@example.com", full_name="Slow", school_name="Slow College")
         SignUp.objects.create(removed_at=now)
         SignUp.objects.create(email=cls.admin_a.email, full_name="Folake", school_name="Again", existing_account=True,
-                              verified_at=now)
+                              verified_at=now, **agreed())
         # Outside the last 30 days.
         old = SignUp.objects.create(email="old@example.com", full_name="Old", school_name="Old College")
         SignUp.objects.filter(pk=old.pk).update(created_at=now - timedelta(days=40))
