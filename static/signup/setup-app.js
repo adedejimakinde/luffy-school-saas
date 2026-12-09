@@ -17,6 +17,7 @@ function csrf(f) {
 }
 
 let pending = null;
+let inFlight = false;
 let timer = 0;
 
 function show(state) {
@@ -31,6 +32,7 @@ async function save() {
   data.set("autosave", "1");
   data.delete("adjust");
   show("saving");
+  inFlight = true;
   try {
     const response = await fetch(form.action, {
       method: "POST",
@@ -59,6 +61,8 @@ async function save() {
     show("saved");
   } catch {
     show("failed");
+  } finally {
+    inFlight = false;
   }
 }
 
@@ -92,13 +96,16 @@ if (form) {
     soon();
   });
   form.addEventListener("submit", async (event) => {
-    // A save still on its way finishes before Continue posts.
-    if (pending) {
+    // Continue posts every answer itself, so a save not yet started is not needed.
+    clearTimeout(timer);
+    // A save still on its way finishes before Continue posts. The post is sent
+    // again from a new task: a requestSubmit() made while the browser is still
+    // firing this submit event is ignored (HTML, "firing submission events").
+    if (inFlight && pending) {
       event.preventDefault();
       const submitter = event.submitter;
       await pending;
-      pending = null;
-      form.requestSubmit(submitter);
+      setTimeout(() => form.requestSubmit(submitter), 0);
     }
   });
 }

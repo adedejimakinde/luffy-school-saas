@@ -56,6 +56,17 @@ def _origin(request):
     return f"{request.scheme}://{{host}}" + ("" if str(port) == default else f":{port}")
 
 
+def _with_initials(requests) -> list:
+    """Each waiting teacher with the two letters their row shows: "IM" for Ibrahim Musa."""
+    from results.look import initials
+
+    rows = list(requests)
+    for r in rows:
+        words = r.full_name.split()
+        r.initials = initials(f"{words[0]} {words[-1]}" if words else "")
+    return rows
+
+
 def _guard(request):
     return _refusal(request, FLOW, steps.ONBOARDING_ROLES, "start")
 
@@ -304,7 +315,7 @@ def teachers_step(request, *, standalone=False):
     context.update({
         "link": link,
         "link_url": f"{host}/join/{link.code}" if link and host else "",
-        "waiting": list(join.waiting(school)) if may else [],
+        "waiting": _with_initials(join.waiting(school)) if may else [],
         "approved": teachers.filter(status=MembershipStatus.ACTIVE).count(),
         "invited": teachers.filter(status=MembershipStatus.INVITED).count(),
         "note": note,

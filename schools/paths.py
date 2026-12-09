@@ -53,6 +53,9 @@ PORTAL = frozenset(
         # Where an invitation's link lands, on the school it is for (the portal
         # keeps its own for links already sent).
         "invitations",
+        # A teacher asking to join through the school's join link (`signup.join`).
+        # Never indexed: the code in it is the school's to share.
+        "join",
         "marking",
         # One class's master broadsheet (`results.broadsheet`): staff only.
         "master-broadsheet",
@@ -161,7 +164,10 @@ DOORS = frozenset(
 #: `/verify/` is the page a student ID card's QR code opens: for anybody with a phone,
 #: signed in at another school or at none. It does read this school's data, and says
 #: only a name, a class, a photo and valid or expired (`idcards.cards.Verification`).
-DOOR_PREFIXES = ("/invitations/", "/api/invitations/", "/reset-password/", "/verify/")
+#: `/join/` is the teacher join link (`signup.join`): a teacher signed in at another
+#: school, where they also teach, must still be able to ask. It shows only the
+#: school's name and grants nothing: the administrator approves each request.
+DOOR_PREFIXES = ("/invitations/", "/api/invitations/", "/join/", "/reset-password/", "/verify/")
 
 
 def is_door(path: str) -> bool:

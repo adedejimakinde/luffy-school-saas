@@ -49,7 +49,7 @@ title names no school, since a refusal is served from here too.
       {% for row in funnel.rows %}
       <li data-reached="{{ row.reached|length }}">
         <span class="text"><strong>{% if row.school %}{{ row.school.name }}{% elif row.signup.removed_at %}Removed, never verified{% else %}{{ row.signup.school_name|default:"No name" }}{% endif %}</strong><span>{{ row.signup.created_at|date:"j M Y" }}{% if row.school %} &middot; {{ row.school.slug }}{% endif %}</span></span>
-        <span class="label {% if row.reached|length == stage_count %}label-ok{% else %}label-warn{% endif %}">{{ row.furthest }}</span>
+        <span class="furthest{% if row.reached|length == stage_count %} all{% endif %}">{{ row.furthest }}</span>
       </li>
       {% endfor %}
     </ul>

@@ -317,6 +317,7 @@ class StepThreeAndTheJoinLink(TwoNewSchools):
         html = self.get(self.admin_a, "/start/teachers/").content.decode()
         self.assertIn("Waiting for you (1)", html)
         self.assertIn("Ibrahim Musa", html)
+        self.assertIn('<span class="initials" aria-hidden="true">IM</span>', html)
         # Harbour's administrator sees nobody waiting.
         self.assertNotIn("Ibrahim Musa", self.get(self.admin_b, "/start/teachers/", host=HOST_B).content.decode())
 
@@ -377,6 +378,27 @@ class StepThreeAndTheJoinLink(TwoNewSchools):
         self.assertContains(response, "This link does not work", status_code=404)
         self.assertNotContains(response, "Sunrise", status_code=404)
         self.assertFalse(JoinRequest.objects.exists())
+
+    def test_a_teacher_signed_in_at_another_school_may_ask(self):
+        link = self.make_link()
+        teacher_b = User.objects.create_user("emeka", PASSWORD, full_name="Emeka Obi", email="emeka@example.com")
+        grant_membership(teacher_b, self.b, Role.TEACHER)
+        self.client.force_login(teacher_b)
+        form = {"full_name": "Emeka Obi", "email": "emeka@example.com", "password": "emeka-teacher-26", "website": ""}
+        self.assertContains(self.client.get(f"/join/{link.code}/", HTTP_HOST=HOST_A), "Join as a teacher")
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(f"/join/{link.code}/", form, HTTP_HOST=HOST_A)
+        connection.set_schema_to_public()
+        self.assertContains(response, "Thank you")
+        request = JoinRequest.objects.get()
+        self.assertEqual(request.school, self.a)
+        # Asking grants nothing at Sunrise until it is approved.
+        self.assertFalse(Membership.objects.filter(user=teacher_b, school=self.a).exists())
+        self.post(self.admin_a, "/start/teachers/", {"action": "approve", "request": request.pk})
+        self.assertEqual(
+            set(Membership.objects.filter(user=teacher_b).values_list("school_id", "role")),
+            {(self.a.pk, Role.TEACHER), (self.b.pk, Role.TEACHER)},
+        )
 
     def test_the_honeypot_thanks_and_keeps_nothing(self):
         link = self.make_link()

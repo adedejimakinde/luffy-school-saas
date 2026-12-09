@@ -36,7 +36,7 @@ whether or not anybody has joined yet.
     <div class="group">
       <div class="group-head"><h2>Waiting for you ({{ waiting|length }})</h2><p>Approve the ones you know.</p></div>
       <ul class="people">
-        {% for r in waiting %}<li><span class="initials" aria-hidden="true">{{ r.full_name|slice:":1"|upper }}{{ r.full_name|cut:" "|slice:"1:2"|upper }}</span><div class="who"><strong>{{ r.full_name }}</strong><small>{{ r.email }}{% if r.phone %}, {{ r.phone }}{% endif %}{% if r.subjects %}, {{ r.subjects }}{% endif %}</small></div><div class="actions"><form method="post" action="{{ here_path }}">{% csrf_token %}<input type="hidden" name="request" value="{{ r.pk }}"><button type="submit" class="btn" name="action" value="decline">Decline</button><button type="submit" class="btn btn-primary" name="action" value="approve">Approve</button></form></div></li>{% endfor %}
+        {% for r in waiting %}<li><span class="initials" aria-hidden="true">{{ r.initials }}</span><div class="who"><strong>{{ r.full_name }}</strong><small>{{ r.email }}{% if r.phone %}, {{ r.phone }}{% endif %}{% if r.subjects %}, {{ r.subjects }}{% endif %}</small></div><div class="actions"><form method="post" action="{{ here_path }}">{% csrf_token %}<input type="hidden" name="request" value="{{ r.pk }}"><button type="submit" class="btn" name="action" value="decline">Decline</button><button type="submit" class="btn btn-primary" name="action" value="approve">Approve</button></form></div></li>{% endfor %}
       </ul>
     </div>
     {% endif %}

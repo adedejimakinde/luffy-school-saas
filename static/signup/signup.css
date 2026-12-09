@@ -52,6 +52,7 @@ body.flow {
 .flow-bar .later { display: inline-flex; align-items: center; min-height: var(--control); font-size: var(--fs-15); font-weight: 700; text-decoration: none; }
 
 .saved { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: var(--fs-15); }
+.saved[hidden] { display: none; }
 .saved .icon { width: 18px; height: 18px; color: var(--ok); }
 
 body.flow > main.flow-main {
@@ -154,6 +155,7 @@ body.flow > main.flow-main {
 
 .stepper { display: inline-flex; align-items: center; background: var(--card); border: 1px solid var(--field-border); border-radius: var(--radius); }
 .stepper button { min-width: 44px; padding: 0; border: 0; background: none; font-size: var(--fs-20); color: var(--brand); }
+.stepper button[type="submit"]:hover { color: var(--brand); background: var(--brand-tint); border-color: transparent; }
 .stepper output { min-width: 28px; text-align: center; font-weight: 700; }
 
 /* == Lists of what will be made, or what was found == */
@@ -239,6 +241,8 @@ button, .btn { font-size: var(--fs-16); }
 .look li b { font-weight: 700; }
 
 .or { display: flex; align-items: center; gap: var(--sp-12); color: var(--muted); font-size: var(--fs-15); }
+/* The "or" line is the divider itself: no second rule above it. */
+.group-or { gap: var(--sp-4); padding-top: 0; border-top: 0; }
 .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--divider); }
 
 .text-link { display: inline-flex; align-items: center; gap: 6px; min-height: var(--control); font-weight: 700; text-decoration: none; }
@@ -479,3 +483,13 @@ form.flow-grid { margin: 0; }
 @media (max-width: 639px) { .label-gap { display: none; } }
 .join form .btn { width: 100%; }
 @media (min-width: 640px) { .join form .btn { width: auto; } }
+
+/* == Submit buttons that are not the main action ==
+   design.css draws every submit button navy, so a form with several actions
+   would show several main buttons. Here only .btn-primary is navy: .btn is the
+   white secondary button and .btn-quiet a plain text button. */
+button[type="submit"].btn:not(.btn-primary):not(.btn-quiet),
+button[type="submit"].btn:not(.btn-primary):not(.btn-quiet):hover { color: var(--text); background: var(--card); border-color: var(--border); }
+button[type="submit"].btn:not(.btn-primary):not(.btn-quiet):hover { border-color: var(--field-border); }
+button[type="submit"].btn-quiet,
+button[type="submit"].btn-quiet:hover { min-height: var(--control); padding: 0 var(--sp-12); color: var(--brand); background: none; border-color: transparent; font-weight: 700; }

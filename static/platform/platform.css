@@ -70,3 +70,5 @@ main.handover-page { max-width: 60rem; }
 .signup-list { list-style: none; margin: 0; padding: 0; }
 .signup-list li { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 12px 0; }
 .signup-list li + li { border-top: 1px solid var(--divider); }
+.signup-list .furthest { flex: none; font-weight: 700; text-align: right; }
+.signup-list .furthest.all { color: var(--ok); }
