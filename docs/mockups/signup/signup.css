@@ -428,3 +428,14 @@ body.door-flow { min-height: 100vh; margin: 0; padding: var(--sp-24) var(--sp-16
 
 /* Mockup frame only: a note under the page, never shipped. */
 .mock-note { max-width: 1080px; margin: var(--sp-24) auto 0; padding: 0 var(--sp-16); color: var(--muted); font-size: var(--fs-15); }
+
+/* Sign-up: the offer under the main button, and the demo beside sign in. */
+.cta { display: grid; gap: var(--sp-8); }
+.free { margin: 0; font-size: var(--fs-15); font-weight: 700; text-align: center; }
+.door-foot-line .sep { display: inline-block; width: 1px; height: 16px; margin: 0 var(--sp-12); vertical-align: middle; background: var(--track); }
+@media (max-width: 639.98px) {
+  .door-foot-line .sep { display: block; width: 0; height: 0; margin: 0; }
+}
+
+/* The fees card: what connecting means, in three lines. */
+.ask .facts.terms { margin: 0 0 var(--sp-20); padding: var(--sp-16); background: var(--bg); border-radius: var(--radius-card); font-size: var(--fs-15); }

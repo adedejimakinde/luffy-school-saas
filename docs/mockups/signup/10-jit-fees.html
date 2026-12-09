@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Add the school's bank account</title>
+<title>Set up fee payments</title>
 <link rel="stylesheet" href="../../../static/web/design.css">
 <link rel="stylesheet" href="signup.css">
 <body class="has-shell has-tabbar">
@@ -63,17 +63,22 @@
 </div>
 <div class="scrim"></div>
 <section class="ask" role="dialog" aria-modal="true" aria-labelledby="ask-title">
-  <h2 id="ask-title">Where should parents pay?</h2>
-  <p>Add the school's bank account before you send fees. It prints on every bill and receipt.</p>
+  <h2 id="ask-title">Set up fee payments</h2>
+  <p>Each student gets their own account number. Parents pay into it from any bank app, and Paystack sends the money to the school's bank account.</p>
   <div class="fields">
-    <div class="field"><label for="bank">Bank</label><select id="bank"><option>Zenith Bank</option></select></div>
+    <div class="field"><label for="bank">School's bank</label><select id="bank"><option>Zenith Bank</option></select></div>
     <div class="field"><label for="acct">Account number</label><input id="acct" inputmode="numeric" value="1012 345 678">
       <div class="resolved" role="status"><svg class="icon" aria-hidden="true"><use href="#i-tick"/></svg>SUNRISE COLLEGE LIMITED</div>
-      <span class="hint">We checked the name with the bank. Make sure it is the school's.</span></div>
+      <span class="hint">Paystack checked this name with the bank. Make sure it is the school's.</span></div>
   </div>
+  <ul class="facts terms">
+    <li><span>Account numbers</span><strong>One for each of 126 students</strong></li>
+    <li><span>Money goes to</span><strong>The school's account above</strong></li>
+    <li><span>Paystack's charges</span><strong>Paid by the school</strong></li>
+  </ul>
   <div class="ask-foot">
-    <button type="button" class="btn-primary">Save account</button>
+    <button type="button" class="btn-primary">Connect with Paystack</button>
     <button type="button" class="btn btn-quiet">Not now</button>
   </div>
 </section>
-<p class="mock-note">Mockup. Shown once, the first time the school sends fees and has no bank account. The account name comes from the existing bank check (fees/bank.py).</p>
+<p class="mock-note">Mockup. Shown the first time the bursar or the administrator opens Fees and the school has no bank connected. It is the existing Paystack plan (docs/paystack.md): the bank is connected through a Paystack subaccount, then each student gets a dedicated account settling to it. Classnode never holds the money. Payments are matched by account number, so there is no proof-of-transfer upload. Not now keeps a reminder on Fees.</p>
