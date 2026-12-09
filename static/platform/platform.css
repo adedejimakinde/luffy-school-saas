@@ -55,3 +55,18 @@ main.handover-page { max-width: 60rem; }
 .storage-list form.quota label { margin: 0; font-size: var(--small); color: var(--muted); }
 .storage-list form.quota input { width: 8rem; min-height: 44px; }
 .storage-list form.quota button { min-height: 44px; }
+
+/* Sign-ups (`signup.funnel`): six stages, each a count and a bar of the first. */
+.funnel-page .card + .card { margin-top: 16px; }
+.funnel { list-style: none; margin: 0; padding: 0; }
+.funnel li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; padding: 12px 0; }
+.funnel li + li { border-top: 1px solid var(--divider); }
+.funnel .text, .signup-list .text { display: grid; min-width: 0; }
+.funnel .text span, .signup-list .text span { color: var(--muted); }
+.funnel .n { font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.funnel .bar { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--divider); overflow: hidden; }
+.funnel .bar span { display: block; height: 100%; border-radius: 4px; background: var(--brand); }
+.funnel .pct { grid-column: 1 / -1; color: var(--muted); }
+.signup-list { list-style: none; margin: 0; padding: 0; }
+.signup-list li { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 12px 0; }
+.signup-list li + li { border-top: 1px solid var(--divider); }

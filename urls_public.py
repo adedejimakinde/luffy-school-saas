@@ -44,6 +44,8 @@ urlpatterns = [
     # New school handover: each school's checklist and its welcome message.
     # Here and only here, and platform staff only (`onboarding.handover`).
     path("platform/handover/", handover_page, name="platform-handover"),
+    # How far the schools that signed themselves up have got (`signup.funnel`).
+    path("platform/signups/", signup.funnel_page, name="platform-signups"),
     # A school signing itself up (`signup`, `docs/signup.md`): the form, the
     # emailed code and "Preparing your school". Here and only here: the school
     # does not exist yet, so there is no school's host to put it on.

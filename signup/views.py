@@ -233,3 +233,37 @@ def join_page(request, code):
                 return render(request, "signup/join.html", {**context, "state": "asked"})
         return render(request, "signup/join.html", {**context, "state": "form"}, status=400)
     return render(request, "signup/join.html", {**context, "state": "form"})
+
+
+def funnel_page(request):
+    """The platform's sign-up funnel (`signup.funnel`): how far new schools got.
+
+    The portal only, and platform staff only, both asked before any table is
+    read, as on the handover page: a school's host has no such page (404), and
+    anybody else is told in one sentence that the page is not theirs (403).
+    """
+    from django.http import Http404
+
+    from onboarding.handover import is_platform_staff
+    from schools.hosts import portal_host
+
+    from . import funnel
+
+    template = "signup/funnel.html"
+    if getattr(request, "school", None) is not None:
+        raise Http404("This page is on the portal host.")
+    if not is_platform_staff(request.user):
+        state = "signed-out" if not request.user.is_authenticated else "not-yours"
+        return render(request, template, {"state": state, "portal_host": portal_host()}, status=403)
+    try:
+        days = int(request.GET.get("days", funnel.WINDOWS[0]))
+    except ValueError:
+        days = funnel.WINDOWS[0]
+    if days not in funnel.WINDOWS:
+        days = funnel.WINDOWS[0]
+    return render(request, template, {
+        "state": "funnel",
+        "funnel": funnel.funnel(days),
+        "windows": sorted(funnel.WINDOWS),
+        "stage_count": len(funnel.STAGES),
+    })

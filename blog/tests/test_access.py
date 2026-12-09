@@ -33,6 +33,7 @@ SCHOOL_PATHS = ("/home/", "/register/", "/fees/", "/api/fees/classes/", "/api/ho
 PORTAL_PATHS = (
     "/platform/",
     "/platform/handover/",
+    "/platform/signups/",
     "/api/platform/schools/",
     "/api/platform/unrouted/",
     "/admin/",

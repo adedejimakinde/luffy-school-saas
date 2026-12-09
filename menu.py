@@ -157,6 +157,7 @@ class Menu:
 PLATFORM_LINKS = (
     Link("platform", "/platform/", "i-people", "Schools", frozenset(), "Platform"),
     Link("handover", "/platform/handover/", "i-flag", "New school handover", frozenset(), "Platform"),
+    Link("signups", "/platform/signups/", "i-people", "Sign-ups", frozenset(), "Platform"),
     Link("admin", "/admin/", "i-settings", "Admin", frozenset(), "Platform"),
 )
 
