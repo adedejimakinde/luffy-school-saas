@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Step 1 of 3: Your school</title>
+<link rel="stylesheet" href="../../../static/web/design.css">
+<link rel="stylesheet" href="signup.css">
+<body class="flow">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-brand-mark" viewBox="0 0 24 24"><rect x="1" y="1" width="22" height="22" rx="6" fill="currentColor"/><path d="M7 8L17 8L12 17Z" fill="none" stroke="var(--card)" stroke-width="1.3" stroke-linejoin="round"/><circle cx="7" cy="8" r="2.1" fill="var(--card)"/><circle cx="17" cy="8" r="2.1" fill="var(--card)"/><circle cx="12" cy="17" r="2.1" fill="var(--card)"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></symbol>
+  <symbol id="i-tick" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+  <symbol id="i-todo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></symbol>
+  <symbol id="i-spin" viewBox="0 0 24 24"><path d="M12 3a9 9 0 019 9"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4M7 9l5-5 5 5"/><path d="M4 15v4a2 2 0 002 2h12a2 2 0 002-2v-4"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 15v4a2 2 0 002 2h12a2 2 0 002-2v-4"/></symbol>
+  <symbol id="i-sheet" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 006 0l3-3a4 4 0 00-6-6l-1 1"/><path d="M14 10a4 4 0 00-6 0l-3 3a4 4 0 006 6l1-1"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4V5z"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></symbol>
+  <symbol id="i-register" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9z"/><path d="M9 13l2 2 4-4"/></symbol>
+  <symbol id="i-marks" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13 7l4 4"/></symbol>
+  <symbol id="i-fees" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18M16 15h2"/></symbol>
+  <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6"/><path d="M16 4a4 4 0 010 8M22 21c0-3-2-5-5-6"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></symbol>
+  <symbol id="i-results" viewBox="0 0 24 24"><path d="M5 20V11M12 20V5M19 20v-6M3 20h18"/></symbol>
+  <symbol id="i-bank" viewBox="0 0 24 24"><path d="M3 9l9-5 9 5"/><path d="M5 10v7M10 10v7M14 10v7M19 10v7"/><path d="M3 20h18"/></symbol>
+  <symbol id="i-staff" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M8 17c.5-2 2-3 4-3s3.5 1 4 3"/></symbol>
+  <symbol id="i-card" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 015 0c0 1.5-2.5 2-2.5 3.5M12 16.5v.5"/></symbol>
+  <symbol id="i-signout" viewBox="0 0 24 24"><path d="M14 4h4a2 2 0 012 2v12a2 2 0 01-2 2h-4"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 012-2h13v15H6a2 2 0 00-2 2z"/><path d="M4 20a2 2 0 002 2h13v-4"/><path d="M8 7h7"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+</svg>
+<header class="flow-bar">
+  <a class="logo" href="#"><svg class="logo-mark" aria-hidden="true"><use href="#i-brand-mark"/></svg>classnode</a>
+  <span class="spacer"></span>
+  <span class="saved" role="status"><svg class="icon" aria-hidden="true"><use href="#i-tick"/></svg>Saved</span>
+  <a class="later" href="#">Finish later</a>
+</header>
+<main class="flow-main">
+<nav class="steps" aria-label="Setup progress">
+  <p class="steps-count">Step 1 of 3</p>
+  <ol><li class="now" aria-current="step"><span class="step-name">Your school</span></li><li class=""><span class="step-name">Add students</span></li><li class=""><span class="step-name">Invite teachers</span></li></ol>
+</nav>
+<div class="flow-grid">
+  <section class="panel">
+    <h1>Your school</h1>
+    <p class="lede">Tell us how your school is arranged. We make the classes, the term and the subjects for you.</p>
+
+    <div class="group">
+      <div class="fields two">
+        <div class="field"><label for="state">State</label><select id="state"><option>Ogun</option></select><span class="hint">Ogun schools get the Ogun State report card.</span></div>
+        <div class="field"><label for="addr">Web address</label><div class="affix"><input id="addr" value="sunrisecollege"><span>.classnode.co</span></div><span class="hint">Staff and parents sign in here.</span></div>
+      </div>
+    </div>
+
+    <div class="group">
+      <div class="group-head"><h2>Which sections do you run?</h2><p>Tick each one, then say how many arms each class has.</p></div>
+      <ul class="sections">
+        <li class="section">
+          <label><input type="checkbox"><span><strong>Nursery</strong><small>Nursery 1 and 2</small></span></label>
+          <span></span>
+        </li>
+        <li class="section on">
+          <label><input type="checkbox" checked><span><strong>Primary</strong><small>Primary 1 to 6</small></span></label>
+          <div class="section-arms"><span>Arms per class</span><span class="stepper"><button type="button" aria-label="Fewer arms">&minus;</button><output>2</output><button type="button" aria-label="More arms">+</button></span></div>
+        </li>
+        <li class="section on">
+          <label><input type="checkbox" checked><span><strong>Junior secondary</strong><small>JSS 1 to 3</small></span></label>
+          <div class="section-arms"><span>Arms per class</span><span class="stepper"><button type="button" aria-label="Fewer arms">&minus;</button><output>3</output><button type="button" aria-label="More arms">+</button></span></div>
+        </li>
+        <li class="section on">
+          <label><input type="checkbox" checked><span><strong>Senior secondary</strong><small>SS 1 to 3</small></span></label>
+          <div class="section-arms"><span>Arms per class</span><span class="stepper"><button type="button" aria-label="Fewer arms">&minus;</button><output>2</output><button type="button" aria-label="More arms">+</button></span></div>
+        </li>
+      </ul>
+    </div>
+
+    <div class="group">
+      <div class="group-head"><h2>Session and term</h2></div>
+      <div class="inline-change"><p><strong>2026/2027 session, First term</strong><small>From today's date. Change it if your calendar is different.</small></p><a href="#">Change</a></div>
+    </div>
+    <div class="flow-foot">
+      <span></span>
+      <button type="submit" class="btn-primary">Continue</button>
+    </div>
+  </section>
+  <aside>
+    <div class="side">
+      <h2>What we will set up</h2>
+      <p>You can change any of this later under Setup.</p>
+      <ul class="facts">
+        <li><span>Classes</span><strong>27<span class="more">Primary 1A to SS 3B</span></strong></li>
+        <li><span>Subjects</span><strong>24<span class="more">The usual list for each section</span></strong></li>
+        <li><span>Session</span><strong>2026/2027</strong></li>
+        <li><span>Term</span><strong>First term</strong></li>
+        <li><span>Report card</span><strong>Ogun State</strong></li>
+      </ul>
+    </div>
+  </aside>
+</div>
+</main>
+<p class="mock-note">Mockup. Step 1. Saved as each answer changes. Continue makes the classes (Primary 1A, 1B; JSS 1A, 1B, 1C; SS 1A, 1B ...), opens the term as current, adds the default subjects and picks the state's report card.</p>
