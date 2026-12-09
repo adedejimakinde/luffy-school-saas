@@ -225,13 +225,13 @@ class EmailChannel(Channel):
 
 
 #: What to do after accepting, in plain words, by role (`onboarding`). The
-#: administrator's points at step 1 of Start here.
+#: administrator's points at step 1 of the three setup steps.
 FIRST_STEPS = {
     "admin": (
-        "What happens next: set your password, then sign in. Classnode opens "
-        "Start here, which takes you through setting up your school one step "
-        "at a time. Step 1 is your school's contact email and crest, and it "
-        "takes about two minutes."
+        "What happens next: set your password, then sign in. Classnode takes "
+        "you through setting up your school in three short steps. Step 1 is "
+        "your school's JSS and SS arms and this term, and it takes about three "
+        "minutes."
     ),
     "teacher": (
         "What happens next: set your password, then sign in. Your home page "

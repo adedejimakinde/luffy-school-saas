@@ -1,0 +1,70 @@
+{% comment %}
+Step 2. The roll import's own checking and writing (`accounts.bulk`): every
+row is checked before anything is saved, and sending the same file twice adds
+nobody twice. The checked rows wait in the session between Check and Add.
+{% endcomment %}
+<div class="flow-grid">
+  <section class="panel">
+    <h1>Add your students</h1>
+    <p class="lede">Upload the list you already keep in Excel. We check every row before anything is saved.</p>
+    {% if not may_do %}
+    <p class="msg">{{ here.step.done_by|capfirst }} adds the students.{% if students %} {{ students }} students so far.{% endif %}</p>
+    {% else %}
+    {% if error %}<p class="problem" role="alert">{{ error }}</p>{% endif %}
+    {% if students %}<p class="msg">{{ students }} students are on your roll already. A file adds the rest, and nobody twice.</p>{% endif %}
+
+    <div class="group">
+      {% if report %}
+      <div class="file"><svg class="icon" aria-hidden="true"><use href="#i-sheet"/></svg><div><strong>{{ file_name }}</strong><small>{{ report.rows|length }} rows checked</small></div><form method="post" action="/start/students/">{% csrf_token %}<button type="submit" class="btn-quiet" name="action" value="clear">Change file</button></form></div>
+      <ul class="found" aria-label="What we found">
+        <li><span>Ready to add</span><strong>{{ found.ready }} student{{ found.ready|pluralize }} in {{ found.classes }} class{{ found.classes|pluralize:"es" }}</strong></li>
+        <li><span>Parents' phone numbers</span><strong>{{ found.phones }}</strong></li>
+        {% if found.look %}<li><span>Need a look</span><strong>{{ found.look|length }} row{{ found.look|length|pluralize }}</strong></li>{% endif %}
+      </ul>
+      {% if found.look %}
+      <div class="look">
+        <h3>{{ found.look|length }} row{{ found.look|length|pluralize }} need{{ found.look|length|pluralize:"s," }} a look</h3>
+        <ul>{% for row in found.look|slice:":20" %}<li><b>Row {{ row.line }}</b><span>{{ row.detail }}</span></li>{% endfor %}</ul>
+        <p>Fix {% if found.look|length == 1 %}it{% else %}them{% endif %} in your spreadsheet, save it, and choose it again.</p>
+      </div>
+      {% endif %}
+      {% else %}
+      <form class="drop" method="post" action="/start/students/" enctype="multipart/form-data">
+        {% csrf_token %}
+        <svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg>
+        <label for="roll"><strong>Choose your Excel or CSV file</strong></label>
+        <input id="roll" name="roll" type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" required>
+        <p>Up to {{ max_mb }} MB.</p>
+        <button type="submit" class="btn" name="action" value="check">Check the file</button>
+      </form>
+      {% endif %}
+    </div>
+
+    <div class="group">
+      <div class="or">or</div>
+      <a class="text-link" href="/roll/">Type names in instead</a>
+    </div>
+    {% endif %}
+    <div class="flow-foot">
+      {% if may_do %}
+      <form method="post" action="/start/students/">{% csrf_token %}<button type="submit" class="btn btn-quiet" name="action" value="later">{% if students %}Done with students{% else %}Skip for now{% endif %}</button></form>
+      {% if report and report.ok %}<form method="post" action="/start/students/">{% csrf_token %}<button type="submit" class="btn-primary" name="action" value="add">Add {{ found.ready }} student{{ found.ready|pluralize }}</button></form>{% endif %}
+      {% else %}
+      <a class="btn btn-quiet" href="/start/school/">Back</a>
+      <a class="btn-primary btn" href="/start/teachers/">Next</a>
+      {% endif %}
+    </div>
+  </section>
+  <aside>
+    <div class="side">
+      <h2>Your spreadsheet</h2>
+      <p>One row for each student. Column names can be in any order.</p>
+      <ul class="facts">
+        <li><span>Needed</span><strong>Full name, Class group</strong></li>
+        <li><span>If you have them</span><strong>Reference (admission number), Sex, Date of birth, Guardian name and contact</strong></li>
+        <li><span>Files</span><strong>Excel (.xlsx) or CSV</strong></li>
+      </ul>
+      {% if may_do %}<a class="text-link" href="/api/enrolment/roll/import/template/"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Download the template</a>{% endif %}
+    </div>
+  </aside>
+</div>

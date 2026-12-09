@@ -1,0 +1,69 @@
+{% comment %}
+Step 1. Every field saves as it changes (`setup-app.js`, `autosave=1`); the arms
+buttons are submit buttons, so without the script each press saves and draws
+the page again. Continue checks and builds (`onboarding.build`).
+{% endcomment %}
+<form class="flow-grid" method="post" action="/start/school/" data-autosave>
+  {% csrf_token %}
+  <section class="panel">
+    <h1>Your school</h1>
+    <p class="lede">Tell us how your school is arranged. We make the classes, the term and the subjects for you.</p>
+    {% if started_again %}<p class="msg" role="status">Started again. Your classes, term and subjects were cleared, and your answers below are kept.</p>{% endif %}
+    {% if not may_do %}<p class="msg">{{ here.step.done_by|capfirst }} does this step.</p>{% endif %}
+
+    <div class="group">
+      <div class="fields two">
+        <div class="field"><label for="state">State</label><select id="state" name="state"{% if errors.state %} aria-invalid="true" aria-describedby="state-error"{% endif %}><option value="">Choose your state</option>{% for s in states %}<option{% if s == answers.state %} selected{% endif %}>{{ s }}</option>{% endfor %}</select><span class="hint">Ogun schools get the Ogun State report card.</span>{% if errors.state %}<p class="problem field-error" id="state-error" role="alert"><span>{{ errors.state }}</span></p>{% endif %}</div>
+        <div class="field"><label for="address">Web address</label><div class="affix"><input id="address" name="address" value="{{ answers.address }}" autocapitalize="none" spellcheck="false" maxlength="60"{% if errors.address %} aria-invalid="true" aria-describedby="address-error"{% endif %}><span>.{{ domain }}</span></div><span class="hint">Staff and parents sign in here.</span>{% if errors.address %}<p class="problem field-error" id="address-error" role="alert"><span>{{ errors.address }}</span></p>{% endif %}</div>
+      </div>
+    </div>
+
+    <div class="group">
+      <div class="group-head"><h2>Which sections do you run?</h2><p>Tick each one, then say how many arms each class has.</p></div>
+      {% if errors.sections %}<p class="problem field-error" role="alert"><span>{{ errors.sections }}</span></p>{% endif %}
+      <ul class="sections">
+        <li class="section{% if answers.jss %} on{% endif %}" data-section="jss">
+          <label><input type="checkbox" name="jss_on" value="1"{% if answers.jss %} checked{% endif %}><span><strong>Junior secondary</strong><small>JSS 1 to 3</small></span></label>
+          <div class="section-arms"><span id="jss-arms-label">Arms per class</span><span class="stepper"><button type="submit" name="adjust" value="jss-down" aria-label="Fewer junior secondary arms">&minus;</button><output aria-labelledby="jss-arms-label">{{ answers.jss|default:1 }}</output><input type="hidden" name="arms_jss" value="{{ answers.jss|default:1 }}"><button type="submit" name="adjust" value="jss-up" aria-label="More junior secondary arms">+</button></span></div>
+        </li>
+        <li class="section{% if answers.ss %} on{% endif %}" data-section="ss">
+          <label><input type="checkbox" name="ss_on" value="1"{% if answers.ss %} checked{% endif %}><span><strong>Senior secondary</strong><small>SS 1 to 3</small></span></label>
+          <div class="section-arms"><span id="ss-arms-label">Arms per class</span><span class="stepper"><button type="submit" name="adjust" value="ss-down" aria-label="Fewer senior secondary arms">&minus;</button><output aria-labelledby="ss-arms-label">{{ answers.ss|default:1 }}</output><input type="hidden" name="arms_ss" value="{{ answers.ss|default:1 }}"><button type="submit" name="adjust" value="ss-up" aria-label="More senior secondary arms">+</button></span></div>
+        </li>
+      </ul>
+    </div>
+
+    <div class="group">
+      <div class="group-head"><h2>Session and term</h2></div>
+      {% if current_term %}
+      <div class="inline-change"><p><strong>{{ current_term.session }} session, {{ current_term.get_name_display }}</strong><small>Your school is already in this term. Change its dates under Setup.</small></p></div>
+      {% else %}
+      <details class="inline-change"{% if errors.session %} open{% endif %}>
+        <summary><p><strong data-term-label>{{ term_label }}</strong><small>From today's date. Change it if your calendar is different.</small></p><span class="change">Change</span></summary>
+        <div class="fields two">
+          <div class="field"><label for="session">Session</label><select id="session" name="session">{% for s in sessions %}<option{% if s == answers.session %} selected{% endif %}>{{ s }}</option>{% endfor %}</select></div>
+          <div class="field"><label for="term">Term</label><select id="term" name="term">{% for value, label in terms %}<option value="{{ value }}"{% if value == answers.term %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+        </div>
+      </details>
+      {% endif %}
+    </div>
+    <div class="flow-foot">
+      {% if may_start_again %}<a class="btn btn-quiet" href="/start/again/" data-start-again>Start again</a>{% else %}<span></span>{% endif %}
+      {% if may_do %}<button type="submit" class="btn-primary" name="continue" value="1">Continue</button>{% endif %}
+    </div>
+  </section>
+  <aside>
+    <div class="side">
+      <h2>What we will set up</h2>
+      <p>You can change any of this later under Setup.</p>
+      <ul class="facts">
+        <li><span>Classes</span><strong data-sum="classes">{{ summary.classes }}<span class="more" data-sum="class_range">{{ summary.class_range }}</span></strong></li>
+        <li><span>Subjects</span><strong><span data-sum="subjects">{{ summary.subjects }}</span><span class="more">The usual JSS and SS list</span></strong></li>
+        <li><span>Session</span><strong data-sum="session">{{ summary.session }}</strong></li>
+        <li><span>Term</span><strong data-sum="term">{{ summary.term }}</strong></li>
+        <li><span>Report card</span><strong data-sum="report_card">{{ summary.report_card }}</strong></li>
+      </ul>
+      {% if has_classes %}<p class="note">Classes you already have are kept. Only missing ones are added.</p>{% endif %}
+    </div>
+  </aside>
+</form>

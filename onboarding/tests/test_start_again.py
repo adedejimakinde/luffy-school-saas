@@ -169,7 +169,7 @@ class ThePrincipalStartsAgainTests(StartAgainSetUp):
         response = self.post(self.principal_a, "  sunrise   COLLEGE ")
 
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(response["Location"], "/start/?started-again=1")
+        self.assertEqual(response["Location"], "/start/school/?started-again=1")
         cleared = self.counts(self.a)
         self.assertEqual({k: v for k, v in cleared.items() if k != "log"}, {k: 0 for k in self.FULL if k != "log"})
         self.assertEqual(self.live_students(self.a), 0)
@@ -208,10 +208,10 @@ class ThePrincipalStartsAgainTests(StartAgainSetUp):
     def test_start_here_shows_it_happened_and_the_log(self):
         self.post(self.principal_a, "Sunrise College")
         self.client.force_login(self.principal_a.user)
-        html = self.client.get("/start/?started-again=1", HTTP_HOST=HOST_A).content.decode()
+        html = self.client.get("/start/school/?started-again=1", HTTP_HOST=HOST_A).content.decode()
 
-        self.assertIn("Started again", html)
-        self.assertIn("Started the setup again.", html)
+        self.assertIn("Started again. Your classes, term and subjects were cleared", html)
+        self.assertIn("Step 1 of 3", html)
 
     def test_a_term_a_permanent_record_names_is_kept_and_listed(self):
         made = self.made[self.a.pk]
@@ -262,7 +262,7 @@ class OnlyThePrincipalOfThisSchoolTests(StartAgainSetUp):
     def test_start_here_offers_it_to_the_principal_only(self):
         for member, shown in ((self.principal_a, True), (self.admin_a, False)):
             self.client.force_login(member.user)
-            html = self.client.get("/start/", HTTP_HOST=HOST_A).content.decode()
+            html = self.client.get("/start/school/", HTTP_HOST=HOST_A).content.decode()
             with self.subTest(role=member.role):
                 self.assertEqual("data-start-again" in html, shown)
 

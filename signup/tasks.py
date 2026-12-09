@@ -109,6 +109,29 @@ def send_existing(signup_id):
 
 
 @shared_task
+def send_join_approved(request_id):
+    """Tell an approved teacher they can sign in, at their school's own address."""
+    from messaging.kinds import Kind
+    from schools.hosts import school_host
+
+    from .models import JoinDecision, JoinRequest
+
+    connection.set_schema_to_public()
+    request = JoinRequest.objects.select_related("school").filter(
+        pk=request_id, decision=JoinDecision.APPROVED
+    ).first()
+    if request is None:
+        return None
+    return _email(
+        Kind.JOIN_APPROVED,
+        request.email,
+        f"join-approved-{request.pk}",
+        school=request.school.name,
+        host=school_host(request.school),
+    )
+
+
+@shared_task
 def refill_pool():
     """Make ready schools until the pool is full again. One filler at a time (`pool.fill`)."""
     from . import pool

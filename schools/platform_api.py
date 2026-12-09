@@ -115,7 +115,7 @@ def _rows(schools):
 
 def _customers():
     """Every school that is a customer: the portal's own row is not one."""
-    return list(School.objects.exclude(schema_name="public"))
+    return list(School.objects.exclude(schema_name="public").exclude(in_pool=True))
 
 
 class UnroutedOut(Schema):
@@ -291,7 +291,7 @@ def set_quota(request, subdomain: str, payload: QuotaIn):
     _portal_only(request)
     if not _is_platform_staff(request):
         return 403, MessageOut(detail=_NOT_YOURS)
-    school = School.objects.exclude(schema_name="public").filter(slug=subdomain).first()
+    school = School.objects.exclude(schema_name="public").exclude(in_pool=True).filter(slug=subdomain).first()
     if school is None:
         return 404, MessageOut(detail="No school has that subdomain.")
     mb = payload.quota_mb or 0

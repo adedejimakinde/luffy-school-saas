@@ -36,7 +36,9 @@ from fees.views import bank_page, fees_log_page, fees_page
 from gradebook.views import marking_page, subject_teachers_page, subject_teachers_seen, teaching_page
 from home.views import home_page
 from idcards.views import id_cards_page, verify_page
-from onboarding.views import help_page, start_again_page, start_here, step_page
+from onboarding.flow import start_here, step_page
+from onboarding.views import help_page, start_again_page
+from signup.views import join_page
 from notices.views import settings_page
 from schools.paths import RESERVED
 from schools.pwa import manifest, offline
@@ -125,6 +127,9 @@ urlpatterns = [
     # records yet. Before the step pattern, which "again" would also match.
     path("start/again/", start_again_page, name="start-again"),
     path("start/<slug:key>/", step_page, name="setup-step"),
+    # A teacher's join link (`signup.join`): asking to join, approved by the
+    # administrator on Step 3 or on Staff.
+    path("join/<str:code>/", join_page, name="join"),
     path("help/", help_page, name="help"),
     path("setup/", setup_page, name="school-setup"),
     # Subjects, this term's papers and the class teachers: the office's, beside setup.

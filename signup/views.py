@@ -15,6 +15,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST
 
 from accounts import throttling
+from accounts.models import SignInScope
 from schools.hosts import school_host
 
 from . import service, turnstile
@@ -181,3 +182,54 @@ def preparing(request):
         request.session.pop(SIGNUP_EMAIL, None)
         return _into_school(request, signup)
     return render(request, "signup/preparing.html", _context(request, school_name=signup.school_name))
+
+
+# -- A teacher's join page, on the school's own host ------------------------------
+
+
+@never_cache
+@require_http_methods(["GET", "POST"])
+def join_page(request, code):
+    """`/join/<code>/`: a teacher asks to join. Nobody gets in until the administrator approves.
+
+    A link that is wrong, turned off, or another school's says one sentence and
+    shows no form, whatever the code. The form is limited per address like the
+    sign-up (`JOIN_ADDRESS`), with the same honeypot and Turnstile."""
+    from schools.brand import classnode_href, for_request as brand_for
+
+    from . import join
+
+    school = getattr(request, "school", None)
+    if school is None:
+        return render(request, "signup/join.html", {"state": "elsewhere"}, status=404)
+    link = join.link_for(code)
+    context = {
+        "brand": brand_for(request, door=True),
+        "classnode_href": classnode_href(),
+        "school_name": school.name,
+        "turnstile_key": turnstile.site_key(),
+        "form": {},
+    }
+    if link is None or link.school_id != school.pk:
+        return render(request, "signup/join.html", {**context, "state": "dead"}, status=404)
+    if request.method == "POST":
+        form = {key: request.POST.get(key, "").strip() for key in ("full_name", "email", "phone", "subjects")}
+        context["form"] = form
+        if (request.POST.get(service.HONEYPOT) or "").strip():
+            return render(request, "signup/join.html", {**context, "state": "asked"})
+        address = throttling.client_address(request)
+        wait = throttling.blocked_for(SignInScope.JOIN_ADDRESS, address)
+        if wait is not None:
+            context.update(error="Too many requests from here. Try again later.")
+        elif turnstile.enabled() and not turnstile.passes(request.POST.get(turnstile.FIELD, ""), address):
+            context.update(error="We could not check that you are a person. Tick the box and try again.")
+        else:
+            throttling.record_request(SignInScope.JOIN_ADDRESS, address)
+            try:
+                join.ask(link, request.POST)
+            except join.Refused as refusal:
+                context.update(error=refusal.message, error_field=refusal.field)
+            else:
+                return render(request, "signup/join.html", {**context, "state": "asked"})
+        return render(request, "signup/join.html", {**context, "state": "form"}, status=400)
+    return render(request, "signup/join.html", {**context, "state": "form"})

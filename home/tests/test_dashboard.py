@@ -17,7 +17,7 @@ file and in `docs/design.md`'s dashboard section.
 """
 
 import re
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from unittest import mock
 
 from django.core.cache import cache
@@ -26,6 +26,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from academics.models import ClassGroup, Term
+from gradebook.models import Subject
 from accounts.models import Role, User
 from academics import services as academics
 from results import unmarked
@@ -142,9 +143,10 @@ class EachRoleSeesItsOwnTests(DashboardSetUp):
         tiles, items, events, _ = self.shown(self.admin)
 
         self.assertEqual(tiles, {"students", "fees", "attendance", "results"})
-        # No "contact" item: the contact email is step 1 of the administrator's
-        # setup, and the next-step card above the list already says it.
-        self.assertEqual(items, {"fees", "scores", "invites"})
+        # The contact email is no longer a setup step (a school that signs
+        # itself up has the email it signed up with), so a school without one
+        # is reminded here like any other.
+        self.assertEqual(items, {"fees", "scores", "invites", "contact"})
         self.assertEqual(events, {"results", "payment", "registers"})
 
     def test_the_bursar(self):
@@ -453,17 +455,21 @@ class ANewSchoolTests(DashboardSetUp):
         tiles, items, events, html = self.shown(self.fresh_admin, host="fresh.testserver")
 
         # The administrator's steps are `onboarding.progress`'s: the next one
-        # is the card on top, and the list is one tap away on Start here.
-        self.assertIn('data-next="school-details"', html)
-        self.assertIn('href="/start/"', html)
+        # is the card on top, and its button opens that step.
+        self.assertIn('data-next="school"', html)
+        self.assertIn('href="/start/school/"', html)
         self.assertEqual((tiles, items, events), (set(), set(), set()))
 
     def test_the_steps_are_not_cached_so_a_step_ticks_at_once(self):
-        self.assertIn("Setup 0 of 8", self.shown(self.fresh_admin, host="fresh.testserver")[3])
+        self.assertIn("Setup 0 of 3", self.shown(self.fresh_admin, host="fresh.testserver")[3])
         with connected_to(self.fresh):
             ClassGroup.objects.create(name="JSS 1A", level=1)
+            Subject.objects.create(name="Mathematics", code="MTH")
+            Term.objects.create(
+                session="2026/2027", name="first", starts_on=date(2026, 9, 14), ends_on=date(2026, 12, 18), is_current=True
+            )
 
-        self.assertIn("Setup 1 of 8", self.shown(self.fresh_admin, host="fresh.testserver")[3])
+        self.assertIn("Setup 1 of 3", self.shown(self.fresh_admin, host="fresh.testserver")[3])
 
     def test_a_teacher_at_a_new_school_is_told_and_offered_nothing_to_open(self):
         teacher = grant_membership(
@@ -484,7 +490,7 @@ class ANewSchoolTests(DashboardSetUp):
         html = self.shown(principal, host="fresh.testserver")[3]
 
         self.assertIn("Your school is being set up", html)
-        self.assertIn("0 of 8 setup steps", html)
+        self.assertIn("0 of 3 setup steps", html)
         self.assertNotIn("data-next=", html)
 
     def test_the_control_a_school_with_students_gets_no_dashboard_set_up_panel(self):

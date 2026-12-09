@@ -8,7 +8,8 @@ reads a table.
 ## Five checks, four of them read from the data
 
 1. School created: the school row.
-2. Administrator invited: the school's first administrator invitation.
+2. Administrator invited: the school's first administrator invitation, or,
+   for a school that signed itself up, the confirmed sign-up (`signup`).
 3. Administrator signed in once: that administrator's `first_signed_in_at`.
 4. Setup progress: `onboarding.progress`, read in the school's own schema.
 5. Pilot agreement signed: the one thing no table of ours can know, so a
@@ -118,8 +119,8 @@ def welcome_message(*, admin_name: str, school_name: str, host: Optional[str], s
         else "1. Open the invitation we gave you and choose your password."
     )
     sign_in = f" at https://{portal}/staff-sign-in/" if portal else ""
-    lines.append(f"2. Sign in{sign_in}. Classnode opens Start here, which shows your next step.")
-    lines.append("3. Step 1 is your school's contact email and crest. It takes about two minutes.")
+    lines.append(f"2. Sign in{sign_in}. Classnode opens your setup at the step you are on.")
+    lines.append("3. Step 1 of 3 is your school: your JSS and SS arms and this term. It takes about three minutes.")
     lines.append("")
     lines.append("Each step says what to do, and you can stop and come back at any time.")
     lines.append("")
@@ -134,6 +135,7 @@ def handover_for(school: School, *, host: Optional[str] = None, portal: Optional
     invitation = None
     if admin is not None:
         invitation = Invitation.objects.filter(membership=admin).order_by("created_at", "pk").first()
+    signed_up = _signed_up(school)
     progress = progress_for(school)
     signed_in_at = admin.user.first_signed_in_at if admin is not None else None
     finished = school.setup_completed_at is not None or progress.complete
@@ -141,9 +143,11 @@ def handover_for(school: School, *, host: Optional[str] = None, portal: Optional
         Check("created", "School created", True, f"{_on(school.created_at)}{f', {host}' if host else ''}"),
         Check(
             "invited",
-            "Administrator invited",
-            invitation is not None,
-            (f"{invitation.sent_to or 'Link handed over'}, {_on(invitation.created_at)}" if invitation else "No administrator invitation yet"),
+            "Signed up by the school" if signed_up else "Administrator invited",
+            signed_up is not None or invitation is not None,
+            f"{signed_up.email}, confirmed {_on(signed_up.verified_at)}"
+            if signed_up
+            else (f"{invitation.sent_to or 'Link handed over'}, {_on(invitation.created_at)}" if invitation else "No administrator invitation yet"),
         ),
         Check(
             "signed-in",
@@ -190,10 +194,21 @@ def handover_for(school: School, *, host: Optional[str] = None, portal: Optional
     )
 
 
+def _signed_up(school):
+    """The confirmed sign-up that made this school, or None for one the platform made."""
+    from signup.models import SignUp
+
+    return SignUp.objects.filter(school=school, verified_at__isnull=False).order_by("verified_at").first()
+
+
 def customers():
-    """Every school that is a customer: the portal's own row is not one."""
+    """Every school that is a customer: not the portal's own row, and not a
+    blank school waiting in the sign-up pool (`signup.pool`), which is nobody's yet."""
     return list(
-        School.objects.exclude(schema_name="public").select_related("pilot_agreement_recorded_by").order_by("created_at", "pk")
+        School.objects.exclude(schema_name="public")
+        .exclude(in_pool=True)
+        .select_related("pilot_agreement_recorded_by")
+        .order_by("created_at", "pk")
     )
 
 

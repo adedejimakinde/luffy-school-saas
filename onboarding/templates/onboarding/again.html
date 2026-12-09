@@ -2,7 +2,7 @@
 {% block title %}Start again{% endblock %}
 {% block content %}
       <nav class="crumbs" aria-label="Breadcrumb">
-        <a href="/start/"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg>Start here</a>
+        <a href="/start/"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg>Setup</a>
       </nav>
       <article class="panel again-page" data-again="{% if plan.possible %}possible{% else %}refused{% endif %}">
         <h1>Start your setup again</h1>
@@ -10,7 +10,7 @@
         <div class="msg" role="status" data-blocked><span class="label label-stop">Not possible</span><p>{{ school_name }} cannot start again, because:</p></div>
         <ul class="again-list" data-blockers>{% for why in plan.blockers %}<li>{{ why|capfirst }}.</li>{% endfor %}</ul>
         <p class="quiet">Those records are kept for good, so the setup they belong to stays.</p>
-        <p><a class="btn" href="/start/"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg>Back to Start here</a></p>
+        <p><a class="btn" href="/start/"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg>Back to setup</a></p>
         {% else %}
         <p>This clears your school's setup so you can begin again. Your school has no marks, attendance, fees or released results yet, so nothing that has happened is lost.</p>
         {% if note %}<div class="msg" role="alert"><span class="label label-stop">Nothing cleared</span><p>{{ note }}</p></div>{% endif %}

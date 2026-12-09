@@ -1,0 +1,52 @@
+{% include "design/doc_open.html" %}{% load static %}
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% if state == "step" %}{{ here.step.title }}, step {{ number }} of 3{% elif state == "ready" %}{{ school_name }} is ready{% else %}Set up your school{% endif %}</title>
+{% comment %}
+The setup flow (`onboarding.flow`): Step 1 of 3, Step 2 of 3, Step 3 of 3 and
+"Your school is ready". No sidebar while setting up: the mark, "Saved", and
+"Finish later" (the dashboard), then the three steps' bars. One script,
+`signup/setup-app.js`, which only saves Step 1 as it changes and copies a link;
+every form posts back and works without it.
+{% endcomment %}
+{% include "design/head.html" %}
+<link rel="stylesheet" href="{% static 'signup/signup.css' %}">
+{% if state == "step" %}<script type="module" src="{% static 'signup/setup-app.js' %}"></script>{% endif %}
+{% if state == "ready" or state == "signed-out" or state == "not-yours" or state == "elsewhere" %}<body class="door-flow">{% else %}<body class="flow">{% endif %}
+{% include "design/icons.html" %}
+{% include "signup/parts/icons.html" %}
+{% if state == "step" %}
+<header class="flow-bar">
+  <a class="logo" href="/home/"><svg class="logo-mark" aria-hidden="true"><use href="#i-brand-mark"/></svg>classnode</a>
+  <span class="spacer"></span>
+  <span class="saved" role="status" data-saved hidden><svg class="icon" aria-hidden="true"><use href="#i-tick"/></svg>Saved</span>
+  <a class="later" href="/home/">Finish later</a>
+</header>
+<main class="flow-main">
+<nav class="steps" aria-label="Setup progress">
+  <p class="steps-count">Step {{ number }} of 3</p>
+  <ol>{% for s in progress.steps %}<li class="{% if s.step.key == key %}now{% elif s.done %}done{% endif %}"{% if s.step.key == key %} aria-current="step"{% endif %}><a class="step-name" href="{{ s.step.href }}">{{ s.step.title }}</a></li>{% endfor %}</ol>
+</nav>
+{% if key == "school" %}{% include "onboarding/parts/flow_school.html" %}
+{% elif key == "students" %}{% include "onboarding/parts/flow_students.html" %}
+{% elif key == "teachers" %}{% include "onboarding/parts/flow_teachers.html" %}{% endif %}
+</main>
+{% elif state == "ready" %}
+{% include "onboarding/parts/flow_ready.html" %}
+{% else %}
+<div class="door-top"><span class="logo"><svg class="logo-mark" aria-hidden="true"><use href="#i-brand-mark"/></svg>classnode</span></div>
+<main class="door-card">
+  {% if state == "signed-out" %}
+  <h1>Please sign in</h1>
+  <p class="lede">Sign in with your password to set up your school.</p>
+  <a class="btn btn-primary" href="/staff-sign-in/">Sign in</a>
+  {% elif state == "not-yours" %}
+  <h1>This page is not yours</h1>
+  <p class="lede">Your school's administrator sets the school up.</p>
+  <a class="btn" href="/home/">Go to your dashboard</a>
+  {% else %}
+  <h1>Setup is on your school's address</h1>
+  <p class="lede">Open your school's own address and sign in there.</p>
+  {% endif %}
+</main>
+{% endif %}

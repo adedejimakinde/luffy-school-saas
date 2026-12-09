@@ -447,3 +447,35 @@ body.door-flow { min-height: 100vh; margin: 0; padding: var(--sp-24) var(--sp-16
 /* A refusal, said once, above the field it is about. */
 .door-card .problem { margin: 0; }
 .door-card .problem + .field, .door-card .field .problem { margin-top: 0; }
+
+/* == The built pages: what the mockups drew as still pictures == */
+
+/* A step's name is a link back to it, in the colour of the words around it. */
+.steps a.step-name { color: inherit; text-decoration: none; }
+.steps a.step-name:hover { text-decoration: underline; }
+
+/* "Change" on the session and term opens the two choices in place. */
+details.inline-change { display: block; }
+details.inline-change > summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-8) var(--sp-16); list-style: none; cursor: pointer; }
+details.inline-change > summary::-webkit-details-marker { display: none; }
+details.inline-change .change { display: inline-flex; align-items: center; min-height: var(--control); color: var(--brand); font-weight: 700; }
+details.inline-change[open] .change { visibility: hidden; }
+details.inline-change > .fields { margin-top: var(--sp-16); }
+
+/* The arms of a section left unticked are not asked for. */
+.section:not(.on) .section-arms { display: none; }
+
+/* A form can be the grid, so the aside's summary sits beside its own fields. */
+form.flow-grid { margin: 0; }
+
+/* One form per row action, laid out as the buttons were. */
+.join .meta form { margin: 0; }
+.flow-foot form { margin: 0; }
+.panel .msg { margin: 0 0 var(--sp-16); }
+.panel > .problem { margin: 0 0 var(--sp-16); }
+.join .actions, .people .actions form { display: flex; flex-wrap: wrap; gap: var(--sp-8); }
+.people .actions form { display: flex; }
+.label-gap { display: block; height: 1.5em; }
+@media (max-width: 639px) { .label-gap { display: none; } }
+.join form .btn { width: 100%; }
+@media (min-width: 640px) { .join form .btn { width: auto; } }
