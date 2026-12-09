@@ -510,7 +510,7 @@ class TheCrestIsAskedForBeforeTheFirstPrint(TwoNewSchools):
     def test_the_office_is_asked_and_nobody_else(self):
         html = self.get(self.admin_a, "/results/").content.decode()
         self.assertIn('id="crest-ask"', html)
-        self.assertIn("results/crest-app.js", html)
+        self.assertIn("/static/results/crest-app.", html)
         self.assertIn('href="/setup/#report-card"', html)
         self.assertIn(">SC<", html)
         dialog = html[html.index("<dialog"):html.index("</dialog>")]
@@ -519,7 +519,7 @@ class TheCrestIsAskedForBeforeTheFirstPrint(TwoNewSchools):
         for member in (self.teacher_a, self.bursar_a):
             with self.subTest(role=member.role):
                 self.assertFalse(self.asks(member))
-                self.assertNotIn("crest-app.js", self.get(member, "/results/").content.decode())
+                self.assertNotIn("/static/results/crest-app.", self.get(member, "/results/").content.decode())
         self.client.logout()
         self.assertNotIn("crest-ask", self.client.get("/results/", HTTP_HOST=HOST_A).content.decode())
 
