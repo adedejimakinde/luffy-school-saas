@@ -150,249 +150,7 @@ class TwoSchools(TestCase):
         return response
 
 
-# -- done is read from the data ---------------------------------------------------------
-
-
-class DoneStatesFlipAsDataArrivesTests(TwoSchools):
-    def test_a_new_school_has_nothing_done_and_nothing_locked(self):
-        states = self.states(self.a)
-
-        self.assertEqual(
-            states,
-            {
-                "school-details": "next",
-                "session-and-term": "todo",
-                "classes": "todo",
-                "subjects": "todo",
-                # The fixture's teacher is already invited at Sunrise.
-                "teachers": "done",
-                "students": "todo",
-                "fees": "todo",
-                "report-card": "todo",
-            },
-        )
-        self.assertEqual(self.steps_of(self.a).done, 1)
-
-    def test_each_step_is_done_the_moment_its_data_exists(self):
-        self.details(self.a)
-        self.assertEqual(self.states(self.a)["school-details"], "done")
-
-        term = self.term(self.a)
-        self.assertEqual(self.states(self.a)["session-and-term"], "done")
-
-        group = self.a_class(self.a)
-        self.assertEqual(self.states(self.a)["classes"], "done")
-
-        subject = self.subject(self.a)
-        self.assertEqual(self.states(self.a)["subjects"], "done")
-
-        self.teacher(self.a, "new-teacher")
-        self.assertEqual(self.states(self.a)["teachers"], "done")
-
-        self.student(self.a, "new-student")
-        self.assertEqual(self.states(self.a)["students"], "done")
-
-        self.fee_line(self.a, term, group)
-        self.assertEqual(self.states(self.a)["fees"], "done")
-
-        self.paper(self.a, term, subject)
-        steps = self.steps_of(self.a)
-        self.assertEqual(steps.by_key["report-card"].state, "done")
-        self.assertEqual(steps.done, 8)
-        self.assertTrue(steps.complete)
-
-    def test_the_school_details_need_both_the_email_and_the_crest(self):
-        School.objects.filter(pk=self.a.pk).update(contact_email="office@sunrise.example")
-        self.assertNotEqual(self.states(self.a)["school-details"], "done")
-
-        with connected_to(self.a):
-            ReportCardSettings.objects.filter(pk=1).update(crest=b"\x89PNG")
-        self.assertEqual(self.states(self.a)["school-details"], "done")
-
-    def test_undone_again_when_the_data_goes(self):
-        group = self.a_class(self.a)
-        self.assertEqual(self.states(self.a)["classes"], "done")
-
-        with connected_to(self.a):
-            ClassGroup.objects.filter(pk=group.pk).update(is_active=False)
-        self.assertNotEqual(self.states(self.a)["classes"], "done")
-
-    def test_fees_are_optional_and_never_the_next_step(self):
-        self.set_up_everything(self.a, "a")
-        steps = self.steps_of(self.a)
-
-        self.assertEqual(steps.by_key["fees"].state, "todo")
-        self.assertTrue(steps.complete)
-        self.assertIsNone(steps.next)
-
-    def test_finishing_is_written_down_once(self):
-        self.set_up_everything(self.a, "a")
-        self.steps_of(self.a)
-        first_time = School.objects.get(pk=self.a.pk).setup_completed_at
-
-        self.assertIsNotNone(first_time)
-        self.steps_of(self.a)
-        self.assertEqual(School.objects.get(pk=self.a.pk).setup_completed_at, first_time)
-
-
-class NoStepIsLockedTests(TwoSchools):
-    """Every step opens with its own action whatever else is done. Control:
-    the step page's action was hidden while a hint shows (`may_do and not
-    hint`), and the every-step and students-before-classes tests went red;
-    restored."""
-
-    def test_every_step_page_offers_its_own_action(self):
-        for step in progress.STEPS:
-            if step.key == "school-details":
-                continue
-            with self.subTest(step=step.key):
-                html = self.get(self.admin_a, f"/start/{step.key}/").content.decode()
-                self.assertIn(f'data-step="{step.key}" data-step-state=', html)
-                self.assertIn(f'href="{step.href}"', html)
-                self.assertNotIn('data-step-state="locked"', html)
-
-    def test_students_before_classes_is_a_hint_with_the_import_still_offered(self):
-        html = self.get(self.admin_a, "/start/students/").content.decode()
-
-        self.assertIn('data-hint="classes"', html)
-        self.assertIn('href="/start/classes/"', html)
-        self.assertIn('href="/roll/import/"', html)
-
-    def test_the_hint_goes_once_what_it_names_is_there(self):
-        self.a_class(self.a)
-
-        html = self.get(self.admin_a, "/start/students/").content.decode()
-
-        self.assertNotIn("data-hint=", html)
-        self.assertIn('href="/roll/import/"', html)
-
-    def test_students_imported_before_classes_count_as_done(self):
-        self.student(self.a, "early")
-
-        self.assertEqual(self.states(self.a)["students"], "done")
-
-    def test_the_term_step_no_longer_says_saving_makes_it_current(self):
-        html = self.get(self.admin_a, "/start/session-and-term/").content.decode()
-
-        self.assertNotIn("It becomes the current term", html)
-        self.assertIn("Tap Make current", html)
-
-    def test_a_term_saved_but_not_current_is_not_done_and_says_so(self):
-        with connected_to(self.a):
-            Term.objects.create(
-                session="2026/2027", name="first", starts_on=date(2026, 9, 14), ends_on=date(2026, 12, 18),
-            )
-        html = self.get(self.admin_a, "/start/session-and-term/").content.decode()
-
-        self.assertNotEqual(self.states(self.a)["session-and-term"], "done")
-        self.assertIn("A term is saved but not current yet", html)
-
-
-# -- "Add later" for the contact email and the crest --------------------------------
-
-
-class AddLaterTests(TwoSchools):
-    """Control: `put_off_as()` lost its `can_set_up()` check, and the
-    service-level test went red (the page's gate and the school host's
-    membership check still stopped the HTTP callers, as they should); restored."""
-
-    def later(self, member, what, host=HOST_A):
-        self.client.force_login(member.user)
-        response = self.client.post("/start/school-details/", {"what": what}, HTTP_HOST=host)
-        connection.set_schema_to_public()
-        return response
-
-    def log_of(self, school):
-        from audit.models import Change
-
-        with connected_to(school):
-            return list(Change.objects.order_by("id").values_list("action", "kind", "by_id"))
-
-    def test_both_put_off_moves_the_administrator_on_and_is_logged(self):
-        for what in ("contact-email", "crest"):
-            self.assertEqual(self.later(self.admin_a, what).status_code, 302)
-
-        steps = self.steps_of(self.a)
-        self.assertEqual(steps.by_key["school-details"].state, "done")
-        self.assertEqual(steps.next.step.key, "session-and-term")
-        self.assertEqual(
-            self.log_of(self.a),
-            [("put-off", "contact-email", self.admin_a.user.pk), ("put-off", "crest", self.admin_a.user.pk)],
-        )
-
-    def test_the_principal_may_put_off_too(self):
-        self.assertEqual(self.later(self.principal_a, "contact-email").status_code, 302)
-        self.assertIsNotNone(School.objects.get(pk=self.a.pk).contact_email_later_at)
-
-    def test_saying_it_twice_is_one_record(self):
-        self.later(self.admin_a, "crest")
-        self.later(self.admin_a, "crest")
-
-        self.assertEqual(len(self.log_of(self.a)), 1)
-
-    def test_a_teacher_a_bursar_and_a_parent_may_not(self):
-        for member in (self.teacher_a, self.bursar_a, self.parent_a):
-            with self.subTest(role=member.role):
-                self.assertEqual(self.later(member, "crest").status_code, 403)
-        self.assertIsNone(School.objects.get(pk=self.a.pk).crest_later_at)
-        self.assertEqual(self.log_of(self.a), [])
-
-    def test_another_schools_administrator_may_not_put_off_this_schools(self):
-        response = self.later(self.admin_b, "contact-email", host=HOST_A)
-
-        self.assertEqual(response.status_code, 403)
-        self.assertIsNone(School.objects.get(pk=self.a.pk).contact_email_later_at)
-        self.assertIsNone(School.objects.get(pk=self.b.pk).contact_email_later_at)
-        self.assertEqual(self.log_of(self.a), [])
-        self.assertEqual(self.log_of(self.b), [])
-
-    def test_the_service_itself_refuses_a_teacher_and_another_schools_administrator(self):
-        """Behind the page's own gate and the school host's: called directly."""
-        from onboarding import later
-
-        school = School.objects.get(pk=self.a.pk)
-        for actor in (self.teacher_a.user, self.admin_b.user):
-            with self.subTest(actor=actor.username), self.assertRaises(later.NotAllowedToPutOff):
-                later.put_off_as(actor, school, "crest")
-        self.assertIsNone(School.objects.get(pk=self.a.pk).crest_later_at)
-
-    def test_something_else_is_refused_and_changes_nothing(self):
-        response = self.later(self.admin_a, "name")
-
-        self.assertEqual(response.status_code, 422)
-        self.assertEqual(self.log_of(self.a), [])
-
-    def test_the_page_offers_add_later_and_says_why_it_is_safe(self):
-        html = self.get(self.admin_a, "/start/school-details/").content.decode()
-
-        self.assertIn('data-later="contact-email"', html)
-        self.assertIn('data-later="crest"', html)
-        self.assertIn("Neither is needed to sign in or to get back into an account", html)
-
-    def test_once_put_off_start_here_and_then_the_dashboard_remind(self):
-        self.later(self.admin_a, "contact-email")
-        self.later(self.admin_a, "crest")
-        start = self.get(self.admin_a, "/start/").content.decode()
-
-        # The dashboard's list of things to do starts once the school has
-        # students; until then Start here carries the reminder.
-        self.student(self.a, "first-child")
-        home = self.get(self.admin_a, "/home/").content.decode()
-
-        self.assertIn("Add your school&#x27;s contact email", home)
-        self.assertIn("Add your school&#x27;s crest", home)
-        self.assertIn("data-later-card", start)
-
-    def test_the_reminder_goes_once_the_email_is_given(self):
-        self.later(self.admin_a, "contact-email")
-        School.objects.filter(pk=self.a.pk).update(contact_email="office@sunrise.example")
-
-        start = self.get(self.admin_a, "/start/").content.decode()
-
-        self.assertNotIn("Your school&#x27;s contact email", start)
-
-
-# -- tenant isolation ---------------------------------------------------------------------
+# -- one school never reads another --------------------------------------------------------
 
 
 class OneSchoolsProgressNeverReflectsAnothersTests(TwoSchools):
@@ -404,11 +162,11 @@ class OneSchoolsProgressNeverReflectsAnothersTests(TwoSchools):
 
         # Sunrise's one step done is its own teacher, from the fixture.
         self.assertEqual(self.steps_of(self.a).done, 1)
-        self.assertEqual(self.steps_of(self.b).done, 7)
+        self.assertEqual(self.steps_of(self.b).done, 3)
 
-        html = self.get(self.admin_a, "/start/").content.decode()
-        self.assertIn("1 of 8 done", html)
-        self.assertIn('data-step="classes" data-step-state="todo"', html)
+        self.assertRedirects(self.get(self.admin_a, "/start/"), "/start/school/", fetch_redirect_response=False)
+        self.assertIn("Step 1 of 3", self.get(self.admin_a, "/start/school/").content.decode())
+        self.assertIn("Setup 1 of 3", self.get(self.admin_a, "/setup/").content.decode())
 
     def test_read_from_another_schools_connection_still_reads_its_own(self):
         self.set_up_everything(self.b, "b")
@@ -440,25 +198,24 @@ class TheAdministratorAndThePrincipalOpenTheStepsTests(TwoSchools):
     refusal tests went red; and narrowed back to the administrator alone, and
     the principal's went red."""
 
-    PATHS = ("/start/", "/start/school-details/", "/start/classes/", "/start/students/")
+    PATHS = ("/start/", "/start/school/", "/start/students/", "/start/teachers/")
 
     def test_the_administrator_and_the_principal_open_every_step(self):
         for member in (self.admin_a, self.principal_a):
-            for path in self.PATHS + tuple(f"/start/{s.key}/" for s in progress.STEPS):
+            for path in tuple(s.step.href for s in self.steps_of(self.a).steps):
                 with self.subTest(role=member.role, path=path):
                     self.assertEqual(self.get(member, path).status_code, 200)
-
-    def test_the_principal_gets_no_setup_chip_on_the_steps(self):
-        for path in ("/start/", "/start/classes/"):
-            with self.subTest(path=path):
-                self.assertNotIn("setup-chip", self.get(self.principal_a, path).content.decode())
-                self.assertIn("setup-chip", self.get(self.admin_a, path).content.decode())
+            with self.subTest(role=member.role, path="/start/"):
+                self.assertRedirects(self.get(member, "/start/"), "/start/school/", fetch_redirect_response=False)
 
     def test_a_step_the_principal_cannot_do_says_who_does(self):
-        html = self.get(self.principal_a, "/start/students/").content.decode()
-
-        self.assertIn("This step is done by your school administrator.", html)
-        self.assertNotIn('href="/roll/import/"', html)
+        for path, says in (("/start/students/", "adds the students"), ("/start/teachers/", "invites the teachers")):
+            with self.subTest(path=path):
+                html = self.get(self.principal_a, path).content.decode()
+                self.assertIn(f"Your school administrator {says}", html)
+                self.assertNotIn('name="roll"', html)
+                self.assertNotIn('value="make-link"', html)
+                self.assertNotIn('value="finish"', html)
 
     def test_a_teacher_a_bursar_and_a_parent_are_refused(self):
         for member in (self.teacher_a, self.bursar_a, self.parent_a):
@@ -468,8 +225,8 @@ class TheAdministratorAndThePrincipalOpenTheStepsTests(TwoSchools):
                     html = response.content.decode()
                     self.assertEqual(response.status_code, 403)
                     self.assertIn("This page is not yours", html)
-                    self.assertNotIn("data-step=", html)
-                    self.assertNotIn("Your next step", html)
+                    self.assertNotIn("Step 1 of 3", html)
+                    self.assertNotIn("Sunrise College", html)
 
     def test_another_schools_administrator_is_refused(self):
         response = self.get(self.admin_b, "/start/", host=HOST_A)
@@ -478,10 +235,10 @@ class TheAdministratorAndThePrincipalOpenTheStepsTests(TwoSchools):
         self.assertNotIn(b"Sunrise College", response.content)
 
     def test_signed_out_is_told_to_sign_in_and_shown_nothing(self):
-        html = self.get(None, "/start/classes/").content.decode()
+        html = self.get(None, "/start/school/").content.decode()
 
         self.assertIn("Please sign in", html)
-        self.assertNotIn("data-step=", html)
+        self.assertNotIn("Step 1 of 3", html)
 
     def test_an_unknown_step_is_not_found(self):
         self.assertEqual(self.get(self.admin_a, "/start/nonsense/").status_code, 404)
@@ -583,8 +340,9 @@ class HomeNeverRedirectsTests(TwoSchools):
         html = response.content.decode()
 
         self.assertEqual(response.status_code, 200)
-        self.assertIn('data-next="school-details"', html)
-        self.assertLess(html.index('data-next="school-details"'), html.index('data-setup='))
+        self.assertIn('data-next="school"', html)
+        self.assertIn('href="/start/school/"', html)
+        self.assertLess(html.index('data-next="school"'), html.index('data-setup='))
 
     def test_a_finished_administrator_gets_home_with_no_card_and_no_chip(self):
         self.set_up_everything(self.a, "a")
@@ -593,20 +351,22 @@ class HomeNeverRedirectsTests(TwoSchools):
         self.assertNotIn("data-next=", html)
         self.assertNotIn("setup-chip", html)
 
-    def test_start_here_always_offers_the_dashboard(self):
-        for state in ("new", "finished"):
-            if state == "finished":
-                self.set_up_everything(self.a, "a")
-            with self.subTest(state=state):
-                html = self.get(self.admin_a, "/start/").content.decode()
-                self.assertIn('href="/home/">Skip to dashboard', html)
+    def test_every_step_offers_the_dashboard(self):
+        for path in ("/start/school/", "/start/students/", "/start/teachers/"):
+            with self.subTest(path=path):
+                self.assertIn('href="/home/">Finish later', self.get(self.admin_a, path).content.decode())
 
-    def test_finished_start_here_is_the_first_register(self):
+    def test_finished_start_here_is_the_ready_page_and_the_first_register(self):
         self.set_up_everything(self.a, "a")
-        html = self.get(self.admin_a, "/start/").content.decode()
+        self.assertRedirects(self.get(self.admin_a, "/start/"), "/start/ready/", fetch_redirect_response=False)
+        html = self.get(self.admin_a, "/start/ready/").content.decode()
 
-        self.assertIn("Take your first register", html)
+        self.assertIn("Sunrise College is ready", html)
+        self.assertIn("Your first job: today's register", html)
         self.assertIn('href="/register/"', html)
+        page = html[html.index("<main"):html.index("</main>")]
+        self.assertNotIn("Paystack", page)
+        self.assertNotIn("fee", page.lower())
 
 
 # -- the setup chip ---------------------------------------------------------------------------
@@ -616,14 +376,14 @@ class TheSetupChipTests(TwoSchools):
     def test_an_unfinished_administrator_sees_it_on_staff_pages(self):
         for path in ("/home/", "/setup/", "/roll/", "/help/"):
             with self.subTest(path=path):
-                self.assertIn("Setup 1 of 8", self.get(self.admin_a, path).content.decode())
+                self.assertIn("Setup 1 of 3", self.get(self.admin_a, path).content.decode())
 
     def test_never_on_the_pages_kept_offline(self):
         for path in ("/register/", "/marking/"):
             with self.subTest(path=path):
                 html = self.get(self.admin_a, path).content.decode()
                 self.assertNotIn("setup-chip", html)
-                self.assertNotIn("Setup 1 of 8", html)
+                self.assertNotIn("Setup 1 of 3", html)
 
     def test_nobody_but_the_administrator_sees_it(self):
         """The principal may open Start here, but setup is not pushed at them."""
@@ -638,9 +398,11 @@ class TheSetupChipTests(TwoSchools):
 
     def test_the_count_is_this_schools(self):
         self.set_up_everything(self.b, "b")
-        self.details(self.a)
+        self.term(self.a)
+        self.a_class(self.a)
+        self.subject(self.a)
 
-        self.assertIn("Setup 2 of 8", self.get(self.admin_a, "/setup/").content.decode())
+        self.assertIn("Setup 2 of 3", self.get(self.admin_a, "/setup/").content.decode())
 
 
 # -- a fixed number of queries ------------------------------------------------------------------
@@ -648,9 +410,11 @@ class TheSetupChipTests(TwoSchools):
 
 #: What the handover page costs: the floor (session, user, the schools, their
 #: hosts, the portal's host) and, per school, its administrator, its first
-#: invitation, and its steps with the search path set and put back.
+#: invitation, its sign-up if it signed itself up (each of those three with
+#: the search path set to public first), and its steps with the search path
+#: set and put back.
 FLOOR = 18
-PER_SCHOOL = 6
+PER_SCHOOL = 8
 
 
 class AFixedNumberOfQueriesTests(TwoSchools):
@@ -663,13 +427,14 @@ class AFixedNumberOfQueriesTests(TwoSchools):
         self.assertEqual(response.status_code, 200)
         return len(queries)
 
-    def test_start_here_costs_the_same_at_a_bare_school_and_a_busy_one(self):
-        bare = self.count(self.admin_a, "/start/")
+    def test_a_step_costs_the_same_at_a_bare_school_and_a_busy_one(self):
+        bare = self.count(self.admin_a, "/start/teachers/")
         self.set_up_everything(self.b, "b")
         for n in range(5):
             self.a_class(self.b, f"JSS {n}B")
             self.student(self.b, f"b-more-{n}")
-        busy = self.count(self.admin_b, "/start/", host=HOST_B)
+        School.objects.filter(pk=self.b.pk).update(setup_completed_at=None)
+        busy = self.count(self.admin_b, "/start/teachers/", host=HOST_B)
 
         self.assertEqual(bare, busy)
 
@@ -855,8 +620,8 @@ class PlainWordsAboutStepOneTests(TwoSchools):
     def test_the_administrators_invitation_points_at_step_one(self):
         body = self.body(self.admin_a)
 
-        self.assertIn("Start here", body)
-        self.assertIn("Step 1 is your school's contact email and crest", body)
+        self.assertIn("three short steps", body)
+        self.assertIn("Step 1 is your school's JSS and SS arms and this term", body)
 
     def test_a_teachers_invitation_says_register_and_marks_and_nothing_about_fees(self):
         body = self.body(self.teacher_a)
@@ -876,7 +641,7 @@ class PlainWordsAboutStepOneTests(TwoSchools):
         self.assertTrue(text.startswith("Hello Folake Adebayo,"))
         self.assertNotIn("Good morning", text)
         self.assertNotIn("/invitations/", text)
-        self.assertIn("Step 1 is your school's contact email and crest", text)
+        self.assertIn("Step 1 of 3 is your school", text)
         self.assertIn("folake@example.com", text)
 
 
@@ -946,71 +711,3 @@ class ThePilotAgreementDateTests(TwoSchools):
         )
         rows_b = {c.key: c.done for c in handover.handover_for(School.objects.get(pk=self.b.pk)).checks}
         self.assertFalse(rows_b["signed-in"])
-
-
-class TheJudgingIsPureTests(TestCase):
-    """`judge()` alone, with no database: every rule in a line."""
-
-    FACTS = dict(
-        contact_email=False, crest=False, term=False, classes=0, subjects=0,
-        teachers=0, students=0, fees=False, papers=False, registers=False,
-    )
-
-    def test_nothing_is_eight_to_do_and_none_locked(self):
-        steps = progress.judge(dict(self.FACTS))
-
-        self.assertEqual(steps.done, 0)
-        self.assertEqual({s.state for s in steps.steps}, {"next", "todo"})
-        self.assertEqual(steps.next.step.key, "school-details")
-
-    def test_every_step_done_in_reverse_order_is_done(self):
-        """The tester's case: later steps first. Each is judged on its own data."""
-        facts = dict(self.FACTS)
-        for key, fact in (
-            ("report-card", dict(papers=True, term=True, subjects=1)),
-            ("fees", dict(fees=True)),
-            ("students", dict(students=2)),
-            ("teachers", dict(teachers=1)),
-        ):
-            facts.update(fact)
-            self.assertEqual(progress.judge(dict(facts)).by_key[key].state, "done")
-        self.assertEqual(progress.judge(dict(facts)).next.step.key, "school-details")
-
-    def test_the_first_step_is_done_with_each_part_given_or_put_off(self):
-        for email, email_later, crest, crest_later, done in (
-            (False, False, False, False, False),
-            (True, False, False, False, False),
-            (False, True, False, False, False),
-            (False, True, False, True, True),
-            (True, False, False, True, True),
-            (False, True, True, False, True),
-            (True, False, True, False, True),
-        ):
-            with self.subTest(email=email, email_later=email_later, crest=crest, crest_later=crest_later):
-                steps = progress.judge(dict(
-                    self.FACTS, contact_email=email, contact_email_later=email_later,
-                    crest=crest, crest_later=crest_later,
-                ))
-                self.assertEqual(steps.by_key["school-details"].done, done)
-
-    def test_what_was_put_off_is_named_on_the_step(self):
-        steps = progress.judge(dict(self.FACTS, contact_email_later=True, crest=True))
-
-        self.assertEqual(steps.by_key["school-details"].later, ("contact email",))
-        self.assertIn("Contact email to add later", steps.by_key["school-details"].status)
-
-    def test_a_term_saved_but_not_current_says_what_to_tap(self):
-        steps = progress.judge(dict(self.FACTS, terms=1))
-
-        self.assertNotEqual(steps.by_key["session-and-term"].state, "done")
-        self.assertIn("Tap Make current", steps.by_key["session-and-term"].status)
-
-    def test_a_step_done_out_of_order_is_still_done(self):
-        steps = progress.judge(dict(self.FACTS, students=3))
-
-        self.assertEqual(steps.by_key["students"].state, "done")
-
-    def test_minutes_left_counts_only_what_is_required_and_not_done(self):
-        steps = progress.judge(dict(self.FACTS))
-
-        self.assertEqual(steps.minutes_left, sum(s.minutes for s in progress.REQUIRED))

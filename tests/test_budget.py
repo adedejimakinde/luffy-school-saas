@@ -51,12 +51,19 @@ PORTAL = "testserver"
 SCHOOLS = (("St Mary's", "st-marys", "st_marys"), ("Grace Academy", "grace", "grace"))
 
 #: The portal's own pages, opened by somebody not yet signed in.
-PORTAL_PAGES = ("/sign-in/", "/staff-sign-in/", "/invitations/not-a-token/", "/platform/")
+PORTAL_PAGES = ("/sign-in/", "/staff-sign-in/", "/invitations/not-a-token/", "/platform/", "/signup/")
 
 #: "Forgot password": asking for a link, and where a link lands (a dead one is
 #: the same frame, and a 404). On the portal and on each school's host, opened
 #: by somebody not signed in, which is who they are for.
 PASSWORD_PAGES = ("/forgot-password/", "/reset-password/not-a-token/")
+
+#: A teacher's join link (`signup.join`), as a link that does not work: the
+#: frame, and a 404. Opened by somebody not signed in, which is who it is for.
+#: Cloudflare's Turnstile script is the one thing the sign-up and join pages
+#: may load from another host, and only when its keys are set: the suite runs
+#: with none, so what is measured here is the page without it.
+JOIN_PAGES = ("/join/not-a-code/",)
 
 #: A school's pages, opened by a member of staff there.
 SCHOOL_PAGES = (
@@ -246,10 +253,10 @@ class SpeedBudgetSetUp(TestCase):
 
     def pages(self):
         """(host, path, user) for every page, at both schools."""
-        for path in (*PORTAL_PAGES, *PASSWORD_PAGES):
+        for path in (*PORTAL_PAGES, *PASSWORD_PAGES, *JOIN_PAGES):
             yield PORTAL, path, None
         for host, user in self.hosts.items():
-            for path in PASSWORD_PAGES:
+            for path in (*PASSWORD_PAGES, *JOIN_PAGES):
                 yield host, path, None
             for path in SCHOOL_PAGES:
                 yield host, path, user
@@ -288,7 +295,7 @@ class EveryPageIsUnderBudgetTests(SpeedBudgetSetUp):
             weight = len(response.content) + sum((STATIC / a).stat().st_size for a in assets)
             with self.subTest(host=host, page=path, status=response.status_code):
                 # A link nobody was sent is the dead-link page: a 404, drawn in full.
-                dead_link = path.startswith("/reset-password/")
+                dead_link = path.startswith(("/reset-password/", "/join/"))
                 self.assertIn(response.status_code, (404,) if dead_link else (200, 403))
                 if response.status_code in (200, 404):
                     self.assertIn("web/design.css", assets)

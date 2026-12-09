@@ -1,0 +1,22 @@
+{% load static %}{% comment %}
+"Your school is ready", after Finish on step 3. Nothing here about fees or a
+crest: each is asked for the first time it is needed, on its own page.
+{% endcomment %}
+<div class="door-top"><a class="logo" href="/home/"><svg class="logo-mark" aria-hidden="true"><use href="#i-brand-mark"/></svg>classnode</a></div>
+<main class="door-card ready">
+  <h1>{{ school_name }} is ready</h1>
+  <p class="lede">{% if term %}Everything is in place for {{ term_label }}.{% else %}Your setup is finished.{% endif %}</p>
+  <ul class="done-list">
+    <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><div><strong>{{ classes }} class{{ classes|pluralize:"es" }} and {{ subjects }} subject{{ subjects|pluralize }}</strong>{% if term %}<small>{{ term.session }} session, {{ term_label }}.</small>{% endif %}</div></li>
+    <li><svg class="icon" aria-hidden="true"><use href="#i-{% if students %}check{% else %}todo{% endif %}"/></svg><div><strong>{% if students %}{{ students }} student{{ students|pluralize }}{% else %}No students yet{% endif %}</strong><small>{% if students %}On your roll{% else %}Add them from Students when you are ready{% endif %}</small></div></li>
+    <li><svg class="icon" aria-hidden="true"><use href="#i-{% if teachers %}check{% else %}todo{% endif %}"/></svg><div><strong>{% if teachers %}{{ teachers }} teacher{{ teachers|pluralize }}{% else %}No teachers yet{% endif %}</strong><small>{% if waiting %}{{ waiting }} waiting for you to approve{% elif teachers %}Joined or invited{% else %}Share your join link from Staff{% endif %}</small></div></li>
+  </ul>
+  <div class="first-job">
+    <h2>Your first job: today's register</h2>
+    <p>Teachers can mark it on their phones, even without data.</p>
+    <a class="btn btn-primary" href="/register/">Take a register<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+  </div>
+  {% if host %}<div class="address"><div><small>Your school's address</small><strong data-copy-source>{{ host }}</strong></div><button type="button" class="btn" data-copy hidden><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button></div>{% endif %}
+</main>
+<p class="door-foot-line"><a href="/home/">Go to your dashboard</a></p>
+<script type="module" src="{% static 'signup/setup-app.js' %}"></script>

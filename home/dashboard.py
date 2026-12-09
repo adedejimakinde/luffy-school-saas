@@ -682,6 +682,19 @@ def attention(facts, scope: Scope, school, user, today, term, week) -> list:
             if item:
                 items.append(item)
 
+    # Teachers who asked through the join link (`signup.join`) and wait for the
+    # administrator: nobody gets in until they are approved.
+    joining = facts["people"].get("joining") or {"n": 0}
+    if scope.may(MEMBERSHIP_GRANTING_ROLES) and joining["n"]:
+        items.append({
+            "key": "joining",
+            "icon": "i-staff",
+            "href": "/staff/join/",
+            "title": f"{plural(joining['n'], 'teacher')} waiting for you to approve",
+            "detail": f"Asked to join {days_ago(_at(joining['oldest']), today)}",
+            "chip": _chip("warn", "i-clock", "Waiting"),
+        })
+
     invited = facts["people"]["invited"]
     if scope.may(MEMBERSHIP_GRANTING_ROLES) and invited["n"]:
         items.append({

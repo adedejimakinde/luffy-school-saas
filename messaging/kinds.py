@@ -55,6 +55,13 @@ class Kind(models.TextChoices):
     #: was changed, to the same address, and carries nothing.
     PASSWORD_RESET = "password_reset", "Password reset link"
     PASSWORD_CHANGED = "password_changed", "Password changed"
+    #: Self sign-up (`signup.service`). Email only. The code confirms the
+    #: address; the second goes instead of a code to an address that already
+    #: signs in, so the sign-up page says the same thing either way. The third
+    #: tells a teacher who used a school's join link that they were let in.
+    SIGNUP_CODE = "signup_code", "Sign-up code"
+    SIGNUP_EXISTING = "signup_existing", "Sign-up, account exists"
+    JOIN_APPROVED = "join_approved", "Join request approved"
 
 
 #: The kinds that carry a one-time code. Their text is never stored anywhere
@@ -164,6 +171,29 @@ _TEXT[Kind.PASSWORD_CHANGED] = (
     "{host}/forgot-password/ and tell {who}."
 )
 
+# The code is the whole message: what it is for, how long it lasts, and what
+# to do if it was not you.
+_TEXT[Kind.SIGNUP_CODE] = (
+    "Your Classnode code is {code}.\n\n"
+    "Type it on the sign-up page to confirm your email and set up {school}. "
+    "It works for {minutes} minutes.\n\n"
+    "If you did not sign up, you can ignore this email. Nothing is set up "
+    "until the code is typed."
+)
+
+_TEXT[Kind.SIGNUP_EXISTING] = (
+    "Someone used this email to sign up a school on Classnode, but this email "
+    "already has a Classnode account.\n\n"
+    "Sign in at {host} instead. To add another school to your account, write to "
+    "{support}.\n\n"
+    "If this was not you, you can ignore this email. Nothing has changed."
+)
+
+_TEXT[Kind.JOIN_APPROVED] = (
+    "{school} has approved you as a teacher on Classnode.\n\n"
+    "Sign in at {host} with your email and the password you chose."
+)
+
 _SUBJECT = {
     Kind.CHANNEL_CHECK: "Your Classnode code",
     Kind.SIGN_IN_CODE: "Your Classnode sign-in code",
@@ -178,6 +208,9 @@ _SUBJECT = {
     Kind.STAFF_INVITATION: "You have been invited to Classnode",
     Kind.PASSWORD_RESET: "Reset your password",
     Kind.PASSWORD_CHANGED: "Your password was changed",
+    Kind.SIGNUP_CODE: "Your Classnode code",
+    Kind.SIGNUP_EXISTING: "You already have a Classnode account",
+    Kind.JOIN_APPROVED: "You can now sign in to Classnode",
 }
 
 

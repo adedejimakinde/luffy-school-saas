@@ -25,6 +25,7 @@ export function list({ invitations = [], roles = [], role_labels = {}, role_desc
   return [
     '<section class="state state-list" data-state="list">',
     "<h1>Staff invitations</h1>",
+    '<p class="join-link"><a href="/staff/join/">Join link and teachers waiting for you to approve</a></p>',
     empty
       ? emptyState({
           key: "teachers",

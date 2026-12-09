@@ -301,8 +301,12 @@ def start_again_as(actor, school, *, typed_name, fingerprint) -> Plan:
                 "Contact Classnode support and we will look."
             ) from exc
 
-        School.objects.filter(pk=school.pk).update(setup_completed_at=None)
-        school.setup_completed_at = None
+        # Back to Step 1 of 3. The answers typed on Step 1 are kept, so the
+        # steps open as they were left (`onboarding.build`).
+        School.objects.filter(pk=school.pk).update(
+            setup_completed_at=None, school_step_done_at=None, students_later_at=None
+        )
+        school.setup_completed_at = school.school_step_done_at = school.students_later_at = None
         cleared = [f"{count} {label.lower()}" for label, count, _ in p.clears if count]
         log.record(
             actor, school,

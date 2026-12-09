@@ -1,0 +1,21 @@
+{% extends "signup/door.html" %}
+{% block title %}Preparing your school{% endblock %}
+{% block extra_head %}<meta http-equiv="refresh" content="5">{% endblock %}
+{% block body %}
+{% comment %}
+Shown only when no ready school was waiting (`signup.pool`). The page asks
+again every five seconds by itself (a meta refresh, no script) and the view
+sends the reader in once the school exists.
+{% endcomment %}
+<main class="door-card">
+  <h1>Preparing your school</h1>
+  <p class="lede">This takes up to a minute. Keep this page open and we will take you in.</p>
+  <div class="bar" role="progressbar" aria-label="Preparing your school"></div>
+  <ul class="ticks">
+    <li class="done"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Email confirmed</li>
+    <li class="now"><svg class="icon" aria-hidden="true"><use href="#i-spin"/></svg>Making a private space for {{ school_name }}</li>
+    <li class="wait"><svg class="icon" aria-hidden="true"><use href="#i-todo"/></svg>Getting your first steps ready</li>
+  </ul>
+  <p class="small-print">If you close this page, sign in again in a few minutes. Your school will be there.</p>
+</main>
+{% endblock %}

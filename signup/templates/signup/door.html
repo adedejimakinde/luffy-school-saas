@@ -1,0 +1,18 @@
+{% include "design/doc_open.html" %}{% load static %}
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{% endblock %}</title>
+{% comment %}
+The frame of every door in the sign-up: the sign-up form, the email code,
+"Preparing your school" and a teacher's join page. One card on the page's grey
+with the mark above it, as the sign-in doors are, in signup.css's layered look.
+No script but the one a page names in `extra_head`.
+{% endcomment %}
+{% include "design/head.html" %}
+<link rel="stylesheet" href="{% static 'signup/signup.css' %}">
+{% block extra_head %}{% endblock %}
+<body class="door-flow">
+{% include "design/icons.html" %}
+{% include "signup/parts/icons.html" %}
+<div class="door-top">{% block mark %}<a class="logo" href="{{ home_href|default:'/' }}"><svg class="logo-mark" aria-hidden="true"><use href="#i-brand-mark"/></svg>classnode</a>{% endblock %}</div>
+{% block body %}{% endblock %}

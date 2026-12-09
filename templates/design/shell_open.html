@@ -61,7 +61,7 @@ and name for a member of it (`schools/brand.py`). Closed by
     </button>
     {% include "design/brand_mark.html" with tag="a" href=menu.home extra=" topbar-logo" short=1 %}
     {% if school_name and not brand %}<span class="topbar-school">{{ school_name }}</span>{% endif %}
-    <span class="spacer"></span>{% if setup_chip %}<a class="setup-chip" href="/start/" aria-label="Setup: {{ setup_chip.done }} of {{ setup_chip.total }} steps done. Open Start here"><svg class="icon" aria-hidden="true"><use href="#i-flag"/></svg><span class="chip-full">Setup {{ setup_chip.done }} of {{ setup_chip.total }}</span><span class="chip-short" aria-hidden="true">{{ setup_chip.done }} of {{ setup_chip.total }}</span></a>{% endif %}{% if signed_in %}{% comment %}
+    <span class="spacer"></span>{% if setup_chip %}<a class="setup-chip" href="/start/" aria-label="Setup: {{ setup_chip.done }} of {{ setup_chip.total }} steps done. Carry on with setup"><svg class="icon" aria-hidden="true"><use href="#i-flag"/></svg><span class="chip-full">Setup {{ setup_chip.done }} of {{ setup_chip.total }}</span><span class="chip-short" aria-hidden="true">{{ setup_chip.done }} of {{ setup_chip.total }}</span></a>{% endif %}{% if signed_in %}{% comment %}
     The account menu: who is signed in, as what, and Sign out. A `<details>`,
     so it opens and closes with no script, from a keyboard as from a finger.
     Its Sign out submits the sidebar's form (`form="sign-out"`), so the token

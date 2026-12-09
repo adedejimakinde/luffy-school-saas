@@ -1,0 +1,42 @@
+{% extends "signup/door.html" %}
+{% block title %}{% if state == "form" %}Join {{ school_name }} as a teacher{% else %}Join as a teacher{% endif %}{% endblock %}
+{% block extra_head %}{% if state == "form" and turnstile_key %}<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>{% endif %}{% endblock %}
+{% block mark %}{% endblock %}
+{% block body %}
+{% comment %}
+A teacher's join page (`signup.views.join_page`, `signup.join`), on the
+school's own host and in its look. Asking is not joining: the administrator
+approves each teacher, and the teacher is emailed once they are in.
+{% endcomment %}
+<main class="door-card">
+  {% if state == "form" or state == "asked" %}
+  <div class="school-head"><span class="crest" aria-hidden="true">{% if brand.crest_url %}<img src="{{ brand.crest_url }}" alt="" width="40" height="40">{% else %}{{ brand.initials }}{% endif %}</span><p>{{ school_name }}</p></div>
+  {% endif %}
+  {% if state == "form" %}
+  <h1>Join as a teacher</h1>
+  <p class="lede">Fill this in. The school office will approve you, and we will email you when you are in.</p>
+  <form method="post" action="" novalidate>
+    {% csrf_token %}
+    {% if error and not error_field %}<p class="problem field-error" role="alert"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><span>{{ error }}</span></p>{% endif %}
+    <div class="field"><label for="full_name">Full name</label><input id="full_name" name="full_name" autocomplete="name" maxlength="200" required value="{{ form.full_name }}"{% if error_field == "full_name" %} aria-invalid="true" aria-describedby="full_name-error"{% endif %}>{% if error_field == "full_name" %}<p class="problem field-error" id="full_name-error" role="alert"><span>{{ error }}</span></p>{% endif %}</div>
+    <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" required value="{{ form.email }}"{% if error_field == "email" %} aria-invalid="true" aria-describedby="email-error"{% endif %}>{% if error_field == "email" %}<p class="problem field-error" id="email-error" role="alert"><span>{{ error }}</span></p>{% endif %}</div>
+    <div class="field"><label for="phone">Phone number</label><input id="phone" name="phone" type="tel" autocomplete="tel" maxlength="32" value="{{ form.phone }}"></div>
+    <div class="field"><label for="subjects">Subjects you teach</label><input id="subjects" name="subjects" maxlength="200" value="{{ form.subjects }}" aria-describedby="subjects-hint"><span class="hint" id="subjects-hint">Optional. Helps the office place you.</span></div>
+    <div class="field"><label for="password">Choose a password</label><input id="password" name="password" type="password" autocomplete="new-password" minlength="10" required aria-describedby="password-hint{% if error_field == 'password' %} password-error{% endif %}"{% if error_field == "password" %} aria-invalid="true"{% endif %}><span class="hint" id="password-hint">At least 10 characters.</span>{% if error_field == "password" %}<p class="problem field-error" id="password-error" role="alert"><span>{{ error }}</span></p>{% endif %}</div>
+    <div class="hp" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
+    {% if turnstile_key %}<div class="cf-turnstile" data-sitekey="{{ turnstile_key }}" data-size="flexible"></div>{% endif %}
+    <button type="submit" class="btn-primary">Ask to join</button>
+  </form>
+  {% elif state == "asked" %}
+  <h1>Thank you</h1>
+  <p class="lede">The school office will look at your details. We will email you when you are in.</p>
+  {% elif state == "dead" %}
+  <h1>This link does not work</h1>
+  <p class="lede">It may have been turned off. Ask your school office for a new link.</p>
+  {% else %}
+  <h1>This link is for a school's own address</h1>
+  <p class="lede">Ask your school office for the link again.</p>
+  {% endif %}
+</main>
+<p class="door-foot-line"><a href="{{ classnode_href }}">Powered by Classnode</a></p>
+{% endblock %}

@@ -39,3 +39,10 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 # Weekly restore test of the uploaded files, Sunday 03:30 UTC, after the
 # database's: a sample of the backup is read back and compared with the disk.
 30 3 * * 0 root cd /opt/classnode/deploy && CLASSNODE_TAG=$(cat deployed-sha) docker compose --profile backup run --rm --no-deps media-backup check >> /var/log/classnode-media-backup.log 2>&1
+
+# Sign-up housekeeping every 10 minutes (signup/management/commands/signup_housekeeping.py):
+# makes the school for any confirmed sign-up still waiting, tops the pool of
+# ready blank schools back up to SIGNUP_POOL_SIZE if a Celery refill was lost,
+# and empties sign-ups never confirmed in SIGNUP_KEEP_UNCONFIRMED_DAYS (7).
+# Safe to run twice at once: the filler holds a lock (docs/signup.md).
+*/10 * * * * root cd /opt/classnode/deploy && CLASSNODE_TAG=$(cat deployed-sha) docker compose run --rm --no-deps web python manage.py signup_housekeeping >> /var/log/classnode-signup.log 2>&1

@@ -88,3 +88,47 @@
 }
 .confirm-unmarked p { margin: 6px 0 8px; }
 .confirm-unmarked .unmarked-subjects { margin: 0 0 10px; padding-left: 20px; }
+
+/*
+ * The crest, asked for once before the first print (`onboarding.crest_ask`).
+ * A native dialog: a sheet from the bottom on a phone, a card in the middle
+ * from 640px. Its only motion is CSS.
+ */
+.crest-ask {
+  width: 100%;
+  max-width: 100%;
+  max-height: 88vh;
+  margin: auto 0 0;
+  padding: var(--sp-24) var(--sp-20) calc(var(--sp-24) + env(safe-area-inset-bottom, 0px));
+  border: 0;
+  border-radius: var(--radius-hero) var(--radius-hero) 0 0;
+  background: var(--card);
+  color: var(--text);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 5%, transparent),
+    0 6px 16px -6px color-mix(in srgb, var(--text) 8%, transparent),
+    0 24px 48px -16px color-mix(in srgb, var(--text) 10%, transparent);
+}
+.crest-ask[open] { animation: crest-up 220ms ease both; }
+.crest-ask::backdrop { background: color-mix(in srgb, var(--text) 32%, transparent); }
+@keyframes crest-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (min-width: 640px) {
+  .crest-ask { width: 520px; margin: auto; padding: var(--sp-32); border-radius: var(--radius-hero); }
+}
+@media (prefers-reduced-motion: reduce) { .crest-ask[open] { animation: none; } }
+.crest-ask h2 { margin: 0 0 var(--sp-8); font-size: 1.25rem; }
+.crest-ask > p { margin: 0 0 var(--sp-20); color: var(--muted); }
+.crest-ask .crest-hint { font-size: 0.9375rem; }
+.crest-ask .compare { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-12); margin: 0 0 var(--sp-20); }
+.crest-ask figure { margin: 0; display: grid; gap: var(--sp-8); }
+.crest-ask figcaption { color: var(--muted); font-size: 0.9375rem; }
+.crest-ask .card-top { display: flex; align-items: center; gap: var(--sp-8); min-width: 0; padding: var(--sp-12); border: 1px solid var(--border); border-radius: var(--radius); }
+.crest-ask .card-top > div { min-width: 0; }
+.crest-ask .seal { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--brand); color: var(--card); font-size: 0.9375rem; font-weight: 700; }
+.crest-ask .seal.none { background: var(--card); border: 1px dashed var(--field-border); color: var(--muted); }
+.crest-ask .seal.none .icon { width: 18px; height: 18px; }
+.crest-ask b { display: block; overflow-wrap: anywhere; font-size: 0.9375rem; line-height: 1.25; }
+.crest-ask i { display: block; height: 6px; width: 70%; margin-top: 6px; border-radius: 3px; background: var(--divider); }
+.crest-foot { display: flex; flex-direction: column; gap: var(--sp-8); margin: 0; }
+.crest-foot .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; }
+.crest-foot button.btn-quiet, .crest-foot button.btn-quiet:hover { color: var(--brand); background: none; border-color: transparent; font-weight: 700; }
+@media (min-width: 640px) { .crest-foot { flex-direction: row-reverse; justify-content: flex-start; } }

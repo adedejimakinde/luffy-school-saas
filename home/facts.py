@@ -55,7 +55,7 @@ CACHE_SECONDS = 5 * 60
 
 #: Bumped when the shape of the facts changes, so a deploy never reads a
 #: cached copy written by the code before it.
-VERSION = 2
+VERSION = 3
 
 #: The crest is stored as a 256px square (`results.look.CREST_SIDE`). The
 #: header draws it at 56px; this is twice that, for a sharp phone screen, and a
@@ -71,6 +71,14 @@ def cache_key(schema: str, school_id: int, today: date) -> str:
     created under the same slug, or every test in the suite) and an id never
     is: a reused name must not inherit a cached copy."""
     return f"home:facts:v{VERSION}:{schema}:{school_id}:{today.isoformat()}"
+
+
+def forget(school, today: Optional[date] = None) -> None:
+    """Drop today's cached facts for `school`, so a change shows on the next load.
+
+    For a change the office is waiting to see at once, such as a teacher asking
+    to join or being approved (`signup.join`)."""
+    cache.delete(cache_key(school.schema_name, school.pk, today or lagos_today()))
 
 
 def monday_of(day: date) -> date:
@@ -223,6 +231,11 @@ SELECT json_build_object(
         JOIN accounts_membership m ON m.id = i.membership_id
         WHERE m.school_id = %(school)s AND i.status = 'pending'
           AND i.expires_at > now() AND m.role = ANY(%(staff)s)
+    ),
+    'joining', (
+        SELECT json_build_object('n', count(*), 'oldest', min(j.created_at))
+        FROM signup_joinrequest j
+        WHERE j.school_id = %(school)s AND j.decided_at IS NULL
     ),
     'joined', (
         SELECT coalesce(json_agg(j ORDER BY j.at DESC), '[]'::json) FROM (

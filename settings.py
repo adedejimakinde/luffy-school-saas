@@ -166,6 +166,42 @@ DEMO_REQUEST_INBOX = os.environ.get(
     "DEMO_REQUEST_INBOX", f"hello@{PLATFORM_DOMAIN}" if PLATFORM_DOMAIN else ""
 )
 
+#: Self sign-up (`docs/signup.md`). How many blank schools are kept migrated
+#: and ready, so a confirmed sign-up is handed one at once (`signup.pool`).
+SIGNUP_POOL_SIZE = int(os.environ.get("SIGNUP_POOL_SIZE", 3))
+#: Where Classnode is told of each new school: the hello@ inbox, as with demo
+#: requests.
+SIGNUP_INBOX = os.environ.get("SIGNUP_INBOX", "").strip() or DEMO_REQUEST_INBOX
+#: How long a sign-up's code works, in seconds, and how many wrong tries it takes.
+SIGNUP_CODE_TTL = int(os.environ.get("SIGNUP_CODE_TTL", 30 * 60))
+SIGNUP_CODE_MAX_WRONG = int(os.environ.get("SIGNUP_CODE_MAX_WRONG", 5))
+#: How long before another code may be sent, and how many one sign-up may have.
+SIGNUP_RESEND_AFTER = int(os.environ.get("SIGNUP_RESEND_AFTER", 60))
+SIGNUP_MAX_CODES = int(os.environ.get("SIGNUP_MAX_CODES", 5))
+#: Days an unconfirmed sign-up is kept before its details are removed.
+SIGNUP_KEEP_UNCONFIRMED_DAYS = int(os.environ.get("SIGNUP_KEEP_UNCONFIRMED_DAYS", 7))
+#: The sign-up and join throttles (`accounts.throttling`): requests per hour.
+SIGNUP_THROTTLE_WINDOW = int(os.environ.get("SIGNUP_THROTTLE_WINDOW", 3600))
+SIGNUP_MAX_PER_ADDRESS = int(os.environ.get("SIGNUP_MAX_PER_ADDRESS", 5))
+SIGNUP_MAX_PER_EMAIL = int(os.environ.get("SIGNUP_MAX_PER_EMAIL", 3))
+JOIN_MAX_PER_ADDRESS = int(os.environ.get("JOIN_MAX_PER_ADDRESS", 10))
+#: Cloudflare Turnstile on the sign-up and join pages (`signup.turnstile`).
+#: Both blank (development, the test suite) turns the check off; production
+#: sets both in its secrets, and `signup.checks` refuses a start with only one.
+TURNSTILE_SITE_KEY = os.environ.get("TURNSTILE_SITE_KEY", "").strip()
+TURNSTILE_SECRET_KEY = os.environ.get("TURNSTILE_SECRET_KEY", "").strip()
+TURNSTILE_VERIFY_URL = os.environ.get(
+    "TURNSTILE_VERIFY_URL", "https://challenges.cloudflare.com/turnstile/v0/siteverify"
+).strip()
+#: Whether `/signup/` takes sign-ups at all. On by default; `SIGNUP_OPEN=0`
+#: closes the door without a deploy of code.
+SIGNUP_OPEN = os.environ.get("SIGNUP_OPEN", "1") == "1"
+#: The demo school a visitor may look around before signing up (Crestfield,
+#: `docs/demo-school.md`), as a host, or blank for no link.
+SIGNUP_DEMO_HOST = os.environ.get(
+    "SIGNUP_DEMO_HOST", f"crestfield.{PLATFORM_DOMAIN}" if PLATFORM_DOMAIN else ""
+).strip()
+
 #: Whether the privacy notice and the terms draw their open TODO notes (the
 #: boxes naming what the lawyer or the owner still has to settle). Off for the
 #: public: a visitor sees the pages without them. On in development and the
@@ -266,6 +302,9 @@ SHARED_APPS = [
     # each school's own (`files.models` says why both, and how a lookup stays
     # in its own schema).
     "files",
+    # Self sign-up and the teacher join link (`docs/signup.md`): on the portal,
+    # before any school exists, and read across schools by the platform.
+    "signup",
 ]
 
 TENANT_APPS = [

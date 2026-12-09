@@ -20,10 +20,10 @@
         <div class="dash-col">
           {% if progress and progress.next %}
           <section class="panel" aria-labelledby="next-title" data-next="{{ progress.next.step.key }}">
-            <div class="panel-head"><h2 id="next-title">Your next step</h2><a href="/start/">Start here</a></div>
+            <div class="panel-head"><h2 id="next-title">Your next step</h2><a href="/start/">Carry on with setup</a></div>
             {% include "onboarding/parts/progress.html" %}
             <ul class="todo-list">
-              <li><a href="/start/{{ progress.next.step.key }}/"><span class="todo-icon" aria-hidden="true"><svg class="icon"><use href="#{{ progress.next.step.icon }}"/></svg></span><span class="todo-text"><strong>{{ progress.next.step.title }}</strong><span>Step {{ progress.next.number }} of {{ progress.total }}</span></span><span class="todo-end"><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></span></a></li>
+              <li><a href="{{ progress.next.step.href }}"><span class="todo-icon" aria-hidden="true"><svg class="icon"><use href="#{{ progress.next.step.icon }}"/></svg></span><span class="todo-text"><strong>{{ progress.next.step.title }}</strong><span>Step {{ progress.next.number }} of {{ progress.total }}</span></span><span class="todo-end"><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></span></a></li>
             </ul>
           </section>
           {% endif %}

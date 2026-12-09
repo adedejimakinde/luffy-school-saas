@@ -1,0 +1,23 @@
+{% comment %}
+The crest, asked for once before the school first prints or releases report
+cards (`onboarding.crest_ask`). Drawn by the server, hidden until
+`results/crest-app.js` opens it on "Print report cards" or "Release to parents".
+{% endcomment %}
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4M7 9l5-5 5 5"/><path d="M4 15v4a2 2 0 002 2h12a2 2 0 002-2v-4"/></symbol>
+</svg>
+<dialog id="crest-ask" class="crest-ask" aria-labelledby="crest-ask-title">
+  <h2 id="crest-ask-title">Add your crest before you print</h2>
+  <p>Your crest prints at the top of every report card. Without one, the card shows your school's initials.</p>
+  <div class="compare">
+    <figure><div class="card-top"><span class="seal">{{ initials }}</span><div><b>{{ request.school.name }}</b><i></i></div></div><figcaption>Without a crest</figcaption></figure>
+    <figure><div class="card-top"><span class="seal none"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg></span><div><b>{{ request.school.name }}</b><i></i></div></div><figcaption>With your crest</figcaption></figure>
+  </div>
+  <p class="crest-hint">A square PNG or JPG works best.</p>
+  <form class="crest-foot" method="post" action="/results/crest-later/">
+    {% csrf_token %}
+    <a class="btn btn-primary" href="/setup/#report-card"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg>Upload crest</a>
+    <button type="submit" class="btn btn-quiet">Print without a crest</button>
+  </form>
+</dialog>
