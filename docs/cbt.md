@@ -777,7 +777,8 @@ the paper step 4 sends is the one a reviewer previews today.
 | `cbt/migrations/0008_a_draft_keeps_how_its_questions_are_chosen.py` | `TestSection.selection` and `rest_from`, `TestPick`, `TestTopicCount`, and the triggers `cbt_a_set_tests_choice_is_fixed` and `cbt_a_ticked_question_is_from_its_tests_bank` (with `cbt_a_ticked_question_keeps_its_tests_bank` on the section) |
 | `cbt/paper.py` | `for_device()`: the paper in one student's order, with no key |
 | `cbt/bank_api.py` | `/api/cbt/`: `banks/`, `banks/{subject}/{level}/`, `.../questions/`, `.../pictures/`, `pictures/{key}/{variant}`, `questions/{id}/` (read, edit), `.../retire/`, `.../delete/`, `tests/` (list, create), `tests/{id}/` (read, edit), `.../submit/`, `.../withdraw/`, `.../send-back/`, `.../approve/`, `.../classes/`, `.../delete/`, `.../preview/`, `.../choice/` (read, save), `.../choice/questions/` (`?text=`, `?topic=`, `?page=`) |
-| `cbt/views.py`, `static/tests/` | the `/tests/` page: the tests list, the banks, a bank, the question form, Set a test, a test with its paper and its chain, "Choose the questions" (`tests/choose.js`), and "Try it as a student" |
+| `cbt/views.py`, `static/tests/` | the `/tests/` page: the tests list, the banks, a bank, the question form, Set a test, a test with its paper and its chain, and "Try it as a student" |
+| `cbt/views.py`, `static/test-choose/` | `/tests/choose/#<test id>`, "Choose the questions": its own page beside the Tests page, as the sitting and the results are, so the Tests page stays within its budget; linked from a draft's own page |
 | `files/kinds.py` | `Kind.QUESTION_IMAGE`: private, at most 5 MB in, a WebP 960 px wide at most out, never on `/files/` |
 | `schools/crestfield/__init__.py` | `_cbt()`: the thirty questions of `questions.py` in three JSS 2 banks, and one approved test |
 
@@ -810,8 +811,9 @@ constraint refuses the other combination. **No CA column is named on the test**:
 note picks the column when scores are sent (step 5, "How scores reach CA"), so step 3
 stores only that flag, and no score at all.
 
-**Choosing a test's questions.** On a draft's own page, "Choose the questions" offers
-three ways to fill the paper. The choice is kept on the draft and nothing is drawn until
+**Choosing a test's questions.** A draft's own page says how its questions are chosen,
+and why it cannot be sent as it is if it cannot, and its "Choose the questions" button
+opens `/tests/choose/#<test id>`, which offers three ways to fill the paper. The choice is kept on the draft and nothing is drawn until
 it is sent for approval.
 
 1. **At random from the whole bank** (the default, and the only way before this): the
@@ -891,7 +893,8 @@ exam modes (step 6). Also left: option pictures, and the administrator seeing a 
 opened (allowed by "Settled in interpretation", served to nobody yet).
 
 **Tests.** `cbt/tests/test_banks_and_tests.py` (two schools on their own hosts whose
-first subject, class, term, bank, question and test share ids), `tests/js/tests_page.test.js`,
+first subject, class, term, bank, question and test share ids), `cbt/tests/test_choosing_questions.py`
+(the three ways, on the same two schools), `tests/js/tests_page.test.js`, `tests/js/tests_choose.test.js`,
 the Crestfield build in `schools/tests/test_crestfield.py`, the page in
 `tests/test_pages.py`, `tests/test_budget.py` and `tests/test_menu.py`.
 

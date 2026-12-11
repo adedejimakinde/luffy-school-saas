@@ -331,7 +331,7 @@ function chosen(t) {
     `<h2>${draft ? "How its questions are chosen" : "How its questions were chosen"}</h2>`,
     `<p>${esc(t.choice.summary)}</p>`,
     t.choice.problem ? `<p class="note">${esc(t.choice.problem)}</p>` : "",
-    t.may_edit ? `<p><a class="btn" href="#choose/${esc(t.id)}">Choose the questions</a></p>` : "",
+    t.may_edit ? `<p><a class="btn" href="choose/#${esc(t.id)}">Choose the questions</a></p>` : "",
   ].join("");
 }
 

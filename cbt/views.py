@@ -29,7 +29,6 @@ TESTS_MODULES = (
     "web/picker.js",
     "web/dates.js",
     "tests/api.js",
-    "tests/choose.js",
     "tests/states.js",
     "tests/app.js",
 )
@@ -55,6 +54,35 @@ SITTING_MODULES = (
     "test-sitting/states.js",
     "test-sitting/app.js",
 )
+
+
+#: Choose the questions' modules, entry point last.
+CHOOSE_MODULES = (
+    "web/html.js",
+    "web/http.js",
+    "web/picker.js",
+    "test-choose/api.js",
+    "test-choose/states.js",
+    "test-choose/app.js",
+)
+
+
+def choose_page(request):
+    """The frame for `/tests/choose/`: how a draft's questions are chosen (at random, by
+    topic, or by hand), with the bank a page at a time.
+
+    Its own page beside the Tests page, as the sitting and the results are, so the Tests
+    page stays light. No question is in the frame: `cbt.bank_api` answers only who writes
+    the test, and never the administrator.
+    """
+    return render(
+        request,
+        "cbt/test_choose_page.html",
+        {
+            "import_map": pages.import_map(*CHOOSE_MODULES),
+            "portal_host": sign_in_host(request),
+        },
+    )
 
 
 def sitting_page(request):
@@ -120,10 +148,12 @@ def exam_slips_page(request):
 
 
 __all__ = [
+    "CHOOSE_MODULES",
     "EXAM_SLIPS_MODULES",
     "RESULTS_MODULES",
     "SITTING_MODULES",
     "TESTS_MODULES",
+    "choose_page",
     "exam_slips_page",
     "results_page",
     "sitting_page",

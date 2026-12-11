@@ -1,6 +1,6 @@
 /**
- * Choosing a draft's questions: at random from the whole bank, by topic, or by hand.
- * (docs/cbt.md, "Tests"; the server's rules are `cbt/choosing.py`.)
+ * Choose the questions, `/tests/choose/#<test id>`: at random from the whole bank, by topic,
+ * or by hand. (docs/cbt.md, "Tests"; the server's rules are `cbt/choosing.py`.)
  *
  * Pure: the screen and the running count as functions of what the school sent and of the
  * page's working copy (`draftOf()`), which the teacher changes until they save it. Only the
@@ -60,7 +60,7 @@ export function tally(draft, count) {
   if (ticked > count) return `${ticked} ticked: ${ticked - count} more than this test has.`;
   if (draft.rest_from === "topics") return `${ticked} ticked and ${topics} from topics: ${ticked + topics} of ${count}.`;
   const rest = count - ticked;
-  return rest ? `${ticked} of ${count} ticked. The other ${rest} come at random from the whole bank.` : `All ${count} ticked.`;
+  return rest ? `${ticked} of ${count} ticked, ${rest} more at random from the bank.` : `All ${count} ticked.`;
 }
 
 /** A question ticked and then tick or untick it. Pure: a new working copy. */
@@ -171,10 +171,10 @@ function bankList(page, draft, searched) {
 /** The screen. `state` is `{ choice, draft, page, find, detail, done }`. */
 export function chooseView({ choice, draft, page = null, find: searched = {}, detail = "", done: said = "" }) {
   const count = choice.question_count;
-  const back = `<a class="btn" href="#test/${esc(choice.test_id)}">Back to the test</a>`;
+  const back = `<a class="btn" href="../#test/${esc(choice.test_id)}">Back to the test</a>`;
   const head = [
     '<section class="state state-choose" data-state="choose">',
-    `<p><a href="#test/${esc(choice.test_id)}">${esc(choice.title)}</a></p>`,
+    `<p><a href="../#test/${esc(choice.test_id)}">${esc(choice.title)}</a></p>`,
     "<h1>Choose the questions</h1>",
   ];
   if (!choice.may_choose) {
@@ -208,4 +208,29 @@ export function chooseView({ choice, draft, page = null, find: searched = {}, de
     `<div class="actions"><button type="button" class="submit" data-action="save-choice">Save the choice</button>${back}</div>`,
     "</section>",
   ].join("");
+}
+
+// -- refusals --
+
+export function notYours({ detail = "" } = {}) {
+  return [
+    '<section class="state state-refused" role="alert">',
+    "<h1>This page is not yours</h1>",
+    `<p>${esc(detail) || "A test's questions are chosen by its teacher and the principal."}</p>`,
+    '<p><a href="../">Tests</a></p>',
+    "</section>",
+  ].join("");
+}
+
+export function wrongHost() {
+  return '<section class="state state-refused" role="alert"><h1>This is not a school&#39;s address</h1><p>Open this page from your school&#39;s own address.</p></section>';
+}
+
+export function signedOut({ portal = "", expired = false } = {}) {
+  const link = portal ? `<a href="//${esc(portal)}/staff-sign-in/">Sign in</a>` : "Sign in";
+  return `<section class="state state-refused" role="alert"><h1>${expired ? "Your session has ended" : "You are signed out"}</h1><p>${link} again to carry on.</p></section>`;
+}
+
+export function broken() {
+  return '<section class="state state-refused" role="alert"><h1>Something went wrong</h1><p>The page could not load. Try again in a moment.</p></section>';
 }
