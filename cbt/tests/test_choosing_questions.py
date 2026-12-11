@@ -25,10 +25,12 @@ from django.test.utils import CaptureQueriesContext
 from cbt.models import Question, Test, TestItem, TestPick, TestSection, TestTopicCount
 from schools.tests.tenants import connected_to
 
-from .test_banks_and_tests import BASE, HOST, KEYS, THEIR_HOST, BanksSetUp
+from . import test_banks_and_tests as banks
+
+BASE, HOST, KEYS, THEIR_HOST = banks.BASE, banks.HOST, banks.KEYS, banks.THEIR_HOST
 
 
-class ChoosingSetUp(BanksSetUp):
+class ChoosingSetUp(banks.BanksSetUp):
     def topical(self, spec, who=None, host=HOST, subject_id=None):
         """`{"Algebra": 3, "": 2}`: that many questions in use with each topic. Their ids, by topic."""
         out = {}
