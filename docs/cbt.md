@@ -1163,9 +1163,10 @@ and releases are kept, and it can still be released and sent to CA.
 **The job.** `manage.py close_overdue_attempts` walks every school and settles every
 approved test's attempts whose time and late window are over, each **stamped when it was
 due** (`settle()` closes at `closes_for_good_at()`), so a late run writes what a timely one
-would. Twice is harmless: an attempt is closed once. **Its cron line is not in this PR**
-(`deploy/` was out of bounds for it): until it is, a read or a sync still closes them, as
-in step 4.
+would. Twice is harmless: an attempt is closed once. It runs from the server's cron
+(`deploy/cron/classnode`) every 5 minutes, all day, under `flock -n` so two runs never
+overlap, logging to `/var/log/classnode-cbt.log`. A read or a sync still closes an
+attempt too, as in step 4; the job is for the ones nobody reads.
 
 **Who does what, on the server.**
 
