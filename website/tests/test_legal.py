@@ -15,6 +15,7 @@ from django.conf import settings
 from django.test import override_settings
 
 from blog.tests.fixtures import BlogSetUp
+from website.tests.sitemaps import sitemap_xml
 from website.crawlers import NOINDEX
 from website.tests.test_homepage import BANNED, SITE, SiteSetUp, visible_text
 
@@ -190,7 +191,7 @@ class TheDraftMarksTests(SiteSetUp):
             self.assertNotIn(f"Disallow: {path}", robots)
 
     def test_neither_is_in_the_sitemap_and_the_rest_still_are(self):
-        listed = re.findall(r"<loc>([^<]*)</loc>", self.get("/sitemap.xml").content.decode())
+        listed = re.findall(r"<loc>([^<]*)</loc>", sitemap_xml(self.get))
         for path in PAGES:
             self.assertNotIn(f"https://{SITE}{path}", listed)
         self.assertIn(f"https://{SITE}/", listed)
@@ -198,7 +199,7 @@ class TheDraftMarksTests(SiteSetUp):
 
     def test_when_the_lawyers_version_is_in_all_of_it_reverses(self):
         with mock.patch("website.views.LEGAL_IN_DRAFT", False):
-            listed = re.findall(r"<loc>([^<]*)</loc>", self.get("/sitemap.xml").content.decode())
+            listed = re.findall(r"<loc>([^<]*)</loc>", sitemap_xml(self.get))
             for path in PAGES:
                 with self.subTest(path=path):
                     response = self.get(path)

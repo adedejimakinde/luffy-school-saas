@@ -17,6 +17,7 @@ from django.conf import settings
 from django.templatetags.static import static
 
 from tests.test_budget import BUDGET, STATIC, _ASSET, served_files, urls_in_css
+from website.tests.sitemaps import sitemap_xml
 
 #: The calculator page's budget: the app's 170 KB plus 2 KB for the structured
 #: data every public page now carries (the site-wide SoftwareApplication with
@@ -113,7 +114,7 @@ class StructuredDataTests(SchoolSetUp):
 
 class SitemapAndLlmsTests(SchoolSetUp):
     def test_both_pages_are_in_the_sitemap_once(self):
-        sitemap = self.get("/sitemap.xml").content.decode()
+        sitemap = sitemap_xml(self.get)
         for path in ("/tools/", PATH):
             self.assertEqual(sitemap.count(f"<loc>https://{SITE}{path}</loc>"), 1, path)
 

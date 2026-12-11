@@ -9,6 +9,7 @@ import re
 from django.test import override_settings
 
 from website.tests.test_homepage import PORTAL, SITE, SiteSetUp, visible_text
+from website.tests.sitemaps import sitemap_xml
 
 
 class TheAboutPageTests(SiteSetUp):
@@ -65,4 +66,4 @@ class TheAboutPageTests(SiteSetUp):
         self.assertGreaterEqual(len(re.findall(r'<a href="/about/"', page)), 3)
 
     def test_it_is_in_the_sitemap(self):
-        self.assertIn(f"https://{SITE}/about/", self.get("/sitemap.xml").content.decode())
+        self.assertIn(f"https://{SITE}/about/", sitemap_xml(self.get))

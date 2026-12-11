@@ -23,6 +23,7 @@ from django.urls import reverse
 
 from website import local
 from website.crawlers import AI_CRAWLERS
+from website.tests.sitemaps import sitemap_xml
 from website.facts import AREAS_SERVED, IN_PERSON, SETUP_TIME
 from website.landing import BY_NAME as SOLUTIONS
 from website.tests.test_homepage import BANNED, BARE, PORTAL, SITE, visible_text, words
@@ -93,7 +94,7 @@ class TheFourPagesTests(LocalSetUp):
                 self.assertNotIn("X-Robots-Tag", self.get(path))
 
     def test_each_is_in_the_sitemap_once_with_its_date(self):
-        sitemap = self.get("/sitemap.xml").content.decode()
+        sitemap = sitemap_xml(self.get)
         for path in PATHS.values():
             with self.subTest(path=path):
                 entry = f"<loc>https://{SITE}{path}</loc>"
@@ -406,7 +407,8 @@ class TheCaseStudyTests(LocalSetUp):
 class TheSiteWideTests(LocalSetUp):
     def test_robots_txt_names_the_sitemap_and_lets_every_listed_crawler_in(self):
         body = self.get("/robots.txt").content.decode()
-        self.assertIn(f"Sitemap: https://{SITE}/sitemap.xml", body)
+        for name in ("sitemap", "sitemap-pages", "sitemap-blog", "sitemap-tools"):
+            self.assertIn(f"Sitemap: https://{SITE}/{name}.xml", body)
         expected = {
             "Googlebot", "Bingbot", "Google-Extended", "GPTBot", "OAI-SearchBot", "ChatGPT-User", "ClaudeBot",
             "Claude-SearchBot", "Claude-User", "PerplexityBot", "Perplexity-User", "Applebot", "Applebot-Extended",

@@ -22,13 +22,13 @@ for them, hidden, and nothing invented fills it.
   <div class="wrap hero-inner">
     <div class="hero-text">
       <p class="eyebrow">For Nigerian secondary schools</p>
-      <h1>Results, fees and registers, <span class="accent">all in one place.</span></h1>
-      <p class="hero-lead">Teachers enter scores and take the register on their phones. You approve results, see who has paid, and keep less paper in the office.</p>
+      <h1 class="h1-wide">School management software <span class="accent">in Nigeria</span></h1>
+      <p class="hero-lead">Classnode is school management software for secondary schools in Nigeria, from JSS 1 to SSS 3. Teachers enter scores and take registers on their phones. The school approves results, prints report cards and tracks fees. The first term is free, then {{ price.figure }} per student, per term.</p>
       <p class="hero-actions">
         <a class="btn btn-lg btn-primary" href="#demo">Book a demo</a>
         <a class="btn btn-lg btn-outline" href="#pricing">See pricing</a>
       </p>
-      <p class="hero-note">The first term is free, then {{ price.figure }} per student, per term. No setup fee.</p>
+      <p class="hero-note">No setup fee. We call you within two working days.</p>
     </div>
 
     <div class="hero-visual">
@@ -133,7 +133,7 @@ first picture loads with the page. Same demo school as the hero's screen.
         <div class="tour-slide" role="tabpanel" id="tour-cbt" aria-labelledby="tour-tab-cbt">
           <div class="tour-copy">
             <h3>Tests that survive bad network</h3>
-            <p>JAMB-style tests on phones or computers. Answers stay saved on the device until the network returns.</p>
+            <p>JAMB-style tests on phones or computers. Answers stay saved on the device until the network returns. Read about <a href="/cbt-software-for-schools/">CBT software for secondary schools</a>.</p>
           </div>
           <img class="tour-phone" src="{% static 'website/shots/tour-cbt.webp' %}" width="400" height="877" loading="lazy" decoding="async" alt="A CBT question on a phone at Crestfield College, a demo school, with the offline notice, ten question numbers, four answers and "Answer saved".">
         </div>
@@ -454,6 +454,7 @@ the same eight the footer's Solutions group links.
   <div class="wrap faq-inner">
     <div class="section-head section-head-start reveal">
       <h2 id="faq-title">What schools ask us.</h2>
+      <p class="page-updated">Last updated <time datetime="{{ modified }}">{{ updated }}</time></p>
     </div>
     <div class="faq-list reveal">
       {% comment %}`website.views.FAQ`, which the structured data reads too.{% endcomment %}

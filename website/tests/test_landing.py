@@ -19,6 +19,7 @@ from django.urls import reverse
 
 from website import landing
 from website.landing import LANDINGS, SHOTS, SOLUTIONS
+from website.tests.sitemaps import sitemap_xml
 from website.tests.test_homepage import BANNED, PORTAL, SITE, visible_text, words
 from website.tests.test_seo import SCHOOL, SchoolSetUp, meta, structured
 from tests.test_budget import STATIC
@@ -67,7 +68,7 @@ class TheEightPagesTests(SchoolSetUp):
                                  [f"https://{SITE}{path}"])
 
     def test_each_is_in_the_sitemap(self):
-        sitemap = self.get("/sitemap.xml").content.decode()
+        sitemap = sitemap_xml(self.get)
         for path in PATHS.values():
             with self.subTest(path=path):
                 self.assertEqual(sitemap.count(f"<loc>https://{SITE}{path}</loc>"), 1)
@@ -119,12 +120,13 @@ class TheWordsTests(SchoolSetUp):
     def text(self, path, **kwargs):
         return visible_text("<body>" + main(self.get(path).content.decode()), **kwargs)
 
-    def test_each_has_700_to_1200_words(self):
+    def test_each_has_700_to_1200_words_and_the_cbt_page_1500_to_2500(self):
         for path in PATHS.values():
+            low, high = (1500, 2500) if path == "/cbt-software-for-schools/" else (700, 1200)
             with self.subTest(path=path):
                 count = len(self.text(path).split())
-                self.assertGreaterEqual(count, 700)
-                self.assertLessEqual(count, 1200)
+                self.assertGreaterEqual(count, low)
+                self.assertLessEqual(count, high)
 
     def test_the_writing_rules_hold(self):
         for path in PATHS.values():
@@ -215,13 +217,14 @@ class TheWordsTests(SchoolSetUp):
 
 
 class TheQuestionsTests(SchoolSetUp):
-    def test_four_to_six_questions_and_the_structured_data_is_them_word_for_word(self):
+    def test_four_to_six_questions_eight_on_the_cbt_page_and_the_structured_data_is_them_word_for_word(self):
         for page in LANDINGS:
             with self.subTest(path=page.path):
                 text = self.get(page.path).content.decode()
                 shown = shown_questions(text)
-                self.assertGreaterEqual(len(shown), 4)
-                self.assertLessEqual(len(shown), 6)
+                low, high = (8, 8) if page.path == "/cbt-software-for-schools/" else (4, 6)
+                self.assertGreaterEqual(len(shown), low)
+                self.assertLessEqual(len(shown), high)
                 for question, _ in shown:
                     self.assertTrue(question.endswith("?"), question)
                 self.assertEqual(text.count("application/ld+json"), 1)

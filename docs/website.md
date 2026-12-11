@@ -447,7 +447,7 @@ curl -sI https://app.classnode.co/sign-in/  | grep -iE '^(HTTP|location)'  # unc
   reused. All are `loading="lazy"` and described as a demo school's.
 - **Held by** `website/tests/test_landing.py`: the addresses, 200 on the site
   and nothing on a school's host or the portal, one h1 with the phrase, titles
-  and descriptions, canonical, share card, sitemap, 700 to 1,200 words, the
+  and descriptions, canonical, share card, sitemap, 700 to 1,200 words (1,500 to 2,500 on the CBT page), the
   writing rules (no en or em dash anywhere in the page), no paragraph shared by
   two pages, the questions and their structured data, the actions, the links,
   the screens, and the homepage's SoftwareApplication price (₦1,500, `1500`
@@ -548,7 +548,7 @@ The site is the only thing on the platform a search engine is asked to index.
   school's host routes, plus `/admin/`, `/platform/`, `/write/`, `/dev/` and
   `/healthz/`, none of which the site's host routes anyway; the `Disallow` lines
   come before `Allow: /`, so a crawler that takes the first match and one that
-  takes the longest agree), and names `/sitemap.xml`; on the portal it disallows
+  takes the longest agree), and names `/sitemap.xml` and its three files; on the portal it disallows
   everything but the icons below; on every other host it says the same, and
   first names each path a school's host never lets in (`schools.paths.NEVER_INDEXED`:
   `/sit/`, `/check/`, the sign-in pages and every portal page).
@@ -566,9 +566,10 @@ The site is the only thing on the platform a search engine is asked to index.
 - **Each page's own title and description** are `website.views.PAGES` (a blog
   post's are its own SEO title and description): titles 60 characters or
   fewer, so a result shows them whole, descriptions under 155. The homepage's
-  is "Classnode: School software for Nigerian schools", the name first (the
-  owner's, 18 October 2026; the one before, 68 characters, was cut off). The
-  sitemap lists the same pages with the date each last changed
+  is "School Management Software in Nigeria | Classnode", the phrase first (the
+  owner's, 11 December 2026: `docs/seo-nigeria-2026-12.md`). The
+  sitemap, `/sitemap.xml`, is an index of three files (`/sitemap-pages.xml`,
+  `/sitemap-blog.xml`, `/sitemap-tools.xml`, `website.views.sitemap_group`) that list the same pages with the date each last changed
   (`website.views.LASTMOD`: change a page's date in the commit that changes what it
   says; a post's is when it was last saved or published, by the Lagos clock; the
   blog's is its newest post's), and each names its own canonical address,

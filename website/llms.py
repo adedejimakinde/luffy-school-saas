@@ -71,7 +71,7 @@ def llms_text():
     lines = [
         "# Classnode",
         "",
-        "> Classnode is school management software for Nigerian secondary schools, from JSS 1 to SSS 3, made by "
+        "> Classnode is school management software in Nigeria, for secondary schools from JSS 1 to SSS 3, made by "
         f"Classnode Edtech Limited (RC 9926572), based in {where}. Teachers enter scores and "
         "take registers on their phones. The school approves results, prints report cards, tracks "
         "fees and lets parents check results online. " + price.sentence(),
@@ -81,6 +81,10 @@ def llms_text():
         "Private secondary schools across Nigeria: their principals, bursars, exam officers and "
         "teachers, and the parents of their students. Report cards are the standard report card, "
         "or your state's format such as the Ogun State report sheet.",
+        "",
+        "Classnode CBT is CBT software for secondary schools in Nigeria. Teachers set the tests, students sit "
+        "them on a phone or a computer, and the computer marks them and sends the scores into CA. "
+        f"Read more at {site}{reverse('site-cbt')}.",
         "",
         "## Price",
         "",
@@ -154,6 +158,8 @@ def llms_text():
         lines.append(f"- Google Business Profile: {details['google']}")
     if details["youtube"]:
         lines.append(f"- YouTube: {details['youtube']}")
+    if details["saashub"]:
+        lines.append(f"- SaaSHub: {details['saashub']}")
     lines.append("")
     return "\n".join(lines)
 

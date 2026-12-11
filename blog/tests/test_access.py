@@ -20,6 +20,7 @@ from accounts.models import Membership, MembershipStatus
 from accounts.models import Role as SchoolRole
 from accounts.services import grant_membership
 from blog.models import Status
+from website.tests.sitemaps import sitemap_xml
 
 from .fixtures import PORTAL, BlogSetUp
 
@@ -51,7 +52,7 @@ class WriterCannotPublishTests(BlogSetUp):
     def assert_still(self, post, status):
         self.assertEqual(self.reload(post).status, status)
         self.assertEqual(self.site(f"/blog/{post.slug}/").status_code, 404)
-        self.assertNotIn(f"/blog/{post.slug}/", self.site("/sitemap.xml").content.decode())
+        self.assertNotIn(f"/blog/{post.slug}/", sitemap_xml(self.site))
 
     def test_a_writer_cannot_publish_their_own_draft(self):
         post = self.draft(slug="writers-draft")
@@ -94,7 +95,7 @@ class WriterCannotPublishTests(BlogSetUp):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(self.reload(post).status, Status.PUBLISHED)
         self.assertEqual(self.site("/blog/for-the-editor/").status_code, 200)
-        self.assertIn("/blog/for-the-editor/", self.site("/sitemap.xml").content.decode())
+        self.assertIn("/blog/for-the-editor/", sitemap_xml(self.site))
 
 
 class WriterCannotReachSchoolDataTests(BlogSetUp):
@@ -257,7 +258,7 @@ class EditorsTests(BlogSetUp):
         self.assertEqual(self.reload(post).status, Status.DRAFT)
         self.assertEqual(self.site("/blog/gone-soon/").status_code, 404)
         self.assertEqual(self.site(f"/blog/images/{image}.webp").status_code, 404)
-        self.assertNotIn("gone-soon", self.site("/sitemap.xml").content.decode())
+        self.assertNotIn("gone-soon", sitemap_xml(self.site))
         self.assertNotIn("gone-soon", self.site("/blog/").content.decode())
 
 

@@ -14,6 +14,7 @@ import re
 from django.test import override_settings
 
 from blog.tests.fixtures import BlogSetUp
+from website.tests.sitemaps import sitemap_xml
 from schools.models import Domain
 from website.crawlers import site_url
 from website.tests.test_seo import INDEXED_PATHS, PAGE_PATHS
@@ -138,7 +139,7 @@ class TheOneOriginTests(BlogSetUp):
 
     def test_the_sitemap_has_no_bare_host_url(self):
         self.published(slug="on-www")
-        sitemap = self.www("/sitemap.xml").content.decode()
+        sitemap = sitemap_xml(self.www)
         locs = re.findall(r"<loc>([^<]*)</loc>", sitemap)
         self.assertIn(f"{ORIGIN}/blog/on-www/", locs)
         self.assertEqual([loc for loc in locs if not loc.startswith(f"{ORIGIN}/")], [])
@@ -146,7 +147,7 @@ class TheOneOriginTests(BlogSetUp):
 
     def test_robots_names_the_sitemap_on_www(self):
         body = self.www("/robots.txt").content.decode()
-        self.assertEqual(re.findall(r"^Sitemap: (.*)$", body, re.M), [f"{ORIGIN}/sitemap.xml"])
+        self.assertEqual(re.findall(r"^Sitemap: (.*)$", body, re.M), [f"{ORIGIN}/{name}.xml" for name in ("sitemap", "sitemap-pages", "sitemap-blog", "sitemap-tools")])
 
     def test_llms_txt_addresses_are_absolute_on_www(self):
         for path in ("/llms.txt", "/llms-full.txt"):
@@ -170,6 +171,6 @@ class TheOneOriginTests(BlogSetUp):
         page = self.www("/pricing/").content.decode()
         self.assertIn('<link rel="canonical" href="https://www.example.org/pricing/">', page)
         self.assertNotIn(ORIGIN, page)
-        sitemap = self.www("/sitemap.xml").content.decode()
+        sitemap = sitemap_xml(self.www)
         self.assertNotIn(ORIGIN, sitemap)
         self.assertIn("<loc>https://www.example.org/pricing/</loc>", sitemap)
