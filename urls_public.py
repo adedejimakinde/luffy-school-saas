@@ -53,6 +53,8 @@ urlpatterns = [
     path("signup/code/", signup.code, name="signup-code"),
     path("signup/code/resend/", signup.resend, name="signup-resend"),
     path("signup/preparing/", signup.preparing, name="signup-preparing"),
+    path("signup/preparing/status/", signup.preparing_status, name="signup-preparing-status"),
+    path("signup/created/", signup.created, name="signup-created"),
     # Paystack's webhook: here and only here, and signed instead of logged in.
     path("api/paystack/webhook/", paystack_webhook, name="paystack-webhook"),
     # Classnode's blog, the writing side (`blog.write_views`): here and only

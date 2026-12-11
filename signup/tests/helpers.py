@@ -61,10 +61,29 @@ class SignupCase(TestCase):
         with self.captureOnCommitCallbacks(execute=True) as callbacks:
             yield callbacks
 
+    def go_in(self, client):
+        """Open "Preparing your school" with a ready school and follow its handoff.
+
+        Returns the school's host and the handoff's answer there."""
+        from urllib.parse import urlsplit
+
+        to = client.get("/signup/preparing/", HTTP_HOST=PORTAL)
+        self.assertEqual(to.status_code, 302, to)
+        link = urlsplit(to["Location"])
+        self.assertTrue(link.path.startswith("/welcome/"), to["Location"])
+        return link.hostname, client.get(link.path, HTTP_HOST=link.hostname)
+
+    def signed_in_at(self, client, host):
+        """Is `client` signed in on `host` as one who runs its setup? `/start/` then
+        sends them to a step; signed out, it draws "Please sign in" in place."""
+        return client.get("/start/", HTTP_HOST=host).status_code == 302
+
     def form(self, **overrides):
         data = {
             "full_name": "Adaeze Okafor",
+            "role": "proprietor",
             "school_name": "Sunrise College, Abeokuta",
+            "phone": "0803 412 7781",
             "email": "adaeze@example.com",
             "password": PASSWORD,
             "website": "",

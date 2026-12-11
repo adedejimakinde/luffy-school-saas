@@ -9,7 +9,10 @@ reads a table.
 
 1. School created: the school row.
 2. Administrator invited: the school's first administrator invitation, or,
-   for a school that signed itself up, the confirmed sign-up (`signup`).
+   for a school that signed itself up, the confirmed sign-up (`signup`). Such
+   a school also shows who signed it up (name, role, email, phone) and how they
+   found Classnode (how they heard, referral code, `utm_*`, the page they came
+   from), in a card of its own.
 3. Administrator signed in once: that administrator's `first_signed_in_at`.
 4. Setup progress: `onboarding.progress`, read in the school's own schema.
 5. Pilot agreement signed: the one thing no table of ours can know, so a
@@ -83,6 +86,9 @@ class Handover:
     progress: object
     admin_name: str
     welcome: str
+    #: For a school that signed itself up: who did, and how they found
+    #: Classnode, as (label, value) lines. Empty for a school the platform made.
+    signed_up_by: list = None
 
     @property
     def done(self):
@@ -178,6 +184,17 @@ def handover_for(school: School, *, host: Optional[str] = None, portal: Optional
         ),
     ]
     admin_name = admin.user.full_name if admin is not None else ""
+    signed_up_by = []
+    if signed_up is not None:
+        from signup.tasks import where_from
+
+        signed_up_by = [
+            ("Name", signed_up.full_name),
+            ("Role", signed_up.get_role_display() or "Not given"),
+            ("Email", signed_up.email),
+            ("Phone", signed_up.phone or "Not given"),
+            *where_from(signed_up),
+        ]
     return Handover(
         school=school,
         host=host,
@@ -191,6 +208,7 @@ def handover_for(school: School, *, host: Optional[str] = None, portal: Optional
             sent_to=invitation.sent_to if invitation else "",
             portal=portal,
         ),
+        signed_up_by=signed_up_by,
     )
 
 

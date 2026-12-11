@@ -89,21 +89,27 @@ def send_code(signup_id, sealed):
 
 @shared_task
 def send_existing(signup_id):
-    """Tell an email that already has an account to sign in instead of signing up."""
-    from messaging.kinds import Kind
-    from schools.hosts import portal_host
+    """Tell an email that already has an account to sign in instead of signing up.
 
+    Where this email already made a school by signing up, the address to sign
+    in at is that school's own, not the portal's."""
+    from messaging.kinds import Kind
+    from schools.hosts import portal_host, school_host
+
+    from . import service
     from .models import SignUp
 
     connection.set_schema_to_public()
     signup = SignUp.objects.filter(pk=signup_id, existing_account=True, removed_at__isnull=True).first()
     if signup is None or not signup.email:
         return None
+    made = service.confirmed_for(signup.email)
+    host = (school_host(made.school) if made is not None and made.school_id else "") or portal_host()
     return _email(
         Kind.SIGNUP_EXISTING,
         signup.email,
         f"signup-existing-{signup.pk}-{signup.codes_sent}",
-        host=portal_host(),
+        host=host,
         support=settings.SIGNUP_INBOX or "hello@classnode.co",
     )
 
@@ -153,6 +159,21 @@ def prepare_school(signup_id):
     return school.pk if school is not None else None
 
 
+def where_from(signup):
+    """How a sign-up found Classnode, as (label, value) lines: for hello@ and the handover page.
+
+    Every line is there, blank answers too, so nobody wonders whether a line
+    was left out or never asked."""
+    return [
+        ("How they heard", signup.get_heard_from_display() or "Not said"),
+        ("Referral code", signup.referral_code or "None"),
+        ("utm_source", signup.utm_source or "None"),
+        ("utm_medium", signup.utm_medium or "None"),
+        ("utm_campaign", signup.utm_campaign or "None"),
+        ("Came from", signup.referrer or "Not known"),
+    ]
+
+
 def inbox_addresses():
     """Where a new school is announced: the sign-up inbox and every platform staff login."""
     from website.notify import staff_addresses
@@ -186,9 +207,13 @@ def tell_classnode(signup_id):
         f"School: {school.name}",
         f"Address: {school_host(school)}",
         f"Signed up by: {signup.full_name}",
+        f"Role: {signup.get_role_display() or 'Not given'}",
         f"Email: {signup.email}",
+        f"Phone: {signup.phone or 'Not given'}",
         f"Signed up: {signup.created_at:%Y-%m-%d %H:%M} UTC",
         f"Confirmed: {signup.verified_at:%Y-%m-%d %H:%M} UTC",
+        "",
+        *(f"{label}: {value}" for label, value in where_from(signup)),
         "",
         "It is on the handover checklist: /platform/handover/",
     ]

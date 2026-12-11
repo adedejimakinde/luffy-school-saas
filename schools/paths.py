@@ -94,6 +94,9 @@ PORTAL = frozenset(
         "verify",
         # The school's website editor and its preview (docs/school-sites.md, PR 4).
         "website",
+        # The one-time link a self-signed-up school's administrator arrives by
+        # (`signup.views.handoff`). A door; never indexed: the token is one person's.
+        "welcome",
     }
 )
 
@@ -167,7 +170,9 @@ DOORS = frozenset(
 #: `/join/` is the teacher join link (`signup.join`): a teacher signed in at another
 #: school, where they also teach, must still be able to ask. It shows only the
 #: school's name and grants nothing: the administrator approves each request.
-DOOR_PREFIXES = ("/invitations/", "/api/invitations/", "/join/", "/reset-password/", "/verify/")
+#: `/welcome/` is the one-time link from the portal's sign-up onto the new school
+#: (`signup.views.handoff`): it signs in only the login its token was made for.
+DOOR_PREFIXES = ("/invitations/", "/api/invitations/", "/join/", "/reset-password/", "/verify/", "/welcome/")
 
 
 def is_door(path: str) -> bool:

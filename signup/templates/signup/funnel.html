@@ -42,6 +42,16 @@ title names no school, since a refusal is served from here too.
       {% endfor %}
     </ol>
   </section>
+  <div class="handover-grid">
+    <section class="card" aria-labelledby="heard-title" data-count="heard">
+      <div class="card-head"><h2 id="heard-title">How they heard</h2></div>
+      {% if funnel.by_heard %}<dl class="facts">{% for label, n in funnel.by_heard %}<div><dt>{{ label }}</dt><dd>{{ n }}</dd></div>{% endfor %}</dl>{% else %}<p class="blank">No sign-ups yet.</p>{% endif %}
+    </section>
+    <section class="card" aria-labelledby="source-title" data-count="source">
+      <div class="card-head"><h2 id="source-title">By utm_source</h2></div>
+      {% if funnel.by_source %}<dl class="facts">{% for label, n in funnel.by_source %}<div><dt>{{ label }}</dt><dd>{{ n }}</dd></div>{% endfor %}</dl>{% else %}<p class="blank">No sign-ups yet.</p>{% endif %}
+    </section>
+  </div>
   <section class="card" aria-labelledby="recent-title">
     <div class="card-head"><h2 id="recent-title">Latest sign-ups</h2></div>
     {% if funnel.rows %}

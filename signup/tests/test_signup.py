@@ -148,8 +148,14 @@ class Confirming(SignupCase):
 
         a = self.confirm(first)
         b = self.confirm(second)
-        self.assertRedirects(a, "http://sunrisecollege.testserver/start/", fetch_redirect_response=False)
-        self.assertRedirects(b, "http://harbourcollege.testserver/start/", fetch_redirect_response=False)
+        # The code's answer stays on the portal; the handoff takes each in.
+        self.assertRedirects(a, "/signup/preparing/", fetch_redirect_response=False)
+        self.assertRedirects(b, "/signup/preparing/", fetch_redirect_response=False)
+        host_a, in_a = self.go_in(first)
+        host_b, in_b = self.go_in(second)
+        self.assertEqual((host_a, host_b), ("sunrisecollege.testserver", "harbourcollege.testserver"))
+        self.assertRedirects(in_a, "/start/", fetch_redirect_response=False)
+        self.assertRedirects(in_b, "/start/", fetch_redirect_response=False)
 
         sunrise = School.objects.get(slug="sunrisecollege")
         harbour = School.objects.get(slug="harbourcollege")
@@ -167,10 +173,13 @@ class Confirming(SignupCase):
         self.assertEqual(pool.size(), 0)
         self.assertEqual(len(self.job_args("refill_pool")), 2)
         self.assertEqual(len(self.job_args("tell_classnode")), 2)
-        # The person is signed in, with the password they chose.
+        # The person is signed in on their school's address, with the password they chose.
         user = User.objects.get(email="adaeze@example.com")
         self.assertTrue(user.check_password(PASSWORD))
-        self.assertEqual(int(first.session["_auth_user_id"]), user.pk)
+        self.assertTrue(self.signed_in_at(first, host_a))
+        self.assertTrue(self.signed_in_at(second, host_b))
+        # Each only at their own school.
+        self.assertFalse(self.signed_in_at(first, host_b))
 
     def test_the_schools_are_kept_apart(self):
         pool.fill()
@@ -235,8 +244,9 @@ class Confirming(SignupCase):
         self.assertEqual(school.slug, "sunrisecollege")
         self.assertTrue(school.is_active)
         self.assertTrue(Membership.objects.filter(school=school, role=Role.ADMIN).exists())
-        response = self.client.get("/signup/preparing/", HTTP_HOST=PORTAL)
-        self.assertRedirects(response, "http://sunrisecollege.testserver/start/", fetch_redirect_response=False)
+        host, response = self.go_in(self.client)
+        self.assertEqual(host, "sunrisecollege.testserver")
+        self.assertRedirects(response, "/start/", fetch_redirect_response=False)
 
     def test_a_name_already_taken_gets_another_address(self):
         pool.fill()
@@ -244,8 +254,9 @@ class Confirming(SignupCase):
         self.confirm(self.client)
         other = self.client_class()
         self.sign_up(other, email="bisi@example.com")
-        response = self.confirm(other)
-        self.assertRedirects(response, "http://sunrisecollege2.testserver/start/", fetch_redirect_response=False)
+        self.confirm(other)
+        host, _ = self.go_in(other)
+        self.assertEqual(host, "sunrisecollege2.testserver")
 
 
 class Pool(SignupCase):

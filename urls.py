@@ -39,7 +39,7 @@ from idcards.views import id_cards_page, verify_page
 from onboarding import crest_ask
 from onboarding.flow import staff_join_page, start_here, step_page
 from onboarding.views import help_page, start_again_page
-from signup.views import join_page
+from signup.views import handoff as signup_handoff, join_page
 from notices.views import settings_page
 from schools.paths import RESERVED
 from schools.pwa import manifest, offline
@@ -131,6 +131,9 @@ urlpatterns = [
     # A teacher's join link (`signup.join`): asking to join, approved by the
     # administrator on Step 3 or on Staff.
     path("join/<str:code>/", join_page, name="join"),
+    # The one-time link a new school's administrator arrives by from the
+    # portal's sign-up (`signup.views.handoff`): signed in here, then setup.
+    path("welcome/<str:token>/", signup_handoff, name="signup-handoff"),
     path("help/", help_page, name="help"),
     path("setup/", setup_page, name="school-setup"),
     # Subjects, this term's papers and the class teachers: the office's, beside setup.
