@@ -313,7 +313,7 @@ body.door-flow { box-sizing: border-box; min-height: 100vh; margin: 0; padding: 
 
 .pw { position: relative; }
 .pw input { padding-right: 76px !important; }
-.pw button { position: absolute; right: 2px; top: 2px; bottom: 2px; min-height: 0; padding: 0 14px; border: 0; border-radius: var(--radius); background: none; color: var(--brand); font-size: var(--fs-15); font-weight: 700; cursor: pointer; }
+.pw button { position: absolute; right: 1px; top: 1px; bottom: 1px; min-height: 0; padding: 0 14px; border: 0; border-radius: var(--radius); background: none; color: var(--brand); font-size: var(--fs-15); font-weight: 700; cursor: pointer; }
 .pw button[hidden] { display: none; }
 .pw button:hover { text-decoration: underline; }
 .pw button:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; text-decoration: underline; }
@@ -724,3 +724,8 @@ body.flow .panel > .lede { margin-bottom: var(--sp-20); }
 :is(.door-card, body.flow .panel, .compact) .agree a { font-weight: 700; }
 .referral summary { min-height: 32px; }
 .referral { margin: calc(-1 * var(--sp-4)) 0; }
+
+/* Tap targets are 44px tall (tests/ui/screens.test.js): the Show button fills the 46px field,
+ * and "send a new code" is a 44px button on a line of its own under the sentence. */
+:is(.door-card, body.flow .panel, .compact) .resend form { display: flex; flex-direction: column; align-items: center; }
+:is(.door-card, body.flow .panel, .compact) .resend button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; margin-top: calc(-1 * var(--sp-8)); padding: 0 var(--sp-12); }
