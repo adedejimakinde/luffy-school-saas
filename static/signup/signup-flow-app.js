@@ -7,6 +7,8 @@
 // 3. The code page: six boxes that fill the real field, a paste or an
 //    autofilled code spreads over them, and the sixth digit sends the form.
 // 4. "Send a new code" counts down the seconds it must wait (`data-resend`).
+// 5. The sign-up's Show / Hide button inside the password field. Without script
+//    the button stays hidden and the field is a plain password field.
 // 2. "Preparing your school" (`data-preparing`) asks the status URL every two
 //    seconds and, once the school is there, opens the page again, which takes
 //    the person onto their school. No reload while waiting.
@@ -161,7 +163,22 @@
     }, 1000);
   }
 
+  function reveal(box) {
+    var input = box.querySelector("input");
+    var button = box.querySelector(".pw-toggle");
+    if (!input || !button) return;
+    button.hidden = false;
+    button.addEventListener("click", function () {
+      var show = input.type === "password";
+      input.type = show ? "text" : "password";
+      button.textContent = show ? "Hide" : "Show";
+      button.setAttribute("aria-pressed", show ? "true" : "false");
+      input.focus();
+    });
+  }
+
   document.querySelectorAll("form[data-once]").forEach(once);
+  document.querySelectorAll(".pw").forEach(reveal);
   document.querySelectorAll("form[data-otp]").forEach(boxes);
   document.querySelectorAll("form[data-resend]").forEach(countdown);
   var card = document.querySelector("[data-preparing]");

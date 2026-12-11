@@ -1,6 +1,6 @@
 {% extends "signup/door.html" %}{% load static %}
 {% block title %}Sign up your school{% endblock %}
-{% block extra_head %}<script type="module" src="{% static 'signup/signup.js' %}"></script>{% if turnstile_key %}<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>{% endif %}{% endblock %}
+{% block extra_head %}<script type="module" src="{% static 'signup/signup-flow-app.js' %}"></script>{% if turnstile_key %}<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>{% endif %}{% endblock %}
 {% block body %}
 {% comment %}
 The portal's sign-up (`signup.views.sign_up`). Nothing is made until the email

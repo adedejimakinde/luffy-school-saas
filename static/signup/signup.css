@@ -554,12 +554,12 @@ body.flow .panel { max-width: none; }
 /* Fields: label, field, helper. */
 :is(.door-card, body.flow .panel, .compact) form { gap: var(--field-gap); }
 :is(.door-card, body.flow .panel, .compact) .fields { gap: var(--field-gap); }
-:is(.door-card, body.flow .panel, .compact) .field { display: grid; gap: 0; font-weight: 600; }
+:is(.door-card, body.flow .panel, .compact) .field { display: grid; gap: 0; font-weight: 700; }
 :is(.door-card, body.flow .panel, .compact) .field > label,
 :is(.door-card, body.flow .panel, .compact) .field > span:not(.hint) {
   margin: 0 0 var(--label-gap);
   font-size: var(--fs-label);
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.3;
 }
 :is(.door-card, body.flow .panel, .compact) :is(input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"]), select) {
@@ -598,24 +598,24 @@ body.flow .panel { max-width: none; }
   line-height: 1.4;
 }
 .pw input { padding-right: 72px !important; }
-.pw button { font-size: var(--fs-label); font-weight: 600; }
+.pw button { font-size: var(--fs-label); font-weight: 700; }
 
 /* The checkbox row, the offer under the button, the links below the card. */
 .agree { min-height: 0; padding: 4px 0; font-size: var(--fs-note); line-height: 1.45; }
 .agree input[type="checkbox"] { margin: 1px 0 0; }
 .cta { gap: var(--sp-12); }
-.free { color: var(--text); font-size: var(--fs-note); font-weight: 600; }
+.free { color: var(--text); font-size: var(--fs-note); font-weight: 700; }
 .door-foot-line { margin-top: var(--sp-12); font-size: var(--fs-note); }
-.door-foot-line a { min-height: 40px; font-weight: 600; }
+.door-foot-line a { min-height: 40px; font-weight: 700; }
 .resend, .resend button { font-size: var(--fs-note); }
-.resend button { font-weight: 600; }
+.resend button { font-weight: 700; }
 .small-print { font-size: var(--fs-help); color: var(--help-text); }
 
 /* The main button. */
 :is(.door-card, body.flow .panel, .compact) :is(button[type="submit"], .btn-primary) {
   min-height: var(--button-h);
   font-size: var(--fs-button);
-  font-weight: 600;
+  font-weight: 700;
   border-radius: var(--field-radius);
 }
 .door-card .btn-primary, .compact .btn-primary { width: 100%; }
@@ -632,7 +632,7 @@ body.flow .panel > .lede { margin-bottom: var(--sp-20); }
 .drop > * { min-width: 0; max-width: 100%; }
 .drop label { text-align: center; overflow-wrap: anywhere; }
 .drop input[type="file"] { width: 100%; font-size: var(--fs-note); }
-.drop input[type="file"]::file-selector-button { min-height: 40px; padding: 8px 14px; font-size: var(--fs-note); font-weight: 600; border-radius: var(--field-radius); }
+.drop input[type="file"]::file-selector-button { min-height: 40px; padding: 8px 14px; font-size: var(--fs-note); font-weight: 700; border-radius: var(--field-radius); }
 
 /* The code screen: where it was sent, a refusal, and the two ways out. */
 .door-card .to { padding: var(--sp-8) var(--sp-12); font-size: var(--fs-note); line-height: 1.4; border-radius: var(--field-radius); }
@@ -650,7 +650,7 @@ body.flow .panel > .lede { margin-bottom: var(--sp-20); }
 /* "Optional" beside a question that is (how they heard of us). */
 .field .optional { color: var(--help-text); font-weight: 400; font-size: var(--fs-help); }
 /* The referral code: a small text link that opens one field (a <details>, no script). */
-.referral summary { display: inline-flex; align-items: center; min-height: var(--control); color: var(--brand); font-size: var(--fs-note); font-weight: 600; cursor: pointer; list-style: none; }
+.referral summary { display: inline-flex; align-items: center; min-height: var(--control); color: var(--brand); font-size: var(--fs-note); font-weight: 700; cursor: pointer; list-style: none; }
 .referral summary::-webkit-details-marker { display: none; }
 .referral summary:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 4px; }
 .referral[open] summary { margin-bottom: var(--sp-8); }
@@ -659,7 +659,7 @@ body.flow .panel > .lede { margin-bottom: var(--sp-20); }
 .door-card .to { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-12); }
 .door-card .to span { min-width: 0; }
 .door-card .to a { flex: none; display: inline-flex; align-items: center; min-height: 32px; padding: 0 var(--sp-4); font-size: var(--fs-note); }
-.door-card .open-mail { width: 100%; min-height: var(--field-h); margin: 0 0 var(--field-gap); font-size: var(--fs-input); font-weight: 600; color: var(--brand); border-color: var(--field-line); border-radius: var(--field-radius); }
+.door-card .open-mail { width: 100%; min-height: var(--field-h); margin: 0 0 var(--field-gap); font-size: var(--fs-input); font-weight: 700; color: var(--brand); border-color: var(--field-line); border-radius: var(--field-radius); }
 .door-card .open-mail:hover { color: var(--brand); text-decoration: none; background: var(--brand-tint); }
 .otp { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--sp-8); }
 .door-card input.otp-box { width: 100%; min-width: 0; height: 52px; min-height: 52px; padding: 0; font-size: var(--fs-title); font-weight: 700; line-height: 1; text-align: center; font-variant-numeric: tabular-nums; }
@@ -724,3 +724,10 @@ body.flow .panel > .lede { margin-bottom: var(--sp-20); }
 :is(.door-card, body.flow .panel, .compact) .agree a { font-weight: 700; }
 .referral summary { min-height: 32px; }
 .referral { margin: calc(-1 * var(--sp-4)) 0; }
+
+/* The setup steps are held to the 15px phone floor (tests/ui/screens.test.js): labels, helper and error
+ * text there are 15px. The sign-up and the code screen keep 14px labels and 13px helper text. */
+body.flow .panel .field > label,
+body.flow .panel .field > span:not(.hint),
+body.flow .panel .field .hint,
+body.flow .panel .field .problem { font-size: var(--fs-sub); }

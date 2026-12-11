@@ -3,23 +3,24 @@
  * Sign-up, the code, the setup steps and the join page use these (see
  * "Compact forms" in signup/signup.css). A later screen links this file and
  * either uses the tokens or puts `.compact` on its card. Kept out of
- * design.css so the pages that do not need it do not pay for it.
+ * design.css so the pages that do not need it do not pay for it. Its two greys are
+ * mixed from design.css tokens: the palette is one file and a closed list.
  * Input text is never under 16px: iOS zooms the page in below that.
  */
 :root {
   --fs-title: 1.5rem;        /* page heading, phone (24) */
   --fs-title-lg: 1.75rem;    /* page heading, desk (28) */
   --fs-sub: 0.9375rem;       /* the line under the heading (15) */
-  --fs-label: 0.875rem;      /* labels (14), weight 600 */
+  --fs-label: 0.875rem;      /* labels (14), weight 700 (the repo has only 400 and 700) */
   --fs-input: 1rem;          /* text in fields and selects (16) */
   --fs-note: 0.875rem;       /* checkbox row, offer line, footer links (14) */
   --fs-help: 0.8125rem;      /* helper and error text (13) */
-  --fs-button: 1rem;         /* the main button (16), weight 600 */
+  --fs-button: 1rem;         /* the main button (16), weight 700 */
+  --field-line: var(--field-border);   /* the field edge: 3:1 on white */
+  --help-text: color-mix(in srgb, var(--muted) 70%, var(--text));   /* helper and error grey: over 7:1 on white */
   --field-h: 46px;
   --field-radius: 10px;
-  --field-line: #8A92A1;     /* 3:1 on white: a calm grey that still marks the edge */
   --field-ring: 0 0 0 3px color-mix(in srgb, var(--brand) 18%, transparent);
-  --help-text: #4B5565;      /* helper and error grey: 7:1 on white */
   --label-gap: 6px;          /* label to field */
   --help-gap: 4px;           /* field to helper or error */
   --field-gap: 16px;         /* field to field */
