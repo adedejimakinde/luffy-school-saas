@@ -9,6 +9,7 @@ with the mark above it, as the sign-in doors are, in signup.css's layered look.
 No script but the one a page names in `extra_head`.
 {% endcomment %}
 {% include "design/head.html" %}
+<link rel="stylesheet" href="{% static 'web/form-scale.css' %}">
 <link rel="stylesheet" href="{% static 'signup/signup.css' %}">
 {% block extra_head %}{% endblock %}
 <body class="door-flow">

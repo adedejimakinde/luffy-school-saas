@@ -514,7 +514,7 @@ button[type="submit"].btn-quiet:hover { min-height: var(--control); padding: 0 v
 .agree a { font-weight: 700; }
 
 /* == Compact forms: one scale for every sign-up screen ==
- * The sizes are design.css's form tokens. Applies to the door cards (sign-up,
+ * The sizes are web/form-scale.css form tokens. Applies to the door cards (sign-up,
  * the code, joining, ready) and to the setup steps' panel; any later screen
  * gets the same look by putting `.compact` on its card. */
 

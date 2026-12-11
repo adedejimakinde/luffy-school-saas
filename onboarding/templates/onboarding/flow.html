@@ -10,6 +10,7 @@ The setup flow (`onboarding.flow`): Step 1 of 3, Step 2 of 3, Step 3 of 3 and
 every form posts back and works without it.
 {% endcomment %}
 {% include "design/head.html" %}
+<link rel="stylesheet" href="{% static 'web/form-scale.css' %}">
 <link rel="stylesheet" href="{% static 'signup/signup.css' %}">
 {% if state == "step" %}<script type="module" src="{% static 'signup/setup-app.js' %}"></script>{% endif %}
 {% if state == "ready" or state == "signed-out" or state == "not-yours" or state == "elsewhere" %}<body class="door-flow">{% else %}<body class="flow">{% endif %}
