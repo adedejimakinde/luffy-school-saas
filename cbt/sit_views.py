@@ -340,7 +340,8 @@ def submit(request, school, body):
 
 @require_GET
 def picture(request, key, variant):
-    """A picture in the paper this cookie's attempt holds, and no other."""
+    """A picture in the paper this cookie's attempt holds, a question's or an option's, and
+    no other."""
     school = getattr(request, "school", None)
     if school is None or variant not in ("full.webp", "small.webp") or len(key) != 32:
         raise Http404("No such picture.")
@@ -351,9 +352,10 @@ def picture(request, key, variant):
     from files import service, views
     from files.kinds import Kind
 
-    from .models import TestItem
+    from .paper import items_naming
 
-    if not TestItem.objects.filter(test_id=session.attempt.test_id, image_key=key).exists():
+    # In this attempt's own paper, as the question's picture or an option's: one rule.
+    if not items_naming(key).filter(test_id=session.attempt.test_id).exists():
         raise Http404("No such picture.")
     stored = service.find(key)
     if stored is None or stored.kind != Kind.QUESTION_IMAGE:

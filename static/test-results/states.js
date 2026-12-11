@@ -21,6 +21,12 @@ const done = (text) => (text ? `<p class="done" role="status">${esc(text)}</p>` 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const lines = (text) => esc(text).replace(/\n/g, "<br>");
 
+/** Option `n`'s picture, as the Tests page fetches it; `""` where it has none. */
+function optionPicture(i, n) {
+  const p = (i.option_pictures || [])[n] || {};
+  return p.url ? `<img class="option-picture" src="${esc(p.url)}" alt="${esc(p.image_alt || "")}">` : "";
+}
+
 /** "Fri 13 Nov, 09:05" in the browser's time, or "". */
 export function shortTime(iso) {
   if (!iso) return "";
@@ -106,7 +112,7 @@ function optionBars(i) {
     .map((text, n) => {
       const tone = n === i.key ? " is-key" : n === i.most_wrong ? " is-wrong" : "";
       const said = n === i.key ? "the right answer" : n === i.most_wrong ? "the wrong answer chosen most" : "";
-      return `<li class="opt${tone}"><span class="letter">${LETTERS[n]}</span><span class="text">${esc(text)}${said ? ` <span class="hint">(${said})</span>` : ""}</span><span class="n">${esc(i.chose[n])}, ${esc(i.percent[n])}%</span></li>`;
+      return `<li class="opt${tone}"><span class="letter">${LETTERS[n]}</span><span class="text">${esc(text)}${optionPicture(i, n)}${said ? ` <span class="hint">(${said})</span>` : ""}</span><span class="n">${esc(i.chose[n])}, ${esc(i.percent[n])}%</span></li>`;
     })
     .join("")}</ol>`;
 }
@@ -121,7 +127,7 @@ function itemPart(r, i, { confirming }) {
       ? [
           `<form data-form="key" data-item="${esc(i.item_id)}" class="confirm">`,
           `<fieldset><legend>The right answer to question ${esc(i.number)}</legend>${i.options
-            .map((text, n) => `<label class="choice"><input type="radio" name="new_index" value="${n}"${n === i.key ? " checked" : ""}> <span>${LETTERS[n]}. ${esc(text)}</span></label>`)
+            .map((text, n) => `<label class="choice"><input type="radio" name="new_index" value="${n}"${n === i.key ? " checked" : ""}> <span>${LETTERS[n]}. ${esc(text)}${optionPicture(i, n)}</span></label>`)
             .join("")}</fieldset>`,
           `<label for="key-why-${esc(i.item_id)}">Why, for the record</label>`,
           `<input id="key-why-${esc(i.item_id)}" name="reason" maxlength="200" required>`,

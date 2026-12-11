@@ -24,6 +24,10 @@
 .items .options { margin: 0; padding-left: 1.6em; }
 .items .options .correct { font-weight: 700; }
 .picture { display: block; max-width: 100%; height: auto; margin: 4px 0; }
+/* An option's picture: its own line under the option's words, never wider than the column. */
+.option-picture { max-width: min(100%, 20rem); }
+.option-picture-field { display: grid; gap: 4px; justify-items: start; }
+.option-picture-field input, .option-picture-field label { max-width: 100%; }
 .option { display: grid; gap: 4px; padding: 6px 0; }
 .option label { margin: 0; }
 label.choice.correct { min-height: var(--control); }

@@ -9,7 +9,7 @@ from that subject's bank at those classes' level. The principal may set any. The
 **Sending for approval copies the paper.** The questions are drawn from the bank's
 questions in use as the teacher chose (`cbt.choosing`: at random from the whole bank, by
 topic, or by hand), and each is copied into a `TestItem`: text, options, answer, marks,
-picture. From then on the test carries its own copy (operating rule 2): editing
+the question's picture and its options'. From then on the test carries its own copy (operating rule 2): editing
 or retiring a bank question never reaches it, and the approver approves exactly the
 paper they reviewed. Sending it back discards the copy and keeps the teacher's choice,
 and the next send draws again.
@@ -39,7 +39,7 @@ from academics.models import ClassGroup
 from typography import keep_together
 
 from . import access
-from .banks import NotAllowed, NotYours, Refused, current_term, live_questions, name_of, plain
+from .banks import NotAllowed, NotYours, Refused, current_term, live_questions, name_of, plain, require_pictures_fit
 from .models import (
     DEFAULT_LATE_WINDOW,
     MAX_DURATION,
@@ -340,7 +340,24 @@ def draw(bank, count, *, rng=None):
     return rng.sample(pool, count)
 
 
+def _option_images(options) -> list:
+    """The options' pictures as a test keeps them: `[]` when none has one (the shape every
+    item copied before options could carry a picture has), else one entry per option."""
+    if not any(o.image_key for o in options):
+        return []
+    return [{"key": o.image_key, "alt": o.image_alt} for o in options]
+
+
 def _copy(test, section, questions):
+    from .choosing import quoted
+
+    rows = []
+    for i, q in enumerate(questions):
+        options = sorted(q.options.all(), key=lambda o: o.position)
+        # The cap again, now that every picture has had time to be drawn: one still being
+        # drawn counts at the size it was sent, so no paper carries more.
+        require_pictures_fit([q.image_key, *(o.image_key for o in options)], named=quoted(q.stem))
+        rows.append((i, q, options))
     TestItem.objects.bulk_create(
         TestItem(
             test=test,
@@ -349,7 +366,8 @@ def _copy(test, section, questions):
             stem=q.stem,
             image_key=q.image_key,
             image_alt=q.image_alt,
-            options=[o.text for o in sorted(q.options.all(), key=lambda o: o.position)],
+            options=[o.text for o in options],
+            option_images=_option_images(options),
             correct_index=q.correct_index,
             marks=q.marks,
             explanation=q.explanation,
@@ -357,7 +375,7 @@ def _copy(test, section, questions):
             origin_question=q,
             origin_version=q.version,
         )
-        for i, q in enumerate(questions)
+        for i, q, options in rows
     )
 
 

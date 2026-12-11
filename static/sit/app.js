@@ -14,6 +14,10 @@
  *   recorded") and sent to the school, which shows the count in the sitting log.
  * - A small service worker (`/sit/sw.js`) keeps this page and its files, and nothing
  *   outside `/sit/`.
+ * - **Every picture in the paper is fetched as the paper arrives**, the questions' and the
+ *   options' alike, into the cache the worker answers pictures from (`keepPictures`), so
+ *   a network that drops later loses no picture. A picture that cannot be fetched is said
+ *   by its description in its place, and its option can be chosen all the same.
  *
  * `mount()` takes everything it touches (fetch, storage, timers, the window), so
  * `tests/js/sit.test.js` drives it with no browser.
@@ -62,6 +66,50 @@ export function keepsTooLittle(nav = globalThis.navigator, hasStorage = typeof i
   return !hasStorage || !(nav && nav.serviceWorker);
 }
 
+/** The cache the exam page's worker answers `/sit/pictures/` from (`cbt/sit_worker.js`). */
+export const PICTURES = "sit-pictures";
+
+/** Every picture a paper names, its questions' and its options', each once. */
+export function pictureUrls(paper) {
+  const urls = new Set();
+  for (const item of (paper && paper.items) || []) {
+    if (item.image) urls.add(item.image);
+    for (const option of item.options || []) if (option.image) urls.add(option.image);
+  }
+  return [...urls];
+}
+
+/**
+ * Keep every picture of the paper on this computer, before the first question is drawn:
+ * each is fetched once into `PICTURES`, where the worker finds it with no network. All at
+ * once, and never waited for by the exam: one that fails is simply not kept, and the
+ * page says its description instead (`states.exam`'s `missing`).
+ */
+export async function keepPictures(paper, { cachesImpl, fetchImpl }) {
+  const urls = pictureUrls(paper);
+  if (!urls.length || !cachesImpl || !cachesImpl.open) return 0;
+  let cache;
+  try {
+    cache = await cachesImpl.open(PICTURES);
+  } catch {
+    return 0;
+  }
+  const kept = await Promise.all(
+    urls.map(async (url) => {
+      try {
+        if (await cache.match(url)) return true;
+        const response = await fetchImpl(url, { credentials: "same-origin" });
+        if (!response || !response.ok) return false;
+        await cache.put(url, response);
+        return true;
+      } catch {
+        return false;
+      }
+    }),
+  );
+  return kept.filter(Boolean).length;
+}
+
 function schoolOf(root) {
   const d = root.dataset || {};
   return { name: d.school || "", crest: d.crest || "", initials: d.initials || "" };
@@ -80,6 +128,7 @@ export function mount(
     clearTicker = (id) => clearInterval(id),
     onLine = () => (typeof navigator === "undefined" ? true : navigator.onLine !== false),
     monotonic = () => (typeof performance !== "undefined" ? performance.now() : Date.now()),
+    cachesImpl = typeof caches !== "undefined" ? caches : null,
   } = {},
 ) {
   const school = schoolOf(root);
@@ -116,6 +165,7 @@ export function mount(
     leftWarning: state.leftWarning,
     closed: state.closed,
     timeUp: state.timeUp,
+    missing: state.missing || [],
   });
 
   function htmlFor() {
@@ -216,6 +266,8 @@ export function mount(
     await outbox.keep(attempt);
     if (payload.replaced) return show({ step: "replaced" });
     if (payload.closed) return closedByTheSchool(payload, attempt);
+    // Asked for before the first question is drawn, and not waited for.
+    keepPictures(attempt.paper, { cachesImpl, fetchImpl });
     begin(attempt);
     if (attempt.submitting) finish({ byClock: false });
     return null;
@@ -239,6 +291,7 @@ export function mount(
       closed: false,
       timeUp: false,
       warned: false,
+      missing: [],
     };
     draw();
     if (ticker === null) ticker = setTicker(tick, 1000);
@@ -535,6 +588,22 @@ export function mount(
   }
 
   // -- events -----------------------------------------------------------------------
+
+  // A picture that could not be fetched, offline and never kept or gone from the school:
+  // said by its description from now on. `error` does not bubble, so it is caught on the
+  // way down.
+  root.addEventListener(
+    "error",
+    (event) => {
+      const img = event.target;
+      if (state.step !== "exam" || !img || img.tagName !== "IMG" || !img.getAttribute) return;
+      const src = img.getAttribute("src");
+      if (!src || state.missing.includes(src)) return;
+      state.missing = [...state.missing, src];
+      draw();
+    },
+    true,
+  );
 
   root.addEventListener("submit", async (event) => {
     const form = event.target;

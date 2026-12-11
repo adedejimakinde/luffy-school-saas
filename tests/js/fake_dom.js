@@ -122,6 +122,14 @@ export function fakeRoot(dataset = {}) {
       target.value = value;
       for (const handler of listeners.blur || []) await handler({ target });
     },
+    /**
+     * A picture that could not be fetched. `error` does not bubble, so a page listens
+     * for it on the root with `capture: true`; `target` is the `<img>` as the browser
+     * would hand it over (`tagName`, `getAttribute`).
+     */
+    async error(target) {
+      for (const handler of listeners.error || []) await handler({ target });
+    },
     async submit(formFields = {}, dataset = undefined) {
       const form = {};
       if (dataset) form.dataset = dataset;
