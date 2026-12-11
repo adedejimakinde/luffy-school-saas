@@ -33,3 +33,20 @@ label.choice.correct { min-height: var(--control); }
 .confirm p, .confirm fieldset, .confirm label, .confirm input { flex-basis: 100%; margin: 0; overflow-wrap: anywhere; }
 .history { margin: 0; padding-left: 1.2em; font-size: var(--small); color: var(--muted); }
 .row-actions { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+
+/* Choosing a draft's questions: a number box per topic, the bank to tick, a page at a time. */
+.topic-count { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--divider); }
+.topic-count label { flex: 1 1 10rem; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.topic-count input { flex: 0 0 6rem; width: 6rem; }
+.picks { margin: 0; padding: 0 0 0 1.6em; display: grid; gap: 6px; }
+.picks .what, .ticked .stem { min-width: 0; overflow-wrap: anywhere; }
+.picks .stem, .picks .who { display: block; }
+.picks .who { color: var(--muted); font-size: var(--small); }
+.ticked { margin: 0; padding: 0 0 0 1.2em; display: grid; gap: 6px; }
+.ticked li { overflow-wrap: anywhere; }
+.ticked .note { display: block; }
+.ticked-block details { margin: 8px 0; }
+.find { display: grid; gap: 4px; margin: 12px 0 4px; }
+.pager { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 8px 0; }
+.pager button { margin: 0; min-height: var(--control); }
+.tally { position: sticky; bottom: 0; margin: 12px 0 0; padding: 8px 0; background: var(--card); font-weight: 700; }

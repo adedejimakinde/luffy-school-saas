@@ -385,12 +385,36 @@ class Test(models.Model):
 
 
 class TestSection(models.Model):
-    """Where a test's questions come from: a bank and how many. One for a class test."""
+    """Where a test's questions come from: a bank, how many, and how they are chosen.
+    One for a class test.
+
+    **How they are chosen** (`selection`, `docs/cbt.md` "Tests"): at random from the whole
+    bank (the default), by topic (`TestTopicCount`: how many from each), or by hand
+    (`TestPick`: the questions ticked, always on the paper; the rest at random from the
+    whole bank or, `rest_from`, from the topics named). The choice is the draft's, kept
+    through a send-back or a withdrawal, and resolved only when the test is sent for
+    approval (`cbt.choosing.paper_for()`), which refuses a choice that no longer holds
+    rather than swapping a question. Like the rest of the section, it changes only while
+    the test is a draft (trigger `a_set_tests_section_is_fixed`, and
+    `a_set_tests_choice_is_fixed` for its two tables).
+    """
+
+    class Selection(models.TextChoices):
+        RANDOM = "random", "At random from the whole bank"
+        TOPICS = "topics", "By topic"
+        HAND = "hand", "By hand"
+
+    class RestFrom(models.TextChoices):
+        BANK = "bank", "The whole bank"
+        TOPICS = "topics", "The topics chosen"
 
     test = models.ForeignKey(Test, related_name="sections", on_delete=models.CASCADE)
     bank = models.ForeignKey(QuestionBank, related_name="sections", on_delete=models.PROTECT)
     question_count = models.PositiveSmallIntegerField()
     position = models.PositiveSmallIntegerField(default=0)
+    selection = models.CharField(max_length=8, choices=Selection, default=Selection.RANDOM)
+    #: By hand only: where the questions not ticked come from.
+    rest_from = models.CharField(max_length=8, choices=RestFrom, default=RestFrom.BANK)
 
     class Meta:
         ordering = ["test_id", "position"]
@@ -400,7 +424,64 @@ class TestSection(models.Model):
                 condition=Q(question_count__gte=1, question_count__lte=200),
                 name="a_test_section_has_one_to_200_questions",
             ),
+            models.CheckConstraint(
+                condition=Q(selection__in=["random", "topics", "hand"]), name="a_test_section_is_chosen_a_known_way"
+            ),
+            models.CheckConstraint(
+                condition=Q(rest_from__in=["bank", "topics"]), name="a_test_sections_rest_come_from_a_known_place"
+            ),
         ]
+
+
+class TestPick(models.Model):
+    """A question the teacher ticked for a draft: on its paper, whatever else is drawn.
+
+    `version` is the question's version when it was ticked. If the question has been
+    edited or retired since, sending the test for approval is refused with a sentence
+    naming it (`cbt.choosing`): the teacher looks again and ticks it again, and nothing
+    is ever swapped quietly. Only a question of the section's own bank (trigger
+    `a_ticked_question_is_from_its_tests_bank`; each school's schema has its own tables,
+    so never another school's). The key protects the question from deletion while a
+    draft ticks it: it is retired instead, as a used one is.
+    """
+
+    section = models.ForeignKey(TestSection, related_name="picks", on_delete=models.CASCADE)
+    question = models.ForeignKey(Question, related_name="picks", on_delete=models.PROTECT)
+    version = models.PositiveIntegerField()
+
+    class Meta:
+        ordering = ["section_id", "id"]
+        constraints = [
+            models.UniqueConstraint(fields=["section", "question"], name="a_question_is_ticked_once_per_test"),
+        ]
+
+    def __str__(self):
+        return f"question {self.question_id} v{self.version} ticked for section {self.section_id}"
+
+
+class TestTopicCount(models.Model):
+    """How many questions a draft draws at random from one topic of its bank.
+
+    `topic` is `Question.topic` as written, and `""` is the questions with no topic, which
+    count as one topic. By topic, the counts add up to the test's number of questions; by
+    hand with the rest from topics, they add up to the number not ticked.
+    """
+
+    section = models.ForeignKey(TestSection, related_name="topic_counts", on_delete=models.CASCADE)
+    topic = models.CharField(max_length=MAX_TOPIC, blank=True, default="")
+    count = models.PositiveSmallIntegerField()
+
+    class Meta:
+        ordering = ["section_id", "topic"]
+        constraints = [
+            models.UniqueConstraint(fields=["section", "topic"], name="a_topic_is_counted_once_per_test"),
+            models.CheckConstraint(
+                condition=Q(count__gte=1, count__lte=200), name="a_topic_gives_one_to_200_questions"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.count} from {self.topic or 'no topic'} for section {self.section_id}"
 
 
 class TestAudience(models.Model):

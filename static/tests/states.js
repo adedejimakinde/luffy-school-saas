@@ -207,7 +207,7 @@ export function testForm(choices, test = null, { detail = "", choice = null } = 
     tabs("tests", false),
     `<p><a href="${test ? `#test/${esc(test.id)}` : "#"}">${test ? esc(test.title) : "Tests"}</a></p>`,
     `<h1>${test ? "Change the test" : "Set a test"}</h1>`,
-    '<p class="hint">Questions come from your bank. They are drawn and copied into the test when you send it for approval, and nothing is shown to students until it opens.</p>',
+    '<p class="hint">Questions come from your bank: at random, by topic or by hand, which you choose on the test once it is saved. They are drawn and copied into the test when you send it for approval, and nothing is shown to students until it opens.</p>',
     `<form data-form="test" class="${detail ? "rejected" : ""}" novalidate>`,
     '<label for="title">Title</label>',
     `<input id="title" name="title" maxlength="120" value="${esc(test ? test.title : "")}" required>`,
@@ -215,6 +215,9 @@ export function testForm(choices, test = null, { detail = "", choice = null } = 
     `<select id="bank" name="bank" data-action="bank">${choices
       .map((c) => `<option value="${esc(c.subject_id)}-${esc(c.level)}"${`${c.subject_id}-${c.level}` === key ? " selected" : ""}>${esc(c.subject)}, ${esc(c.level_name)} (${plural(c.in_use, "question", "questions")})</option>`)
       .join("")}</select>`,
+    test && test.choice && test.choice.selection !== "random"
+      ? '<p class="hint">Changing where the questions come from clears the questions you chose and the topics you counted.</p>'
+      : "",
     '<fieldset><legend>Classes</legend>',
     picked
       ? picked.classes.map((c) => `<label class="choice"><input type="checkbox" name="class" value="${esc(c.id)}"${chosen.has(c.id) || (!test && picked.classes.length === 1) ? " checked" : ""}> ${esc(c.name)}</label>`).join("")
@@ -320,6 +323,18 @@ function classesForm(t, confirming) {
   ].join("");
 }
 
+/** How its questions are chosen, for who writes it; on a draft, the way to change it. */
+function chosen(t) {
+  if (!t.choice) return "";
+  const draft = t.state === "draft";
+  return [
+    `<h2>${draft ? "How its questions are chosen" : "How its questions were chosen"}</h2>`,
+    `<p>${esc(t.choice.summary)}</p>`,
+    t.choice.problem ? `<p class="note">${esc(t.choice.problem)}</p>` : "",
+    t.may_edit ? `<p><a class="btn" href="#choose/${esc(t.id)}">Choose the questions</a></p>` : "",
+  ].join("");
+}
+
 export function testView(t, { detail = "", confirming = null, done: said = "" } = {}) {
   const settings = [
     t.shuffle_questions ? "questions shuffled" : "questions in order",
@@ -342,6 +357,7 @@ export function testView(t, { detail = "", confirming = null, done: said = "" } 
     note(detail),
     actions(t, confirming),
     classesForm(t, confirming),
+    chosen(t),
     t.items.length
       ? `<h2>The paper</h2><p class="hint">As it was copied from the bank. Editing the bank does not change it.</p><ol class="items">${t.items.map(itemRow).join("")}</ol>`
       : '<p class="hint">Its questions are drawn from the bank and copied in when it is sent for approval.</p>',

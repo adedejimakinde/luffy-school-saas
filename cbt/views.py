@@ -29,6 +29,7 @@ TESTS_MODULES = (
     "web/picker.js",
     "web/dates.js",
     "tests/api.js",
+    "tests/choose.js",
     "tests/states.js",
     "tests/app.js",
 )

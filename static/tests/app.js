@@ -1,6 +1,7 @@
 /** The Tests page: banks, questions, tests, approval and preview. (docs/module-notes.md) */
 
 import * as api from "./api.js";
+import * as choose from "./choose.js";
 import * as states from "./states.js";
 
 const { REFUSAL } = api;
@@ -20,6 +21,8 @@ export function htmlFor(state, { portal = "" } = {}) {
       return states.testForm(state.choices, state.test, state);
     case "test":
       return states.testView(state.test, state);
+    case "choose":
+      return choose.chooseView(state);
     case "preview":
       return states.previewView(state.testId, state.paper);
     case REFUSAL.NOT_YOURS:
@@ -74,6 +77,14 @@ export async function load(route, { fetchImpl = fetch } = {}) {
     if (!answer.ok) return answer.rejected ? { step: REFUSAL.WRONG_HOST } : refusal(answer);
     return { step: "test", test: answer.body };
   }
+  if (view === "choose") {
+    const answer = await api.fetchChoice({ testId: a, fetchImpl });
+    if (!answer.ok) return answer.rejected ? { step: REFUSAL.WRONG_HOST } : refusal(answer);
+    const draft = choose.draftOf(answer.body);
+    const find = { text: "", topic: "*" };
+    const loaded = { step: "choose", choice: answer.body, draft, page: null, find };
+    return draft.selection === "hand" && answer.body.may_choose ? withPage(loaded, 1, { fetchImpl }) : loaded;
+  }
   if (view === "preview") {
     const answer = await api.fetchPreview({ testId: a, fetchImpl });
     if (!answer.ok) return answer.rejected ? { step: "test", ...(await load(["test", a], { fetchImpl })), detail: answer.detail } : refusal(answer);
@@ -81,6 +92,14 @@ export async function load(route, { fetchImpl = fetch } = {}) {
   }
   const answer = await api.fetchTests({ fetchImpl });
   return answer.ok ? { step: "tests", tests: answer.body } : refusal(answer);
+}
+
+/** The choose screen with one page of the bank read in, or a sentence if it could not be. */
+export async function withPage(state, page, { fetchImpl = fetch } = {}) {
+  const answer = await api.fetchChoicePage({ testId: state.choice.test_id, ...state.find, page, fetchImpl });
+  if (answer.ok) return { ...state, page: answer.body, detail: "" };
+  if (answer.rejected) return { ...state, detail: answer.detail };
+  return refusal(answer);
 }
 
 /** The question as the form holds it: four options, or five once asked for. */
@@ -197,6 +216,31 @@ export async function mount(root, { fetchImpl = fetch, location = window.locatio
       const result = await call({ questionId: state.question.id, fetchImpl });
       return answered(result, () => go(`#bank/${state.bank.subject_id}/${state.bank.level}`));
     }
+    if (state.step === "choose") {
+      const draft = state.draft;
+      if (action === "untick") {
+        state = { ...state, draft: { ...draft, picked: draft.picked.filter((p) => String(p.id) !== String(hit.dataset.id)) }, done: "" };
+        return draw();
+      }
+      if (action === "keep-new") {
+        state = { ...state, draft: choose.keepNew(draft, Number(hit.dataset.id)), done: "" };
+        return draw();
+      }
+      if (action === "page") {
+        state = await withPage(state, Number(hit.dataset.page), { fetchImpl });
+        draw();
+        if (root.scrollIntoView) root.scrollIntoView({ block: "start" });
+        return null;
+      }
+      if (action === "save-choice") {
+        const result = await api.saveChoice({ testId: state.choice.test_id, choice: choose.choiceFrom(draft), fetchImpl });
+        return answered(result, (saved) => {
+          state = { ...state, choice: saved, draft: choose.draftOf(saved), detail: "", done: saved.problem ? "" : "Saved. Its questions are drawn this way when you send it for approval." };
+          if (saved.problem) state.detail = saved.problem;
+          draw();
+        });
+      }
+    }
     if (state.step === "test") {
       const testId = state.test.id;
       if (action === "delete-test") return answered(await api.deleteTest({ testId, fetchImpl }), () => go("#"));
@@ -231,6 +275,18 @@ export async function mount(root, { fetchImpl = fetch, location = window.locatio
       if (!result.ok) return answered(result, () => null);
       state = { ...state, detail: "", values: { ...typed, picture: result.body, image_key: result.body.key } };
       draw();
+    } else if (state.step === "choose" && (action === "selection" || action === "rest-from")) {
+      const key = action === "selection" ? "selection" : "rest_from";
+      state = { ...state, draft: { ...state.draft, [key]: input.value }, done: "" };
+      if (state.draft.selection === "hand" && !state.page) state = await withPage(state, 1, { fetchImpl });
+      draw();
+    } else if (state.step === "choose" && action === "tick") {
+      const question = ((state.page || {}).questions || []).find((q) => String(q.id) === String(input.value));
+      if (!question) return;
+      state = { ...state, draft: choose.ticked(state.draft, question, Boolean(input.checked)), done: "" };
+      counted();
+    } else if (state.step === "choose" && action === "topic-count") {
+      countTopic(input);
     } else if (state.step === "test-form" && action === "bank") {
       const form = input.form;
       const kept = testFrom(form);
@@ -241,11 +297,33 @@ export async function mount(root, { fetchImpl = fetch, location = window.locatio
     }
   });
 
+  /** The running count and the ticked list, redrawn in place, so the box in hand keeps its focus. */
+  const counted = () => {
+    const tally = root.querySelector ? root.querySelector("[data-tally]") : null;
+    if (tally) tally.textContent = choose.tally(state.draft, state.choice.question_count);
+    const block = root.querySelector ? root.querySelector("[data-ticked]") : null;
+    if (block) block.innerHTML = choose.tickedBlock(state.draft);
+  };
+  const countTopic = (input) => {
+    const n = Math.max(0, Math.floor(Number(input.value) || 0));
+    state = { ...state, draft: { ...state.draft, counts: { ...state.draft.counts, [input.dataset.topic]: n } }, done: "" };
+    counted();
+  };
+  root.addEventListener("input", (event) => {
+    const input = event.target;
+    if (state.step === "choose" && input && input.dataset && input.dataset.action === "topic-count") countTopic(input);
+  });
+
   root.addEventListener("submit", async (event) => {
     const form = event.target;
     if (!form || !form.dataset) return;
     if (event.preventDefault) event.preventDefault();
     const kind = form.dataset.form;
+    if (kind === "find" && state.step === "choose") {
+      state = await withPage({ ...state, find: { text: form.text.value, topic: form.topic.value || "*" } }, 1, { fetchImpl });
+      draw();
+      return;
+    }
     if (kind === "question") {
       const question = questionFrom(form);
       const { bank } = state;

@@ -56,6 +56,18 @@ export const updateTest = ({ testId, test, fetchImpl = fetch }) => write(`tests/
 export const deleteTest = ({ testId, fetchImpl = fetch }) => write(`tests/${id(testId)}/delete/`, {}, fetchImpl);
 /** `act` is one of submit, withdraw, approve, send-back. */
 export const moveTest = ({ testId, act, note = "", fetchImpl = fetch }) => write(`tests/${id(testId)}/${act}/`, { note }, fetchImpl);
+export const fetchChoice = ({ testId, fetchImpl = fetch }) => read(`tests/${id(testId)}/choice/`, fetchImpl);
+export const saveChoice = ({ testId, choice, fetchImpl = fetch }) => write(`tests/${id(testId)}/choice/`, choice, fetchImpl);
+
+/** One page of the test's bank to tick from. `topic` is "*" for every topic, "=Algebra" for one, "=" for none. */
+export function fetchChoicePage({ testId, text = "", topic = "*", page = 1, fetchImpl = fetch }) {
+  const query = new URLSearchParams();
+  if (text) query.set("text", text);
+  if (topic && topic !== "*") query.set("topic", topic.slice(1));
+  query.set("page", String(page));
+  return send(() => getJson(`${BASE}tests/${id(testId)}/choice/questions/?${query}`, { fetchImpl }), { write: true });
+}
+
 export const changeClasses = ({ testId, classGroupIds, fetchImpl = fetch }) =>
   write(`tests/${id(testId)}/classes/`, { class_group_ids: classGroupIds }, fetchImpl);
 
