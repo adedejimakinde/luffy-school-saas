@@ -41,6 +41,8 @@ LOGO = "/icon-512.png"
 #: registered company (RC 9926572).
 NAME = "Classnode"
 LEGAL_NAME = "Classnode Edtech Limited"
+#: The company's registration number, as the Organization's `identifier`.
+REGISTRATION = "RC 9926572"
 
 #: Who is credited with a blog post's Article when it has no writer with a name:
 #: the team, as an Organization. A post with a named writer credits that Person,
@@ -72,8 +74,8 @@ def organization(site):
     The town and country, and no street: there is no public office to send
     anyone to. The phone line is named only when a deployment sets one
     (`settings.SITE_PHONE`), and the LinkedIn page and the Google Business Profile
-    (`sameAs`) only when each is an `https://` address (`settings.SITE_LINKEDIN_URL`,
-    `SITE_GOOGLE_BUSINESS_URL`); nothing is made up.
+    (`sameAs`) only when each is an `https://` address (`settings.SITE_LINKEDIN_URL`, `SITE_YOUTUBE_URL`,
+    `SITE_SAASHUB_URL`, `SITE_GOOGLE_BUSINESS_URL`); nothing is made up.
     """
     details = contact()
     node = {
@@ -82,6 +84,7 @@ def organization(site):
         "name": NAME,
         "legalName": LEGAL_NAME,
         "alternateName": ["Classnode Nigeria", "Classnode Edtech"],
+        "identifier": REGISTRATION,
         "url": f"{site}/",
         "logo": logo(site),
         "email": price.CONTACT_EMAIL,
@@ -95,7 +98,9 @@ def organization(site):
         }
     if settings.SITE_PHONE:
         node["telephone"] = settings.SITE_PHONE
-    profiles = [url for url in (details["linkedin"], details["google"], details["youtube"]) if url]
+    profiles = [
+        url for url in (details["linkedin"], details["google"], details["youtube"], details["saashub"]) if url
+    ]
     if profiles:
         node["sameAs"] = profiles
     return node

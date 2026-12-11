@@ -100,15 +100,36 @@ SHOTS = {
     ),
     "sit": Shot(
         "landing-sit",
-        "A student's CBT screen in a demo school's JSS 2 Mathematics test: the question, options A to D, "
+        "A student's CBT screen at Crestfield College (Demo), a demo school, in a JSS 2 Mathematics test: the question, options A to D, "
         "the time left, the question grid, the flag for review and the calculator.",
         640, 400,
     ),
     "sit-phone": Shot(
         "landing-sit-phone",
-        "The same demo CBT test on a phone: one question at a time, the time left at the top and the "
+        "The same Crestfield College (Demo) CBT test on a phone: one question at a time, the time left at the top and the "
         "answer saved.",
         300, 649, "phone",
+    ),
+    "cbt-slips": Shot(
+        "landing-cbt-slips",
+        "The exam slips page at Crestfield College (Demo), a demo school: each class with how many students "
+        "have a slip and when PINs were last issued, and buttons to print for the whole class again or only "
+        "for students who do not have one.",
+        640, 400,
+    ),
+    "cbt-bank": Shot(
+        "landing-cbt-bank",
+        "A question bank at Crestfield College (Demo), a demo school: Mathematics for JSS 2, with each "
+        "question, its marks and its answer, and a note that only that subject's teachers, the vice principal "
+        "and the principal can see the bank.",
+        640, 400,
+    ),
+    "cbt-results": Shot(
+        "landing-cbt-results",
+        "A test's results at Crestfield College (Demo), a demo school: how many students sat it, the "
+        "average, highest and lowest scores, the Send to CA button, Release scores for a class, and the "
+        "questions listed hardest first.",
+        640, 400,
     ),
     "checker": Shot(
         "landing-checker",
@@ -303,98 +324,243 @@ LANDINGS = (
     Landing(
         name="site-cbt",
         path="/cbt-software-for-schools/",
-        keyword="CBT software for schools in Nigeria",
-        title="CBT software for schools in Nigeria | Classnode",
-        description="CBT software for schools in Nigeria: question banks, timed computer based tests on "
-                    "phones or computers, automatic marking and scores into CA. Classnode.",
-        h1="CBT software for schools in Nigeria, set by your own teachers",
-        lead="Your teachers write the questions, the principal approves the test, and students sit it on "
-             "a phone or a computer. Classnode marks it and sends the scores into CA.",
+        keyword="CBT software for secondary schools in Nigeria",
+        title="CBT Software for Secondary Schools in Nigeria | Classnode",
+        description="CBT software for secondary schools in Nigeria: question banks, exam slips and PINs, "
+                    "answers saved offline and scores sent into CA. Classnode.",
+        h1="CBT software for secondary schools in Nigeria, set by your own teachers",
+        lead="Classnode CBT is CBT software for secondary schools in Nigeria. Your teachers write the "
+             "questions, the principal or vice principal approves each test, and students sit it on a "
+             "school computer or a phone. The computer marks it and the scores go into CA. CBT is in the "
+             "Classnode price: the first term free, then {figure} per student, per term.",
         sections=(
             Section(
-                "Computer based tests your school runs itself",
+                "Why a school runs its own computer based tests",
                 body=(
-                    "Your SS 3 students will sit the UTME on a computer, and many schools want them used "
-                    "to the screen long before then. Most schools have "
-                    "a computer room with too few machines, a generator that does not always come on, "
-                    "and teachers who already mark more scripts than they can manage.",
-                    "Classnode's CBT is built for that school. It runs in the browser, on the computers "
-                    "you have and on students' phones, and it keeps working through a network drop or a "
-                    "power cut.",
+                    "Your SS 3 students will sit the UTME on a computer, and many schools want them used to "
+                    "the screen long before then. A school CBT also takes marking off teachers, who already "
+                    "carry more scripts than they can manage in the weeks around exams.",
+                    "Most secondary schools have a small computer room, a generator that does not always "
+                    "come on and a network that comes and goes. Classnode CBT is made for that school. It "
+                    "runs in the browser, it keeps a student's answers when the network drops, and it "
+                    "picks the student up where they stopped after a power cut.",
                 ),
             ),
             Section(
-                "Question banks by subject and class",
+                "Answers are saved when the network drops",
                 body=(
-                    "Teachers keep a question bank for each subject and class level they teach. They write "
-                    "multiple choice questions with options A to D, and build a test from the bank: how "
-                    "many questions, how long, and which classes sit it. Teachers see only their own "
-                    "subjects and classes. Questions are your school's own, and nothing is copied from any "
-                    "exam body.",
-                    "The principal or the vice principal approves a test before it opens, or sends it back "
-                    "to the teacher.",
-                ),
-            ),
-            Section(
-                "An online exam screen students already know",
-                body=(
-                    "Students sign in with the test code, their admission number and an exam PIN printed "
-                    "on a slip, so nobody needs an email address or a password. The test screen works like "
-                    "the ones they will meet in external exams:",
+                    "Each answer a student chooses is saved on the device first and then sent to your "
+                    "school's Classnode. If the network drops, the test does not stop. A notice tells the "
+                    "student that answers are being kept on the device, the timer keeps counting, and the "
+                    "answers are sent when the connection comes back. A resent answer never counts twice.",
                 ),
                 points=(
-                    "a timer that keeps running for the whole test;",
-                    "a question grid to jump between questions, and a flag to mark one for review;",
-                    "a calculator, when the teacher switches it on for the test;",
-                    "answers saved as the student goes, through a network drop.",
+                    "The server keeps the clock, so a student cannot gain time by going offline.",
+                    "At 00:00 the screen stops taking answers and sends what it holds. A short late window, "
+                    "set to 0, 2 or 5 minutes for each test, lets answers chosen in time still arrive.",
+                    "If a computer goes off in a power cut, the student signs in again on the same or "
+                    "another computer and carries on with the answers already saved and the time that was "
+                    "left. The clock does not stop for the cut, so a teacher, an exam officer or the "
+                    "administrator can give that student extra minutes, with a reason that is recorded.",
                 ),
                 after=(
-                    "If a computer goes off in a power cut, the student signs in again on the same or "
-                    "another computer and carries on with the time they had left. A teacher, an exam "
-                    "officer or the administrator can give one student extra minutes, with a reason that "
-                    "is recorded.",
-                ),
-                shot="sit",
-            ),
-            Section(
-                "Online exams for secondary schools on any device",
-                body=(
-                    "The same test runs on a desktop in the computer room and on a phone. On a phone it "
-                    "shows one question at a time, with the timer at the top, so a school can run a test "
-                    "for a whole class without enough computers for everyone.",
+                    "Students need a connection to sign in and to download the paper at the start. After "
+                    "that the test carries on through a drop. It works best in Chrome, on a computer or an "
+                    "Android phone. On an iPhone or in Safari, the sign in page shows a warning first.",
                 ),
                 shot="sit-phone",
             ),
             Section(
+                "Exam slips and PINs, with no email address",
+                body=(
+                    "Students need no email address and no password. To sit a test a student types three "
+                    "things: the six letter test code their teacher reads out, their admission number and "
+                    "the eight digit exam PIN printed on their exam slip.",
+                ),
+                points=(
+                    "The principal, a named exam officer or the administrator prints the slips for a class "
+                    "as one PDF.",
+                    "A PIN belongs to one student and works for one term. Printing a whole class again "
+                    "gives everyone new PINs, so the screen asks first and says that slips already handed "
+                    "out will stop working.",
+                    "The school can print only for students who do not have a slip yet, or give one "
+                    "student a new slip when theirs is lost.",
+                    "A PIN is kept only as a digest, so a copy of the database cannot be searched for "
+                    "PINs. A wrong code, number or PIN gets the same one sentence, and repeated wrong tries "
+                    "make the door wait.",
+                ),
+                shot="cbt-slips",
+            ),
+            Section(
+                "Question banks that administrators cannot open",
+                body=(
+                    "Teachers keep a question bank for each subject and class level they teach, and they "
+                    "see only their own subjects and classes. A question has four or five options with one "
+                    "correct answer, a mark from 1 to 10, and an optional topic, explanation and picture, "
+                    "for the question or for each option. A question that a test has used is retired and "
+                    "never deleted, so an old test keeps its questions.",
+                    "The administrator runs sittings and prints slips, but cannot open a bank or read a "
+                    "test's questions before the test opens. Only that subject's teachers, the vice "
+                    "principal and the principal see a bank. Students never see a question until the test "
+                    "opens, and never see an answer.",
+                ),
+                after=(
+                    "A teacher fills a test from the bank by choosing questions at random, by topic or by "
+                    "hand. Questions and options can be shuffled, so each student gets their own order.",
+                ),
+                shot="cbt-bank",
+            ),
+            Section(
+                "A test screen students already know",
+                body=(
+                    "The test screen follows the layout students meet in external computer based exams, "
+                    "so a school CBT works as practice for them:",
+                ),
+                points=(
+                    "a timer that keeps running for the whole test;",
+                    "a question grid that shows what is answered and what is flagged;",
+                    "a flag to mark a question for review, and Previous and Next to move;",
+                    "a calculator, when the teacher switches it on for the test;",
+                    "a warning on submit that names how many questions are unanswered or flagged.",
+                ),
+                after=(
+                    "The teacher decides how many questions a test has, how many minutes each student gets, "
+                    "when it opens and closes, and whether students may go back. That lets a school match a "
+                    "test's length and time to the paper its students will meet. For practice at home "
+                    'or in class, students can also use our free <a href="/tools/cbt-practice/">JAMB-style '
+                    "CBT practice</a>.",
+                ),
+                shot="sit",
+            ),
+            Section(
                 "Marked by the computer, sent into CA",
                 body=(
-                    "The computer marks every script the moment it is submitted. The teacher sends the "
-                    "scores into a CA column on the marking sheet, and from there they go through the same "
-                    'approval chain as every other score, into the <a href="/result-computation-software/">'
-                    "result computation</a> and onto the report card. A student who did not sit gets no "
-                    "mark, never a zero.",
-                    "When the test is released, students and parents see the score. Teachers get item "
-                    "analysis, which shows how each question did, so a question most of the class got "
-                    "wrong is easy to find and teach again.",
+                    "The computer marks every script the moment it is submitted. The teacher picks one of "
+                    "the subject's CA columns and sees a preview first, student by student: the test score, "
+                    "the mark that will be written, the mark already in the column and what the send will "
+                    "do. Nothing is written until the teacher confirms, and a student who did not sit gets "
+                    "no mark, never a zero.",
+                    "From the CA column the scores go through the same approval chain as every other score, "
+                    'into the <a href="/result-computation-software/">result computation</a> and onto the '
+                    "report card. A mark typed by hand is replaced only when the teacher ticks to replace "
+                    "it, and a class whose results are submitted or released is locked.",
+                    "Teachers get item analysis, which lists the questions hardest first and shows how many "
+                    "students chose each option, so a question most of the class got wrong is easy to find "
+                    "and teach again. A teacher can correct a wrong key with a reason, and every script is "
+                    "marked again. Students and parents see a score only when the teacher releases it.",
+                ),
+                shot="cbt-results",
+            ),
+            Section(
+                "What a school computer room needs",
+                body=("Classnode CBT asks little of a school. Here is what to have ready:",),
+                points=(
+                    "Computers or phones with a current browser, Chrome for best results. Nothing is "
+                    "installed.",
+                    "A connection when students sign in and when answers are sent, from the school's line "
+                    "or from data.",
+                    "Power that mostly holds. A generator or inverter helps, and a cut does not end a "
+                    "test.",
+                    "A printer for the exam slips, one for each student.",
+                    "An invigilator at each sitting. Classnode does not lock the computer. It records when "
+                    "a student leaves the test page and shows that to the teacher.",
+                    "A plan for a class bigger than the room: the teacher opens each class's sitting by "
+                    "hand, so classes sit in turns.",
+                ),
+            ),
+            Section(
+                "How to run a school CBT, step by step",
+                body=("Here is the order a school follows, from the first question to the report card:",),
+                points=(
+                    "<b>Step 1.</b> The school assigns each teacher to their subjects and classes.",
+                    "<b>Step 2.</b> Teachers write questions into the bank for their subject and class level.",
+                    "<b>Step 3.</b> A teacher sets the test: the classes, the questions, the minutes, when "
+                    "it opens and closes, the late window and the calculator.",
+                    "<b>Step 4.</b> The principal or vice principal approves the test, or sends it back "
+                    "to the teacher.",
+                    "<b>Step 5.</b> The principal, an exam officer or the administrator prints exam slips "
+                    "for the classes.",
+                    "<b>Step 6.</b> On the day the test code is set, shown once and read out, and the "
+                    "sitting is opened for the class.",
+                    "<b>Step 7.</b> Students sign in at your school's own address with the code, their "
+                    "admission number and their PIN, check \"Is this you\" and start.",
+                    "<b>Step 8.</b> The invigilator watches the sitting log, which shows who started, who "
+                    "dropped off and who left the page, and gives extra time with a reason.",
+                    "<b>Step 9.</b> When the test closes the teacher reads the results and the item "
+                    "analysis, and corrects a key if one is wrong.",
+                    "<b>Step 10.</b> The teacher sends the scores into CA, and releases them to students "
+                    "and parents.",
+                ),
+            ),
+            Section(
+                "Classnode CBT vs standalone offline CBT software",
+                body=(
+                    "Standalone offline tools differ from one another, so this table compares what each "
+                    "kind of tool does by design. It names no product.",
+                ),
+                table=(
+                    ("", "Classnode CBT", "Standalone offline CBT software"),
+                    (
+                        ("Where it runs", "In the browser, on your school's own classnode.co address",
+                         "Installed on the lab computers or on a lab server"),
+                        ("Installing", "Nothing to install on a computer or a phone",
+                         "An installation before the first test"),
+                        ("Network", "Needed to sign in and send answers; a drop in the middle of a test loses nothing",
+                         "Not needed once it is installed"),
+                        ("Devices", "Lab computers and students' phones", "The computers it is installed on"),
+                        ("Question banks", "Kept for each subject and class, and closed to the administrator",
+                         "Kept with the installation"),
+                        ("Scores into CA", "Sent into a CA column after a preview, through the approval chain",
+                         "Reach your results in a separate step"),
+                        ("Report cards", "The CA mark flows onto the report card",
+                         "Not connected to your report cards"),
+                        ("Price", "In the Classnode price: first term free, then {figure} per student, per term",
+                         "Priced on its own, apart from your school software"),
+                    ),
+                ),
+            ),
+            Section(
+                "What it costs",
+                body=(
+                    'CBT is included in the <a href="/pricing/">Classnode price</a>: the first term free, '
+                    "then {figure} per student, per term, with no setup fee. Question banks, exam slips, "
+                    "item analysis and scores into CA are all part of it. Schools in Oyo State can read "
+                    'about <a href="/ibadan/cbt-software-for-schools/">CBT software for schools in Ibadan '
+                    "and Oyo State</a>.",
                 ),
             ),
         ),
         faq=(
             ("Do we need a computer for every student?",
              "No. A test runs on a computer or a phone, so students without a computer can sit it on a "
-             "phone in class."),
+             "phone in class. A class larger than the room can also sit in turns."),
+            ("What happens if the network drops during a test?",
+             "The test carries on. Each answer is saved on the device first, the timer keeps counting, and "
+             "the answers are sent when the connection comes back. Students need a connection to sign in and "
+             "to download the paper at the start."),
             ("What happens if the light goes off during a test?",
              "Answers are saved as the student goes. When the power comes back, the student signs in on "
-             "the same or another computer and continues with the time they had left."),
+             "the same or another computer and continues with the time they had left. A teacher can add "
+             "extra minutes, with a reason."),
             ("How do students sign in to a CBT test?",
-             "With the test code, their admission number and the exam PIN printed on their slip. The "
-             "principal, an exam officer or the administrator prints the slips for each class."),
+             "With the test code, their admission number and the eight digit exam PIN printed on their "
+             "slip. The principal, an exam officer or the administrator prints the slips for each class."),
             ("Can CBT scores count towards CA?",
-             "Yes. The teacher sends the marked scores into a CA column, and they go through the school's "
-             "approval chain like every other score."),
-            ("Who writes the questions?",
-             "Your own teachers, in a question bank for each subject and class. Nothing is copied from "
-             "JAMB, WAEC or NECO, and the principal or vice principal approves each test before it opens."),
+             "Yes. The teacher sends the marked scores into a CA column after a preview, and they go through "
+             "the school's approval chain like every other score. A student who did not sit gets no mark."),
+            ("Who writes the questions, and who can see them?",
+             "Your own teachers write them, in a question bank for each subject and class. Nothing is copied "
+             "from JAMB, WAEC or NECO. Only that subject's teachers, the vice principal and the principal see "
+             "a bank, and the administrator cannot open one."),
+            ("Is there a UTME-style or a WAEC-style mode?",
+             "Not as a separate setting. Every test is built the same way: the teacher chooses the number of "
+             "questions, the minutes and the classes, on a screen with a timer, a question grid, a flag and a "
+             "calculator. A school can shape a test like the paper its students will meet. Students can also "
+             "practise at UTME pace on our free CBT practice."),
+            ("What does a school computer room need?",
+             "Computers or phones with a current browser, Chrome for best results, a connection when students "
+             "sign in and when answers are sent, power that mostly holds, a printer for the exam slips and an "
+             "invigilator. Nothing is installed."),
         ),
         related=("site-result-computation", "site-school-result-checker", "site-pricing"),
     ),
@@ -522,7 +688,7 @@ LANDINGS = (
                     "The cost of a school portal is easiest to compare per student. Classnode has one "
                     "price, {figure} per student, per term, and pricing does not change with the size "
                     "of your school or the features you switch on.",
-                    "Count the students on your roll and multiply. The table above does it for common "
+                    "Count your students and multiply. The table above does it for common "
                     "school sizes, and the calculator under it does it for yours.",
                 ),
             ),
@@ -978,7 +1144,7 @@ BY_NAME = {landing.name: landing for landing in LANDINGS}
 #: the homepage, one line, in this order.
 SOLUTIONS = (
     ("site-result-computation", "Result computation", "CA and exam scores to broadsheets, positions and report cards."),
-    ("site-cbt", "CBT software", "Tests set by your teachers and marked by the computer."),
+    ("site-cbt", "CBT software for secondary schools", "Tests set by your teachers and marked by the computer."),
     ("site-school-result-checker", "Result checker", "Parents check released results with a PIN slip."),
     ("site-fees", "School fees", "Bills, account numbers, receipts and who still owes."),
     ("site-school-website", "School website", "Your school's own website, with the portal built in."),

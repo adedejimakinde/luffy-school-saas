@@ -64,7 +64,7 @@ SHUFFLER_TITLE_MAX = 80
 #: When the page's words last changed. The page says the month and year and the structured data says this day
 #: (`dateModified`), from this one constant, and `website.views.LASTMOD` is it too (a test holds them together).
 #: Change it in the same commit that changes what the page says.
-SHUFFLER_UPDATED = "2026-12-05"
+SHUFFLER_UPDATED = "2026-12-11"
 
 #: The most questions one set can hold (`static/website/tools/shuffler/parse.js` has the same number).
 SHUFFLER_MAX_QUESTIONS = 200

@@ -17,6 +17,7 @@ from django.test import override_settings
 from django.urls import reverse
 
 from practice.subjects import MOCK as PRACTICE_MOCK, SUBJECTS as PRACTICE_SUBJECTS
+from website.tests.sitemaps import sitemap_xml
 from blog.tests.fixtures import BlogSetUp
 from tests.test_budget import BUDGET, STATIC, _ASSET, served_files, urls_in_css
 from website import features, price
@@ -87,11 +88,12 @@ class RobotsTests(SchoolSetUp):
         # Only the private paths are closed; no `Disallow: /` on its own.
         self.assertNotRegex(self.robots(SITE), r"(?m)^Disallow: /$")
 
-    def test_the_sitemap_line_is_kept_once(self):
+    def test_each_sitemap_line_is_kept_once(self):
         body = self.robots(SITE)
-        self.assertEqual(body.count("Sitemap:"), 1)
-        self.assertTrue(body.endswith(f"Sitemap: https://{SITE}/sitemap.xml\n"))
-        self.assertEqual(parse_robots(body).site_maps(), [f"https://{SITE}/sitemap.xml"])
+        files = [f"https://{SITE}/{name}.xml" for name in ("sitemap", "sitemap-pages", "sitemap-blog", "sitemap-tools")]
+        self.assertEqual(body.count("Sitemap:"), len(files))
+        self.assertTrue(body.endswith(f"Sitemap: {files[-1]}\n"))
+        self.assertEqual(parse_robots(body).site_maps(), files)
 
     def test_the_portal_and_every_school_host_stay_exactly_as_closed(self):
         """The same words as before this change, and no AI crawler is let in."""
@@ -150,7 +152,7 @@ class LlmsTxtTests(BlogSetUp):
     def test_it_says_what_classnode_is_and_who_it_is_for(self):
         text = self.text()
         for needed in (
-            "school management software for Nigerian secondary schools, from JSS 1 to SSS 3",
+            "school management software in Nigeria, for secondary schools from JSS 1 to SSS 3",
             "Classnode Edtech Limited (RC 9926572)",
             "based in Lagos, Nigeria",
             "## Who it is for",
@@ -288,7 +290,7 @@ class LlmsTxtTests(BlogSetUp):
         self.assertEqual(self.client.post("/llms.txt", HTTP_HOST=SITE).status_code, 405)
 
     def test_the_sitemap_does_not_list_it(self):
-        self.assertNotIn("llms.txt", self.site("/sitemap.xml").content.decode())
+        self.assertNotIn("llms.txt", sitemap_xml(self.site))
 
 
 class StructuredDataTests(SiteSetUp):
@@ -402,12 +404,15 @@ class StructuredDataTests(SiteSetUp):
     def test_every_other_page_carries_the_organization_and_the_site_and_no_questions(self):
         # The pricing page is a solution page and carries its own questions'
         # FAQPage (`website/tests/test_landing.py`).
-        for path in ("/privacy/", "/terms/", "/blog/", "/about/", "/facts/"):
+        # The pages a search engine lists also say where they sit (`BreadcrumbList`); the two
+        # legal pages, noindex until the lawyer's version is in, do not.
+        for path, then in (("/privacy/", []), ("/terms/", []), ("/blog/", ["BreadcrumbList"]),
+                           ("/about/", ["BreadcrumbList"]), ("/facts/", ["BreadcrumbList"])):
             with self.subTest(path=path):
                 page = self.get(path).content.decode()
                 self.assertEqual(page.count("application/ld+json"), 1)
                 self.assertEqual([i["@type"] for i in structured(page)["@graph"]],
-                                 ["Organization", "WebSite", "SoftwareApplication"])
+                                 ["Organization", "WebSite", "SoftwareApplication", *then])
 
 
 class FaqPageTests(SiteSetUp):
@@ -499,7 +504,7 @@ class FaqPageTests(SiteSetUp):
             with self.subTest(path=path):
                 footer = self.get(path).content.decode().split('<footer class="site-foot', 1)[1]
                 self.assertRegex(footer, r'<li><a href="/faq/"[^>]*>FAQ</a></li>')
-        self.assertIn(f"<loc>https://{SITE}/faq/</loc>", self.get("/sitemap.xml").content.decode())
+        self.assertIn(f"<loc>https://{SITE}/faq/</loc>", sitemap_xml(self.get))
 
     def test_it_is_open_to_indexing_with_its_own_canonical_address(self):
         response = self.get("/faq/")
@@ -516,7 +521,7 @@ class EveryPublicPageHasItsOwnTitleAndDescriptionTests(BlogSetUp):
     pages say the same thing."""
 
     def addresses(self):
-        listed = re.findall(rf"<loc>https://{re.escape(SITE)}([^<]*)</loc>", self.site("/sitemap.xml").content.decode())
+        listed = re.findall(rf"<loc>https://{re.escape(SITE)}([^<]*)</loc>", sitemap_xml(self.site))
         return listed
 
     def test_titles_and_descriptions_are_present_unique_and_the_right_length(self):

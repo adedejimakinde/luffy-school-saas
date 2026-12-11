@@ -599,10 +599,12 @@ function measureSite({ width }) {
     // phone, and the Solutions group (the eight solution pages, `website.landing`,
     // and the Ibadan and Oyo hub, `website.local`) adds its label and four or
     // five rows; the hub's link wraps to one more 44px row from 360 to 390. The
-    // caps are the smallest that pass: about 641px at 320, 641px from 360 to 390
+    // CBT link ("CBT software for secondary schools", the anchor the SEO change
+    // asks for) wraps to one more 44px row below 390. The
+    // caps are the smallest that pass: about 685px from 320 to 375, 641px at 390
     // and 576px at 414 wide, with a pixel spare; lower them if a row is removed.
     const foot = document.querySelector(".site-foot");
-    const limit = width < 360 ? 642 : width < 400 ? 642 : 577;
+    const limit = width < 390 ? 686 : width < 400 ? 642 : 577;
     if (box(foot).height > limit) problems.push(`the footer is ${Math.round(box(foot).height)}px tall, over ${limit}`);
     for (const el of foot.querySelectorAll("*")) {
       if (["right", "end", "center"].includes(getComputedStyle(el).textAlign)) {

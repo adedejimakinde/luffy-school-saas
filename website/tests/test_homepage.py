@@ -34,9 +34,10 @@ PORTAL = "app.classnode.testserver"
 COPY = [
     "Features", "How it works", "Pricing", "Questions", "Staff sign in", "Parent sign in", "Book a demo",
     "For Nigerian secondary schools",
-    "Results, fees and registers, all in one place.",
-    "Teachers enter scores and take the register on their phones. You approve results, see who "
-    "has paid, and keep less paper in the office.",
+    "School management software in Nigeria",
+    "Classnode is school management software for secondary schools in Nigeria, from JSS 1 to SSS 3. "
+    "Teachers enter scores and take registers on their phones. The school approves results, prints "
+    "report cards and tracks fees. The first term is free, then ₦1,500 per student, per term.",
     "See pricing", "The first term is free, then ₦1,500 per student, per term. No setup fee.",
     "Less chasing, less paper, fewer late nights.",
     "Report cards that add up by themselves",
@@ -161,7 +162,7 @@ class TheSiteHostTests(SiteSetUp):
     def test_the_site_host_serves_the_homepage(self):
         response = self.get()
         self.assertEqual(response.status_code, 200)
-        self.assertIn("Results, fees and registers, all in one place.", visible_text(response.content.decode()))
+        self.assertIn("School management software in Nigeria", visible_text(response.content.decode()))
 
     def test_the_bare_domain_is_sent_to_www_over_https_with_the_same_path_and_query(self):
         response = self.get("/privacy/?a=1", host=BARE)
@@ -417,7 +418,7 @@ class TheFooterTests(SiteSetUp):
                          ("/#demo", "Book a demo")]),
             # Every solution page (`website.landing`), so every page links to all eight.
             ("Solutions", [("/result-computation-software/", "Result computation"),
-                           ("/cbt-software-for-schools/", "CBT software"),
+                           ("/cbt-software-for-schools/", "CBT software for secondary schools"),
                            ("/school-result-checker/", "Result checker"),
                            ("/school-fees-management-software/", "School fees"),
                            ("/school-website-design/", "School website"), ("/pricing/", "Pricing"),
@@ -617,7 +618,9 @@ class TheBudgetsTests(SiteSetUp):
         weight = len(self.page.encode()) + sum((STATIC / a).stat().st_size for a in [*assets, *images])
         # 400 KB plus the 1 KB the site-wide Organization and WebSite structured data
         # added to every page (`website.schema`): the homepage was 35 bytes under 400 KB.
-        self.assertLess(weight, 401 * 1024, f"{weight} bytes: {sorted(assets)} {images}")
+        # Plus 1 KB more for the quotable answer, the Nigeria headline, the Last updated
+        # line and the page's own WebPage and FAQ data (December 2026).
+        self.assertLess(weight, 402 * 1024, f"{weight} bytes: {sorted(assets)} {images}")
 
     def test_every_photo_is_under_60_kb(self):
         for photo in (STATIC / "website" / "photos").glob("*.webp"):

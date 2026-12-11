@@ -1,4 +1,4 @@
-"""`/sitemap.xml`: every public page and published post, each with the date it last changed."""
+"""`/sitemap.xml` and the files it names: every public page and published post, each with the date it last changed."""
 
 import re
 from datetime import datetime, timezone as dt_timezone
@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from blog import workflow
 from blog.tests.fixtures import BlogSetUp
+from website.tests.sitemaps import sitemap_xml
 from website.tests.test_homepage import PORTAL, SITE
 from website.views import LASTMOD, pages, public_pages
 
@@ -17,17 +18,23 @@ NS = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
 
 class TheSitemapTests(BlogSetUp):
     def entries(self):
-        response = self.site("/sitemap.xml")
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response["Content-Type"], "application/xml; charset=utf-8")
-        root = ElementTree.fromstring(response.content)
+        for path in ("/sitemap.xml", "/sitemap-pages.xml", "/sitemap-blog.xml", "/sitemap-tools.xml"):
+            response = self.site(path)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response["Content-Type"], "application/xml; charset=utf-8")
+        root = ElementTree.fromstring(sitemap_xml(self.site))
         return [(u.find("s:loc", NS).text, u.find("s:lastmod", NS).text) for u in root.findall("s:url", NS)]
 
     def test_it_is_valid_xml_in_the_sitemap_namespace_with_a_loc_and_lastmod_for_each(self):
-        root = ElementTree.fromstring(self.site("/sitemap.xml").content)
-        self.assertEqual(root.tag, "{http://www.sitemaps.org/schemas/sitemap/0.9}urlset")
-        for url in root.findall("s:url", NS):
-            self.assertEqual([child.tag.split("}")[1] for child in url], ["loc", "lastmod"])
+        index = ElementTree.fromstring(self.site("/sitemap.xml").content)
+        self.assertEqual(index.tag, "{http://www.sitemaps.org/schemas/sitemap/0.9}sitemapindex")
+        for entry in index.findall("s:sitemap", NS):
+            self.assertEqual([child.tag.split("}")[1] for child in entry], ["loc", "lastmod"])
+        for path in ("/sitemap-pages.xml", "/sitemap-blog.xml", "/sitemap-tools.xml"):
+            root = ElementTree.fromstring(self.site(path).content)
+            self.assertEqual(root.tag, "{http://www.sitemaps.org/schemas/sitemap/0.9}urlset")
+            for url in root.findall("s:url", NS):
+                self.assertEqual([child.tag.split("}")[1] for child in url], ["loc", "lastmod"])
 
     def test_every_address_is_https_on_www_with_no_query_or_fragment(self):
         for loc, _ in self.entries():
@@ -100,5 +107,7 @@ class TheSitemapTests(BlogSetUp):
         for host in (PORTAL, "sunrise.classnode.testserver"):
             self.assertNotEqual(self.client.get("/sitemap.xml", HTTP_HOST=host).status_code, 200)
 
-    def test_the_robots_txt_points_to_it(self):
-        self.assertIn(f"Sitemap: https://{SITE}/sitemap.xml\n", self.site("/robots.txt").content.decode())
+    def test_the_robots_txt_points_to_the_index_and_each_file(self):
+        robots = self.site("/robots.txt").content.decode()
+        for name in ("sitemap", "sitemap-pages", "sitemap-blog", "sitemap-tools"):
+            self.assertIn(f"Sitemap: https://{SITE}/{name}.xml\n", robots)
