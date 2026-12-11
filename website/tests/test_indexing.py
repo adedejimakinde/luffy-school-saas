@@ -27,6 +27,7 @@ from django.db import connection
 from django.http import HttpResponse
 
 from blog.tests.fixtures import SCHOOLS, BlogSetUp
+from website.tests.sitemaps import sitemap_xml
 from schools.models import Domain
 from schools.paths import NEVER_INDEXED, robots_path
 from schools.tests.tenants import make_school
@@ -153,9 +154,7 @@ class IndexingSetUp(BlogSetUp):
         connection.set_schema_to_public()
 
     def sitemap(self):
-        response = self.site("/sitemap.xml")
-        self.assertEqual(response.status_code, 200)
-        root = ElementTree.fromstring(response.content)
+        root = ElementTree.fromstring(sitemap_xml(self.site))
         ns = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
         return {
             url.find("s:loc", ns).text: url.find("s:lastmod", ns).text

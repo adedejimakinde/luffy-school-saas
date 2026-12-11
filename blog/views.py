@@ -111,6 +111,8 @@ def post(request, slug):
         "blog/post.html",
         {
             "post": found,
+            # The month and year the post says it was last updated, and its Article's `dateModified`.
+            "modified": max(found.updated_at, found.published_at),
             "free_tool": FREE_TOOLS.get(found.slug),
             "more": more,
             "title": found.page_title,

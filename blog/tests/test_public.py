@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from blog import workflow
 from blog.models import Status
+from website.tests.sitemaps import sitemap_xml
 
 from .fixtures import BlogSetUp, SITE
 
@@ -50,13 +51,13 @@ class DraftsAreNeverPublicTests(BlogSetUp):
                 self.assertEqual(self.site(f"/blog/images/{post.cover.key}.webp").status_code, 404)
                 self.assertEqual(self.site(f"/blog/images/{post.cover.key}-small.webp").status_code, 404)
                 self.assertNotContains(self.site("/blog/"), post.slug)
-                self.assertNotIn(post.slug, self.site("/sitemap.xml").content.decode())
+                self.assertNotIn(post.slug, sitemap_xml(self.site))
 
     def test_only_published_posts_are_in_the_sitemap_and_each_once(self):
         live = self.published(slug="live")
         self.draft(slug="draft-two")
         self.in_review(slug="review-two")
-        sitemap = self.site("/sitemap.xml").content.decode()
+        sitemap = sitemap_xml(self.site)
         listed = re.findall(r"<loc>https://www\.classnode\.testserver/blog/([^<]+)/</loc>", sitemap)
         self.assertEqual(listed, [live.slug])
         self.assertIn(f"<lastmod>{timezone.localtime(live.updated_at):%Y-%m-%d}</lastmod>", sitemap)
@@ -66,7 +67,7 @@ class DraftsAreNeverPublicTests(BlogSetUp):
         """23:30 UTC is already tomorrow in Africa/Lagos, and the sitemap says so."""
         with mock.patch("django.utils.timezone.now", return_value=datetime(2026, 10, 23, 23, 30, tzinfo=dt_timezone.utc)):
             live = self.published(slug="late")
-        sitemap = self.site("/sitemap.xml").content.decode()
+        sitemap = sitemap_xml(self.site)
         self.assertIn("<lastmod>2026-10-24</lastmod>", sitemap)
         self.assertIn(f"<lastmod>{timezone.localtime(live.updated_at):%Y-%m-%d}</lastmod>", sitemap)
 
@@ -74,7 +75,7 @@ class DraftsAreNeverPublicTests(BlogSetUp):
         post = self.published(slug="for-now")
         workflow.unpublish(self.editor, post)
         self.assertEqual(self.site("/blog/for-now/").status_code, 404)
-        self.assertNotIn("for-now", self.site("/sitemap.xml").content.decode())
+        self.assertNotIn("for-now", sitemap_xml(self.site))
         self.assertContains(self.site("/blog/"), "First posts coming soon")
 
     def test_the_writing_side_is_not_on_the_site(self):

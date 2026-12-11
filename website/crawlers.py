@@ -103,6 +103,7 @@ SITE_ROBOTS = (
     + "\nUser-agent: *\n"
     + _RULES
     + "\nSitemap: {site_url}/sitemap.xml\n"
+    + "".join(f"Sitemap: {{site_url}}/sitemap-{group}.xml\n" for group in ("pages", "blog", "tools"))
 )
 #: The allowances first: a crawler that takes the first matching line, as
 #: Python's own `urllib.robotparser` does, then agrees with one that takes the

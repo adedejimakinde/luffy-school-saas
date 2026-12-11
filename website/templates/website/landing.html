@@ -23,6 +23,7 @@ questions are the page's FAQPage structured data, from the same list
       {% if whatsapp %}<a class="btn btn-lg btn-outline" href="{{ whatsapp }}" rel="noopener">WhatsApp us</a>{% endif %}
     </p>
     <p class="hero-note">{{ price.sentence }} Or email <a href="mailto:{{ contact.email }}">{{ contact.email }}</a>.</p>
+    <p class="page-updated">Last updated <time datetime="{{ modified }}">{{ updated }}</time></p>
   </div>
 </section>
 </div>

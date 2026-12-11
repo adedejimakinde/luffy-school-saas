@@ -13,6 +13,7 @@ from django.conf import settings
 from django.test import SimpleTestCase, override_settings
 
 from blog.tests.fixtures import BlogSetUp
+from website.tests.sitemaps import sitemap_xml
 from website.crawlers import alias_host
 from website.tests.test_homepage import BARE, PORTAL, SITE
 
@@ -72,7 +73,7 @@ class TheBareDomainAndHttpRedirectTests(BlogSetUp):
         post = self.published(slug="on-www")
         page = self.site("/pricing/").content.decode()
         self.assertIn(f'<link rel="canonical" href="https://{SITE}/pricing/">', page)
-        sitemap = self.site("/sitemap.xml").content.decode()
+        sitemap = sitemap_xml(self.site)
         self.assertIn(f"<loc>https://{SITE}/blog/on-www/</loc>", sitemap)
         self.assertNotIn(f"https://{BARE}", sitemap)
         self.assertNotIn(f"https://{BARE}", page)
@@ -140,7 +141,7 @@ class TheCustomNotFoundPageTests(BlogSetUp):
                 self.assertIn("We could not find that page", response.content.decode())
 
     def test_it_is_not_in_the_sitemap_or_the_llms_files(self):
-        self.assertNotIn("no-such-page", self.site("/sitemap.xml").content.decode())
+        self.assertNotIn("no-such-page", sitemap_xml(self.site))
 
     def test_the_portal_keeps_its_own_404(self):
         response = self.client.get("/no-such-page/", HTTP_HOST=PORTAL)

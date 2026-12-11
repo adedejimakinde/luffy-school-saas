@@ -26,7 +26,7 @@ const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="#${name}
 export const TEXT = {
   OFFLINE: "You are offline. Your answers are kept on this device, and you can finish and see your score without a connection.",
   WARN: "Less than 5 minutes left. Your test submits itself at 00:00.",
-  CTA_LINK: "See Classnode CBT for schools",
+  CTA_LINK: "CBT software for secondary schools",
 };
 
 // -- the exam screen ----------------------------------------------------------------

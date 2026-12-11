@@ -17,6 +17,7 @@ from django.test import override_settings
 
 from website import features, price
 from website.landing import ADD_ONS
+from website.tests.sitemaps import sitemap_xml
 from website.tests.test_homepage import BANNED, SiteSetUp, visible_text
 
 PRICE = "The first term is free, then ₦1,500 per student, per term. No setup fee."
@@ -153,7 +154,7 @@ class ThePricingPageTests(SiteSetUp):
             self.assertNotRegex(text.lower(), rf"(?<![a-z]){re.escape(word)}(?![a-z])", word)
 
     def test_the_page_is_in_the_sitemap(self):
-        sitemap = self.get("/sitemap.xml").content.decode()
+        sitemap = sitemap_xml(self.get)
         self.assertIn("https://www.classnode.testserver/pricing/", sitemap)
 
 
