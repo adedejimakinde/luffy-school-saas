@@ -1,0 +1,26 @@
+/*
+ * Choose the questions (`docs/cbt.md`, "Tests"): what `setup/setup.css` and `tests/tests.css`
+ * do not already give. Colours are `web/design.css`'s tokens.
+ *
+ * Every row wraps rather than squeezes, so a 320px phone with text at 130% keeps each
+ * question, number box and button whole.
+ */
+.topic-count { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--divider); }
+.topic-count label { flex: 1 1 10rem; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.topic-count input { flex: 0 0 6rem; width: 6rem; }
+.picks { margin: 0; padding: 0 0 0 1.6em; display: grid; gap: 6px; }
+.picks .what, .ticked .stem { min-width: 0; overflow-wrap: anywhere; }
+.picks .stem, .picks .who { display: block; }
+.picks .who { color: var(--muted); font-size: var(--small); }
+.ticked { margin: 0; padding: 0 0 0 1.2em; display: grid; gap: 6px; }
+.ticked li { overflow-wrap: anywhere; }
+.ticked .note { display: block; }
+.ticked-block details { margin: 8px 0; }
+.find { display: grid; gap: 4px; margin: 12px 0 4px; }
+.pager { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 8px 0; }
+.pager button { margin: 0; min-height: var(--control); }
+/* The running count stays in sight while ticking, above the phone's tab bar where there is one. */
+.tally { position: sticky; bottom: 0; margin: 12px 0 0; padding: 8px 0; background: var(--page, var(--bg)); font-size: var(--small); font-weight: 700; }
+@media (max-width: 639.98px) {
+  body.has-tabbar .tally { bottom: calc(var(--tabbar) + 2 * var(--tabbar-gap) + env(safe-area-inset-bottom, 0px)); }
+}

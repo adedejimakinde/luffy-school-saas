@@ -136,6 +136,10 @@ build that fails fails the job.
 
 Deploy after school hours: the web process restarts for a few seconds.
 
+**The deploy does not update the schedule.** The server runs `/etc/cron.d/classnode`,
+a copy; recopy it after the deploy that adds the CBT job (`close_overdue_attempts`,
+every 5 minutes), or attempts nobody reads stay open: `install -m 644 -o root -g root /opt/classnode/deploy/cron/classnode /etc/cron.d/classnode`.
+
 **Migrations are not rolled back.** A migration that old code cannot run
 against — dropping or renaming something it reads — ships in two deploys: the
 first stops using the thing, the second removes it. A deploy that breaks that

@@ -315,6 +315,8 @@ class TheAdministratorNeverReadsABankOrAQuestionTests(BanksSetUp):
             f"questions/{question_id}/",
             f"tests/{test_id}/",
             f"tests/{test_id}/preview/",
+            f"tests/{test_id}/choice/",
+            f"tests/{test_id}/choice/questions/",
             f"pictures/{key}/full.webp",
         ):
             with self.subTest(path=path):
@@ -330,6 +332,7 @@ class TheAdministratorNeverReadsABankOrAQuestionTests(BanksSetUp):
             (f"tests/{test_id}/submit/", {}),
             (f"tests/{test_id}/approve/", {}),
             (f"tests/{test_id}/classes/", {"class_group_ids": [self.jss1a_id]}),
+            (f"tests/{test_id}/choice/", {"selection": "hand", "picked": [{"id": question_id, "version": 1}]}),
         ):
             with self.subTest(path=path):
                 self.assertEqual(self.post(self.admin, path, data).status_code, 403, path)

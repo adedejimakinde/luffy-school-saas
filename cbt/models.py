@@ -13,7 +13,7 @@ for its rule (rule 3).
 """
 
 from django.db import models
-from django.db.models import Q
+from django.db.models import Q, Value
 
 from academics.models import ClassGroup, Term
 
@@ -282,22 +282,36 @@ class Question(models.Model):
 
 
 class QuestionOption(models.Model):
-    """One option of a question, at its position (0 is A). The question's own, rewritten on save."""
+    """One option of a question, at its position (0 is A). The question's own, rewritten on save.
+
+    Words, a picture, or both (`an_option_has_text_or_a_picture`). A picture is a
+    `files.StoredFile` of kind `question_image`, uploaded, kept and sent exactly as the
+    question's own picture is (`cbt.bank_api.add_picture`, `cbt.bank_api.picture`,
+    `cbt.sit_views.picture`), and it always has a description for a student who cannot see
+    it (`an_option_picture_is_described`).
+    """
 
     question = models.ForeignKey(Question, related_name="options", on_delete=models.CASCADE)
     position = models.PositiveSmallIntegerField()
-    text = models.CharField(max_length=MAX_OPTION)
+    text = models.CharField(max_length=MAX_OPTION, blank=True, default="")
+    image_key = models.CharField(max_length=32, blank=True, default="")
+    image_alt = models.CharField(max_length=MAX_IMAGE_ALT, blank=True, default="")
 
     class Meta:
         ordering = ["question_id", "position"]
         constraints = [
             models.UniqueConstraint(fields=["question", "position"], name="one_option_per_position"),
             models.CheckConstraint(condition=Q(position__lt=5), name="an_option_is_a_to_e"),
-            models.CheckConstraint(condition=~Q(text=""), name="an_option_has_text"),
+            models.CheckConstraint(
+                condition=~Q(text="") | ~Q(image_key=""), name="an_option_has_text_or_a_picture"
+            ),
+            models.CheckConstraint(
+                condition=Q(image_key="") | ~Q(image_alt=""), name="an_option_picture_is_described"
+            ),
         ]
 
     def __str__(self):
-        return f"{'ABCDE'[self.position]}. {self.text}"
+        return f"{'ABCDE'[self.position]}. {self.text or self.image_alt}"
 
 
 class Test(models.Model):
@@ -385,12 +399,36 @@ class Test(models.Model):
 
 
 class TestSection(models.Model):
-    """Where a test's questions come from: a bank and how many. One for a class test."""
+    """Where a test's questions come from: a bank, how many, and how they are chosen.
+    One for a class test.
+
+    **How they are chosen** (`selection`, `docs/cbt.md` "Tests"): at random from the whole
+    bank (the default), by topic (`TestTopicCount`: how many from each), or by hand
+    (`TestPick`: the questions ticked, always on the paper; the rest at random from the
+    whole bank or, `rest_from`, from the topics named). The choice is the draft's, kept
+    through a send-back or a withdrawal, and resolved only when the test is sent for
+    approval (`cbt.choosing.paper_for()`), which refuses a choice that no longer holds
+    rather than swapping a question. Like the rest of the section, it changes only while
+    the test is a draft (trigger `a_set_tests_section_is_fixed`, and
+    `a_set_tests_choice_is_fixed` for its two tables).
+    """
+
+    class Selection(models.TextChoices):
+        RANDOM = "random", "At random from the whole bank"
+        TOPICS = "topics", "By topic"
+        HAND = "hand", "By hand"
+
+    class RestFrom(models.TextChoices):
+        BANK = "bank", "The whole bank"
+        TOPICS = "topics", "The topics chosen"
 
     test = models.ForeignKey(Test, related_name="sections", on_delete=models.CASCADE)
     bank = models.ForeignKey(QuestionBank, related_name="sections", on_delete=models.PROTECT)
     question_count = models.PositiveSmallIntegerField()
     position = models.PositiveSmallIntegerField(default=0)
+    selection = models.CharField(max_length=8, choices=Selection, default=Selection.RANDOM)
+    #: By hand only: where the questions not ticked come from.
+    rest_from = models.CharField(max_length=8, choices=RestFrom, default=RestFrom.BANK)
 
     class Meta:
         ordering = ["test_id", "position"]
@@ -400,7 +438,64 @@ class TestSection(models.Model):
                 condition=Q(question_count__gte=1, question_count__lte=200),
                 name="a_test_section_has_one_to_200_questions",
             ),
+            models.CheckConstraint(
+                condition=Q(selection__in=["random", "topics", "hand"]), name="a_test_section_is_chosen_a_known_way"
+            ),
+            models.CheckConstraint(
+                condition=Q(rest_from__in=["bank", "topics"]), name="a_test_sections_rest_come_from_a_known_place"
+            ),
         ]
+
+
+class TestPick(models.Model):
+    """A question the teacher ticked for a draft: on its paper, whatever else is drawn.
+
+    `version` is the question's version when it was ticked. If the question has been
+    edited or retired since, sending the test for approval is refused with a sentence
+    naming it (`cbt.choosing`): the teacher looks again and ticks it again, and nothing
+    is ever swapped quietly. Only a question of the section's own bank (trigger
+    `a_ticked_question_is_from_its_tests_bank`; each school's schema has its own tables,
+    so never another school's). The key protects the question from deletion while a
+    draft ticks it: it is retired instead, as a used one is.
+    """
+
+    section = models.ForeignKey(TestSection, related_name="picks", on_delete=models.CASCADE)
+    question = models.ForeignKey(Question, related_name="picks", on_delete=models.PROTECT)
+    version = models.PositiveIntegerField()
+
+    class Meta:
+        ordering = ["section_id", "id"]
+        constraints = [
+            models.UniqueConstraint(fields=["section", "question"], name="a_question_is_ticked_once_per_test"),
+        ]
+
+    def __str__(self):
+        return f"question {self.question_id} v{self.version} ticked for section {self.section_id}"
+
+
+class TestTopicCount(models.Model):
+    """How many questions a draft draws at random from one topic of its bank.
+
+    `topic` is `Question.topic` as written, and `""` is the questions with no topic, which
+    count as one topic. By topic, the counts add up to the test's number of questions; by
+    hand with the rest from topics, they add up to the number not ticked.
+    """
+
+    section = models.ForeignKey(TestSection, related_name="topic_counts", on_delete=models.CASCADE)
+    topic = models.CharField(max_length=MAX_TOPIC, blank=True, default="")
+    count = models.PositiveSmallIntegerField()
+
+    class Meta:
+        ordering = ["section_id", "topic"]
+        constraints = [
+            models.UniqueConstraint(fields=["section", "topic"], name="a_topic_is_counted_once_per_test"),
+            models.CheckConstraint(
+                condition=Q(count__gte=1, count__lte=200), name="a_topic_gives_one_to_200_questions"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.count} from {self.topic or 'no topic'} for section {self.section_id}"
 
 
 class TestAudience(models.Model):
@@ -475,6 +570,16 @@ class TestStateChange(models.Model):
         ]
 
 
+def option_pictures_of(options, option_images) -> list:
+    """One `{"key", "alt"}` per option of a test's copy, in the order of `options`: both
+    `""` where an option has no picture, as for every option of an item copied before
+    options could carry one (`option_images == []`)."""
+    kept = list(option_images or [])
+    if len(kept) != len(options):
+        return [{"key": "", "alt": ""} for _ in options]
+    return [{"key": str(p.get("key") or ""), "alt": str(p.get("alt") or "")} for p in kept]
+
+
 class TestItem(models.Model):
     """One question as a test carries it: **copied** from the bank when the test was sent
     for approval, and never changed after (trigger `a_published_item_is_frozen`).
@@ -494,8 +599,16 @@ class TestItem(models.Model):
     stem = models.TextField()
     image_key = models.CharField(max_length=32, blank=True, default="")
     image_alt = models.CharField(max_length=MAX_IMAGE_ALT, blank=True, default="")
-    #: `["text of A", "text of B", ...]`, four or five, in the bank's order.
+    #: `["text of A", "text of B", ...]`, four or five, in the bank's order. `""` for an
+    #: option that is a picture alone.
     options = models.JSONField()
+    #: The options' pictures, frozen with the rest: `[]` when no option has one (every
+    #: item copied before options could carry a picture is `[]`, by the column's own
+    #: default, so no old row was rewritten), or one `{"key": ..., "alt": ...}` per
+    #: option, in the order of `options`, with `""` for both where that option has none.
+    #: Read through `option_pictures()`. The database checks the shape
+    #: (`a_published_item_is_frozen`, migration 0009).
+    option_images = models.JSONField(default=list, db_default=Value([], output_field=models.JSONField()), blank=True)
     correct_index = models.PositiveSmallIntegerField()
     marks = models.PositiveSmallIntegerField()
     explanation = models.TextField(blank=True, default="")
@@ -513,6 +626,9 @@ class TestItem(models.Model):
                 condition=Q(marks__gte=1, marks__lte=MAX_MARKS), name="a_test_item_carries_one_to_ten_marks"
             ),
         ]
+
+    def option_pictures(self) -> list:
+        return option_pictures_of(self.options, self.option_images)
 
     def __str__(self):
         return f"item {self.position + 1} of test {self.test_id}"

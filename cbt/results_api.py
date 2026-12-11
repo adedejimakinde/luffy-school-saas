@@ -69,6 +69,15 @@ def _answer(act):
         return 422, MessageOut(detail=str(exc))
 
 
+def _with_pictures(item: dict) -> dict:
+    """An item of the analysis, its options' pictures as the Tests page fetches them:
+    `pictures/` (`bank_api.picture`), which asks the same question as for the question's."""
+    from .bank_api import shown_picture
+
+    pictures = item.get("option_pictures") or []
+    return {**item, "option_pictures": [shown_picture(p["key"], p["alt"]).model_dump() for p in pictures]}
+
+
 def results_out(r: marking.Results) -> dict:
     t = r.test
     return {
@@ -84,7 +93,7 @@ def results_out(r: marking.Results) -> dict:
         "rows": [row.__dict__ for row in r.rows],
         "stats": r.stats,
         "distribution": r.distribution,
-        "items": r.items,
+        "items": [_with_pictures(i) for i in r.items],
         "corrections": r.corrections,
         "transfers": r.transfers,
         "may_correct": r.may_correct,

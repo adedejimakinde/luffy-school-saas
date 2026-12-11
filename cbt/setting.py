@@ -6,11 +6,13 @@ from that subject's bank at those classes' level. The principal may set any. The
     draft  --send for approval-->  submitted  --approve (principal, vice principal)-->  published
            <--send back (principal or vice principal, with a reason) / withdraw (the teacher)--
 
-**Sending for approval copies the paper.** The questions are drawn at random from the
-bank's questions in use, and each is copied into a `TestItem`: text, options, answer,
-marks, picture. From then on the test carries its own copy (operating rule 2): editing
+**Sending for approval copies the paper.** The questions are drawn from the bank's
+questions in use as the teacher chose (`cbt.choosing`: at random from the whole bank, by
+topic, or by hand), and each is copied into a `TestItem`: text, options, answer, marks,
+the question's picture and its options'. From then on the test carries its own copy (operating rule 2): editing
 or retiring a bank question never reaches it, and the approver approves exactly the
-paper they reviewed. Sending it back discards the copy, and the next send draws again.
+paper they reviewed. Sending it back discards the copy and keeps the teacher's choice,
+and the next send draws again.
 
 **Once a test leaves draft, what it is cannot change** (the database's
 `a_set_test_keeps_its_paper` and `a_published_item_is_frozen`): only who sits it, and
@@ -37,7 +39,7 @@ from academics.models import ClassGroup
 from typography import keep_together
 
 from . import access
-from .banks import NotAllowed, NotYours, Refused, current_term, live_questions, name_of, plain
+from .banks import NotAllowed, NotYours, Refused, current_term, live_questions, name_of, plain, require_pictures_fit
 from .models import (
     DEFAULT_LATE_WINDOW,
     MAX_DURATION,
@@ -283,9 +285,17 @@ def update_as(actor, school, test_id, draft: TestDraft) -> Test:
                 setattr(test, name, value)
         test.save()
         section = test.sections.first()
+        fields = ["bank", "question_count"]
+        if section.bank_id != checked["bank"].pk:
+            # Another bank: the questions ticked and the topics counted were the old one's,
+            # so the choice goes back to the whole bank at random (the form says so).
+            from .choosing import forget
+
+            forget(section)
+            fields += ["selection", "rest_from"]
         section.bank = checked["bank"]
         section.question_count = checked["count"]
-        section.save(update_fields=["bank", "question_count"])
+        section.save(update_fields=fields)
         _set_audience(actor, test, checked["groups"], log=False)
     return test
 
@@ -316,18 +326,38 @@ def _when(at) -> str:
     return keep_together(timezone.localtime(at).strftime("%-d %b %Y, %H:%M"))
 
 
+def too_few(have, count) -> str:
+    """Why a bank with `have` questions in use cannot give a test `count` of them."""
+    return f"The bank has {have} question{'' if have == 1 else 's'} in use, and this test asks for {count}."
+
+
 def draw(bank, count, *, rng=None):
     """`count` of the bank's questions in use, at random, in the order drawn."""
     rng = rng or random.SystemRandom()
     pool = list(live_questions(bank).prefetch_related("options").order_by("id"))
     if len(pool) < count:
-        raise Refused(
-            f"The bank has {len(pool)} question{'' if len(pool) == 1 else 's'} in use, and this test asks for {count}."
-        )
+        raise Refused(too_few(len(pool), count))
     return rng.sample(pool, count)
 
 
+def _option_images(options) -> list:
+    """The options' pictures as a test keeps them: `[]` when none has one (the shape every
+    item copied before options could carry a picture has), else one entry per option."""
+    if not any(o.image_key for o in options):
+        return []
+    return [{"key": o.image_key, "alt": o.image_alt} for o in options]
+
+
 def _copy(test, section, questions):
+    from .choosing import quoted
+
+    rows = []
+    for i, q in enumerate(questions):
+        options = sorted(q.options.all(), key=lambda o: o.position)
+        # The cap again, now that every picture has had time to be drawn: one still being
+        # drawn counts at the size it was sent, so no paper carries more.
+        require_pictures_fit([q.image_key, *(o.image_key for o in options)], named=quoted(q.stem))
+        rows.append((i, q, options))
     TestItem.objects.bulk_create(
         TestItem(
             test=test,
@@ -336,7 +366,8 @@ def _copy(test, section, questions):
             stem=q.stem,
             image_key=q.image_key,
             image_alt=q.image_alt,
-            options=[o.text for o in sorted(q.options.all(), key=lambda o: o.position)],
+            options=[o.text for o in options],
+            option_images=_option_images(options),
             correct_index=q.correct_index,
             marks=q.marks,
             explanation=q.explanation,
@@ -344,7 +375,7 @@ def _copy(test, section, questions):
             origin_question=q,
             origin_version=q.version,
         )
-        for i, q in enumerate(questions)
+        for i, q, options in rows
     )
 
 
@@ -362,7 +393,12 @@ def submit_as(actor, school, test_id, *, rng=None) -> Test:
             raise Refused("Choose at least one class to sit it.")
         if not reach.writes_all and not all(reach.teaches(section.bank.subject_id, c) for c in classes):
             raise NotAllowed("One of its classes is no longer yours for this subject.")
-        questions = draw(section.bank, section.question_count, rng=rng)
+        # How the teacher chose them (`cbt.choosing`): at random from the whole bank,
+        # by topic, or by hand. Resolved here, under the test's lock, and refused with a
+        # sentence if the choice no longer holds; never a question swapped quietly.
+        from .choosing import paper_for
+
+        questions = paper_for(section, rng=rng)
         _copy(test, section, questions)
         _move(actor, test, State.SUBMITTED)
     return test
@@ -450,6 +486,7 @@ __all__ = [
     "reads_questions",
     "send_back_as",
     "submit_as",
+    "too_few",
     "teaches_it",
     "test_as",
     "update_as",

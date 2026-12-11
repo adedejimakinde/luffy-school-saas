@@ -52,14 +52,20 @@ export function door({ number = "", note = "", wait = 0 } = {}) {
   ].join("");
 }
 
+/** An answer's words, and its picture said by its description: the review sends no picture. */
+function answerText(text, alt) {
+  if (!alt) return esc(text);
+  return text ? `${esc(text)} (picture: ${esc(alt)})` : `Picture: ${esc(alt)}`;
+}
+
 function correction(c) {
   return [
     '<li class="correction">',
     `<p class="q"><strong>Your question ${esc(c.number)}</strong> <span class="label label-stop">Not right</span></p>`,
     `<p class="stem">${esc(c.stem)}</p>`,
     c.image_alt ? `<p class="hint">Picture: ${esc(c.image_alt)}</p>` : "",
-    `<p class="answer"><span class="letter">${c.chosen ? esc(c.chosen) : "-"}</span> Your answer: ${c.chosen ? esc(c.chosen_text) : "none"}</p>`,
-    `<p class="answer right"><span class="letter">${esc(c.right_letter)}</span> Right answer: ${esc(c.right_text)}</p>`,
+    `<p class="answer"><span class="letter">${c.chosen ? esc(c.chosen) : "-"}</span> Your answer: ${c.chosen ? answerText(c.chosen_text, c.chosen_image_alt) : "none"}</p>`,
+    `<p class="answer right"><span class="letter">${esc(c.right_letter)}</span> Right answer: ${answerText(c.right_text, c.right_image_alt)}</p>`,
     c.explanation ? `<p class="why"><strong>Why</strong> ${esc(c.explanation)}</p>` : "",
     "</li>",
   ].join("");
@@ -100,7 +106,7 @@ function rightOne(c) {
     '<li class="correction">',
     `<p class="q"><strong>Your question ${esc(c.number)}</strong> <span class="label label-ok">Right</span></p>`,
     `<p class="stem">${esc(c.stem)}</p>`,
-    `<p class="answer right"><span class="letter">${esc(c.right_letter)}</span> Your answer: ${esc(c.right_text)}</p>`,
+    `<p class="answer right"><span class="letter">${esc(c.right_letter)}</span> Your answer: ${answerText(c.right_text, c.right_image_alt)}</p>`,
     "</li>",
   ].join("");
 }
