@@ -64,6 +64,7 @@ from timetable.views import TIMETABLE_MODULES
 from website.tools import CALCULATOR_MODULES, ON_DEMAND, SHUFFLER_MODULES
 from website.views import COST_MODULES
 from onboarding.flow import SETUP_MODULES as SETUP_FLOW_MODULES
+from signup.views import SIGNUP_FLOW_MODULES
 from cbt.sit_views import SIT_MODULES
 from practice.views import PRACTICE_MODULES
 from cbt.score_views import SCORES_MODULES
@@ -78,6 +79,8 @@ STATIC = Path(settings.BASE_DIR) / "static"
 PAGES = {
     "pricing": COST_MODULES,
     "setup-flow": SETUP_FLOW_MODULES,
+    # The sign-up's code page and "Preparing your school": one module, no imports (`signup.views`).
+    "signup-flow": SIGNUP_FLOW_MODULES,
     "sign-in": SIGN_IN_MODULES,
     "staff-sign-in": STAFF_MODULES,
     "card": CARD_MODULES,
@@ -147,7 +150,7 @@ PAGES = {
 
 #: Pages whose modules build no markup of their own, and so import no escaping
 #: (`test_a_page_that_draws_no_markup_imports_no_escaping` says what holds them).
-DRAWS_NO_MARKUP = {"blog-editor", "school-site", "portal", "pricing", "setup-flow", "results-crest", "shuffler-sample", "shuffler-output", "shuffler-docx"} | {f"calculator-{n}" for n, p in ON_DEMAND.items() if p.endswith("-app.js")}
+DRAWS_NO_MARKUP = {"blog-editor", "school-site", "portal", "pricing", "setup-flow", "signup-flow", "results-crest", "shuffler-sample", "shuffler-output", "shuffler-docx"} | {f"calculator-{n}" for n, p in ON_DEMAND.items() if p.endswith("-app.js")}
 
 #: `from "./x.js"` and `from "../web/x.js"`, and `import("../web/x.js")` for
 #: the one module a page loads only if it can (`web/picker.js`): a dynamic

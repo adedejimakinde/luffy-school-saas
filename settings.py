@@ -182,6 +182,10 @@ SIGNUP_CODE_MAX_WRONG = int(os.environ.get("SIGNUP_CODE_MAX_WRONG", 5))
 #: How long before another code may be sent, and how many one sign-up may have.
 SIGNUP_RESEND_AFTER = int(os.environ.get("SIGNUP_RESEND_AFTER", 60))
 SIGNUP_MAX_CODES = int(os.environ.get("SIGNUP_MAX_CODES", 5))
+#: How long the one-time link that carries a new administrator from the portal
+#: onto their school's own address works (`signup.service.issue_handoff`). The
+#: browser follows it at once; a new one is made each time it is needed.
+SIGNUP_HANDOFF_TTL = int(os.environ.get("SIGNUP_HANDOFF_TTL", 120))
 #: Days an unconfirmed sign-up is kept before its details are removed.
 SIGNUP_KEEP_UNCONFIRMED_DAYS = int(os.environ.get("SIGNUP_KEEP_UNCONFIRMED_DAYS", 7))
 #: The sign-up and join throttles (`accounts.throttling`): requests per hour.

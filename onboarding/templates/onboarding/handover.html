@@ -63,6 +63,14 @@ has (`menu.shell_open`).
         {% endfor %}
       </ul>
     </section>
+    {% if current.signed_up_by %}
+    <section class="card" aria-labelledby="signed-up-title" data-signed-up-by>
+      <div class="card-head"><h2 id="signed-up-title">Signed up by</h2></div>
+      <dl class="facts">
+        {% for label, value in current.signed_up_by %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}
+      </dl>
+    </section>
+    {% endif %}
     <section class="card" aria-labelledby="welcome-title">
       <div class="card-head"><h2 id="welcome-title">Welcome message</h2></div>
       <p class="quiet">Tap the message once to select it all, then copy it into WhatsApp or an email to the administrator. It carries no invitation link.</p>

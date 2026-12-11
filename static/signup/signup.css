@@ -501,3 +501,17 @@ button[type="submit"].btn-quiet:hover { min-height: var(--control); padding: 0 v
 .agree { display: flex; align-items: flex-start; gap: var(--sp-12); min-height: 44px; padding: 10px 0; font-weight: 400; cursor: pointer; }
 .agree input[type="checkbox"] { flex: none; width: 20px; height: 20px; margin: 2px 0 0; }
 .agree a { font-weight: 700; }
+
+/* The code button once tapped (`data-once`, signup-flow.js): still navy, plainly busy. */
+.door-card .btn-primary.busy, .door-card .btn-primary.busy:hover { cursor: progress; opacity: 0.8; transform: none; }
+/* "You have already created ...": the school's address may be long. */
+.door-card .host { overflow-wrap: anywhere; }
+.door-card a.btn-primary { text-decoration: none; }
+
+/* "Optional" beside a question that is (how they heard of us). */
+.field .optional { color: var(--muted); font-weight: 400; font-size: var(--fs-15); }
+/* The referral code: a small text link that opens one field (a <details>, no script). */
+.referral summary { display: inline-flex; align-items: center; min-height: var(--control); color: var(--brand); font-size: var(--fs-15); font-weight: 700; cursor: pointer; list-style: none; }
+.referral summary::-webkit-details-marker { display: none; }
+.referral summary:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 4px; }
+.referral[open] summary { margin-bottom: var(--sp-8); }

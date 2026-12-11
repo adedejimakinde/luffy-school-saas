@@ -72,3 +72,10 @@ main.handover-page { max-width: 60rem; }
 .signup-list li + li { border-top: 1px solid var(--divider); }
 .signup-list .furthest { flex: none; font-weight: 700; text-align: right; }
 .signup-list .furthest.all { color: var(--ok); }
+
+/* Who signed a school up and how they found Classnode (`onboarding.handover`). */
+.facts { display: grid; gap: 0; margin: 0; }
+.facts > div { display: grid; grid-template-columns: minmax(0, 9rem) minmax(0, 1fr); gap: 12px; padding: 10px 0; border-top: 1px solid var(--track); }
+.facts > div:first-child { border-top: 0; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; overflow-wrap: anywhere; }

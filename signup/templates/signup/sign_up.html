@@ -6,6 +6,11 @@
 The portal's sign-up (`signup.views.sign_up`). Nothing is made until the email
 is confirmed: a sign-up is one row until then (`signup.service`).
 
+Your role and the phone number are required, on the server as well
+(`signup.service`); where they heard of us and a referral code are not. The
+`utm_*` of the first visit and the page it came from are kept with no field
+(`signup.views.SOURCE`).
+
 `website` is the honeypot: off screen, out of the tab order and hidden from
 screen readers, so only a script fills it. Cloudflare's box is drawn only when
 its keys are set (`signup.turnstile`), and its script is the one this page
@@ -38,8 +43,17 @@ loads from anywhere but here.
       </div>
       {% if error and not error_field %}<p class="problem field-error" role="alert"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><span>{{ error }}</span></p>{% endif %}
       <div class="field"><label for="full_name">Your full name</label><input id="full_name" name="full_name" autocomplete="name" maxlength="200" required value="{{ form.full_name }}"{% if error_field == "full_name" %} aria-invalid="true" aria-describedby="full_name-error"{% endif %}>{% if error_field == "full_name" %}<p class="problem field-error" id="full_name-error" role="alert"><span>{{ error }}</span></p>{% endif %}</div>
+      <div class="field"><label for="role">Your role</label><select id="role" name="role" required{% if error_field == "role" %} aria-invalid="true" aria-describedby="role-error"{% endif %}><option value=""{% if not form.role %} selected{% endif %}>Choose your role</option>{% for value, label in roles %}<option value="{{ value }}"{% if form.role == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% if error_field == "role" %}<p class="problem field-error" id="role-error" role="alert"><span>{{ error }}</span></p>{% endif %}</div>
       <div class="field"><label for="school_name">School name</label><input id="school_name" name="school_name" autocomplete="organization" maxlength="200" required value="{{ form.school_name }}"{% if error_field == "school_name" %} aria-invalid="true" aria-describedby="school_name-error"{% endif %}>{% if error_field == "school_name" %}<p class="problem field-error" id="school_name-error" role="alert"><span>{{ error }}</span></p>{% endif %}</div>
       <div class="field"><label for="email">Your email</label><input id="email" name="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" required value="{{ form.email }}" aria-describedby="email-hint{% if error_field == 'email' %} email-error{% endif %}"{% if error_field == "email" %} aria-invalid="true"{% endif %}><span class="hint" id="email-hint">We send a code here to confirm it is yours.</span>{% if error_field == "email" %}<p class="problem field-error" id="email-error" role="alert"><span>{{ error }}</span></p>{% endif %}</div>
+      <div class="field"><label for="phone">Phone number (WhatsApp if possible)</label><input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="32" required value="{{ form.phone }}" aria-describedby="phone-hint{% if error_field == 'phone' %} phone-error{% endif %}"{% if error_field == "phone" %} aria-invalid="true"{% endif %}><span class="hint" id="phone-hint">For example 0803 412 7781.</span>{% if error_field == "phone" %}<p class="problem field-error" id="phone-error" role="alert"><span>{{ error }}</span></p>{% endif %}</div>
+      <div class="field"><label for="heard_from">How did you hear about Classnode? <span class="optional">Optional</span></label><select id="heard_from" name="heard_from"><option value=""{% if not form.heard_from %} selected{% endif %}>Choose one</option>{% for value, label in heard_choices %}<option value="{{ value }}"{% if form.heard_from == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+      {% comment %}
+      The referral code: closed behind a small text link until somebody has one.
+      A plain <details>, so it opens with no script; open already when the page
+      comes back with a code in it.
+      {% endcomment %}
+      <details class="referral"{% if form.referral_code %} open{% endif %}><summary>Have a referral code?</summary><div class="field"><label for="referral_code">Referral code</label><input id="referral_code" name="referral_code" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" value="{{ form.referral_code }}"></div></details>
       <div class="field"><label for="password">Choose a password</label><input id="password" name="password" type="password" autocomplete="new-password" minlength="10" required aria-describedby="password-hint{% if error_field == 'password' %} password-error{% endif %}"{% if error_field == "password" %} aria-invalid="true"{% endif %}><span class="hint" id="password-hint">At least 10 characters.</span>{% if error_field == "password" %}<p class="problem field-error" id="password-error" role="alert"><span>{{ error }}</span></p>{% endif %}</div>
       <div class="hp" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
       {% if turnstile_key %}<div class="cf-turnstile" data-sitekey="{{ turnstile_key }}" data-size="flexible"></div>{% endif %}
