@@ -11,12 +11,16 @@ from are in `docs/mockups/signup/` (screenshots in `docs/signup-shots/`).
 |---|---|---|
 | `/signup/` | the portal | name, school name, email, password, and the box "I agree to the terms and the privacy policy". "First term free. No card needed." and a link to the demo school (`SIGNUP_DEMO_HOST`) |
 | `/signup/code/` | the portal | the 6-digit code from the email, with "send a new code" and "Change email" |
-| `/signup/preparing/` | the portal | "Preparing your school", only when no ready school was free; refreshes itself every few seconds (meta refresh, no script) |
+| `/signup/preparing/` | the portal | where the code always leads. "Preparing your school" while the school is not there yet; once it is, the same address sends the person onto it, signed in. Asks `/signup/preparing/status/` every two seconds by script (a meta refresh without one) |
+| `/signup/created/` | the portal | "You have already created <school>", with Continue to your school: the same browser, or the same email and password, signing up again |
+| `/welcome/<token>/` | the school's own address | the one-time link from the portal that signs the administrator in there and opens the next setup step |
 | `/start/school/` and on | the school's own address | the three setup steps (`docs/onboarding.md`) |
 | `/join/<code>/` | the school's own address | a teacher asks to join through the school's join link |
 | `/platform/signups/` | the portal, platform staff | the funnel (below) |
 
-Every page works without JavaScript and stays well under the 150 KB page
+Every page works without JavaScript (`static/signup/signup-flow.js` only makes
+the code button say "Checking your code..." and the preparing page wait without
+reloading) and stays well under the 150 KB page
 budget (`tests/test_budget.py`, `onboarding/tests/test_flow.py`).
 
 ## From the form to a school
@@ -24,9 +28,13 @@ budget (`tests/test_budget.py`, `onboarding/tests/test_flow.py`).
 1. **The form** (`service.start`). In this order: the honeypot (a hidden
    `website` field; filled in, the page thanks and keeps nothing), the limits
    by address and by email, Turnstile, the fields, then the limits are
-   counted. An email that already has an account is sent a "you already have an
-   account" email and no code, and the page reads the same as for anybody else,
-   so the form cannot be used to find out who has an account. A second form for
+   counted. **An email that already made a school here**, from the browser that
+   confirmed it or with that login's own password, goes to "You have already
+   created <school>" (`service.AlreadyCreated`): nothing new is made or sent.
+   Any other email that already has an account is sent a "you already have an
+   account" email (with the address of the school it made, if any) and no
+   code, and the page reads the same as for anybody else, so the form cannot be
+   used to find out who has an account. A second form for
    the same email while one is waiting **replaces** the first: one pending
    sign-up per email (`one_pending_signup_per_email`).
    **The agreement box** is unticked to start with and must be ticked: the
@@ -53,10 +61,39 @@ budget (`tests/test_budget.py`, `onboarding/tests/test_flow.py`).
    claimed from the pool and named, its address made from the school's name
    (`sunrisecollege`, then `sunrisecollege2` when taken), the person made its
    administrator, and the school's contact email set. The school is **inactive
-   until this moment**: a pooled school is inactive by constraint. The person is
-   signed in and sent to `https://<address>/start/`.
+   until this moment**: a pooled school is inactive by constraint. A few row
+   writes in one short transaction, measured in tens of milliseconds: no
+   schema is built or renamed (the pooled school keeps its `sch_…` schema), no
+   password is hashed, no email is sent. A confirmed sign-up confirmed again
+   (a second tap, two requests at once) is returned untouched.
 4. **No ready school** (the pool was empty): `preparing_since` is set, the
    page waits, and `signup.tasks.prepare_school` makes one for this sign-up.
+5. **Onto the school.** The code's answer is always `/signup/preparing/` on the
+   portal, never the new address. Once the school exists, that page makes a
+   one-time link (`service.issue_handoff`: a random token, kept only as a hash
+   on the sign-up, good for `SIGNUP_HANDOFF_TTL` seconds, 120) and sends the
+   browser to `https://<address>/welcome/<token>/`. There `service.use_handoff`
+   spends the token in the same transaction that finds it, and the person is
+   signed in **in the school's own session** (its cookie, bound to the school,
+   as the school's sign-in door makes) and sent to `/start/`, the next step not
+   done. Each visit to `/signup/preparing/` makes a new link and ends the last
+   one. A spent or stale link signs nobody in: somebody already signed in there
+   goes on to the steps, anybody else gets "This link has been used" and the
+   school's sign-in.
+
+**Refresh-proof.** The sign-up stays in the portal's session from the form to
+the end, so a refresh anywhere comes back to the same screen: the code page
+(until confirmed), "Preparing your school", or onto the school again with a new
+link. The sign-up form opened again in that browser goes to "You have already
+created <school>"; "Sign up a different school" under it starts afresh.
+
+**Why** (the first live sign-up, 11 December 2026). The old confirm signed the
+person in on the portal, **took the sign-up out of the session**, and sent the
+browser straight to the brand-new address. When that address took long to
+open on the phone, the person refreshed; the browser reloaded the code page,
+which no longer knew the sign-up and showed an empty form, and signing up
+again with the same email said to sign in instead. Every step on the server
+took milliseconds; the dead end was the order.
 
 After confirming, two jobs are queued on commit: `refill_pool`, and
 `tell_classnode`, which emails `SIGNUP_INBOX` and platform staff with the
@@ -67,7 +104,9 @@ school's name and a link to its handover page (`/platform/handover/`).
 `signup.pool`. Making a school is a `CREATE SCHEMA` and a full migration, which
 has no place in a web request, so `SIGNUP_POOL_SIZE` schools (3) are kept
 ready: real `School` rows, schema migrated, inactive, no `Domain`, nobody in
-them (`School.in_pool`). Pooled schools are left out of the platform's school
+them (`School.in_pool`). A school is put in the pool only once its schema is
+whole: its row is saved (and committed) before the seconds of migration, so
+`_make_pooled()` saves it out of the pool and puts it in afterwards. Pooled schools are left out of the platform's school
 list, its API and the handover page.
 
 - `claim()` locks the oldest pooled row `FOR UPDATE SKIP LOCKED`: two
@@ -86,6 +125,16 @@ not confirmed within `SIGNUP_KEEP_UNCONFIRMED_DAYS` (7) keeps its row for the
 funnel's counts, but its email, names, password hash and code hash are blanked
 and `removed_at` is set (`a_removed_signup_keeps_nothing_personal`). No school
 was ever made for it.
+
+## Deleting a test sign-up
+
+`manage.py delete_signup_school <slug>` says what would go and changes nothing;
+`--confirm <slug>` deletes it, in one transaction: the schema, every shared row
+pointing at the school (its `Domain`, memberships, join link and requests), its
+sign-ups and any other sign-up with the same email, and every login whose only
+memberships were there (`accounts.deletion.hard_delete_user`). Only a school a
+confirmed sign-up made; anything else is refused. For test sign-ups, never a
+real school.
 
 ## Guards
 

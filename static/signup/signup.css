@@ -501,3 +501,9 @@ button[type="submit"].btn-quiet:hover { min-height: var(--control); padding: 0 v
 .agree { display: flex; align-items: flex-start; gap: var(--sp-12); min-height: 44px; padding: 10px 0; font-weight: 400; cursor: pointer; }
 .agree input[type="checkbox"] { flex: none; width: 20px; height: 20px; margin: 2px 0 0; }
 .agree a { font-weight: 700; }
+
+/* The code button once tapped (`data-once`, signup-flow.js): still navy, plainly busy. */
+.door-card .btn-primary.busy, .door-card .btn-primary.busy:hover { cursor: progress; opacity: 0.8; transform: none; }
+/* "You have already created ...": the school's address may be long. */
+.door-card .host { overflow-wrap: anywhere; }
+.door-card a.btn-primary { text-decoration: none; }

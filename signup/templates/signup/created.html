@@ -1,0 +1,17 @@
+{% extends "signup/door.html" %}
+{% block title %}You have already created {{ school_name }}{% endblock %}
+{% block body %}
+{% comment %}
+`signup.views.created`: this browser, or this login's own password, already
+made a school. Shown instead of the empty form or "check your email", so a
+proprietor who signs up twice is taken back to the school they made.
+Continue opens `preparing`, which signs them in on the school's own address
+through a new one-time link and opens the next setup step not done.
+{% endcomment %}
+<main class="door-card">
+  <h1>You have already created {{ school_name }}</h1>
+  <p class="lede">Your school is ready at <strong class="host">{{ school_host }}</strong>. Carry on with its setup where you stopped.</p>
+  <a class="btn btn-primary" href="{% url 'signup-preparing' %}">Continue to your school</a>
+</main>
+<p class="door-foot-line"><a href="{% url 'signup' %}?new=1">Sign up a different school</a></p>
+{% endblock %}

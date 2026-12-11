@@ -89,21 +89,27 @@ def send_code(signup_id, sealed):
 
 @shared_task
 def send_existing(signup_id):
-    """Tell an email that already has an account to sign in instead of signing up."""
-    from messaging.kinds import Kind
-    from schools.hosts import portal_host
+    """Tell an email that already has an account to sign in instead of signing up.
 
+    Where this email already made a school by signing up, the address to sign
+    in at is that school's own, not the portal's."""
+    from messaging.kinds import Kind
+    from schools.hosts import portal_host, school_host
+
+    from . import service
     from .models import SignUp
 
     connection.set_schema_to_public()
     signup = SignUp.objects.filter(pk=signup_id, existing_account=True, removed_at__isnull=True).first()
     if signup is None or not signup.email:
         return None
+    made = service.confirmed_for(signup.email)
+    host = (school_host(made.school) if made is not None and made.school_id else "") or portal_host()
     return _email(
         Kind.SIGNUP_EXISTING,
         signup.email,
         f"signup-existing-{signup.pk}-{signup.codes_sent}",
-        host=portal_host(),
+        host=host,
         support=settings.SIGNUP_INBOX or "hello@classnode.co",
     )
 

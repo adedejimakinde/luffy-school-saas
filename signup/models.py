@@ -58,6 +58,12 @@ class SignUp(models.Model):
     )
     #: When an unconfirmed sign-up was emptied, seven days on.
     removed_at = models.DateTimeField(null=True, blank=True)
+    #: The one-time link that signs the new administrator in on the school's own
+    #: address (`signup.service.issue_handoff`): SHA-256 of its token, never the
+    #: token, and when it stops working. Emptied the moment it is used, and
+    #: replaced each time a new one is made, so at most one works at a time.
+    handoff_hash = models.CharField(max_length=64, blank=True)
+    handoff_expires_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-created_at"]

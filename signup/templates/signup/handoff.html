@@ -1,0 +1,16 @@
+{% extends "signup/door.html" %}
+{% block title %}Sign in to {{ school_name }}{% endblock %}
+{% block mark %}{% endblock %}
+{% block body %}
+{% comment %}
+`signup.views.handoff`, on the school's own host, when its one-time link was
+used already or ran out and nobody is signed in here. Never a dead end: the
+school's own sign-in is one tap away.
+{% endcomment %}
+<main class="door-card">
+  <div class="school-head"><span class="crest" aria-hidden="true">{% if brand.crest_url %}<img src="{{ brand.crest_url }}" alt="" width="40" height="40">{% else %}{{ brand.initials }}{% endif %}</span><p>{{ school_name }}</p></div>
+  <h1>This link has been used</h1>
+  <p class="lede">For your safety, it works once and for two minutes. Sign in with your email and password to carry on.</p>
+  <a class="btn btn-primary" href="{{ sign_in_href }}">Sign in</a>
+</main>
+{% endblock %}

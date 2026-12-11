@@ -5,7 +5,8 @@ has no place inside a web request (`schools.onboarding` says the same of the
 operator's `create_school`). So `settings.SIGNUP_POOL_SIZE` schools (three) are
 made ahead of time by a background job, each a real `School` row with its
 schema migrated, inactive, with no `Domain` and nobody in it (`School.in_pool`,
-and a constraint that a pooled school is inactive). Confirming a sign-up claims
+and a constraint that a pooled school is inactive). A school joins the pool only
+once its schema is whole (`_make_pooled()`). Confirming a sign-up claims
 one in a single short transaction (`claim()`), and a job makes another.
 
 ## Two claims never get one school
@@ -60,11 +61,18 @@ def size() -> int:
 
 
 def _make_pooled():
+    """One blank school, claimable only once its schema is whole.
+
+    The row is saved (and committed) before its schema is built and migrated,
+    which takes seconds. So it is saved out of the pool and put in only after
+    the build: a claim in between can never take a school whose tables are
+    still being made. A build cut off half way (the worker killed) leaves an
+    inactive school with no `Domain`, never served and never claimed."""
     slug, schema_name = _new_names()
-    school = School(
-        name=POOL_NAME, slug=slug, schema_name=schema_name, is_active=False, in_pool=True
-    )
+    school = School(name=POOL_NAME, slug=slug, schema_name=schema_name, is_active=False, in_pool=False)
     build_schema(school)
+    School.objects.filter(pk=school.pk).update(in_pool=True)
+    school.in_pool = True
     return school
 
 

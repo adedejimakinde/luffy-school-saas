@@ -1,13 +1,17 @@
 {% extends "signup/door.html" %}
+{% load static %}
 {% block title %}Preparing your school{% endblock %}
-{% block extra_head %}<meta http-equiv="refresh" content="5">{% endblock %}
+{% block extra_head %}<noscript><meta http-equiv="refresh" content="4"></noscript><script src="{% static 'signup/signup-flow.js' %}" defer></script>{% endblock %}
 {% block body %}
 {% comment %}
-Shown only when no ready school was waiting (`signup.pool`). The page asks
-again every five seconds by itself (a meta refresh, no script) and the view
-sends the reader in once the school exists.
+`signup.views.preparing`, on the portal, after the code is confirmed. It is
+drawn only while the school is not there yet; once it is, the same address
+takes the person onto the school, signed in. The page asks by itself: a
+script asks the status URL every two seconds and opens this page again when
+the answer is yes; with no script, a meta refresh every four seconds.
+A refresh, at any time, comes back here.
 {% endcomment %}
-<main class="door-card">
+<main class="door-card" data-preparing data-status="{% url 'signup-preparing-status' %}" data-next="{% url 'signup-preparing' %}">
   <h1>Preparing your school</h1>
   <p class="lede">This takes up to a minute. Keep this page open and we will take you in.</p>
   <div class="bar" role="progressbar" aria-label="Preparing your school"></div>
@@ -16,6 +20,6 @@ sends the reader in once the school exists.
     <li class="now"><svg class="icon" aria-hidden="true"><use href="#i-spin"/></svg>Making a private space for {{ school_name }}</li>
     <li class="wait"><svg class="icon" aria-hidden="true"><use href="#i-todo"/></svg>Getting your first steps ready</li>
   </ul>
-  <p class="small-print">If you close this page, sign in again in a few minutes. Your school will be there.</p>
+  <p class="small-print">You can refresh or come back to this page. Your school will be here.</p>
 </main>
 {% endblock %}

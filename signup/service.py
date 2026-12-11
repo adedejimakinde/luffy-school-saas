@@ -16,9 +16,13 @@
    still waiting for its code replaces the first's details and sends a new code,
    within the resend rules. The constraint `one_pending_signup_per_email` holds
    it in the database as well.
-6. **An email that already has an account** is not told so on the page, which
-   would tell anybody whether an address is on Classnode. The page goes on to
-   "Check your email" as always, and the email says to sign in instead.
+6. **An email that already made a school here**, sent by the same browser
+   that confirmed it or with that login's own password, is told so: "You have
+   already created <school>", and a button takes them in (`AlreadyCreated`).
+   Either is proof the page is talking to the person who made it.
+7. **Any other email that already has an account** is not told so on the page,
+   which would tell anybody whether an address is on Classnode. The page goes
+   on to "Check your email" as always, and the email says to sign in instead.
 
 ## Nothing exists until the code is typed
 
@@ -27,6 +31,17 @@ Before then a sign-up is one `SignUp` row: no user, no membership, no school.
 pool (`signup.pool.claim()`). With the pool empty the sign-up is confirmed and
 waits on "Preparing your school" while a job makes one (`prepare()`).
 
+## Confirming is quick; the school's address is reached by a one-time link
+
+`confirm()` checks the code and, in one short transaction, makes the login and
+claims a ready school: a few row writes, no DDL, no email (every email and the
+refill go to the Celery worker after commit). The browser then stays on the
+portal ("Preparing your school") until the school is there, and moves to the
+school's own address through a one-time link (`issue_handoff()`, `use_handoff()`)
+that signs the administrator in there. The sign-up stays in the portal's
+session the whole way, so a refresh, a second tap or a second sign-up from the
+same browser comes back to the same screen.
+
 ## Unconfirmed sign-ups are emptied after a week
 
 `remove_unconfirmed()` blanks every personal field of a sign-up never confirmed
@@ -34,7 +49,9 @@ in `SIGNUP_KEEP_UNCONFIRMED_DAYS` and stamps `removed_at`. The row stays, so the
 platform funnel can still count it as signed up.
 """
 
+import hashlib
 import logging
+import secrets
 from datetime import timedelta
 
 from django.conf import settings
@@ -78,6 +95,14 @@ class Honeypot(Exception):
     """The hidden field was filled. Show the honest page and do nothing."""
 
 
+class AlreadyCreated(Exception):
+    """This person already confirmed a sign-up with this email: `signup` is it."""
+
+    def __init__(self, signup):
+        super().__init__(signup.pk)
+        self.signup = signup
+
+
 def _minutes(seconds):
     return max(1, -(-int(seconds) // 60))
 
@@ -92,6 +117,17 @@ def pending_for(email):
     return (
         SignUp.objects.annotate(lower=Lower("email"))
         .filter(lower=email.lower(), verified_at__isnull=True, removed_at__isnull=True)
+        .first()
+    )
+
+
+def confirmed_for(email):
+    """The confirmed sign-up this email made, newest first, or None."""
+    return (
+        SignUp.objects.select_related("school", "user")
+        .annotate(lower=Lower("email"))
+        .filter(lower=email.lower(), verified_at__isnull=False, user__isnull=False)
+        .order_by("-verified_at")
         .first()
     )
 
@@ -123,10 +159,12 @@ def _clean(data):
     return full_name, school_name, email, password
 
 
-def start(data, *, address):
+def start(data, *, address, confirmed_here=None):
     """Check a sign-up form and send its code. Returns the `SignUp`.
 
-    Raises `Honeypot` or `Refused`. See the module for the order of checks."""
+    `confirmed_here` is the confirmed sign-up this browser's session holds, if
+    any. Raises `Honeypot`, `AlreadyCreated` or `Refused`. See the module for
+    the order of checks."""
     if (data.get(HONEYPOT) or "").strip():
         raise Honeypot()
     email_guess = (data.get("email") or "").strip().lower()
@@ -144,6 +182,12 @@ def start(data, *, address):
     full_name, school_name, email, password = _clean(data)
     throttling.record_request(SignInScope.SIGNUP_ADDRESS, address)
     throttling.record_request(SignInScope.SIGNUP_EMAIL, email)
+
+    done = confirmed_for(email)
+    if done is not None and (
+        (confirmed_here is not None and confirmed_here == done.pk) or done.user.check_password(password)
+    ):
+        raise AlreadyCreated(done)
 
     existing = User.objects.matching_identifier(email).exists()
     with transaction.atomic():
@@ -243,6 +287,15 @@ def confirm(signup_id, typed):
     Returns the confirmed `SignUp`, its `school` set when the pool had one and
     None when the school is still being prepared. Raises `Refused` otherwise.
 
+    Quick by design, because the person is waiting on it: a few row writes in
+    one transaction (the login, a ready school's name and `Domain`, the
+    membership). No schema is built or renamed here (a pooled school keeps its
+    schema and gets a name and an address), no password is hashed (the hash
+    from sign-up is copied), and no email is sent: the refill, the school made
+    when the pool is empty and the note to hello@ are Celery jobs queued after
+    commit. A second confirm of a confirmed sign-up returns it untouched, so a
+    second tap or a refresh does nothing twice.
+
     A wrong code is counted in its own statement, outside any transaction the
     refusal would roll back."""
     from . import tasks
@@ -321,6 +374,46 @@ def prepare(signup_id):
     return school
 
 
+def _digest(token):
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def issue_handoff(signup):
+    """A new one-time token that signs `signup`'s administrator in on its school's address.
+
+    Only the hash is kept. Any earlier token stops working: one at a time."""
+    token = secrets.token_urlsafe(32)
+    SignUp.objects.filter(pk=signup.pk).update(
+        handoff_hash=_digest(token),
+        handoff_expires_at=timezone.now() + timedelta(seconds=settings.SIGNUP_HANDOFF_TTL),
+    )
+    return token
+
+
+def use_handoff(token, school):
+    """The login a handoff `token` for `school` signs in, or None. Works once, then never again.
+
+    The token is spent in the same statement that finds it, so two requests
+    racing with one token cannot both get the login."""
+    if not token or school is None:
+        return None
+    with transaction.atomic():
+        signup = (
+            SignUp.objects.select_for_update()
+            .filter(
+                handoff_hash=_digest(token),
+                handoff_expires_at__gt=timezone.now(),
+                school=school,
+                user__isnull=False,
+            )
+            .first()
+        )
+        if signup is None:
+            return None
+        SignUp.objects.filter(pk=signup.pk).update(handoff_hash="", handoff_expires_at=None)
+    return User.objects.filter(pk=signup.user_id, is_active=True).first()
+
+
 def waiting():
     """Confirmed sign-ups still without a school, oldest first."""
     return SignUp.objects.filter(verified_at__isnull=False, school__isnull=True).order_by("verified_at")
@@ -345,9 +438,13 @@ def remove_unconfirmed(now=None):
 
 __all__ = [
     "HONEYPOT",
+    "AlreadyCreated",
     "Honeypot",
     "Refused",
     "confirm",
+    "confirmed_for",
+    "issue_handoff",
+    "use_handoff",
     "pending_for",
     "prepare",
     "remove_unconfirmed",
