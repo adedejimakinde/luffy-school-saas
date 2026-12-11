@@ -12,12 +12,17 @@ Six stages, each counted from the tables, never from a tick:
 6. **First register**: at least one register was taken (`attendance_register`,
    in the school's own schema).
 
+Beside the funnel, the same sign-ups counted by where they came from: by their
+answer to "How did you hear about Classnode?" and by the `utm_source` of their
+first visit (`by_heard`, `by_source`).
+
 Counted over the sign-ups started in the last `days`. The last stage reads one
 table in each school's schema, all in one statement, and only for the schools
 that reached "Students added": nobody takes a register for a class with no
 children in it.
 """
 
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import Optional
@@ -28,7 +33,7 @@ from django.utils import timezone
 from accounts.models import Membership, Role
 from schools.models import School
 
-from .models import JoinRequest, SignUp
+from .models import HeardFrom, JoinRequest, SignUp
 
 #: The windows the page offers, in days. The first is the default.
 WINDOWS = (30, 7, 90, 365)
@@ -76,6 +81,17 @@ class Funnel:
     days: int
     stages: list
     rows: list
+    #: (answer, how many), most first: "How did you hear", and `utm_source`.
+    by_heard: list = field(default_factory=list)
+    by_source: list = field(default_factory=list)
+
+
+def _counted(values, blank):
+    """(value, n) for each distinct value, most first, then by name; a blank as `blank`, last."""
+    counts = Counter(values)
+    none = counts.pop("", 0)
+    ordered = sorted(counts.items(), key=lambda item: (-item[1], item[0].lower()))
+    return ordered + ([(blank, none)] if none else [])
 
 
 def _pct(part: int, whole: int) -> Optional[int]:
@@ -134,7 +150,14 @@ def funnel(days: int = WINDOWS[0], *, now=None, limit: int = 50) -> Funnel:
         first = n if first is None else first
         stages.append(Stage(key, title, detail, n, _pct(n, first), _pct(n, last) if last is not None else None))
         last = n
-    return Funnel(days=days, stages=stages, rows=rows[:limit])
+    labels = dict(HeardFrom.choices)
+    return Funnel(
+        days=days,
+        stages=stages,
+        rows=rows[:limit],
+        by_heard=_counted((labels.get(s.heard_from, s.heard_from) for s in signups), "Not said"),
+        by_source=_counted((s.utm_source for s in signups), "No utm_source"),
+    )
 
 
 __all__ = ["STAGES", "WINDOWS", "Funnel", "funnel"]

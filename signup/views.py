@@ -31,12 +31,52 @@ from accounts.models import SignInScope
 from schools.hosts import school_host
 
 from . import service, turnstile
-from .models import SignUp
+from .models import HeardFrom, Role, SignUp
+
+#: The one script the sign-up's doors load (the code page and "Preparing your
+#: school"): no imports, so no import map. Listed for `tests/test_pages.py`.
+SIGNUP_FLOW_MODULES = ("signup/signup-flow-app.js",)
 
 #: The session keys of a sign-up in progress: its row, and the address the
 #: page says the code went to (also set for a honeypot, which has no row).
 SIGNUP_ID = "signup.id"
 SIGNUP_EMAIL = "signup.email"
+#: Where this browser came from on its first visit to /signup/: the address's
+#: `utm_*` and the referring page. Set once, never overwritten, and saved on
+#: the sign-up when the form is sent (`service.start`).
+SOURCE = "signup.source"
+#: The form's fields, as the page shows them back (never the password).
+FORM_FIELDS = ("full_name", "role", "school_name", "email", "phone", "heard_from", "referral_code", "agree")
+
+
+def _referrer(request):
+    """The page the browser came from: scheme, host and path, nothing after them.
+
+    Our own pages set `SECURE_REFERRER_POLICY = "same-origin"`, so a link from
+    the public site (another host) sends none; search engines and social sites
+    usually send their origin."""
+    from urllib.parse import urlsplit
+
+    raw = request.META.get("HTTP_REFERER", "")
+    try:
+        parts = urlsplit(raw)
+    except ValueError:
+        return ""
+    if parts.scheme not in ("http", "https") or not parts.netloc:
+        return ""
+    return f"{parts.scheme}://{parts.netloc}{parts.path}"[:300]
+
+
+def _note_source(request):
+    """Keep the first visit's `utm_*` and referring page in the session, once."""
+    if SOURCE in request.session:
+        return
+    request.session[SOURCE] = {
+        "utm_source": request.GET.get("utm_source", "").strip()[:100],
+        "utm_medium": request.GET.get("utm_medium", "").strip()[:100],
+        "utm_campaign": request.GET.get("utm_campaign", "").strip()[:100],
+        "referrer": _referrer(request),
+    }
 
 
 def _support():
@@ -106,7 +146,9 @@ def _onward(signup):
 @require_http_methods(["GET", "POST"])
 def sign_up(request):
     closed = not settings.SIGNUP_OPEN
-    form = {"full_name": "", "school_name": "", "email": "", "agree": ""}
+    form = dict.fromkeys(FORM_FIELDS, "")
+    if request.method == "GET":
+        _note_source(request)
     if request.method == "GET" and request.GET.get("new"):
         # "Sign up another school" on the "already created" screen.
         _forget(request)
@@ -118,7 +160,14 @@ def sign_up(request):
     if request.method == "GET" and request.GET.get("again"):
         pending = _pending(request)
         if pending is not None and pending.verified_at is None:
-            form = {"full_name": pending.full_name, "school_name": pending.school_name, "email": "", "agree": ""}
+            form.update(
+                full_name=pending.full_name,
+                role=pending.role,
+                school_name=pending.school_name,
+                phone=pending.phone,
+                heard_from=pending.heard_from,
+                referral_code=pending.referral_code,
+            )
     error = error_field = None
     if request.method == "POST" and not closed:
         form = {key: request.POST.get(key, "").strip() for key in form}
@@ -127,6 +176,7 @@ def sign_up(request):
                 request.POST,
                 address=throttling.client_address(request),
                 confirmed_here=confirmed.pk if confirmed is not None else None,
+                source=request.session.get(SOURCE),
             )
         except service.Honeypot:
             request.session.pop(SIGNUP_ID, None)
@@ -149,6 +199,8 @@ def sign_up(request):
             error=error,
             error_field=error_field,
             closed=closed,
+            roles=Role.choices,
+            heard_choices=HeardFrom.choices,
             turnstile_key=turnstile.site_key(),
         ),
         status=400 if error else 200,

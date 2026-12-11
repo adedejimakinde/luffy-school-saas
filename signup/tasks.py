@@ -159,6 +159,21 @@ def prepare_school(signup_id):
     return school.pk if school is not None else None
 
 
+def where_from(signup):
+    """How a sign-up found Classnode, as (label, value) lines: for hello@ and the handover page.
+
+    Every line is there, blank answers too, so nobody wonders whether a line
+    was left out or never asked."""
+    return [
+        ("How they heard", signup.get_heard_from_display() or "Not said"),
+        ("Referral code", signup.referral_code or "None"),
+        ("utm_source", signup.utm_source or "None"),
+        ("utm_medium", signup.utm_medium or "None"),
+        ("utm_campaign", signup.utm_campaign or "None"),
+        ("Came from", signup.referrer or "Not known"),
+    ]
+
+
 def inbox_addresses():
     """Where a new school is announced: the sign-up inbox and every platform staff login."""
     from website.notify import staff_addresses
@@ -192,9 +207,13 @@ def tell_classnode(signup_id):
         f"School: {school.name}",
         f"Address: {school_host(school)}",
         f"Signed up by: {signup.full_name}",
+        f"Role: {signup.get_role_display() or 'Not given'}",
         f"Email: {signup.email}",
+        f"Phone: {signup.phone or 'Not given'}",
         f"Signed up: {signup.created_at:%Y-%m-%d %H:%M} UTC",
         f"Confirmed: {signup.verified_at:%Y-%m-%d %H:%M} UTC",
+        "",
+        *(f"{label}: {value}" for label, value in where_from(signup)),
         "",
         "It is on the handover checklist: /platform/handover/",
     ]

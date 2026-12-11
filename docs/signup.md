@@ -9,7 +9,7 @@ from are in `docs/mockups/signup/` (screenshots in `docs/signup-shots/`).
 
 | Page | Where | What |
 |---|---|---|
-| `/signup/` | the portal | name, school name, email, password, and the box "I agree to the terms and the privacy policy". "First term free. No card needed." and a link to the demo school (`SIGNUP_DEMO_HOST`) |
+| `/signup/` | the portal | name, role, school name, email, phone, how they heard (optional), a referral code behind "Have a referral code?" (optional), password, and the box "I agree to the terms and the privacy policy". "First term free. No card needed." and a link to the demo school (`SIGNUP_DEMO_HOST`) |
 | `/signup/code/` | the portal | the 6-digit code from the email, with "send a new code" and "Change email" |
 | `/signup/preparing/` | the portal | where the code always leads. "Preparing your school" while the school is not there yet; once it is, the same address sends the person onto it, signed in. Asks `/signup/preparing/status/` every two seconds by script (a meta refresh without one) |
 | `/signup/created/` | the portal | "You have already created <school>", with Continue to your school: the same browser, or the same email and password, signing up again |
@@ -18,7 +18,7 @@ from are in `docs/mockups/signup/` (screenshots in `docs/signup-shots/`).
 | `/join/<code>/` | the school's own address | a teacher asks to join through the school's join link |
 | `/platform/signups/` | the portal, platform staff | the funnel (below) |
 
-Every page works without JavaScript (`static/signup/signup-flow.js` only makes
+Every page works without JavaScript (`static/signup/signup-flow-app.js` only makes
 the code button say "Checking your code..." and the preparing page wait without
 reloading) and stays well under the 150 KB page
 budget (`tests/test_budget.py`, `onboarding/tests/test_flow.py`).
@@ -37,6 +37,24 @@ budget (`tests/test_budget.py`, `onboarding/tests/test_flow.py`).
    used to find out who has an account. A second form for
    the same email while one is waiting **replaces** the first: one pending
    sign-up per email (`one_pending_signup_per_email`).
+   **The questions.** "Your role" (Proprietor, Principal, Administrator,
+   Other) and "Phone number (WhatsApp if possible)" are required, on the
+   server as well. The phone goes through `accounts.identifiers.normalize_phone`
+   (a number with no country code is read as Nigerian), so 0803 412 7781 and
+   +234 803 412 7781 are both kept as `+2348034127781`; anything else is
+   refused with "Enter a phone number like 0803 412 7781." under the field. "How
+   did you hear about Classnode?" and the referral code (trimmed, in capitals,
+   not checked against any list yet) may be left empty; an answer not on the
+   list is dropped, not refused. Every answer comes back on the page when the
+   form is refused, and with "Change email" (`?again=1`).
+   **Where they came from.** The browser's first visit to `/signup/` keeps its
+   `utm_source`, `utm_medium` and `utm_campaign` and the referring page
+   (scheme, host and path; never the query) in the session
+   (`signup.views.SOURCE`), never replaced by a later visit; the form saves
+   them on the sign-up, and a form sent again keeps the first values. Our own
+   pages send no referrer to another host (`SECURE_REFERRER_POLICY =
+   "same-origin"`), so a link from www to the sign-up says where it is from
+   only through its `utm_*`.
    **The agreement box** is unticked to start with and must be ticked: the
    server refuses the form without it ("Tick this box to agree to the terms and
    privacy policy.", under the box), and then nothing is saved, nothing is sent
@@ -57,7 +75,8 @@ budget (`tests/test_budget.py`, `onboarding/tests/test_flow.py`).
 3. **Confirmed** (`service.confirm`). Under a row lock: the user is made with
    the password hash the form kept (never the password) and with what was
    agreed (`User.agreed_terms_at`, `agreed_terms_version`,
-   `agreed_privacy_version`, copied from the sign-up), a ready school is
+   `agreed_privacy_version`, copied from the sign-up) and the phone (unless
+   another login already has that number: a phone signs in one person), a ready school is
    claimed from the pool and named, its address made from the school's name
    (`sunrisecollege`, then `sunrisecollege2` when taken), the person made its
    administrator, and the school's contact email set. The school is **inactive
@@ -97,7 +116,9 @@ took milliseconds; the dead end was the order.
 
 After confirming, two jobs are queued on commit: `refill_pool`, and
 `tell_classnode`, which emails `SIGNUP_INBOX` and platform staff with the
-school's name and a link to its handover page (`/platform/handover/`).
+school's name, who signed it up (name, role, email, phone), how they heard, the
+referral code, the `utm_*` and the page they came from, and a link to its
+handover page (`/platform/handover/`), where a card "Signed up by" shows the same.
 
 ## The pool of ready schools
 
@@ -185,7 +206,9 @@ already had an account:
 
 Each is read from the tables. The last reads `attendance_register` in each
 school's schema, all in one statement, and only for schools with students.
-Under it, the latest 50 sign-ups and how far each got.
+Beside it, the same sign-ups counted by their answer to "How did you hear about
+Classnode?" and by `utm_source` (blank answers last, as "Not said" and "No
+utm_source"). Under it, the latest 50 sign-ups and how far each got.
 
 ## Not in this pull request
 

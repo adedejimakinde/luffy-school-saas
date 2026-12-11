@@ -81,7 +81,9 @@ class SignupCase(TestCase):
     def form(self, **overrides):
         data = {
             "full_name": "Adaeze Okafor",
+            "role": "proprietor",
             "school_name": "Sunrise College, Abeokuta",
+            "phone": "0803 412 7781",
             "email": "adaeze@example.com",
             "password": PASSWORD,
             "website": "",

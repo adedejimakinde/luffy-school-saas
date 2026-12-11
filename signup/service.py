@@ -71,7 +71,8 @@ from accounts.services import grant_membership
 from website import legal
 
 from . import addresses, codes, pool, turnstile
-from .models import SignUp
+from .models import HeardFrom, SignUp
+from .models import Role as SignUpRole
 
 logger = logging.getLogger(__name__)
 
@@ -80,6 +81,11 @@ HONEYPOT = "website"
 #: The box "I agree to the terms and the privacy policy". Ticked, it sends "1".
 AGREE = "agree"
 NOT_AGREED = "Tick this box to agree to the terms and privacy policy."
+NO_PHONE = "Enter your phone number."
+BAD_PHONE = "Enter a phone number like 0803 412 7781."
+NO_ROLE = "Choose your role."
+#: Where the browser first came from (`signup.views`): kept on the sign-up as is.
+SOURCE_FIELDS = ("utm_source", "utm_medium", "utm_campaign", "referrer")
 
 
 class Refused(Exception):
@@ -132,6 +138,42 @@ def confirmed_for(email):
     )
 
 
+def clean_phone(value):
+    """A typed phone number in E.164 (+234...), or `Refused` with the sentence to show.
+
+    `accounts.identifiers.normalize_phone`, the one normalisation every phone
+    number on the platform goes through: a number with no country code is read
+    as Nigerian (`PHONE_DEFAULT_REGION`)."""
+    from accounts.identifiers import normalize_phone
+
+    value = " ".join((value or "").split())
+    if not value:
+        raise Refused(NO_PHONE, field="phone")
+    if len(value) > 32:
+        raise Refused(BAD_PHONE, field="phone")
+    try:
+        return normalize_phone(value)
+    except DjangoValidationError:
+        raise Refused(BAD_PHONE, field="phone") from None
+
+
+def _choice(value, choices):
+    """`value` if it is one of `choices`' values, else blank."""
+    value = (value or "").strip()
+    return value if value in choices.values else ""
+
+
+def _extras(data):
+    """The optional answers: where they heard of Classnode, and a referral code.
+
+    An answer that is not one of the choices is dropped, not refused: the
+    question is optional, and only a hand-made post can send one."""
+    return {
+        "heard_from": _choice(data.get("heard_from"), HeardFrom),
+        "referral_code": " ".join((data.get("referral_code") or "").split()).upper()[:40],
+    }
+
+
 def _clean(data):
     full_name = " ".join((data.get("full_name") or "").split())
     school_name = " ".join((data.get("school_name") or "").split())
@@ -141,6 +183,9 @@ def _clean(data):
         raise Refused("Enter your full name.", field="full_name")
     if len(full_name) > 200:
         raise Refused("That name is too long.", field="full_name")
+    role = _choice(data.get("role"), SignUpRole)
+    if not role:
+        raise Refused(NO_ROLE, field="role")
     if not school_name:
         raise Refused("Enter your school's name.", field="school_name")
     if len(school_name) > 200:
@@ -149,6 +194,7 @@ def _clean(data):
         validate_email(email)
     except DjangoValidationError:
         raise Refused("Enter an email address like name@school.com.", field="email") from None
+    phone = clean_phone(data.get("phone"))
     try:
         validate_password(password, User(username=email, email=email, full_name=full_name))
     except DjangoValidationError as exc:
@@ -156,15 +202,16 @@ def _clean(data):
     # The browser asks for the tick too (`required`); this is the check that counts.
     if (data.get(AGREE) or "") != "1":
         raise Refused(NOT_AGREED, field=AGREE)
-    return full_name, school_name, email, password
+    return full_name, school_name, email, password, phone, role
 
 
-def start(data, *, address, confirmed_here=None):
+def start(data, *, address, confirmed_here=None, source=None):
     """Check a sign-up form and send its code. Returns the `SignUp`.
 
     `confirmed_here` is the confirmed sign-up this browser's session holds, if
-    any. Raises `Honeypot`, `AlreadyCreated` or `Refused`. See the module for
-    the order of checks."""
+    any. `source` is where the browser first came from (`SOURCE_FIELDS`), kept
+    on the sign-up as given. Raises `Honeypot`, `AlreadyCreated` or `Refused`.
+    See the module for the order of checks."""
     if (data.get(HONEYPOT) or "").strip():
         raise Honeypot()
     email_guess = (data.get("email") or "").strip().lower()
@@ -179,7 +226,8 @@ def start(data, *, address, confirmed_here=None):
     if turnstile.enabled() and not turnstile.passes(data.get(turnstile.FIELD, ""), address):
         raise Refused("We could not check that you are a person. Tick the box and try again.")
 
-    full_name, school_name, email, password = _clean(data)
+    full_name, school_name, email, password, phone, role = _clean(data)
+    extras = _extras(data)
     throttling.record_request(SignInScope.SIGNUP_ADDRESS, address)
     throttling.record_request(SignInScope.SIGNUP_EMAIL, email)
 
@@ -196,6 +244,14 @@ def start(data, *, address, confirmed_here=None):
             signup = SignUp(email=email)
         signup.full_name = full_name
         signup.school_name = school_name
+        signup.phone = phone
+        signup.role = role
+        signup.heard_from = extras["heard_from"]
+        signup.referral_code = extras["referral_code"]
+        for key in SOURCE_FIELDS:
+            # The first visit's: a sign-up sent again keeps what it already had.
+            if not getattr(signup, key):
+                setattr(signup, key, ((source or {}).get(key) or "")[: SignUp._meta.get_field(key).max_length])
         signup.agreed_at = timezone.now()
         signup.terms_version = legal.version("terms")
         signup.privacy_version = legal.version("privacy")
@@ -322,7 +378,14 @@ def confirm(signup_id, typed):
         if User.objects.matching_identifier(signup.email).exists():
             raise Refused("This email already has a Classnode account. Sign in instead.")
 
-        user = User.objects.create_user(signup.email, None, email=signup.email, full_name=signup.full_name)
+        # The phone goes on the login too, so they can sign in with it, unless
+        # another login already has it (a phone signs in one person only).
+        phone = signup.phone or None
+        if phone and User.objects.filter(phone=phone).exists():
+            phone = None
+        user = User.objects.create_user(
+            signup.email, None, email=signup.email, full_name=signup.full_name, phone=phone
+        )
         user.password = signup.password
         # What the person agreed to at sign-up goes with them: they are the
         # school's first administrator.
@@ -429,6 +492,7 @@ def remove_unconfirmed(now=None):
         email="",
         full_name="",
         school_name="",
+        phone="",
         password="",
         code_hash="",
         code_expires_at=None,
@@ -438,10 +502,12 @@ def remove_unconfirmed(now=None):
 
 __all__ = [
     "HONEYPOT",
+    "SOURCE_FIELDS",
     "AlreadyCreated",
     "Honeypot",
     "Refused",
     "confirm",
+    "clean_phone",
     "confirmed_for",
     "issue_handoff",
     "use_handoff",

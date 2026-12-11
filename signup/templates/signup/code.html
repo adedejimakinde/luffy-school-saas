@@ -1,13 +1,13 @@
 {% extends "signup/door.html" %}
 {% load static %}
 {% block title %}Check your email{% endblock %}
-{% block extra_head %}<script src="{% static 'signup/signup-flow.js' %}" defer></script>{% endblock %}
+{% block extra_head %}<script src="{% static 'signup/signup-flow-app.js' %}" defer></script>{% endblock %}
 {% block body %}
 {% comment %}
 The code page (`signup.views.code`). One field, `autocomplete="one-time-code"`,
 so a phone offers the code from the email. Resending is a form of its own, and
 the page says how long until it may be asked for: no countdown script. The
-code's form is sent once (`data-once`, signup-flow.js): its button turns into
+code's form is sent once (`data-once`, signup-flow-app.js): its button turns into
 "Checking your code..." on the first tap. Sent twice anyway, the server
 confirms once and the second answer goes to the same next page.
 {% endcomment %}

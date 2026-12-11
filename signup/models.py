@@ -11,6 +11,26 @@ from django.db.models import Q
 from django.db.models.functions import Lower
 
 
+class Role(models.TextChoices):
+    """What the person signing up does at the school ("Your role" on the form)."""
+
+    PROPRIETOR = "proprietor", "Proprietor"
+    PRINCIPAL = "principal", "Principal"
+    ADMINISTRATOR = "administrator", "Administrator"
+    OTHER = "other", "Other"
+
+
+class HeardFrom(models.TextChoices):
+    """"How did you hear about Classnode?" on the form. Optional."""
+
+    GOOGLE = "google", "Google search"
+    SOCIAL = "social", "Facebook or Instagram"
+    WHATSAPP = "whatsapp", "WhatsApp"
+    FRIEND = "friend", "A friend or another school"
+    REPRESENTATIVE = "representative", "A Classnode representative"
+    OTHER = "other", "Other"
+
+
 class SignUp(models.Model):
     """One person asking for a school of their own, from `/signup/`.
 
@@ -24,6 +44,22 @@ class SignUp(models.Model):
     email = models.EmailField(blank=True)
     full_name = models.CharField(max_length=200, blank=True)
     school_name = models.CharField(max_length=200, blank=True)
+    #: "Phone number (WhatsApp if possible)", in E.164 (`accounts.identifiers.
+    #: normalize_phone`): 0803 412 7781 is kept as +2348034127781. Required on
+    #: the form; blank only on rows from before it was asked, and once emptied.
+    phone = models.CharField(max_length=32, blank=True)
+    role = models.CharField(max_length=16, choices=Role, blank=True)
+    #: Where they heard of Classnode, if they said (optional on the form).
+    heard_from = models.CharField(max_length=16, choices=HeardFrom, blank=True)
+    #: As typed, trimmed and in capitals. Not checked against any list yet.
+    referral_code = models.CharField(max_length=40, blank=True)
+    #: From the browser's first visit to /signup/ (`signup.views.SOURCE`), never
+    #: shown as fields: the `utm_*` of that address, and the page it came from
+    #: (scheme, host and path only: no query, which can carry anything).
+    utm_source = models.CharField(max_length=100, blank=True)
+    utm_medium = models.CharField(max_length=100, blank=True)
+    utm_campaign = models.CharField(max_length=100, blank=True)
+    referrer = models.CharField(max_length=300, blank=True)
     #: The password chosen at sign-up, hashed as Django hashes every password.
     #: Copied onto the login when the email is confirmed; never anywhere else.
     password = models.CharField(max_length=128, blank=True)
@@ -77,7 +113,7 @@ class SignUp(models.Model):
             models.CheckConstraint(
                 name="a_removed_signup_keeps_nothing_personal",
                 condition=Q(removed_at__isnull=True)
-                | Q(email="", full_name="", school_name="", password="", code_hash=""),
+                | Q(email="", full_name="", school_name="", phone="", password="", code_hash=""),
             ),
             # Nobody is confirmed without having agreed, to a wording that is named.
             models.CheckConstraint(
