@@ -5,16 +5,18 @@
  * either uses the tokens or puts `.compact` on its card. Kept out of
  * design.css so the pages that do not need it do not pay for it. Its two greys are
  * mixed from design.css tokens: the palette is one file and a closed list.
- * Input text is never under 16px: iOS zooms the page in below that.
+ * Input text is never under 16px (iOS zooms the page in below that) and no
+ * other text is under 15px: the phone floor tests/ui/screens.test.js holds the
+ * sign-up, the code screen and the setup steps to.
  */
 :root {
   --fs-title: 1.5rem;        /* page heading, phone (24) */
   --fs-title-lg: 1.75rem;    /* page heading, desk (28) */
   --fs-sub: 0.9375rem;       /* the line under the heading (15) */
-  --fs-label: 0.875rem;      /* labels (14), weight 700 (the repo has only 400 and 700) */
+  --fs-label: 0.9375rem;     /* labels (15), weight 700 (the repo has only 400 and 700) */
   --fs-input: 1rem;          /* text in fields and selects (16) */
-  --fs-note: 0.875rem;       /* checkbox row, offer line, footer links (14) */
-  --fs-help: 0.8125rem;      /* helper and error text (13) */
+  --fs-note: 0.9375rem;      /* checkbox row, offer line, footer links (15) */
+  --fs-help: 0.9375rem;      /* helper and error text (15) */
   --fs-button: 1rem;         /* the main button (16), weight 700 */
   --field-line: var(--field-border);   /* the field edge: 3:1 on white */
   --help-text: color-mix(in srgb, var(--muted) 70%, var(--text));   /* helper and error grey: over 7:1 on white */

@@ -256,6 +256,12 @@ export const SCREENS = [
   // part set up), and Help as a teacher. The principal's Start here, a step
   // the principal does not do, and Start again, which at the demo school says
   // why it cannot (it has marks and registers).
+  // The sign-up and its code screen, signed out, held to the same phone floor
+  // as the setup steps below (one scale across the whole flow). The code screen
+  // needs a sign-up in progress: `prepare` makes one, once, for the session the
+  // widths then share.
+  { name: "signup", as: null, url: `${PORTAL}/signup/` },
+  { name: "signup-code", as: null, url: `${PORTAL}/signup/code/`, prepare: startASignUp },
   { name: "start-here", as: "sunrise.admin", url: `${SUNRISE}/start/` },
   { name: "start-step", as: "sunrise.admin", url: `${SUNRISE}/start/school/` },
   { name: "start-teachers", as: "sunrise.admin", url: `${SUNRISE}/start/teachers/` },
@@ -845,6 +851,19 @@ async function signedIn(as) {
   return context;
 }
 
+/** A sign-up in progress, for the code screen: the form filled in and sent once. */
+async function startASignUp(page) {
+  await page.goto(`${PORTAL}/signup/`);
+  await page.fill("#full_name", "Adaeze Okafor");
+  await page.selectOption("#role", { index: 1 });
+  await page.fill("#school_name", "Sunrise Test College");
+  await page.fill("#email", `screens-${Date.now()}@example.com`);
+  await page.fill("#phone", "0803 412 7781");
+  await page.fill("#password", "a-long-password-1");
+  await page.check("#agree");
+  await Promise.all([page.waitForURL("**/signup/code/"), page.click(".btn-primary")]);
+}
+
 async function settle(page) {
   await page.waitForLoadState("networkidle");
   // Every page draws from its module after its first fetch; give the last
@@ -901,6 +920,7 @@ describe("every page, at every width", () => {
         // The public site is photographed finished and still: its motion is
         // the next `describe`'s.
         if (screen.site) await page.emulateMedia({ reducedMotion: "reduce" });
+        if (screen.prepare) await screen.prepare(page);
         for (const width of [...WIDTHS, ...(screen.widths || [])]) {
           await page.setViewportSize({ width, height: 800 });
           // A URL that differs from the page's own only by its `#` is a

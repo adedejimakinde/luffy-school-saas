@@ -724,10 +724,3 @@ body.flow .panel > .lede { margin-bottom: var(--sp-20); }
 :is(.door-card, body.flow .panel, .compact) .agree a { font-weight: 700; }
 .referral summary { min-height: 32px; }
 .referral { margin: calc(-1 * var(--sp-4)) 0; }
-
-/* The setup steps are held to the 15px phone floor (tests/ui/screens.test.js): labels, helper and error
- * text there are 15px. The sign-up and the code screen keep 14px labels and 13px helper text. */
-body.flow .panel .field > label,
-body.flow .panel .field > span:not(.hint),
-body.flow .panel .field .hint,
-body.flow .panel .field .problem { font-size: var(--fs-sub); }
