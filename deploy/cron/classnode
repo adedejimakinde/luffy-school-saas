@@ -46,3 +46,11 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 # and empties sign-ups never confirmed in SIGNUP_KEEP_UNCONFIRMED_DAYS (7).
 # Safe to run twice at once: the filler holds a lock (docs/signup.md).
 */10 * * * * root cd /opt/classnode/deploy && CLASSNODE_TAG=$(cat deployed-sha) docker compose run --rm --no-deps web python manage.py signup_housekeeping >> /var/log/classnode-signup.log 2>&1
+
+# Close overdue CBT attempts, every 5 minutes, all day (students can sit outside
+# school hours): settles every school's attempts whose time and late window are
+# over (cbt/jobs.py, docs/cbt.md step 5). A late run stamps each attempt with the
+# time it was due, not the time the job ran, so it writes what a timely run would
+# have. Running it twice is harmless: an attempt is closed once. flock -n skips a
+# run while the last one is still going, so two never overlap.
+*/5 * * * * root cd /opt/classnode/deploy && CLASSNODE_TAG=$(cat deployed-sha) flock -n /var/lock/classnode-cbt.lock docker compose run --rm --no-deps web python manage.py close_overdue_attempts >> /var/log/classnode-cbt.log 2>&1
