@@ -11,6 +11,7 @@ from django.conf import settings
 
 from practice import views
 from practice.subjects import CTA, HOME_FAQ, MOCK_FAQ, MOCK_OPTIONS, NOT_AFFILIATED, SUBJECTS
+from website.tests.sitemaps import sitemap_xml
 from practice.tests.fixtures import PORTAL, SCHOOL, SITE, SchoolSetUp
 from tests.test_budget import BUDGET, STATIC, _ASSET, served_files, urls_in_css
 from tests.test_pages import reachable
@@ -210,7 +211,7 @@ class StructuredDataTests(PageSetUp):
 
 class SitemapAndLlmsTests(PageSetUp):
     def test_every_page_is_in_the_sitemap_once_with_a_date(self):
-        sitemap = self.get("/sitemap.xml").content.decode()
+        sitemap = sitemap_xml(self.get)
         for path in PAGES:
             self.assertEqual(len(re.findall(rf"<loc>https://{re.escape(SITE + path)}</loc><lastmod>\d{{4}}-\d\d-\d\d</lastmod>", sitemap)), 1, path)
         self.assertNotIn("/tools/cbt-practice/paper/", sitemap)

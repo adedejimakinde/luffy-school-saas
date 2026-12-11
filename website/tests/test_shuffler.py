@@ -17,6 +17,7 @@ from django.conf import settings
 from django.templatetags.static import static
 
 from tests.test_budget import BUDGET, STATIC, _ASSET, served_files, urls_in_css
+from website.tests.sitemaps import sitemap_xml
 from website import tools, views
 from website.tests.test_homepage import BANNED, PORTAL, SITE, visible_text
 from website.tests.test_seo import SCHOOL, SchoolSetUp, meta, structured
@@ -87,13 +88,13 @@ class ThePageTests(SchoolSetUp):
 
     def test_the_modified_dates_all_come_from_the_one_constant(self):
         self.assertEqual(views.LASTMOD["site-tool-exam-paper-shuffler"], tools.SHUFFLER_UPDATED)
-        sitemap = self.get("/sitemap.xml").content.decode()
+        sitemap = sitemap_xml(self.get)
         self.assertRegex(sitemap, rf"<loc>https://{re.escape(SITE)}{PATH}</loc>\s*<lastmod>{tools.SHUFFLER_UPDATED}</lastmod>")
 
 
 class SitemapAndLlmsTests(SchoolSetUp):
     def test_it_is_in_the_sitemap_once(self):
-        sitemap = self.get("/sitemap.xml").content.decode()
+        sitemap = sitemap_xml(self.get)
         self.assertEqual(sitemap.count(f"<loc>https://{SITE}{PATH}</loc>"), 1)
 
     def test_it_is_in_llms_txt_on_one_line_with_its_name_url_and_one_sentence(self):

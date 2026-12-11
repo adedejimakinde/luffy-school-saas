@@ -20,7 +20,7 @@ from schools.pwa import site_manifest
 from website import indexnow
 from website.llms import llms, llms_full
 from website.tools import class_position_calculator, exam_paper_shuffler, tools
-from website.views import about, faq, facts, homepage, landing, local_page, privacy, sitemap, terms
+from website.views import about, faq, facts, homepage, landing, local_page, privacy, sitemap, sitemap_part, terms
 
 urlpatterns = [
     path("", homepage, name="site-home"),
@@ -65,6 +65,10 @@ urlpatterns = [
     path("site.webmanifest", site_manifest, name="site-manifest"),
     # `/robots.txt` points here; `website.crawlers` answers it on every host.
     path("sitemap.xml", sitemap, name="site-sitemap"),
+    # The three files it lists: the pages, the blog and the free tools.
+    path("sitemap-pages.xml", sitemap_part, {"group": "pages"}, name="site-sitemap-pages"),
+    path("sitemap-blog.xml", sitemap_part, {"group": "blog"}, name="site-sitemap-blog"),
+    path("sitemap-tools.xml", sitemap_part, {"group": "tools"}, name="site-sitemap-tools"),
     # For AI search tools: a plain Markdown summary of the site (`website.llms`).
     path("llms.txt", llms, name="site-llms"),
     path("llms-full.txt", llms_full, name="site-llms-full"),

@@ -127,6 +127,10 @@ SITE_GOOGLE_BUSINESS_URL = os.environ.get("SITE_GOOGLE_BUSINESS_URL", "https://s
 #: Classnode's YouTube channel (@Classnode), given to search engines as one of the
 #: Organization's `sameAs` profiles (`website.schema`). Empty leaves it out.
 SITE_YOUTUBE_URL = os.environ.get("SITE_YOUTUBE_URL", "https://www.youtube.com/@Classnode").strip()
+#: Classnode's SaaSHub listing, the Organization's third `sameAs` profile. Empty by
+#: default: no listing address has been given, so none is made up. Set it to the full
+#: `https://www.saashub.com/...` address and every page's structured data names it.
+SITE_SAASHUB_URL = os.environ.get("SITE_SAASHUB_URL", "").strip()
 
 #: **The case study on the Ibadan and Oyo pages** (`website.local`): one school's
 #: own words, shown only with that school's written permission. Off by default,

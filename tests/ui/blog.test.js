@@ -282,8 +282,8 @@ SignInCode.objects.all().delete()
     await everyWidth("anyone", "blog-empty", `${SITE}/blog/`, async (page) => {
       assert.match(await page.locator("main").innerText(), /First posts coming soon/);
     });
-    const sitemap = await (await get(`${SITE}/sitemap.xml`)).text();
-    assert.doesNotMatch(sitemap, /\/blog\/[a-z0-9-]+\//, "no post in the sitemap");
+    const sitemap = await (await get(`${SITE}/sitemap-blog.xml`)).text();
+    assert.doesNotMatch(sitemap, /\/blog\/[a-z0-9-]+\//, "no post in the blog sitemap");
   });
 
   test("the sign-in door: the email, then the code", async () => {
@@ -355,7 +355,7 @@ SignInCode.objects.all().delete()
     const html = await page.text();
     assert.doesNotMatch(html, /not on this page/, "the script tag was stripped");
     assert.doesNotMatch(html, /write\/app\.js|write\/tools\.js/, "no editor script on a public page");
-    assert.match(await (await get(`${SITE}/sitemap.xml`)).text(), new RegExp(`/blog/${slug}/`));
+    assert.match(await (await get(`${SITE}/sitemap-blog.xml`)).text(), new RegExp(`/blog/${slug}/`));
 
     morePosts();
   });

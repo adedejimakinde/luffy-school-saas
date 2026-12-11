@@ -15,7 +15,7 @@ card and structured data (`site_page`, `website.schema`).
 """
 
 import re
-from datetime import timedelta
+from datetime import date, timedelta
 
 from django.conf import settings
 from django.db import transaction
@@ -58,7 +58,7 @@ COST_MODULES = ("website/cost-app.js",)
 #: its main search phrase first, and listed after these.
 _PAGES = {
     "site-home": (
-        "Classnode: School Management Software in Nigeria",
+        "School Management Software in Nigeria | Classnode",
         "Results, report cards, fees and registers for Nigerian secondary schools. {price}",
     ),
     "site-faq": (
@@ -113,6 +113,29 @@ _PAGES = {
     # The Ibadan and Oyo State pages (`website.local`): the hub and its three.
     **local.pages(),
 }
+
+
+#: The day the public pages were first published, as the WebPage's `datePublished`:
+#: the day the solution pages and the homepage were all first dated (`LASTMOD`).
+PUBLISHED = "2026-11-30"
+
+
+def updated(name):
+    """The month and year a page last changed, as its "Last updated" line prints it: "December 2026".
+
+    From `LASTMOD`, the same date the sitemap's `<lastmod>` and the page's WebPage
+    `dateModified` give, so the three cannot differ.
+    """
+    return f"{date.fromisoformat(LASTMOD[name]):%B %Y}"
+
+
+def webpage_node(name, path=None):
+    """The WebPage structured data for the page `name`: its dates are `PUBLISHED` and `LASTMOD`."""
+    title, description = pages()[name]
+    return schema.webpage(
+        site_url(), path=path or reverse(name, urlconf=settings.SITE_URLCONF), name=title,
+        description=description, published=PUBLISHED, modified=LASTMOD[name],
+    )
 
 
 def pages():
@@ -234,7 +257,8 @@ def site_page(request, template, context=None, status=200):
     title, description = pages().get(match.url_name if match else "", ("", ""))
     links = [(reverse(name, urlconf=settings.SITE_URLCONF), label) for name, label, _ in solutions.SOLUTIONS]
     context = dict(context or {})
-    nodes = context.pop("nodes", ())
+    nodes = list(context.pop("nodes", ()))
+    nodes += _breadcrumb_for(request, context.get("title") or title, context.get("indexable", True), nodes)
     return render(
         request,
         template,
@@ -255,6 +279,19 @@ def site_page(request, template, context=None, status=200):
         },
         status=status,
     )
+
+
+def _breadcrumb_for(request, title, indexable, nodes):
+    """The BreadcrumbList an inner page gets when its view did not give one: Home, then the page.
+
+    Every inner page that search engines may index carries one (the homepage has no
+    trail, and a 404 or a draft legal page is not indexable). A view with a deeper
+    trail (a blog post, a tool, a practice subject, an Ibadan page) passes its own,
+    and this adds nothing beside it.
+    """
+    if not indexable or request.path == "/" or any(node.get("@type") == "BreadcrumbList" for node in nodes):
+        return []
+    return [schema.breadcrumbs(site_url(), [("Home", "/"), (title.split(" | ")[0], request.path)])]
 
 
 def not_found(request, exception=None):
@@ -396,7 +433,9 @@ def homepage(request):
                 (reverse(name, urlconf=settings.SITE_URLCONF), label, solutions.fill(line))
                 for name, label, line in solutions.SOLUTIONS
             ],
-            "nodes": [schema.faq_page(FAQ)],
+            "nodes": [webpage_node("site-home", "/"), schema.faq_page(FAQ)],
+            "updated": updated("site-home"),
+            "modified": LASTMOD["site-home"],
         },
         status=status,
     )
@@ -420,7 +459,9 @@ def landing(request):
             "lead": fill(page.lead),
             "sections": [solutions.drawn(section, index) for index, section in enumerate(page.sections)],
             "faq": [(question, mark_safe(answer)) for question, answer in faq],
-            "nodes": [schema.faq_page(faq)],
+            "nodes": [webpage_node(page.name), schema.faq_page(faq)],
+            "updated": updated(page.name),
+            "modified": LASTMOD[page.name],
             "related": [
                 (reverse(name, urlconf=settings.SITE_URLCONF), titles[name][0].split(" | ")[0])
                 for name in page.related
@@ -549,27 +590,27 @@ def terms(request):
 #: A page whose content is the blog's (`site-blog`) is dated by its newest post
 #: when that is later.
 LASTMOD = {
-    "site-home": "2026-11-30",
-    "site-faq": "2026-11-30",
-    "site-about": "2026-11-30",
-    "site-facts": "2026-12-06",
+    "site-home": "2026-12-11",
+    "site-faq": "2026-12-11",
+    "site-about": "2026-12-11",
+    "site-facts": "2026-12-11",
     "site-privacy": "2026-11-30",
     "site-terms": "2026-11-30",
-    "site-blog": "2026-11-30",
+    "site-blog": "2026-12-11",
     "site-tools": "2026-12-05",
     "site-tool-class-position": "2026-12-05",
-    "site-tool-exam-paper-shuffler": "2026-12-05",  # `website.tools.SHUFFLER_UPDATED`, which a test holds equal (this module cannot import it)
-    "site-cbt-practice": "2026-12-02",
-    "site-cbt-practice-mock": "2026-12-02",
-    **{subject.route: "2026-12-02" for subject in practice.SUBJECTS},
-    "site-pricing": "2026-12-04",
-    "site-result-computation": "2026-11-30",
-    "site-cbt": "2026-11-30",
-    "site-school-result-checker": "2026-11-30",
-    "site-fees": "2026-11-30",
-    "site-school-website": "2026-11-30",
-    "site-lagos": "2026-11-30",
-    "site-excel-vs-software": "2026-11-30",
+    "site-tool-exam-paper-shuffler": "2026-12-11",  # `website.tools.SHUFFLER_UPDATED`, which a test holds equal (this module cannot import it)
+    "site-cbt-practice": "2026-12-11",
+    "site-cbt-practice-mock": "2026-12-11",
+    **{subject.route: "2026-12-11" for subject in practice.SUBJECTS},
+    "site-pricing": "2026-12-11",
+    "site-result-computation": "2026-12-11",
+    "site-cbt": "2026-12-11",
+    "site-school-result-checker": "2026-12-11",
+    "site-fees": "2026-12-11",
+    "site-school-website": "2026-12-11",
+    "site-lagos": "2026-12-11",
+    "site-excel-vs-software": "2026-12-11",
     # The day each page's "Last updated" line and its WebPage's `dateModified` say.
     **{page.name: local.MODIFIED for page in local.PAGES},
 }
@@ -588,8 +629,19 @@ def _site_date(post):
     return timezone.localtime(max(post.updated_at, post.published_at)).date().isoformat()
 
 
-def sitemap_entries():
-    """`(address, lastmod date)` for every public page, then every published post, newest first.
+#: The sitemap's three files, in the order the index lists them: the pages, the blog and the free tools.
+SITEMAP_GROUPS = ("pages", "blog", "tools")
+
+
+def sitemap_group(name):
+    """Which sitemap file the page `name` is in: the tools' (`/tools/` and everything under it), the blog's or the pages'."""
+    if name == "site-tools" or name.startswith(("site-tool-", "site-cbt-practice")):
+        return "tools"
+    return "blog" if name == "site-blog" else "pages"
+
+
+def _sitemap_rows():
+    """`(group, address, lastmod date)` for every public page, then every published post, newest first.
 
     Addresses are the site's (`settings.SITE_URLCONF`) whatever urlconf is in force, so
     a management command, which has none of a request's, draws the same ones.
@@ -604,30 +656,59 @@ def sitemap_entries():
         Post.objects.published().order_by("-published_at").only("slug", "updated_at", "published_at")
     )
     newest = max((_site_date(post) for post in posts), default="")
-    entries = []
+    rows = []
     for name in public_pages():
         modified = LASTMOD[name]
         if name == "site-blog":
             modified = max(modified, newest)
-        entries.append((site_url() + reverse(name, urlconf=settings.SITE_URLCONF), modified))
-    entries += [
-        (site_url() + reverse("blog-post", args=[post.slug], urlconf=settings.SITE_URLCONF), _site_date(post))
+        rows.append((sitemap_group(name), site_url() + reverse(name, urlconf=settings.SITE_URLCONF), modified))
+    rows += [
+        ("blog", site_url() + reverse("blog-post", args=[post.slug], urlconf=settings.SITE_URLCONF), _site_date(post))
         for post in posts
     ]
-    return entries
+    return rows
+
+
+def sitemap_entries():
+    """`(address, lastmod date)` for every public page, then every published post: all three files in one list."""
+    return [(address, modified) for _, address, modified in _sitemap_rows()]
+
+
+def sitemap_files():
+    """`{group: [(address, lastmod), ...]}` for the three sitemap files, each in the list's own order."""
+    files = {group: [] for group in SITEMAP_GROUPS}
+    for group, address, modified in _sitemap_rows():
+        files[group].append((address, modified))
+    return files
+
+
+def sitemap_file_address(group):
+    return f"{site_url()}/sitemap-{group}.xml"
 
 
 @require_http_methods(["GET", "HEAD"])
 def sitemap(request):
-    """Every public page with its `lastmod`, then every published blog post, and nothing on any other host.
+    """The sitemap index: the three files, each with the date of its newest page. Robots.txt names it and them.
 
     The privacy notice and the terms are left out while `LEGAL_IN_DRAFT`. Nothing
-    behind a login is ever here: the portal, the sign-in pages, the result
+    behind a login is ever listed: the portal, the sign-in pages, the result
     checker, `/sit/` and a school's own host answer on other hosts.
     """
+    files = sitemap_files()
+    return render(
+        request,
+        "website/sitemap_index.xml",
+        {"files": [(sitemap_file_address(group), max(m for _, m in files[group])) for group in SITEMAP_GROUPS]},
+        content_type="application/xml; charset=utf-8",
+    )
+
+
+@require_http_methods(["GET", "HEAD"])
+def sitemap_part(request, group):
+    """One of the three sitemap files: every address in it with the day it last changed."""
     return render(
         request,
         "website/sitemap.xml",
-        {"entries": sitemap_entries()},
+        {"entries": sitemap_files()[group]},
         content_type="application/xml; charset=utf-8",
     )

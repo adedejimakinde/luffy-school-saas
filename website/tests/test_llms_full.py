@@ -6,6 +6,7 @@ from django.core.cache import cache
 from django.test import SimpleTestCase, override_settings
 
 from blog.tests.fixtures import BlogSetUp
+from website.tests.sitemaps import sitemap_xml
 from website import price
 from website.plaintext import to_text
 from website.tests.test_homepage import BANNED, PORTAL, SITE
@@ -50,7 +51,7 @@ class TheFullFileTests(BlogSetUp):
     def test_every_page_has_its_updated_date_and_its_title_as_a_heading(self):
         text = self.text()
         self.assertEqual(len(re.findall(r"^Updated: \d{4}-\d{2}-\d{2}$", text, flags=re.M)), len(PUBLIC_NAMES))
-        self.assertIn("# Classnode: School Management Software in Nigeria", text)
+        self.assertIn("# School Management Software in Nigeria | Classnode", text)
         self.assertIn("# Classnode at a glance: facts for Nigerian schools", text)
 
     def test_it_says_what_the_pages_say(self):
@@ -105,7 +106,7 @@ class TheFullFileTests(BlogSetUp):
             self.assertNotIn("Classnode Edtech", response.content.decode())
 
     def test_it_is_not_in_the_sitemap_and_is_linked_from_llms_txt(self):
-        self.assertNotIn("llms-full", self.site("/sitemap.xml").content.decode())
+        self.assertNotIn("llms-full", sitemap_xml(self.site))
         self.assertIn(f"(https://{SITE}/llms-full.txt)", self.site("/llms.txt").content.decode())
 
     def test_the_writing_rules_hold(self):

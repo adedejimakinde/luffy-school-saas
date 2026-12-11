@@ -9,6 +9,9 @@ const done = (text) => (text ? `<p class="done" role="status">${esc(text)}</p>` 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const lines = (text) => esc(text).replace(/\n/g, "<br>");
 
+/** An option's picture where a page lists options: its own `<img>`, its description its `alt`. */
+const optionPicture = (url, alt) => (url ? ` <img class="picture option-picture" src="${esc(url)}" alt="${esc(alt || "")}">` : "");
+
 /** The two halves of the page, for a login that reads banks. */
 function tabs(view, summariesOnly) {
   if (summariesOnly) return "";
@@ -91,11 +94,13 @@ export function banksView({ term = null, banks = [], empty_because = "" } = {}) 
 
 function questionRow(q, n, bank) {
   const picture = q.picture ? (q.picture.url ? " With a picture." : " Picture being processed.") : "";
+  const inOptions = (q.option_pictures || []).filter((p) => p && p.picture).length;
+  const optionPictures = inOptions ? ` ${inOptions === 1 ? "One option has a picture." : `${inOptions} options have pictures.`}` : "";
   return [
     `<li class="question${q.retired ? " retired" : ""}" data-question="${esc(q.id)}">`,
     `<span class="number">${n}</span>`,
     `<span class="what"><span class="stem">${lines(q.stem)}</span>`,
-    `<span class="who">${q.topic ? `${esc(q.topic)}. ` : ""}${q.options.length === 5 ? "A to E" : "A to D"}. Answer ${LETTERS[q.correct_index]}. ${plural(q.marks, "mark", "marks")}.${picture} `,
+    `<span class="who">${q.topic ? `${esc(q.topic)}. ` : ""}${q.options.length === 5 ? "A to E" : "A to D"}. Answer ${LETTERS[q.correct_index]}. ${plural(q.marks, "mark", "marks")}.${picture}${optionPictures} `,
     `${q.used_in ? `In ${plural(q.used_in, "test", "tests")}.` : "Not used yet."} ${q.retired ? "Retired." : `Edited ${esc(q.updated_at)} by ${esc(q.updated_by)}.`}</span></span>`,
     bank.may_write && !q.retired ? `<a class="btn btn-quiet" href="#question/${esc(bank.subject_id)}/${esc(bank.level)}/${esc(q.id)}" aria-label="Edit question ${n}">Edit</a>` : "",
     "</li>",
@@ -120,15 +125,49 @@ export function bankView(bank, { done: said = "" } = {}) {
   ].join("");
 }
 
+/**
+ * Each option's picture as the form shows it: `{ picture, image_alt }`, where `picture` is
+ * the upload's answer (`key`, `url`, `state`, `error`) or null. From the bank's question,
+ * or from what the form holds (`option_shown`, beside the typed `option_pictures`).
+ */
+export function optionPicturesOf(v, n) {
+  const typed = v.option_pictures || [];
+  return Array.from({ length: n }, (_, i) => {
+    const said = typed[i] || {};
+    const picture = v.option_shown ? v.option_shown[i] || null : said.picture || null;
+    return { picture, image_alt: picture ? said.image_alt || "" : "" };
+  });
+}
+
+function optionPictureField(i, { picture, image_alt: alt }) {
+  const letter = LETTERS[i];
+  return [
+    `<div class="option-picture-field">`,
+    `<label for="option-picture-${i}">Picture for option ${letter}, optional</label>`,
+    picture && picture.url ? `<img class="picture option-picture" src="${esc(picture.url)}" alt="${esc(alt)}">` : "",
+    picture && !picture.url ? `<p class="hint">${picture.error ? esc(picture.error) : "The picture is being processed."}</p>` : "",
+    `<input type="hidden" name="option${i}_image_key" value="${esc(picture ? picture.key : "")}">`,
+    `<input id="option-picture-${i}" type="file" accept="image/png,image/jpeg,image/webp" data-action="option-picture" data-option="${i}">`,
+    picture
+      ? `<label for="option-alt-${i}">Describe option ${letter}&#39;s picture for a student who cannot see it</label>` +
+        `<input id="option-alt-${i}" name="option${i}_image_alt" maxlength="200" value="${esc(alt)}">` +
+        `<button type="button" class="again" data-action="no-option-picture" data-option="${i}">Remove option ${letter}&#39;s picture</button>`
+      : "",
+    "</div>",
+  ].join("");
+}
+
 /** The question form. (docs/module-notes.md) */
 export function questionForm(bank, q, { detail = "", values = null, confirming = null } = {}) {
   const v = values || (q ? { ...q, image_key: q.picture ? q.picture.key : "" } : null) || {};
   const options = v.options || ["", "", "", ""];
   const n = options.length === 5 ? 5 : 4;
   const shown = v.picture || null;
+  const pictures = optionPicturesOf(v, n);
   const field = (i) =>
     `<div class="option"><label for="option-${i}">Option ${LETTERS[i]}</label>` +
-    `<input id="option-${i}" name="option${i}" maxlength="300" value="${esc(options[i] || "")}" required>` +
+    `<input id="option-${i}" name="option${i}" maxlength="300" value="${esc(options[i] || "")}">` +
+    optionPictureField(i, pictures[i]) +
     `<label class="choice correct"><input type="radio" name="correct" value="${i}"${v.correct_index === i ? " checked" : ""} required> Correct answer</label></div>`;
   return [
     '<section class="state state-question" data-state="question">',
@@ -156,7 +195,7 @@ export function questionForm(bank, q, { detail = "", values = null, confirming =
     "</fieldset>",
     '<fieldset class="options"><legend>Options and the correct answer</legend>',
     Array.from({ length: n }, (_, i) => field(i)).join(""),
-    '<p class="hint">One correct answer. The order is shuffled for each student; the letters here are only yours.</p>',
+    '<p class="hint">One correct answer. Each option needs words, a picture, or both. The order is shuffled for each student, each picture with its option; the letters here are only yours.</p>',
     "</fieldset>",
     '<label for="marks">Marks</label>',
     `<input id="marks" name="marks" type="number" min="1" max="10" value="${esc(v.marks || 1)}" inputmode="numeric">`,
@@ -207,7 +246,7 @@ export function testForm(choices, test = null, { detail = "", choice = null } = 
     tabs("tests", false),
     `<p><a href="${test ? `#test/${esc(test.id)}` : "#"}">${test ? esc(test.title) : "Tests"}</a></p>`,
     `<h1>${test ? "Change the test" : "Set a test"}</h1>`,
-    '<p class="hint">Questions come from your bank. They are drawn and copied into the test when you send it for approval, and nothing is shown to students until it opens.</p>',
+    '<p class="hint">Questions come from your bank: at random, by topic or by hand, which you choose on the test once it is saved. They are drawn and copied into the test when you send it for approval, and nothing is shown to students until it opens.</p>',
     `<form data-form="test" class="${detail ? "rejected" : ""}" novalidate>`,
     '<label for="title">Title</label>',
     `<input id="title" name="title" maxlength="120" value="${esc(test ? test.title : "")}" required>`,
@@ -215,6 +254,9 @@ export function testForm(choices, test = null, { detail = "", choice = null } = 
     `<select id="bank" name="bank" data-action="bank">${choices
       .map((c) => `<option value="${esc(c.subject_id)}-${esc(c.level)}"${`${c.subject_id}-${c.level}` === key ? " selected" : ""}>${esc(c.subject)}, ${esc(c.level_name)} (${plural(c.in_use, "question", "questions")})</option>`)
       .join("")}</select>`,
+    test && test.choice && test.choice.selection !== "random"
+      ? '<p class="hint">Changing where the questions come from clears the questions you chose and the topics you counted.</p>'
+      : "",
     '<fieldset><legend>Classes</legend>',
     picked
       ? picked.classes.map((c) => `<label class="choice"><input type="checkbox" name="class" value="${esc(c.id)}"${chosen.has(c.id) || (!test && picked.classes.length === 1) ? " checked" : ""}> ${esc(c.name)}</label>`).join("")
@@ -263,7 +305,10 @@ function itemRow(i) {
     `<p class="stem"><strong>${esc(i.number)}.</strong> ${lines(i.stem)} <span class="who">${plural(i.marks, "mark", "marks")}</span></p>`,
     i.picture_url ? `<img class="picture" src="${esc(i.picture_url)}" alt="${esc(i.image_alt)}">` : "",
     `<ol class="options" type="A">${i.options
-      .map((o, n) => `<li${n === i.correct_index ? ' class="correct"' : ""}>${esc(o)}${n === i.correct_index ? ' <span class="badge">Correct</span>' : ""}</li>`)
+      .map((o, n) => {
+        const p = (i.option_pictures || [])[n] || {};
+        return `<li${n === i.correct_index ? ' class="correct"' : ""}>${esc(o)}${optionPicture(p.url, p.image_alt)}${n === i.correct_index ? ' <span class="badge">Correct</span>' : ""}</li>`;
+      })
       .join("")}</ol>`,
     i.explanation ? `<p class="hint">${lines(i.explanation)}</p>` : "",
     "</li>",
@@ -320,6 +365,18 @@ function classesForm(t, confirming) {
   ].join("");
 }
 
+/** How its questions are chosen, for who writes it; on a draft, the way to change it. */
+function chosen(t) {
+  if (!t.choice) return "";
+  const draft = t.state === "draft";
+  return [
+    `<h2>${draft ? "How its questions are chosen" : "How its questions were chosen"}</h2>`,
+    `<p>${esc(t.choice.summary)}</p>`,
+    t.choice.problem ? `<p class="note">${esc(t.choice.problem)}</p>` : "",
+    t.may_edit ? `<p><a class="btn" href="choose/#${esc(t.id)}">Choose the questions</a></p>` : "",
+  ].join("");
+}
+
 export function testView(t, { detail = "", confirming = null, done: said = "" } = {}) {
   const settings = [
     t.shuffle_questions ? "questions shuffled" : "questions in order",
@@ -342,6 +399,7 @@ export function testView(t, { detail = "", confirming = null, done: said = "" } 
     note(detail),
     actions(t, confirming),
     classesForm(t, confirming),
+    chosen(t),
     t.items.length
       ? `<h2>The paper</h2><p class="hint">As it was copied from the bank. Editing the bank does not change it.</p><ol class="items">${t.items.map(itemRow).join("")}</ol>`
       : '<p class="hint">Its questions are drawn from the bank and copied in when it is sent for approval.</p>',
@@ -363,7 +421,7 @@ export function previewView(testId, p) {
         (i) =>
           `<li class="item"><p class="stem"><strong>${esc(i.number)}.</strong> ${lines(i.stem)}</p>` +
           (i.image ? `<img class="picture" src="${esc(i.image)}" alt="${esc(i.image_alt)}">` : "") +
-          `<ol class="options" type="A">${i.options.map((o) => `<li>${esc(o.text)}</li>`).join("")}</ol></li>`,
+          `<ol class="options" type="A">${i.options.map((o) => `<li>${esc(o.text)}${optionPicture(o.image, o.image_alt)}</li>`).join("")}</ol></li>`,
       )
       .join("")}</ol>`,
     "</section>",

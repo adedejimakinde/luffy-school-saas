@@ -7,6 +7,7 @@ from urllib.parse import urlsplit
 from django.test import override_settings
 
 from blog.tests.fixtures import BlogSetUp
+from website.tests.sitemaps import sitemap_xml
 from website import facts, features, price
 from website.tests.test_homepage import BANNED, SITE, visible_text
 from website.tests.test_seo import DASHES, meta
@@ -89,10 +90,11 @@ class TheFactsPageTests(BlogSetUp):
         self.assertIn('href="tel:+2348119677219"', self.page)
         self.assertIn('href="/#demo"', self.page)
 
-    def test_the_three_things_that_are_not_available_are_listed_and_only_there(self):
+    def test_the_four_things_that_are_not_available_are_listed_and_only_there(self):
         statements = self.section("not-available")
-        self.assertEqual(len(statements), 3)
-        for needle in ("Custom domains", "Third-term cumulative average", "SSS electives switch"):
+        self.assertEqual(len(statements), 4)
+        for needle in ("UTME-style and WAEC-style test modes", "Custom domains", "Third-term cumulative average",
+                       "SSS electives switch"):
             with self.subTest(needle=needle):
                 self.assertEqual(sum(needle in s for s in statements), 1)
         elsewhere = " ".join(s for key in ("what", "live", "price", "works", "data", "company", "contact")
@@ -121,7 +123,7 @@ class TheFactsPageTests(BlogSetUp):
             with self.subTest(path=path):
                 footer = self.site(path).content.decode().split('<footer class="site-foot', 1)[1]
                 self.assertRegex(footer, r'<a href="/facts/"')
-        self.assertIn(f"https://{SITE}/facts/", self.site("/sitemap.xml").content.decode())
+        self.assertIn(f"https://{SITE}/facts/", sitemap_xml(self.site))
         self.assertIn(f"(https://{SITE}/facts/)", self.site("/llms.txt").content.decode())
         self.assertIn(f"Source: https://{SITE}/facts/", self.site("/llms-full.txt").content.decode())
 
@@ -140,4 +142,4 @@ class TheFactsPageTests(BlogSetUp):
         self.assertEqual(urlsplit(f"https://{SITE}/facts/").path, "/facts/")
 
     def test_the_not_available_list_is_one_place_in_the_code(self):
-        self.assertEqual(len(facts.NOT_AVAILABLE), 3)
+        self.assertEqual(len(facts.NOT_AVAILABLE), 4)

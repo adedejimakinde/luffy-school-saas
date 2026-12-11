@@ -746,3 +746,90 @@ class BackgroundJobTests(MarkingSetUp):
             attempt.refresh_from_db()
             self.assertEqual((attempt.submitted_at, attempt.ended_by), (due, "clock"))
         connection.set_schema_to_public()
+
+    def test_an_attempt_the_job_closed_is_marked_scored_and_sent_to_ca_like_one_submitted(self):
+        """Bisi submits; Emeka answers the same way and never does, and the job closes his.
+
+        Nothing reads the attempt before the job runs (a read of the results would settle it
+        first and prove nothing about the job), so the job's close is checked first. Then
+        both are compared on every screen they reach, and Grace's school, which has an
+        overdue attempt of its own, is shown to be closed by the same run and untouched by
+        St Mary's results and send.
+        """
+        choices = [0, 1, 0, 2]
+        self.finish("SM/003", choices)
+        emeka = Client()
+        self.started("SM/002", device=emeka)
+        for seq, (item, chosen) in enumerate(zip(self.item_ids, choices), start=1):
+            self.assertEqual(self.answer(seq, item, chosen, device=emeka).status_code, 200)
+        grace_test = test_sitting.TheDoorTests.grace_published(self)
+        chidi = Client()
+        with self.at(self.in_window()):
+            door = self.sit("door/", {"code": test_sitting.GRACE_CODE, "admission_number": "SM/001", "pin": self.grace_pins["SM/001"]},
+                            device=chidi, host=THEIR_HOST)
+            self.assertEqual(door.status_code, 200, door.content)
+            self.sit("start/", {"ticket": door.json()["ticket"]}, device=chidi, host=THEIR_HOST)
+        with connected_to(self.grace):
+            grace_first = TestItem.objects.filter(test_id=grace_test).order_by("position").first().pk
+        with self.at(self.in_window(6)):
+            self.sit("sync/", {"answers": [{"seq": 1, "item": grace_first, "chosen": 0, "chosen_at": self.in_window(6).isoformat()}]},
+                     device=chidi, host=THEIR_HOST)
+
+        with connected_to(self.stmarys):
+            theirs = Attempt.objects.get(student_membership_id=self.children["emeka"].pk)
+            self.assertIsNone(theirs.submitted_at, "nothing has closed it yet")
+            due = theirs.base_deadline + timedelta(minutes=Test.objects.get(pk=self.test_id).late_window)
+        with connected_to(self.grace):
+            self.assertEqual(Attempt.objects.filter(submitted_at__isnull=True).count(), 1)
+        with self.after():
+            out = StringIO()
+            call_command("close_overdue_attempts", stdout=out)
+            self.assertEqual(out.getvalue().strip(), "Closed 2 attempts.", "one at each school")
+            with connected_to(self.stmarys):
+                theirs.refresh_from_db()
+                mine = Attempt.objects.get(student_membership_id=self.children["bisi"].pk)
+                self.assertEqual((theirs.submitted_at, theirs.ended_by), (due, "clock"))
+                self.assertEqual(mine.ended_by, "student")
+            with connected_to(self.grace):
+                self.assertFalse(Attempt.objects.filter(submitted_at__isnull=True).exists())
+                self.assertEqual(Attempt.objects.get().ended_by, "clock")
+
+            # Marked: the same answers give the same score, right and answered.
+            body = self.results().json()
+            rows = self.by_name(body)
+            key = ("score", "out_of", "right", "answered")
+            self.assertEqual(tuple(rows["Emeka Nwosu"][k] for k in key), (2, 4, 2, 4))
+            self.assertEqual(tuple(rows["Emeka Nwosu"][k] for k in key), tuple(rows["Bisi Ade"][k] for k in key))
+            self.assertEqual((rows["Emeka Nwosu"]["state"], rows["Bisi Ade"]["state"]), ("Time ran out", "The student submitted"))
+            self.assertNotIn("Chidi Eze", rows, "Grace's student is not on St Mary's results")
+            self.assertEqual(body["stats"]["sat"], 2)
+            self.assertEqual(body["open_attempts"], 0)
+
+            # Sent to CA: the preview and the send treat them alike.
+            preview = self.preview().json()
+            lines = {x["name"]: (x["test_score"], x["mark"], x["will"]) for x in preview["lines"]}
+            self.assertEqual(lines["Emeka Nwosu"], (2, 10, "new"))
+            self.assertEqual(lines["Emeka Nwosu"], lines["Bisi Ade"])
+            self.assertNotIn("Chidi Eze", lines)
+            self.assertEqual(self.send(preview).status_code, 200)
+
+            # Released: the same score reaches each.
+            self.assertEqual(self.release().status_code, 200)
+
+            # Grace is marked on its own and was not touched by any of the above.
+            there = self.results(self.grace_teacher, host=THEIR_HOST).json()
+        self.assertEqual({n: (r["score"], r["state"]) for n, r in self.by_name(there).items()}, {"Chidi Eze": (1, "Time ran out")})
+        c = self.children
+        self.assertEqual(self.scores_in_column(), {c["emeka"].pk: 10, c["bisi"].pk: 10})
+        with connected_to(self.stmarys):
+            outcomes = dict(CaTransferLine.objects.values_list("student_name", "outcome"))
+            self.assertEqual(outcomes["Emeka Nwosu"], outcomes["Bisi Ade"])
+            self.assertEqual(outcomes["Emeka Nwosu"], "written")
+            released = dict(ReleasedTestScore.objects.values_list("student_name", "score"))
+            self.assertEqual((released["Emeka Nwosu"], released["Bisi Ade"]), (2, 2))
+            self.assertNotIn("Chidi Eze", released)
+        with connected_to(self.grace):
+            self.assertFalse(Score.objects.exists(), "St Mary's send wrote nothing at Grace")
+            self.assertFalse(CaTransfer.objects.exists())
+            self.assertFalse(ReleasedTestScore.objects.exists())
+        connection.set_schema_to_public()

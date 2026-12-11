@@ -23,6 +23,7 @@ from django.urls import reverse
 from PIL import Image
 
 from practice.subjects import pages as practice_pages
+from website.tests.sitemaps import sitemap_xml
 
 from schools.models import Domain
 from schools.tests.tenants import make_school
@@ -198,10 +199,12 @@ class OneAddressTests(SiteSetUp):
 
 class TheSitemapTests(SiteSetUp):
     def test_it_lists_every_public_page_and_nothing_else(self):
-        response = self.get("/sitemap.xml")
-        self.assertEqual(response["Content-Type"], "application/xml; charset=utf-8")
-        listed = re.findall(r"<loc>([^<]*)</loc>", response.content.decode())
-        self.assertEqual(listed, [f"https://{SITE}{path}" for path in INDEXED_PATHS.values()])
+        for path in ("/sitemap.xml", "/sitemap-pages.xml", "/sitemap-blog.xml", "/sitemap-tools.xml"):
+            self.assertEqual(self.get(path)["Content-Type"], "application/xml; charset=utf-8")
+        listed = re.findall(r"<loc>([^<]*)</loc>", sitemap_xml(self.get))
+        # The files hold the pages by kind, so the order is theirs: the set is what matters.
+        self.assertEqual(sorted(listed), sorted(f"https://{SITE}{path}" for path in INDEXED_PATHS.values()))
+        self.assertEqual(len(listed), len(set(listed)))
 
     def test_every_route_on_the_site_is_a_page_or_the_sitemap(self):
         from urls_site import urlpatterns
@@ -213,11 +216,11 @@ class TheSitemapTests(SiteSetUp):
         practice = {"site-cbt-practice-paper", "site-cbt-practice-count"}
         self.assertEqual(
             {p.name for p in urlpatterns},
-            {*PAGES, "site-sitemap", "site-llms", "site-llms-full", "site-indexnow-key", "site-manifest", *blog, *practice},
+            {*PAGES, "site-sitemap", "site-sitemap-pages", "site-sitemap-blog", "site-sitemap-tools", "site-llms", "site-llms-full", "site-indexnow-key", "site-manifest", *blog, *practice},
         )
 
     def test_every_listed_page_answers_and_names_itself_canonical(self):
-        for url in re.findall(r"<loc>([^<]*)</loc>", self.get("/sitemap.xml").content.decode()):
+        for url in re.findall(r"<loc>([^<]*)</loc>", sitemap_xml(self.get)):
             path = url.removeprefix(f"https://{SITE}")
             with self.subTest(path=path):
                 response = self.get(path)
@@ -233,12 +236,12 @@ class TitlesAndDescriptionsTests(SiteSetUp):
         for name, path in PAGE_PATHS.items():
             yield name, self.get(path).content.decode()
 
-    def test_the_homepage_title_is_whole_in_a_search_result_and_starts_with_the_name(self):
+    def test_the_homepage_title_is_whole_in_a_search_result_and_ends_with_the_name(self):
         (title,) = re.findall(r"<title>([^<]*)</title>", self.get().content.decode())
         title = html.unescape(title)
-        self.assertEqual(title, "Classnode: School Management Software in Nigeria")
+        self.assertEqual(title, "School Management Software in Nigeria | Classnode")
         self.assertLessEqual(len(title), 60)
-        self.assertTrue(title.startswith("Classnode: "), title)
+        self.assertTrue(title.endswith(" | Classnode"), title)
 
     def test_the_price_is_written_as_the_page_writes_it(self):
         """₦1,500, with its comma, in every description a search result or a

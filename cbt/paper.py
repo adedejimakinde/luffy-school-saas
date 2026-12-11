@@ -11,6 +11,13 @@ never letters (`docs/cbt.md`, "Integrity"); the letters a student sees are only 
 order on this student's screen. The order comes from a seed (stored on the attempt in
 step 4), so a student who signs in again gets the same paper in the same order.
 
+**An option's picture travels with the option** (`docs/cbt.md`, "Pictures in options"):
+each option is built from its original index, its words and its picture together, so a
+shuffle moves them as one and cannot pair a picture with another option's words. An
+option without a picture is sent as it always was, `{"index", "text"}`; one with a picture
+adds `image` (where it is fetched from) and `image_alt` (what it shows, said in its place
+when it cannot be fetched).
+
 In step 3 nothing sends this to a student: the preview a teacher, the vice principal or
 the principal opens ("Try it as a student") is the same function, so what they review is
 what a student would get.
@@ -18,8 +25,12 @@ what a student would get.
 
 import random
 
+from django.db.models import Q
+
+from .models import TestItem, option_pictures_of
+
 #: The only fields of a `TestItem` a device is sent.
-SENT = ("id", "stem", "image_key", "image_alt", "options", "marks")
+SENT = ("id", "stem", "image_key", "image_alt", "options", "option_images", "marks")
 
 
 def order_for(seed, count: int, shuffle: bool) -> list:
@@ -37,6 +48,23 @@ def option_order_for(seed, item_id, count: int, shuffle: bool) -> list:
     return order
 
 
+def option_for_device(index, text, picture, image_url=None) -> dict:
+    """One option as a device gets it: its original index, its words, and its picture."""
+    option = {"index": index, "text": text}
+    if picture["key"]:
+        option["image"] = image_url(picture["key"]) if image_url else None
+        option["image_alt"] = picture["alt"]
+    return option
+
+
+def items_naming(key):
+    """The test items whose copy carries this picture, as the question's own or an
+    option's (frozen in `option_images`, found by Postgres' JSON containment). Who may be
+    sent a picture is asked of these, so an option's picture and the question's answer to
+    exactly the same rules (`bank_api.picture`, `sit_views.picture`)."""
+    return TestItem.objects.filter(Q(image_key=key) | Q(option_images__contains=[{"key": key}]))
+
+
 def for_device(test, items, seed, *, image_url=None) -> dict:
     """The paper for one student: items in their order, options in theirs, no answers.
 
@@ -49,6 +77,7 @@ def for_device(test, items, seed, *, image_url=None) -> dict:
         item = items[at]
         values = {name: getattr(item, name) for name in SENT}
         options = values["options"]
+        pictures = option_pictures_of(options, values["option_images"])
         picture = values["image_key"]
         shown.append(
             {
@@ -59,7 +88,7 @@ def for_device(test, items, seed, *, image_url=None) -> dict:
                 "image_alt": values["image_alt"] if picture else "",
                 "marks": values["marks"],
                 "options": [
-                    {"index": i, "text": options[i]}
+                    option_for_device(i, options[i], pictures[i], image_url)
                     for i in option_order_for(seed, values["id"], len(options), test.shuffle_options)
                 ],
             }
@@ -74,4 +103,4 @@ def for_device(test, items, seed, *, image_url=None) -> dict:
     }
 
 
-__all__ = ["SENT", "for_device", "option_order_for", "order_for"]
+__all__ = ["SENT", "for_device", "items_naming", "option_for_device", "option_order_for", "order_for"]

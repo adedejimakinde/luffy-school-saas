@@ -295,3 +295,14 @@ test("an old #sitting/<id> link is sent on to the sitting page", async () => {
   await mount(root, { fetchImpl: async () => { throw new Error("nothing is fetched"); }, location: { hash: "#sitting/9", replace: (to) => sent.push(to) } });
   assert.deepEqual(sent, ["sitting/#9"]);
 });
+
+test("the draft test page says how its questions are chosen, why it cannot be sent, and links to choose them", () => {
+  const draft = { ...TEST, state: "draft", may_edit: true, may_submit: true, may_approve: false, items: [], choice: { selection: "hand", summary: "By hand: 1 ticked, and the other 3 at random from the whole bank.", problem: "The question “Q” has been retired since you ticked it." } };
+  const html = states.testView(draft);
+  assert.match(html, /How its questions are chosen<\/h2><p>By hand: 1 ticked/);
+  assert.match(html, /<p class="note">The question “Q” has been retired since you ticked it\.<\/p>/);
+  assert.match(html, /<a class="btn" href="choose\/#9">Choose the questions<\/a>/);
+  // The approver is sent no choice, so sees none of it.
+  assert.doesNotMatch(states.testView({ ...TEST, choice: null }), /Choose the questions|How its questions/);
+  assert.match(states.testForm(LIST.choices, { ...draft, opens_at: "", closes_at: "" }), /clears the questions you chose/);
+});

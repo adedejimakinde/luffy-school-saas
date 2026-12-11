@@ -154,8 +154,20 @@ function banners(view) {
   return out.join("");
 }
 
+/**
+ * A picture in the paper, or its description in its place once it could not be fetched
+ * (`view.missing`): a picture that is not there never stands between a student and an
+ * answer, and the words of the option still say what it showed.
+ */
+function picture(src, alt, className, missing = []) {
+  if (!src) return "";
+  if (missing.includes(src)) return `<span class="${className} sit-picture-missing">Picture: ${esc(alt || "")}</span>`;
+  return `<img class="${className}" src="${esc(src)}" alt="${esc(alt || "")}">`;
+}
+
 function question(view) {
   const item = view.items[view.current];
+  const missing = view.missing || [];
   const chosen = view.answers[String(item.id)];
   const flagged = view.flags.includes(item.id);
   const n = view.current + 1;
@@ -170,12 +182,12 @@ function question(view) {
     `<button type="button" class="sit-flag${flagged ? " on" : ""}" data-action="flag" aria-pressed="${flagged ? "true" : "false"}">${flagged ? "Flagged for review" : "Flag for review"}</button>`,
     "</div>",
     `<p class="sit-stem" id="stem-${esc(item.id)}">${lines(item.stem)}</p>`,
-    item.image ? `<img class="sit-picture" src="${esc(item.image)}" alt="${esc(item.image_alt || "")}">` : "",
+    picture(item.image, item.image_alt, "sit-picture", missing),
     `<div class="sit-options" role="radiogroup" aria-labelledby="stem-${esc(item.id)}">`,
     item.options
       .map((o, i) => {
         const on = chosen === o.index;
-        return `<button type="button" class="sit-option${on ? " chosen" : ""}" role="radio" aria-checked="${on ? "true" : "false"}" data-action="choose" data-option="${esc(o.index)}" data-key="${LETTERS[i]}"${view.closed ? " disabled" : ""}><span class="sit-letter" aria-hidden="true">${LETTERS[i]}</span><span class="sit-option-text"><span class="sr">Option ${LETTERS[i]}: </span>${esc(o.text)}</span></button>`;
+        return `<button type="button" class="sit-option${on ? " chosen" : ""}" role="radio" aria-checked="${on ? "true" : "false"}" data-action="choose" data-option="${esc(o.index)}" data-key="${LETTERS[i]}"${view.closed ? " disabled" : ""}><span class="sit-letter" aria-hidden="true">${LETTERS[i]}</span><span class="sit-option-text"><span class="sr">Option ${LETTERS[i]}: </span>${esc(o.text)}${picture(o.image, o.image_alt, "sit-option-picture", missing)}</span></button>`;
       })
       .join(""),
     "</div>",
@@ -213,7 +225,8 @@ function keyHints() {
 /**
  * The exam screen. `view` is:
  * `{ school, title, student, items, answers, flags, current, leftMs, online, calculator,
- *    calcOpen, calc, canGoBack, grid, asking, leftWarning, closed, timeUp }`.
+ *    calcOpen, calc, canGoBack, grid, asking, leftWarning, closed, timeUp, missing }`;
+ * `missing` is the pictures that could not be fetched, each said by its description.
  */
 export function exam(view) {
   const grid = view.grid
