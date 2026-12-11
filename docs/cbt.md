@@ -922,6 +922,23 @@ are Django's, subtests included. Every one went red; none was layered.
 | Bursars, parents and students get nothing | add them to `TEST_ROLES` | 4: `tests/` answered the bursar, the parent and the student |
 | A teacher sets tests only for classes they teach | `teaches()` answers yes for any teacher with a pair | 2: a class not theirs was set, and a class not theirs was added to a published test |
 
+Choosing a test's questions had its own controls, done the same way, each run over
+`cbt/tests/test_choosing_questions.py` (and, for the administrator, the administrator's
+tests in `cbt/tests/test_banks_and_tests.py`). Every one went red; none was layered.
+
+| the claim | the break | what failed |
+| --- | --- | --- |
+| Only who writes the test chooses (access) | `choice_as()` and `choose_as()` find the test without `write=True` | 1: `test_the_vice_principal_and_another_teacher_do_not` |
+| The administrator is refused before anything is read, named exam officer or not (access) | drop `_test_reader()` from the three choice routes | 18, among them `test_nor_once_named_exam_officer` and `test_the_administrator_never_sees_a_question_named_exam_officer_or_not` |
+| The vice principal is sent no choice on a test's page (access) | send `choice` to whoever reads the test | 1: `test_the_vice_principal_and_another_teacher_do_not` |
+| A choice names only this test's bank's questions, in the service (isolation) | look up ticked questions without the bank | 1 error: `test_a_choice_names_only_this_tests_banks_questions` (the trigger below still refused) |
+| A ticked question is from its test's bank, in the database (isolation) | never create `cbt_a_ticked_question_is_from_its_tests_bank` | 1: `test_a_choice_names_only_this_tests_banks_questions` |
+| A sent test's choice is fixed | never create `cbt_a_set_tests_choice_is_fixed` | 1: `test_a_send_back_and_a_withdrawal_keep_the_choice_and_a_sent_one_is_fixed` |
+| A ticked question edited since is refused, not copied | skip the version check in `problem()` | 1: `test_a_ticked_question_edited_since_is_named_until_it_is_ticked_again` |
+| A ticked question retired since is refused, not swapped | skip the retired check in `problem()` | 1: `test_a_ticked_question_retired_since_is_named_and_nothing_is_copied` |
+| A topic without enough questions is refused, not filled from elsewhere | skip the topic count check in `problem()` | 2: the topic refusal, and the mix of ticked and topics |
+| Withdrawing keeps the choice | `withdraw_as()` deletes the ticked questions | 3 (subtests counted): `test_a_send_back_and_a_withdrawal_keep_the_choice_and_a_sent_one_is_fixed` and `test_every_ticked_question_is_on_the_paper_and_the_rest_come_from_the_bank` |
+
 ### Step 4, students sit the test
 
 Nothing from step 5 onward: no score is computed for anybody, nothing is marked, sent to
