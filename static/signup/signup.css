@@ -658,3 +658,17 @@ body.flow .panel > .lede { margin-bottom: var(--sp-20); }
 .referral summary::-webkit-details-marker { display: none; }
 .referral summary:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 4px; }
 .referral[open] summary { margin-bottom: var(--sp-8); }
+
+/* == The code screen: six boxes, the address with Change inside it, Open Gmail == */
+.door-card .to { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-12); }
+.door-card .to span { min-width: 0; }
+.door-card .to a { flex: none; display: inline-flex; align-items: center; min-height: 32px; padding: 0 var(--sp-4); font-size: var(--fs-note); }
+.door-card .open-mail { width: 100%; min-height: var(--field-h); margin: 0 0 var(--field-gap); font-size: var(--fs-input); font-weight: 600; color: var(--brand); border-color: var(--field-line); border-radius: var(--field-radius); }
+.door-card .open-mail:hover { color: var(--brand); text-decoration: none; background: var(--brand-tint); }
+.otp { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--sp-8); }
+.door-card input.otp-box { width: 100%; min-width: 0; height: 52px; min-height: 52px; padding: 0; font-size: var(--fs-title); font-weight: 700; line-height: 1; text-align: center; font-variant-numeric: tabular-nums; }
+.door-card input.otp-box[aria-invalid="true"] { border-color: var(--stop); }
+.door-card .resend .link-button { color: var(--brand); text-decoration: none; }
+.door-card .resend .link-button:hover:not(:disabled), .door-card .resend .link-button:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
+.door-card .resend .link-button:disabled { color: var(--help-text); font-weight: 400; cursor: default; opacity: 1; }
+@media (max-width: 360px) { .otp { gap: 6px; } .door-card input.otp-box { height: 48px; min-height: 48px; } }

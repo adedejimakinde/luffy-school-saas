@@ -147,6 +147,16 @@ funnel's counts, but its email, names, password hash and code hash are blanked
 and `removed_at` is set (`a_removed_signup_keeps_nothing_personal`). No school
 was ever made for it.
 
+## The code screen
+
+Six digit boxes (`signup-flow-app.js`) fill the one real `code` field; a paste or
+an autofilled code spreads over them and the sixth digit sends the form. Without
+script the single field is all there is. "Change" sits inside the "Sent to" box,
+a Gmail address gets an "Open Gmail" button, and "send a new code" counts down
+the seconds the server will make it wait (`SIGNUP_RESEND_AFTER`, `resend_in`).
+Sizes for this screen, the sign-up and the three setup steps come from
+`static/web/form-scale.css` (a later screen links it, or adds `.compact`).
+
 ## Deleting a test sign-up
 
 `manage.py delete_signup_school <slug>` says what would go and changes nothing;
@@ -156,6 +166,11 @@ sign-ups and any other sign-up with the same email, and every login whose only
 memberships were there (`accounts.deletion.hard_delete_user`). Only a school a
 confirmed sign-up made; anything else is refused. For test sign-ups, never a
 real school.
+
+For the test school `oluseguncollege` (look first, nothing changes):
+
+    python manage.py delete_signup_school oluseguncollege
+    python manage.py delete_signup_school oluseguncollege --confirm oluseguncollege   # only after reading the list
 
 ## Guards
 
