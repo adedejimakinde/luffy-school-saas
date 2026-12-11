@@ -186,7 +186,9 @@ How the can-do items work:
 | table | key columns | rules |
 | --- | --- | --- |
 | `Test` | title, kind (`class` / `utme_style` / `wassce_style`), term, state (`draft` / `published` / `closed`), opens_at, closes_at, duration, late_window, shuffle_questions, shuffle_options, can_go_back, grid, calculator, require_pin, code_digest, created_by | The test code is stored as a digest, like a checker PIN. |
-| `TestSection` | test, subject, question_count, position | One for a class test or a WASSCE-style paper; English plus the subjects offered for UTME-style practice. |
+| `TestSection` | test, subject, question_count, position, selection (`random` / `topics` / `hand`), rest_from (`bank` / `topics`) | One for a class test or a WASSCE-style paper; English plus the subjects offered for UTME-style practice. How its questions are chosen ("Choosing a test's questions", step 3) is the draft's, and fixed once it leaves draft (trigger `a_set_tests_section_is_fixed`). |
+| `TestPick` | section, question, version | A question ticked by hand: always on the paper. Only a question of the section's bank (trigger `a_ticked_question_is_from_its_tests_bank`); the version ticked, so an edit since is refused at the send, never copied quietly. Changes only while the test is a draft (trigger `a_set_tests_choice_is_fixed`). |
+| `TestTopicCount` | section, topic, count | How many come at random from one topic; `""` is "No topic". Changes only while the test is a draft (trigger `a_set_tests_choice_is_fixed`). |
 | `TestAudience` | test, class_group | Who may see and sit it. Every change after publishing writes `TestAudienceChange` (who, when, added/removed): access is the area this guards. |
 | `UtmeSubjects` | test, student, three subjects | A student with none cannot start (screen 4b). |
 | `TestItem` | test, section, position, stem, options (text and image per option), correct_index, explanation, attribution, origin question and version | **Copied at publish** (rule 2): a bank edit never reaches a published test. Trigger `a_published_item_is_frozen`. A wrong key is fixed by a `KeyCorrection` row (item, old, new, by, reason), never by an edit, and only before release. |
@@ -771,9 +773,12 @@ the paper step 4 sends is the one a reviewer previews today.
 | `cbt/access.py` | `reach()`: what one login reaches in banks and tests for a term; `TEST_ROLES`, `WRITING_ROLES`, `APPROVING_ROLES` |
 | `cbt/banks.py` | `add_as()`, `edit_as()` (a new version, refused over somebody else's newer one), `retire_as()`, `delete_as()` (only a question no test used) |
 | `cbt/setting.py` | `create_as()`, `update_as()`, `submit_as()` (draws and copies the paper), `withdraw_as()`, `send_back_as()`, `approve_as()`, `change_classes_as()`, `delete_as()` (a draft never sent) |
+| `cbt/choosing.py` | how a draft's questions are chosen: `choice_as()`, `choose_as()`, `bank_page_as()` (the bank to tick from, a page at a time), `paper_for()` (resolves the choice inside `submit_as()`), `problem()` (the one sentence a send is refused with) |
+| `cbt/migrations/0008_a_draft_keeps_how_its_questions_are_chosen.py` | `TestSection.selection` and `rest_from`, `TestPick`, `TestTopicCount`, and the triggers `cbt_a_set_tests_choice_is_fixed` and `cbt_a_ticked_question_is_from_its_tests_bank` (with `cbt_a_ticked_question_keeps_its_tests_bank` on the section) |
 | `cbt/paper.py` | `for_device()`: the paper in one student's order, with no key |
-| `cbt/bank_api.py` | `/api/cbt/`: `banks/`, `banks/{subject}/{level}/`, `.../questions/`, `.../pictures/`, `pictures/{key}/{variant}`, `questions/{id}/` (read, edit), `.../retire/`, `.../delete/`, `tests/` (list, create), `tests/{id}/` (read, edit), `.../submit/`, `.../withdraw/`, `.../send-back/`, `.../approve/`, `.../classes/`, `.../delete/`, `.../preview/` |
+| `cbt/bank_api.py` | `/api/cbt/`: `banks/`, `banks/{subject}/{level}/`, `.../questions/`, `.../pictures/`, `pictures/{key}/{variant}`, `questions/{id}/` (read, edit), `.../retire/`, `.../delete/`, `tests/` (list, create), `tests/{id}/` (read, edit), `.../submit/`, `.../withdraw/`, `.../send-back/`, `.../approve/`, `.../classes/`, `.../delete/`, `.../preview/`, `.../choice/` (read, save), `.../choice/questions/` (`?text=`, `?topic=`, `?page=`) |
 | `cbt/views.py`, `static/tests/` | the `/tests/` page: the tests list, the banks, a bank, the question form, Set a test, a test with its paper and its chain, and "Try it as a student" |
+| `cbt/views.py`, `static/test-choose/` | `/tests/choose/#<test id>`, "Choose the questions": its own page beside the Tests page, as the sitting and the results are, so the Tests page stays within its budget; linked from a draft's own page |
 | `files/kinds.py` | `Kind.QUESTION_IMAGE`: private, at most 5 MB in, a WebP 960 px wide at most out, never on `/files/` |
 | `schools/crestfield/__init__.py` | `_cbt()`: the thirty questions of `questions.py` in three JSS 2 banks, and one approved test |
 
@@ -806,11 +811,53 @@ constraint refuses the other combination. **No CA column is named on the test**:
 note picks the column when scores are sent (step 5, "How scores reach CA"), so step 3
 stores only that flag, and no score at all.
 
+**Choosing a test's questions.** A draft's own page says how its questions are chosen,
+and why it cannot be sent as it is if it cannot, and its "Choose the questions" button
+opens `/tests/choose/#<test id>`, which offers three ways to fill the paper. The choice is kept on the draft and nothing is drawn until
+it is sent for approval.
+
+1. **At random from the whole bank** (the default, and the only way before this): the
+   number of questions, drawn afresh at each send from the bank's questions in use.
+2. **By topic:** the bank's topics are listed with how many questions each has in use,
+   the questions with no topic counting as one topic, "No topic". The teacher says how
+   many from each, and the counts must add up to the test's number of questions. Each
+   topic's are drawn at random at the send.
+3. **By hand:** the teacher ticks questions from the bank, a page of 20 at a time,
+   searched by text and filtered by topic, and sees the running count. Ticked questions
+   are always on the paper. The rest are filled at random from the whole bank or, if the
+   teacher chooses, from topics they count, and then the ticked and the counted add up to
+   the number of questions. A ticked question is never drawn twice.
+
+By topic or by hand, the paper is shuffled once at the send, so the ticked questions are
+not all at the start (shuffling per student is the test's own setting, as before).
+
+The choice is resolved only in `submit_as()`, inside its transaction and under its lock on
+the test, with the ticked questions locked too (`choosing.paper_for()`). **Nothing is
+swapped quietly:** if a ticked question has been retired or edited since it was ticked, a
+topic no longer has enough questions in use, or the counts no longer add up (the test's
+number of questions was changed), the send is refused with one sentence naming the
+problem, nothing is copied, and the test stays a draft. The draft's page shows the same
+sentence before the teacher sends, and the choose screen marks the ticked question with
+"Untick" and, for an edited one, "Keep the new version". A question a draft has ticked is
+retired, not deleted, as a used one is. Moving a draft to another bank (Change) clears its
+choice back to the whole bank at random, and the form says so first.
+
+Sending back and withdrawing return the test to draft and keep the teacher's choice, so
+they adjust it and send again; once it has left draft, the database refuses any change to
+it (`a_set_tests_choice_is_fixed`). Only who writes the test sees or makes the choice: its
+teacher (a teacher of its subject to one of its classes) and the principal. The vice
+principal, who reads the paper once it is sent, is answered 404 by the choice routes and
+is sent no choice on the test's page; the administrator is refused 403 before anything is
+read, named exam officer or not, and never sees a question. Every question a choice names
+is looked up in the test's own bank on the school's own connection, and the database
+refuses a ticked question from any other bank (`a_ticked_question_is_from_its_tests_bank`),
+so a choice never names another bank's question or another school's.
+
 **The chain.** `draft`, then **sent for approval** (`submitted`): its questions are drawn
-at random from the bank's questions in use and copied into `TestItem`, so the principal
+from the bank's questions in use as the teacher chose (above) and copied into `TestItem`, so the principal
 approves exactly the paper they review. **Approved** (`published`) only by the
 principal, and only before it opens. Sent back by the principal with a reason, or
-withdrawn by its teacher, it is a draft again and its copy is discarded; the next send
+withdrawn by its teacher, it is a draft again and its copy is discarded, its choice kept; the next send
 draws afresh. Each move is a `TestStateChange` row; after a test leaves draft each change
 of its classes is a `TestAudienceChange`. The database refuses any other move, any edit
 to what a set test is, any change to its section, and any edit to its copy.
@@ -842,12 +889,12 @@ questions are in three banks, not one, because a bank is one subject at one leve
 **Left for step 4 and later.** The test code (`code_digest` is empty, and the list says
 so), sittings opened and closed by hand, the door, attempts and answers, extra time and
 retakes, the throttle; marking, key corrections, send to CA and release (step 5); the
-exam modes (step 6). Also left: picking questions by hand or by topic (the draw is at
-random), option pictures, and the administrator seeing a test's questions after it has
+exam modes (step 6). Also left: option pictures, and the administrator seeing a test's questions after it has
 opened (allowed by "Settled in interpretation", served to nobody yet).
 
 **Tests.** `cbt/tests/test_banks_and_tests.py` (two schools on their own hosts whose
-first subject, class, term, bank, question and test share ids), `tests/js/tests_page.test.js`,
+first subject, class, term, bank, question and test share ids), `cbt/tests/test_choosing_questions.py`
+(the three ways, on the same two schools), `tests/js/tests_page.test.js`, `tests/js/tests_choose.test.js`,
 the Crestfield build in `schools/tests/test_crestfield.py`, the page in
 `tests/test_pages.py`, `tests/test_budget.py` and `tests/test_menu.py`.
 
@@ -874,6 +921,23 @@ are Django's, subtests included. Every one went red; none was layered.
 | A send-back needs a reason | the reason is optional | 1: `test_a_draft_cannot_be_edited_once_sent_and_a_send_back_draws_again` |
 | Bursars, parents and students get nothing | add them to `TEST_ROLES` | 4: `tests/` answered the bursar, the parent and the student |
 | A teacher sets tests only for classes they teach | `teaches()` answers yes for any teacher with a pair | 2: a class not theirs was set, and a class not theirs was added to a published test |
+
+Choosing a test's questions had its own controls, done the same way, each run over
+`cbt/tests/test_choosing_questions.py` (and, for the administrator, the administrator's
+tests in `cbt/tests/test_banks_and_tests.py`). Every one went red; none was layered.
+
+| the claim | the break | what failed |
+| --- | --- | --- |
+| Only who writes the test chooses (access) | `choice_as()` and `choose_as()` find the test without `write=True` | 1: `test_the_vice_principal_and_another_teacher_do_not` |
+| The administrator is refused before anything is read, named exam officer or not (access) | drop `_test_reader()` from the three choice routes | 18, among them `test_nor_once_named_exam_officer` and `test_the_administrator_never_sees_a_question_named_exam_officer_or_not` |
+| The vice principal is sent no choice on a test's page (access) | send `choice` to whoever reads the test | 1: `test_the_vice_principal_and_another_teacher_do_not` |
+| A choice names only this test's bank's questions, in the service (isolation) | look up ticked questions without the bank | 1 error: `test_a_choice_names_only_this_tests_banks_questions` (the trigger below still refused) |
+| A ticked question is from its test's bank, in the database (isolation) | never create `cbt_a_ticked_question_is_from_its_tests_bank` | 1: `test_a_choice_names_only_this_tests_banks_questions` |
+| A sent test's choice is fixed | never create `cbt_a_set_tests_choice_is_fixed` | 1: `test_a_send_back_and_a_withdrawal_keep_the_choice_and_a_sent_one_is_fixed` |
+| A ticked question edited since is refused, not copied | skip the version check in `problem()` | 1: `test_a_ticked_question_edited_since_is_named_until_it_is_ticked_again` |
+| A ticked question retired since is refused, not swapped | skip the retired check in `problem()` | 1: `test_a_ticked_question_retired_since_is_named_and_nothing_is_copied` |
+| A topic without enough questions is refused, not filled from elsewhere | skip the topic count check in `problem()` | 2: the topic refusal, and the mix of ticked and topics |
+| Withdrawing keeps the choice | `withdraw_as()` deletes the ticked questions | 3 (subtests counted): `test_a_send_back_and_a_withdrawal_keep_the_choice_and_a_sent_one_is_fixed` and `test_every_ticked_question_is_on_the_paper_and_the_rest_come_from_the_bank` |
 
 ### Step 4, students sit the test
 

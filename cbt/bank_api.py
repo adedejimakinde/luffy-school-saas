@@ -193,6 +193,15 @@ class ChangeOut(Schema):
     at: str
 
 
+class ChoiceSummaryOut(Schema):
+    """How a test's questions are chosen, on its own page, for who writes it."""
+
+    selection: str
+    summary: str
+    #: Why it cannot be sent as it is, in a sentence; `""` when it can (a draft only).
+    problem: str
+
+
 class TestOut(TestRowOut):
     subject_id: int
     level: int
@@ -217,6 +226,8 @@ class TestOut(TestRowOut):
     may_delete: bool
     #: Classes the login could add to it, at its level.
     class_choices: List[ClassOut]
+    #: How its questions are chosen. Only for who writes the test; None for anybody else.
+    choice: Optional[ChoiceSummaryOut] = None
 
 
 class TestIn(Schema):
@@ -243,6 +254,86 @@ class NoteIn(Schema):
 
 class ClassesIn(Schema):
     class_group_ids: List[int]
+
+
+class PickedOut(Schema):
+    """A question ticked for a draft, as it is in the bank now."""
+
+    id: int
+    #: The version that was ticked, and the question's now: they differ once it is edited.
+    version: int
+    current_version: int
+    stem: str
+    topic: str
+    marks: int
+    retired: bool
+    edited: bool
+
+
+class TopicOut(Schema):
+    #: `""` is the questions with no topic, `label` "No topic".
+    topic: str
+    label: str
+    in_use: int
+
+
+class TopicCountOut(Schema):
+    topic: str
+    count: int
+
+
+class PaperChoiceOut(Schema):
+    """How a draft's questions are chosen: `docs/cbt.md`, "Tests". For who writes the test."""
+
+    test_id: int
+    title: str
+    state: str
+    question_count: int
+    may_choose: bool
+    selection: str
+    rest_from: str
+    picked: List[PickedOut]
+    topic_counts: List[TopicCountOut]
+    topics: List[TopicOut]
+    summary: str
+    problem: str
+
+
+class PickIn(Schema):
+    id: int
+    version: int
+
+
+class TopicCountIn(Schema):
+    topic: str = ""
+    count: int = 0
+
+
+class PaperChoiceIn(Schema):
+    selection: str
+    rest_from: str = "bank"
+    picked: List[PickIn] = []
+    topic_counts: List[TopicCountIn] = []
+
+
+class BankQuestionOut(Schema):
+    """A question to tick: its own teacher's bank, so the answer is in it."""
+
+    id: int
+    version: int
+    stem: str
+    options: List[str]
+    correct_index: int
+    marks: int
+    topic: str
+    has_picture: bool
+
+
+class BankPageOut(Schema):
+    questions: List[BankQuestionOut]
+    total: int
+    page: int
+    pages: int
 
 
 class PaperOptionOut(Schema):
@@ -777,7 +868,15 @@ def _test_out(request, school, test) -> TestOut:
         may_change_classes=writes and test.state in (Test.State.SUBMITTED, Test.State.PUBLISHED),
         may_delete=writes and draft and not TestStateChange.objects.filter(test=test).exists(),
         class_choices=class_choices,
+        choice=_choice_summary(test, section) if writes and section else None,
     )
+
+
+def _choice_summary(test, section) -> ChoiceSummaryOut:
+    from . import choosing
+
+    seen = choosing.view_of(test, section)
+    return ChoiceSummaryOut(selection=section.selection, summary=seen.summary, problem=seen.problem)
 
 
 _TEST = {200: TestOut, 403: MessageOut, 404: MessageOut, 422: MessageOut}
@@ -890,6 +989,129 @@ def delete_test(request, test_id: int):
     except banks.Refused as exc:
         return 422, MessageOut(detail=str(exc))
     return 200, MessageOut(detail="Deleted.")
+
+
+# -- choosing a draft's questions ------------------------------------------------------------
+#
+# For who writes the test alone (`cbt.choosing`): its teacher, and the principal. The
+# administrator is refused by `_test_reader()` before anything is read, and the vice
+# principal, who reads every test but writes none, by `choosing` (404, as for any test
+# that is not theirs to write).
+
+
+def _choice_out(seen) -> PaperChoiceOut:
+    from . import choosing
+
+    test, section = seen.test, seen.section
+    return PaperChoiceOut(
+        test_id=test.pk,
+        title=test.title,
+        state=test.state,
+        question_count=section.question_count,
+        may_choose=test.state == Test.State.DRAFT,
+        selection=section.selection,
+        rest_from=section.rest_from,
+        picked=[
+            PickedOut(
+                id=p.question_id,
+                version=p.version,
+                current_version=p.question.version,
+                stem=p.question.stem,
+                topic=p.question.topic,
+                marks=p.question.marks,
+                retired=p.question.retired_at is not None,
+                edited=p.question.version != p.version,
+            )
+            for p in seen.picks
+        ],
+        topic_counts=[TopicCountOut(topic=c.topic, count=c.count) for c in seen.counts],
+        topics=[TopicOut(topic=t, label=choosing.label(t), in_use=n) for t, n in seen.topics],
+        summary=seen.summary,
+        problem=seen.problem,
+    )
+
+
+_CHOICE = {200: PaperChoiceOut, 403: MessageOut, 404: MessageOut, 422: MessageOut}
+
+
+@router.get("/tests/{int:test_id}/choice/", response=_CHOICE)
+def test_choice(request, test_id: int):
+    school = _school_of(request)
+    refused = _test_reader(request, school)
+    if refused:
+        return refused
+    from . import choosing
+
+    try:
+        seen = choosing.choice_as(request.user, school, test_id)
+    except banks.NotYours as exc:
+        return 404, MessageOut(detail=str(exc))
+    except banks.NotAllowed as exc:
+        return 403, MessageOut(detail=str(exc))
+    return 200, _choice_out(seen)
+
+
+@router.post("/tests/{int:test_id}/choice/", response=_CHOICE)
+def choose(request, test_id: int, payload: PaperChoiceIn):
+    school = _school_of(request)
+    refused = _test_reader(request, school)
+    if refused:
+        return refused
+    from . import choosing
+
+    choice = choosing.Choice(
+        selection=payload.selection,
+        rest_from=payload.rest_from,
+        picked=[p.model_dump() for p in payload.picked],
+        topic_counts=[c.model_dump() for c in payload.topic_counts],
+    )
+    try:
+        seen = choosing.choose_as(request.user, school, test_id, choice)
+    except banks.NotYours as exc:
+        return 404, MessageOut(detail=str(exc))
+    except banks.NotAllowed as exc:
+        return 403, MessageOut(detail=str(exc))
+    except banks.Refused as exc:
+        return 422, MessageOut(detail=str(exc))
+    return 200, _choice_out(seen)
+
+
+@router.get("/tests/{int:test_id}/choice/questions/", response={200: BankPageOut, 403: MessageOut, 404: MessageOut, 422: MessageOut})
+def choice_questions(request, test_id: int, text: str = "", topic: Optional[str] = None, page: int = 1):
+    """One page of the test's bank to tick from. `topic` absent is every topic; empty is
+    the questions with no topic."""
+    school = _school_of(request)
+    refused = _test_reader(request, school)
+    if refused:
+        return refused
+    from . import choosing
+
+    try:
+        found = choosing.bank_page_as(request.user, school, test_id, text=text, topic=topic, page=page)
+    except banks.NotYours as exc:
+        return 404, MessageOut(detail=str(exc))
+    except banks.NotAllowed as exc:
+        return 403, MessageOut(detail=str(exc))
+    except banks.Refused as exc:
+        return 422, MessageOut(detail=str(exc))
+    return 200, BankPageOut(
+        questions=[
+            BankQuestionOut(
+                id=q.pk,
+                version=q.version,
+                stem=q.stem,
+                options=[o.text for o in sorted(q.options.all(), key=lambda o: o.position)],
+                correct_index=q.correct_index,
+                marks=q.marks,
+                topic=q.topic,
+                has_picture=bool(q.image_key),
+            )
+            for q in found.questions
+        ],
+        total=found.total,
+        page=found.page,
+        pages=found.pages,
+    )
 
 
 @router.get("/tests/{int:test_id}/preview/", response={200: PaperOut, 403: MessageOut, 404: MessageOut, 409: MessageOut})

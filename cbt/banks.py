@@ -40,6 +40,7 @@ from .models import (
     QuestionBank,
     QuestionOption,
     TestItem,
+    TestPick,
 )
 
 LETTERS = "ABCDE"
@@ -320,11 +321,13 @@ def retire_as(actor, school, question_id) -> Question:
 
 
 def delete_as(actor, school, question_id) -> None:
-    """Delete a question no test has used. A used one is retired instead."""
+    """Delete a question no test has used, nor a draft ticked. Either is retired instead."""
     with transaction.atomic():
         question = _question_for(actor, school, question_id, write=True, lock=True)
         if TestItem.objects.filter(origin_question=question).exists():
             raise Refused("A test has used this question, so it is kept. Retire it instead.")
+        if TestPick.objects.filter(question=question).exists():
+            raise Refused("A test being set has ticked this question, so it is kept. Retire it instead.")
         question.delete()
 
 
