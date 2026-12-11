@@ -13,7 +13,7 @@ for its rule (rule 3).
 """
 
 from django.db import models
-from django.db.models import Q
+from django.db.models import Q, Value
 
 from academics.models import ClassGroup, Term
 
@@ -282,22 +282,36 @@ class Question(models.Model):
 
 
 class QuestionOption(models.Model):
-    """One option of a question, at its position (0 is A). The question's own, rewritten on save."""
+    """One option of a question, at its position (0 is A). The question's own, rewritten on save.
+
+    Words, a picture, or both (`an_option_has_text_or_a_picture`). A picture is a
+    `files.StoredFile` of kind `question_image`, uploaded, kept and sent exactly as the
+    question's own picture is (`cbt.bank_api.add_picture`, `cbt.bank_api.picture`,
+    `cbt.sit_views.picture`), and it always has a description for a student who cannot see
+    it (`an_option_picture_is_described`).
+    """
 
     question = models.ForeignKey(Question, related_name="options", on_delete=models.CASCADE)
     position = models.PositiveSmallIntegerField()
-    text = models.CharField(max_length=MAX_OPTION)
+    text = models.CharField(max_length=MAX_OPTION, blank=True, default="")
+    image_key = models.CharField(max_length=32, blank=True, default="")
+    image_alt = models.CharField(max_length=MAX_IMAGE_ALT, blank=True, default="")
 
     class Meta:
         ordering = ["question_id", "position"]
         constraints = [
             models.UniqueConstraint(fields=["question", "position"], name="one_option_per_position"),
             models.CheckConstraint(condition=Q(position__lt=5), name="an_option_is_a_to_e"),
-            models.CheckConstraint(condition=~Q(text=""), name="an_option_has_text"),
+            models.CheckConstraint(
+                condition=~Q(text="") | ~Q(image_key=""), name="an_option_has_text_or_a_picture"
+            ),
+            models.CheckConstraint(
+                condition=Q(image_key="") | ~Q(image_alt=""), name="an_option_picture_is_described"
+            ),
         ]
 
     def __str__(self):
-        return f"{'ABCDE'[self.position]}. {self.text}"
+        return f"{'ABCDE'[self.position]}. {self.text or self.image_alt}"
 
 
 class Test(models.Model):
@@ -556,6 +570,16 @@ class TestStateChange(models.Model):
         ]
 
 
+def option_pictures_of(options, option_images) -> list:
+    """One `{"key", "alt"}` per option of a test's copy, in the order of `options`: both
+    `""` where an option has no picture, as for every option of an item copied before
+    options could carry one (`option_images == []`)."""
+    kept = list(option_images or [])
+    if len(kept) != len(options):
+        return [{"key": "", "alt": ""} for _ in options]
+    return [{"key": str(p.get("key") or ""), "alt": str(p.get("alt") or "")} for p in kept]
+
+
 class TestItem(models.Model):
     """One question as a test carries it: **copied** from the bank when the test was sent
     for approval, and never changed after (trigger `a_published_item_is_frozen`).
@@ -575,8 +599,16 @@ class TestItem(models.Model):
     stem = models.TextField()
     image_key = models.CharField(max_length=32, blank=True, default="")
     image_alt = models.CharField(max_length=MAX_IMAGE_ALT, blank=True, default="")
-    #: `["text of A", "text of B", ...]`, four or five, in the bank's order.
+    #: `["text of A", "text of B", ...]`, four or five, in the bank's order. `""` for an
+    #: option that is a picture alone.
     options = models.JSONField()
+    #: The options' pictures, frozen with the rest: `[]` when no option has one (every
+    #: item copied before options could carry a picture is `[]`, by the column's own
+    #: default, so no old row was rewritten), or one `{"key": ..., "alt": ...}` per
+    #: option, in the order of `options`, with `""` for both where that option has none.
+    #: Read through `option_pictures()`. The database checks the shape
+    #: (`a_published_item_is_frozen`, migration 0009).
+    option_images = models.JSONField(default=list, db_default=Value([], output_field=models.JSONField()), blank=True)
     correct_index = models.PositiveSmallIntegerField()
     marks = models.PositiveSmallIntegerField()
     explanation = models.TextField(blank=True, default="")
@@ -594,6 +626,9 @@ class TestItem(models.Model):
                 condition=Q(marks__gte=1, marks__lte=MAX_MARKS), name="a_test_item_carries_one_to_ten_marks"
             ),
         ]
+
+    def option_pictures(self) -> list:
+        return option_pictures_of(self.options, self.option_images)
 
     def __str__(self):
         return f"item {self.position + 1} of test {self.test_id}"

@@ -21,6 +21,7 @@
 .option-bars .opt .text { flex: 1 1 10rem; min-width: 0; }
 .option-bars .opt .n { font-variant-numeric: tabular-nums; color: var(--muted); }
 .option-bars .opt .letter { font-weight: 700; }
+.option-picture { display: block; max-width: min(100%, 16rem); height: auto; margin: 4px 0; }
 .option-bars .is-key { border-color: var(--ok); background: var(--ok-bg); }
 .option-bars .is-wrong { border-color: var(--brand); background: var(--brand-tint); }
 .corrections-made .just { font-weight: 700; color: var(--text); }

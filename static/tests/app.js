@@ -83,12 +83,23 @@ export async function load(route, { fetchImpl = fetch } = {}) {
   return answer.ok ? { step: "tests", tests: answer.body } : refusal(answer);
 }
 
+/**
+ * Each option's picture as the form holds it, `{ image_key, image_alt }` in the order of
+ * the options; `[]` when no option has one, which is what the school reads as "none".
+ */
+export function optionPicturesFrom(form, n) {
+  const value = (name) => (form[name] ? form[name].value : "");
+  const pictures = Array.from({ length: n }, (_, i) => ({ image_key: value(`option${i}_image_key`), image_alt: value(`option${i}_image_alt`) }));
+  return pictures.some((p) => p.image_key) ? pictures : [];
+}
+
 /** The question as the form holds it: four options, or five once asked for. */
 export function questionFrom(form, count = null) {
   const n = count || (form.option4 ? 5 : 4);
   const options = [];
   for (let i = 0; i < n; i++) options.push(form[`option${i}`] ? form[`option${i}`].value : "");
   const correct = radio(form, "correct");
+  const optionPictures = optionPicturesFrom(form, n);
   return {
     stem: form.stem.value,
     options,
@@ -98,8 +109,37 @@ export function questionFrom(form, count = null) {
     explanation: form.explanation.value,
     image_key: form.image_key.value,
     image_alt: form.image_alt.value,
+    ...(optionPictures.length ? { option_pictures: optionPictures } : {}),
     version: form.version ? Number(form.version.value) : 0,
   };
+}
+
+/**
+ * The options' pictures the form shows now (each the upload's answer, or null): kept in
+ * `values.option_shown` while the form is open, so a redraw keeps every preview.
+ */
+function shownOptionPictures(state) {
+  if (state.values && state.values.option_shown) return state.values.option_shown.slice();
+  return ((state.question && state.question.option_pictures) || []).map((p) => (p && p.picture) || null);
+}
+
+/** What the form holds, with every picture it shows: the question's and the options'. */
+function formValues(state, form) {
+  return {
+    ...questionFrom(form),
+    picture: (state.values || {}).picture ?? (state.question || {}).picture ?? null,
+    option_shown: shownOptionPictures(state),
+  };
+}
+
+/** `values` with option `i`'s picture set to `picture` (the upload's answer) or taken away. */
+function withOptionPicture(values, i, picture) {
+  const n = values.options.length;
+  const shown = Array.from({ length: n }, (_, k) => (values.option_shown || [])[k] || null);
+  const typed = Array.from({ length: n }, (_, k) => (values.option_pictures || [])[k] || { image_key: shown[k] ? shown[k].key : "", image_alt: "" });
+  shown[i] = picture;
+  typed[i] = { image_key: picture ? picture.key : "", image_alt: picture ? typed[i].image_alt || "" : "" };
+  return { ...values, option_shown: shown, option_pictures: typed };
 }
 
 /** The ticked boxes called `name`. A form without `querySelectorAll` (a test's) gives "1,2". */
@@ -189,7 +229,12 @@ export async function mount(root, { fetchImpl = fetch, location = window.locatio
     }
     if (action === "no-picture") {
       const form = root.querySelector('form[data-form="question"]');
-      state = { ...state, values: { ...questionFrom(form), picture: null, image_key: "", image_alt: "" } };
+      state = { ...state, values: { ...formValues(state, form), picture: null, image_key: "", image_alt: "" } };
+      return draw();
+    }
+    if (action === "no-option-picture") {
+      const form = root.querySelector('form[data-form="question"]');
+      state = { ...state, values: withOptionPicture(formValues(state, form), Number(hit.dataset.option), null) };
       return draw();
     }
     if (state.step === "question" && (action === "retire" || action === "delete-question")) {
@@ -218,18 +263,30 @@ export async function mount(root, { fetchImpl = fetch, location = window.locatio
     const action = input && input.dataset ? input.dataset.action : "";
     if (state.step === "question" && action === "count") {
       const form = input.form;
-      const values = { ...questionFrom(form), picture: (state.values || {}).picture ?? (state.question || {}).picture ?? null };
-      const options = values.options.slice(0, Number(input.value));
-      while (options.length < Number(input.value)) options.push("");
+      const values = formValues(state, form);
+      const count = Number(input.value);
+      const options = values.options.slice(0, count);
+      while (options.length < count) options.push("");
       if (values.correct_index >= options.length) values.correct_index = -1;
-      state = { ...state, values: { ...values, options } };
+      // A fifth option taken away takes its picture with it.
+      const shown = Array.from({ length: count }, (_, k) => values.option_shown[k] || null);
+      const typed = Array.from({ length: count }, (_, k) => (values.option_pictures || [])[k] || { image_key: shown[k] ? shown[k].key : "", image_alt: "" });
+      state = { ...state, values: { ...values, options, option_shown: shown, option_pictures: typed } };
       draw();
     } else if (state.step === "question" && action === "picture" && input.files && input.files[0]) {
       const form = input.form;
-      const typed = questionFrom(form);
+      const typed = formValues(state, form);
       const result = await api.uploadPicture({ subjectId: state.bank.subject_id, level: state.bank.level, file: input.files[0], fetchImpl });
       if (!result.ok) return answered(result, () => null);
       state = { ...state, detail: "", values: { ...typed, picture: result.body, image_key: result.body.key } };
+      draw();
+    } else if (state.step === "question" && action === "option-picture" && input.files && input.files[0]) {
+      // The question's own upload route: an option's picture is a question picture.
+      const form = input.form;
+      const typed = formValues(state, form);
+      const result = await api.uploadPicture({ subjectId: state.bank.subject_id, level: state.bank.level, file: input.files[0], fetchImpl });
+      if (!result.ok) return answered(result, () => null);
+      state = { ...state, detail: "", values: withOptionPicture(typed, Number(input.dataset.option), result.body) };
       draw();
     } else if (state.step === "test-form" && action === "bank") {
       const form = input.form;
@@ -254,7 +311,7 @@ export async function mount(root, { fetchImpl = fetch, location = window.locatio
         : await api.addQuestion({ subjectId: bank.subject_id, level: bank.level, question, fetchImpl });
       if (!result.ok && result.rejected) {
         const picture = (state.values || {}).picture ?? (state.question || {}).picture ?? null;
-        state = { ...state, detail: result.detail, values: { ...question, picture: question.image_key ? picture : null } };
+        state = { ...state, detail: result.detail, values: { ...question, picture: question.image_key ? picture : null, option_shown: shownOptionPictures(state) } };
         draw();
         return;
       }

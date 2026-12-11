@@ -6,7 +6,12 @@ banks of the subjects and levels they teach this term, the principal into any, a
 nobody else into one. The routes ask too (`cbt.api`); this is the second asking, so a
 later caller that forgets the first still meets this one.
 
-**A question is plain text.** Whitespace at either end is trimmed and control
+**A question is plain text, and pictures.** The question may have a picture, and so
+may each option, in place of its words or beside them (`docs/cbt.md`, "Pictures in
+options"); every picture is uploaded, kept and sent as the question's own always was, and
+together a question's pictures are at most `MAX_QUESTION_PICTURE_BYTES`.
+
+Whitespace at either end is trimmed and control
 characters other than a line break are taken out; nothing is parsed as markup, and every
 page that shows a question escapes it. Powers are typed as characters (x², 10³), which
 is what "plain text" can carry; the page's faces draw superscript digits and not, yet,
@@ -44,6 +49,15 @@ from .models import (
 )
 
 LETTERS = "ABCDE"
+
+#: The most picture bytes one question may carry, its own picture and its options'
+#: together: what a student's device downloads for it (`full.webp` of each, as
+#: `files.images.blog` draws it). Each picture is still held to its kind's own limits
+#: (`files.kinds`, `question_image`); this is the sum. Counted when the question is saved,
+#: from each picture as it was drawn, and again when a test copies the question in
+#: (`require_pictures_fit()`), when a picture still being drawn counts at the size it
+#: was sent, so no paper carries more.
+MAX_QUESTION_PICTURE_BYTES = 600 * 1024
 
 
 class BankError(Exception):
@@ -173,6 +187,31 @@ class Draft:
     explanation: str = ""
     image_key: str = ""
     image_alt: str = ""
+    #: Each option's picture, in the order of `options`: `{"image_key", "image_alt"}`, or
+    #: an empty one where that option has none. Empty when no option has a picture.
+    option_pictures: Sequence[dict] = ()
+
+
+def _option_pictures(draft: Draft, count: int) -> list:
+    """`[(key, alt), ...]`, one per option, checked: a picture is here and described."""
+    given = list(draft.option_pictures or [])
+    if len(given) > count:
+        raise Refused("There is a picture for an option the question does not have.")
+    given += [{}] * (count - len(given))
+    out = []
+    for i, picture in enumerate(given):
+        picture = picture if isinstance(picture, dict) else {}
+        key = str(picture.get("image_key") or "").strip()
+        alt = plain(
+            picture.get("image_alt"), limit=MAX_IMAGE_ALT, what=f"The description of option {LETTERS[i]}'s picture",
+            required=False, lines=False,
+        )
+        if key:
+            _require_a_picture(key)
+            if not alt:
+                raise Refused(f"Describe option {LETTERS[i]}'s picture for a student who cannot see it.")
+        out.append((key, alt if key else ""))
+    return out
 
 
 def _checked(draft: Draft) -> dict:
@@ -180,13 +219,22 @@ def _checked(draft: Draft) -> dict:
     given = list(draft.options or [])
     if len(given) not in (4, 5):
         raise Refused("A question has four options (A to D) or five (A to E).")
-    options = [plain(o, limit=MAX_OPTION, what=f"Option {LETTERS[i]}", lines=False) for i, o in enumerate(given)]
+    texts = [
+        plain(o, limit=MAX_OPTION, what=f"Option {LETTERS[i]}", required=False, lines=False) for i, o in enumerate(given)
+    ]
+    pictures = _option_pictures(draft, len(texts))
+    for i, (text, (key, _)) in enumerate(zip(texts, pictures)):
+        if not text and not key:
+            raise Refused(f"Option {LETTERS[i]} cannot be empty: give it words, a picture, or both.")
     seen = {}
-    for i, text in enumerate(options):
-        key = text.casefold()
-        if key in seen:
-            raise Refused(f"Options {LETTERS[seen[key]]} and {LETTERS[i]} say the same thing. Each option must be different.")
-        seen[key] = i
+    for i, (text, (key, _)) in enumerate(zip(texts, pictures)):
+        same = (text.casefold(), key)
+        if same in seen:
+            raise Refused(f"Options {LETTERS[seen[same]]} and {LETTERS[i]} say the same thing. Each option must be different.")
+        seen[same] = i
+    options = [
+        {"text": text, "image_key": key, "image_alt": alt} for text, (key, alt) in zip(texts, pictures)
+    ]
     try:
         correct = int(draft.correct_index)
     except (TypeError, ValueError):
@@ -207,6 +255,7 @@ def _checked(draft: Draft) -> dict:
             raise Refused("Describe the picture for a student who cannot see it.")
     else:
         image_alt = ""
+    require_pictures_fit([image_key, *(o["image_key"] for o in options)])
     return {
         "stem": stem,
         "options": options,
@@ -229,11 +278,52 @@ def _require_a_picture(key):
         raise Refused("That picture is not here. Add it again.")
 
 
+def picture_bytes(keys, *, counting_pending: bool) -> int:
+    """What these pictures cost a student's device: each `full.webp`, once per picture.
+
+    A picture still being drawn has no size yet. It counts nothing when a question is saved
+    (`counting_pending=False`: it is counted again when a test copies the question in), and
+    at the size it was sent when a test does, so a paper never carries more than the cap.
+    One query, whatever the number of pictures.
+    """
+    from files import service
+    from files.models import State
+
+    total = 0
+    for stored in service.find_many(sorted({k for k in keys if k})).values():
+        if stored.state == State.READY:
+            total += int((stored.variants or {}).get("full.webp", {}).get("bytes") or 0)
+        elif stored.state == State.PENDING and counting_pending:
+            total += int(stored.incoming_bytes or 0)
+    return total
+
+
+def _kb(n: int) -> str:
+    return f"{-(-n // 1024):,} KB"
+
+
+def require_pictures_fit(keys, *, named: str = "") -> None:
+    """Refuse, with one sentence, a question whose pictures come to more than the cap.
+
+    `named` is the question as a sentence names it (`choosing.quoted()`), given when a test
+    is copying it in (`setting.submit_as()`); then a picture still being drawn counts at
+    the size it was sent.
+    """
+    total = picture_bytes(keys, counting_pending=bool(named))
+    if total <= MAX_QUESTION_PICTURE_BYTES:
+        return
+    cap = _kb(MAX_QUESTION_PICTURE_BYTES)
+    if named:
+        raise Refused(
+            f"The pictures in the question {named} come to {_kb(total)}, and one question may carry at most {cap}, "
+            "so make them smaller in the bank before sending this test."
+        )
+    raise Refused(f"The pictures in this question come to {_kb(total)}, and one question may carry at most {cap}, so use smaller ones.")
+
+
 def _write_options(question, options):
     QuestionOption.objects.filter(question=question).delete()
-    QuestionOption.objects.bulk_create(
-        QuestionOption(question=question, position=i, text=text) for i, text in enumerate(options)
-    )
+    QuestionOption.objects.bulk_create(QuestionOption(question=question, position=i, **o) for i, o in enumerate(options))
 
 
 def add_as(actor, school, subject_id, level, draft: Draft) -> Question:
@@ -351,6 +441,7 @@ __all__ = [
     "BankError",
     "Draft",
     "LETTERS",
+    "MAX_QUESTION_PICTURE_BYTES",
     "NotAllowed",
     "NotYours",
     "Refused",
@@ -361,8 +452,10 @@ __all__ = [
     "edit_as",
     "level_names",
     "live_questions",
+    "picture_bytes",
     "plain",
     "question_as",
+    "require_pictures_fit",
     "require_read",
     "require_write",
     "retire_as",

@@ -265,6 +265,8 @@ def item_analysis(items, keys, answer_sets: List[dict], marks: List[Mark]) -> Li
                 "number": item.position + 1,
                 "stem": item.stem,
                 "options": list(item.options),
+                #: `{"key", "alt"}` per option; the route turns a key into where it is fetched.
+                "option_pictures": item.option_pictures(),
                 "key": key,
                 "key_corrected": key != item.correct_index,
                 "original_key": item.correct_index,

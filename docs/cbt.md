@@ -179,7 +179,7 @@ How the can-do items work:
 | --- | --- | --- |
 | `QuestionBank` | subject, level | unique (subject, level). Seen by its subject's teachers at that level and the principal. |
 | `Question` | bank, stem, image, image_alt, explanation, topic, option_count (4 or 5), correct_index, version, retired_at, source (`school` / `provider`), provider_slug, provider_ref, derived_from (provider, ref) | CHECK `correct_index < option_count`. A provider question refuses UPDATE (trigger); only the platform's removal deletes it. Used questions are retired, not deleted. |
-| `QuestionOption` | question, position, text, image | `position < option_count`. |
+| `QuestionOption` | question, position, text, image_key, image_alt | `position < option_count`. Words, a picture, or both (`an_option_has_text_or_a_picture`); a picture is always described (`an_option_picture_is_described`). "Pictures in options", under Built. |
 
 ### Tests
 
@@ -191,7 +191,7 @@ How the can-do items work:
 | `TestTopicCount` | section, topic, count | How many come at random from one topic; `""` is "No topic". Changes only while the test is a draft (trigger `a_set_tests_choice_is_fixed`). |
 | `TestAudience` | test, class_group | Who may see and sit it. Every change after publishing writes `TestAudienceChange` (who, when, added/removed): access is the area this guards. |
 | `UtmeSubjects` | test, student, three subjects | A student with none cannot start (screen 4b). |
-| `TestItem` | test, section, position, stem, options (text and image per option), correct_index, explanation, attribution, origin question and version | **Copied at publish** (rule 2): a bank edit never reaches a published test. Trigger `a_published_item_is_frozen`. A wrong key is fixed by a `KeyCorrection` row (item, old, new, by, reason), never by an edit, and only before release. |
+| `TestItem` | test, section, position, stem, image_key, image_alt, options (each option's words), option_images (each option's picture and its description, or `[]` when none has one), correct_index, explanation, attribution, origin question and version | **Copied at publish** (rule 2): a bank edit never reaches a published test. Trigger `a_published_item_is_frozen`. A wrong key is fixed by a `KeyCorrection` row (item, old, new, by, reason), never by an edit, and only before release. |
 | `ExamFormat` | kind, subject, question_count, duration, source | The settings above. |
 
 ### Sitting
@@ -314,13 +314,19 @@ principal and the administrator both print.
 The test keeps going without a network; the server stays the timekeeper.
 
 - **At start** the server writes the `Attempt` and returns the whole paper in this
-  student's order, options shuffled, images included. **No keys and no
+  student's order, options shuffled, images included (each option's picture moves with
+  its option). **No keys and no
   explanations** ever reach the device. With it come `deadline` and the server's
   `now`; the device counts down from the difference on its monotonic clock, never
   its wall clock.
 - **Each choice** goes to IndexedDB first, then to the server with a `client_seq`.
   The outbox resends until acknowledged; the unique key makes a resend harmless
   (`docs/offline.md` S3, S4).
+- **Every picture in the paper**, the questions' and the options', is fetched as the
+  paper arrives and before the first question is drawn, into the cache the worker answers
+  `/sit/pictures/` from, so a network that drops later loses no picture. It is never
+  waited for: a picture that could not be kept is shown as its description, and its
+  option is chosen all the same.
 - **A small service worker** keeps the `/sit/` page itself, so a reload with no
   network reopens the attempt from IndexedDB. Teachers' pages deferred theirs (S5);
   this page needs one from the start, and only this page.
@@ -800,7 +806,9 @@ test items protect it), and a retired one is never drawn.
 `question_image`, with no slot, so a replaced picture is never retired while a test's
 copy still names it. Sent only by `pictures/`, to a login that reads a bank or a test
 whose questions name it (or, before it is saved with a question, its uploader), with
-`Cache-Control: private, no-store`; the generic `/files/` route sends it to nobody.
+`Cache-Control: private, no-store`; the generic `/files/` route sends it to nobody. An
+option's picture is the same kind, through the same route, under the same rules
+("Pictures in options", under Built).
 
 **Tests.** A teacher sets one from one bank for classes at its level that they teach
 the subject to; the principal for any. It says how many questions, when it opens and
@@ -889,7 +897,7 @@ questions are in three banks, not one, because a bank is one subject at one leve
 **Left for step 4 and later.** The test code (`code_digest` is empty, and the list says
 so), sittings opened and closed by hand, the door, attempts and answers, extra time and
 retakes, the throttle; marking, key corrections, send to CA and release (step 5); the
-exam modes (step 6). Also left: option pictures, and the administrator seeing a test's questions after it has
+exam modes (step 6). Also left: the administrator seeing a test's questions after it has
 opened (allowed by "Settled in interpretation", served to nobody yet).
 
 **Tests.** `cbt/tests/test_banks_and_tests.py` (two schools on their own hosts whose
@@ -1320,3 +1328,98 @@ Counts are Django's, subtests included.
 **Isolation** is held by the schema as everywhere else, and asserted in
 `TwoSchoolsTests` (results, released scores, the student's door and a parent's page at the
 other school, with equal test ids) and `test_another_schools_assessment_cannot_be_named`.
+
+### Pictures in options
+
+Each option, A to E, can carry a picture as well as, or instead of, its words. The
+upload, compression and serving are the question picture's own: the same
+`pictures/` upload (`full.webp` and `small.webp`, the same kind, size and width limits),
+and the same two routes that send one, `bank_api.picture` for staff and
+`sit_views.picture` for a student in their attempt. There is no second path.
+
+**The rules.** An option has words, a picture, or both, and a picture is always
+described for a student who cannot see it. These are constraints on `QuestionOption`
+(`an_option_has_text_or_a_picture`, which replaces `an_option_has_text`, and
+`an_option_picture_is_described`), and the editor says each in a sentence before the
+database is asked. Two options with the same words and the same picture are refused, as
+two with the same words were. Adding, replacing or removing an option's picture is an
+edit like any other: the question's version goes up, and a test already set keeps the
+picture it was set with.
+
+**How a test keeps them.** `TestItem` gains `option_images`, a list beside `options`:
+one `{"key", "alt"}` per option when any option has a picture, and `[]` when none does.
+Chosen over turning `options` into a list of objects because every paper already set
+stays readable as it is: the column is added with a database default of `[]`, so
+Postgres fills old rows without an UPDATE (which `a_published_item_is_frozen` would
+refuse) and without rewriting any paper, and an old item reads "no option has a
+picture" exactly as it was set. Every reader of `options` (marking, the corrections, the
+CSV, item analysis) goes on reading a list of strings, untouched; only the places that
+show options also read `option_images`, through `option_pictures_of()`. The trigger is
+replaced by the same function with three checks more: the list is empty or has one
+entry per option, every option has words or a picture, and every picture is described.
+`submit_as()` freezes them with the rest of the copy.
+
+**A cap per question.** The pictures of one question, the question's and its five
+options', come to at most 600 KB (`MAX_QUESTION_PICTURE_BYTES`), counted from the
+compressed `full.webp` each sends: about 100 KB a picture, which a phone on a slow line
+fetches before the test starts. Checked when the question is saved and again when the
+test is sent; a picture still being compressed has no size at the save, and counts at
+the size it was uploaded at when the test is sent. Refused in one sentence, for
+example "The pictures in this question come to 712 KB, and one question may carry at
+most 600 KB, so use smaller ones." The per-picture limits are unchanged.
+
+**Where they show.** The sitting page (the picture inside the option's button, so
+tapping it chooses the option), the preview, the test's question list, item analysis
+and the key correction on the results page; the bank list counts them. Shuffling moves
+the picture with its option: the paper sends each option with its own picture, never a
+separate list. The released review is opened by the student's door, which sends no
+picture, so an option's picture there is said by its description, as the question's
+already was; a paper without option pictures is frozen exactly as before. Marking reads
+`correct_index` only and is unchanged: `WithOptionPicturesTests` and
+`WithoutOptionPicturesTests` mark, send to CA and release the same answers to the same
+scores, counts, CA marks and corrections.
+
+**Offline.** When the paper arrives the sitting page fetches every picture in it, the
+questions' and the options', into the `sit-pictures` cache the worker answers
+`/sit/pictures/` from, before the first question is drawn. Nothing waits for it: a
+picture that cannot be shown becomes its description, in the same place, and the option
+is chosen all the same.
+
+**Who sees them.** Exactly who sees a question's picture: staff who read a bank or a
+test whose questions (or whose options) name it, or its uploader before it is saved; a
+student only during their own open attempt at a test whose paper names it. The
+administrator never sees one. Another school's key, guessed, is a 404: the lookup runs
+in this school's schema. The free practice tool reads only the platform's practice
+questions (`practice/`), never a school's banks, so it is not changed.
+
+**Tests.** `cbt/tests/test_option_pictures.py` (two schools on their own hosts with the
+same ids, shared setups imported by module), `tests/js/option_pictures.test.js`, and two
+tests in `tests/js/sit.test.js` (pictures kept before anything waits; a missing picture
+becomes its description and the option is still chosen). The sitting page, the question
+form and item analysis were checked at 320 and 390 px with text at 100% and 130%, with
+no sideways scroll.
+
+#### Controls
+
+Broken, seen red, restored (`docs/operating-rules.md` rule 5). Each break ran over the
+whole of `cbt/tests/test_option_pictures.py` (30 tests), or of
+`tests/js/option_pictures.test.js` with `tests/js/sit.test.js` (42), and was restored
+before the next.
+
+| the claim | the break | what failed |
+| --- | --- | --- |
+| Every picture of the paper is kept, the options' too | `pictureUrls()` skips options | 3: the picture list, keeping pictures, and the sitting test that every picture is kept before the first question |
+| A picture that fails becomes its description | never record a missing picture | 1: `a picture that cannot be fetched is said by its description, and its option is chosen all the same` |
+| Pictures are kept when the paper arrives | never call `keepPictures()` | 1: `every picture in the paper, the options' too, is kept before the first question is drawn` |
+| A missing picture is never drawn as a broken image | draw the image whatever is missing | 2: the state test and the sitting test for a missing picture |
+| Staff and students reach an option's picture by the routes that send question pictures | `banks_naming()` and `items_naming()` match the question's picture only | 4: every test in `AnOptionsPictureFollowsTheQuestionPicturesRulesTests` |
+| A picture stays with its option | pair each option with the next option's picture | 1: `test_every_shuffle_keeps_each_picture_with_its_option` |
+| The copy keeps the options' pictures | `submit_as()` leaves `option_images` out | refused by the trigger at `submit_as()` (the second layer: "each option of a test question has words, a picture, or both"); the setup failing left the schema switched, so all 30 errored |
+| (both layers) | also turn that trigger check off | 9 failures and 1 error: the copy (four items), the sitting page and preview, the trigger test, a student's and the other school's picture, marking the same, and the version test |
+| A question's pictures have a cap | no check at save or at send | 3: every test in `AQuestionsPicturesHaveACapTests` |
+| Only those who read the bank or the test read its pictures | drop the bank check and read any test | 2: `test_staff_who_read_the_bank_or_the_test_and_nobody_else`, `test_a_picture_only_a_test_still_names_is_read_by_who_reads_the_test` |
+
+**Isolation** is held by the schema, and asserted in
+`test_two_schools_with_the_same_ids_and_a_key_guessed_from_the_other` (a 404 for the
+other school's key, with equal question, test and attempt ids) and
+`test_another_schools_picture_cannot_be_named_in_an_option`.

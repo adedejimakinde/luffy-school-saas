@@ -141,7 +141,11 @@ function find(topics, { text = "", topic = "*" } = {}) {
 
 function bankRow(q, on) {
   const topic = q.topic ? esc(q.topic) : "No topic";
-  const answer = q.options[q.correct_index] === undefined ? "" : ` Answer ${LETTERS[q.correct_index]}: ${esc(q.options[q.correct_index])}.`;
+  // The answer by its words, and by its picture's description when it has one.
+  const alt = (q.option_image_alts || [])[q.correct_index] || "";
+  const words = q.options[q.correct_index] || "";
+  const said = alt ? `${words ? `${words}, with ` : ""}the picture \u201c${alt}\u201d` : words;
+  const answer = q.options[q.correct_index] === undefined ? "" : ` Answer ${LETTERS[q.correct_index]}: ${esc(said)}.`;
   return [
     `<li class="pick" data-question="${esc(q.id)}"><label class="choice">`,
     `<input type="checkbox" data-action="tick" value="${esc(q.id)}" data-version="${esc(q.version)}"${on ? " checked" : ""}> `,

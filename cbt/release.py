@@ -164,22 +164,36 @@ def corrections_for(test, items, keys, attempt, answers) -> List[dict]:
         letter = {index: LETTERS[place] for place, index in enumerate(shown)}
         chosen = answers.get(item.pk)
         key = keys[item.pk]
-        out.append(
-            {
-                "number": number,
-                "stem": item.stem,
-                "image_alt": item.image_alt if item.image_key else "",
-                "options": [{"letter": letter[i], "text": item.options[i]} for i in shown],
-                "chosen": letter.get(chosen) if chosen is not None else None,
-                "chosen_text": item.options[chosen] if chosen is not None else "",
-                "right_letter": letter[key],
-                "right_text": item.options[key],
-                "right": chosen == key,
-                "marks": item.marks,
-                "explanation": item.explanation,
-            }
-        )
+        pictures = item.option_pictures()
+        said = {
+            "number": number,
+            "stem": item.stem,
+            "image_alt": item.image_alt if item.image_key else "",
+            "options": [_option(letter[i], item.options[i], pictures[i]) for i in shown],
+            "chosen": letter.get(chosen) if chosen is not None else None,
+            "chosen_text": item.options[chosen] if chosen is not None else "",
+            "right_letter": letter[key],
+            "right_text": item.options[key],
+            "right": chosen == key,
+            "marks": item.marks,
+            "explanation": item.explanation,
+        }
+        # An option's picture is said by its description, as the question's is: the
+        # review is opened by the student's door, which sends no picture. Only where there
+        # is one, so a paper without option pictures is frozen exactly as it always was.
+        if chosen is not None and pictures[chosen]["key"]:
+            said["chosen_image_alt"] = pictures[chosen]["alt"]
+        if pictures[key]["key"]:
+            said["right_image_alt"] = pictures[key]["alt"]
+        out.append(said)
     return out
+
+
+def _option(letter, text, picture) -> dict:
+    option = {"letter": letter, "text": text}
+    if picture["key"]:
+        option["image_alt"] = picture["alt"]
+    return option
 
 
 def release_as(actor, school, test_id, class_group_id) -> TestRelease:

@@ -15,13 +15,16 @@ Mounted under `/api/cbt/` beside the exam slips routes (`cbt.api`). Tenant-host 
   page for staff who read it, and in nothing shaped for a student: the preview is
   `cbt.paper.for_device()`, which carries no key.
 
-A picture in a question is sent only by `pictures/`, to a login that reads a bank or a
-test naming it, with `Cache-Control: private, no-store` (`files.views.send`).
+A picture in a question, or in one of its options, is sent only by `pictures/`, to a
+login that reads a bank or a test naming it, with `Cache-Control: private, no-store`
+(`files.views.send`). An option's picture is uploaded by the same route as the question's
+(`pictures/` under the bank) and answers to exactly the same rules.
 """
 
 from datetime import datetime
 from typing import List, Optional
 
+from django.db.models import Q
 from django.http import Http404, HttpResponse
 from django.utils import timezone
 from ninja import Router, Schema
@@ -85,10 +88,19 @@ class PictureOut(Schema):
     error: str = ""
 
 
+class OptionPictureOut(Schema):
+    """An option's picture, in a bank: None and `""` where the option has none."""
+
+    picture: Optional[PictureOut] = None
+    image_alt: str = ""
+
+
 class QuestionOut(Schema):
     id: int
     stem: str
     options: List[str]
+    #: One per option, in the order of `options`.
+    option_pictures: List[OptionPictureOut]
     correct_index: int
     marks: int
     topic: str
@@ -113,9 +125,16 @@ class BankOut(Schema):
     questions: List[QuestionOut]
 
 
+class OptionPictureIn(Schema):
+    image_key: str = ""
+    image_alt: str = ""
+
+
 class QuestionIn(Schema):
     stem: str
     options: List[str]
+    #: Each option's picture, in the order of `options`; empty when no option has one.
+    option_pictures: List[OptionPictureIn] = []
     correct_index: int
     marks: int = 1
     topic: str = ""
@@ -172,10 +191,19 @@ class TestsOut(Schema):
     choices: List[ChoiceOut]
 
 
+class ShownPictureOut(Schema):
+    """A picture as a test's page shows it: where it is fetched from, and what it shows."""
+
+    url: Optional[str] = None
+    image_alt: str = ""
+
+
 class ItemOut(Schema):
     number: int
     stem: str
     options: List[str]
+    #: One per option, in the order of `options`; `url` None where the option has none.
+    option_pictures: List[ShownPictureOut]
     correct_index: int
     marks: int
     explanation: str
@@ -327,6 +355,8 @@ class BankQuestionOut(Schema):
     marks: int
     topic: str
     has_picture: bool
+    #: What each option's picture shows, in the order of `options`; `""` where it has none.
+    option_image_alts: List[str]
 
 
 class BankPageOut(Schema):
@@ -334,32 +364,6 @@ class BankPageOut(Schema):
     total: int
     page: int
     pages: int
-
-
-class PaperOptionOut(Schema):
-    index: int
-    text: str
-
-
-class PaperItemOut(Schema):
-    id: int
-    number: int
-    stem: str
-    image: Optional[str] = None
-    image_alt: str
-    marks: int
-    options: List[PaperOptionOut]
-
-
-class PaperOut(Schema):
-    """The paper as a student's device would get it. No `correct_index`, no explanation."""
-
-    title: str
-    duration: int
-    can_go_back: bool
-    grid: bool
-    calculator: bool
-    items: List[PaperItemOut]
 
 
 # -- helpers -------------------------------------------------------------------------------
@@ -395,12 +399,18 @@ def picture_url(key: str) -> str:
     return f"/api/cbt/pictures/{key}/full.webp"
 
 
-def _picture(key) -> Optional[PictureOut]:
+def shown_picture(key: str, alt: str) -> ShownPictureOut:
+    return ShownPictureOut(url=picture_url(key) if key else None, image_alt=alt if key else "")
+
+
+def _picture(key, found=None) -> Optional[PictureOut]:
+    """The picture's state for a bank's page. `found` is `files.service.find_many()` of
+    every key the page shows, read once; without it the picture is looked up alone."""
     if not key:
         return None
     from files import service
 
-    stored = service.find(key)
+    stored = found.get(key) if found is not None else service.find(key)
     if stored is None:
         return PictureOut(key=key, state="missing", error="This picture is no longer here. Add it again.")
     return PictureOut(
@@ -411,17 +421,30 @@ def _picture(key) -> Optional[PictureOut]:
     )
 
 
-def _question_out(q, used) -> QuestionOut:
-    options = [o.text for o in sorted(q.options.all(), key=lambda o: o.position)]
+def _keys_of(questions) -> list:
+    """Every picture key these questions name, their own and their options'."""
+    keys = []
+    for q in questions:
+        keys.append(q.image_key)
+        keys.extend(o.image_key for o in q.options.all())
+    return [k for k in keys if k]
+
+
+def _question_out(q, used, found=None) -> QuestionOut:
+    from files import service
+
+    options = sorted(q.options.all(), key=lambda o: o.position)
+    found = found if found is not None else service.find_many(_keys_of([q]))
     return QuestionOut(
         id=q.pk,
         stem=q.stem,
-        options=options,
+        options=[o.text for o in options],
+        option_pictures=[OptionPictureOut(picture=_picture(o.image_key, found), image_alt=o.image_alt) for o in options],
         correct_index=q.correct_index,
         marks=q.marks,
         topic=q.topic,
         explanation=q.explanation,
-        picture=_picture(q.image_key),
+        picture=_picture(q.image_key, found),
         image_alt=q.image_alt,
         version=q.version,
         retired=q.is_retired,
@@ -441,6 +464,7 @@ def _draft(payload: QuestionIn) -> banks.Draft:
         explanation=payload.explanation,
         image_key=payload.image_key,
         image_alt=payload.image_alt,
+        option_pictures=[{"image_key": p.image_key, "image_alt": p.image_alt} for p in payload.option_pictures],
     )
 
 
@@ -525,6 +549,9 @@ def bank_detail(request, subject_id: int, level: int):
     bank = banks.bank_of(subject_id, level)
     questions = list(Question.objects.filter(bank=bank).prefetch_related("options").order_by("retired_at", "-updated_at", "-id")) if bank else []
     used = banks.used_in(q.pk for q in questions)
+    from files import service
+
+    found = service.find_many(_keys_of(questions))
     level_name = banks.level_names({level}).get(level, f"Level {level}")
     return 200, BankOut(
         subject_id=subject.pk,
@@ -534,7 +561,7 @@ def bank_detail(request, subject_id: int, level: int):
         may_write=reach.writes_bank(subject_id, level),
         readers=f"Only teachers of {subject.name} in {level_name}, the vice principal and the principal see this bank. "
         "Students never see a question until a test opens, and never see an answer.",
-        questions=[_question_out(q, used) for q in questions],
+        questions=[_question_out(q, used, found) for q in questions],
     )
 
 
@@ -557,7 +584,9 @@ def add_question(request, subject_id: int, level: int, payload: QuestionIn):
 
 @router.post("/banks/{int:subject_id}/{int:level}/pictures/", response={200: PictureOut, 403: MessageOut, 422: MessageOut})
 def add_picture(request, subject_id: int, level: int):
-    """A picture for a question, as a multipart `picture`: PNG, JPG or WebP, at most 5 MB.
+    """A picture for a question or one of its options, as a multipart `picture`: PNG, JPG
+    or WebP, at most 5 MB. The one upload route for both: an option's picture is a
+    question picture like any other, and the question names it on save.
 
     Read from `request.FILES` by hand, after the authority check, for the reason
     `academics.api.set_card_crest` gives. Answers with the key the question then names.
@@ -583,22 +612,29 @@ def add_picture(request, subject_id: int, level: int):
     return 200, _picture(stored.key)
 
 
+def banks_naming(key):
+    """The banks with a question naming this picture, as its own or an option's."""
+    return QuestionBank.objects.filter(Q(questions__image_key=key) | Q(questions__options__image_key=key)).distinct()
+
+
 def _reads_picture(request, school, key) -> bool:
-    """Does this login read a bank, or a test's questions, that names this picture?"""
+    """Does this login read a bank, or a test's questions, that names this picture, as a
+    question's or an option's? The same answer for both: an option's picture follows the
+    question's rules exactly."""
     if not access.can_read_banks(request.user, school):
         return False
     reach = banks.reach_now(request.user, school)
-    for bank in QuestionBank.objects.filter(questions__image_key=key).distinct():
+    for bank in banks_naming(key):
         if reach.reads_bank(bank.subject_id, bank.level):
             return True
-    for test in Test.objects.filter(items__image_key=key).distinct():
+    for test in Test.objects.filter(pk__in=paper.items_naming(key).values("test_id")):
         if setting.reads_questions(access.reach(request.user, school, test.term), test):
             return True
     # A picture just uploaded, not yet saved with a question: its uploader's.
     from files import service
 
     stored = service.find(key)
-    named = Question.objects.filter(image_key=key).exists() or TestItem.objects.filter(image_key=key).exists()
+    named = banks_naming(key).exists() or paper.items_naming(key).exists()
     return stored is not None and not named and stored.uploaded_by_id == request.user.pk
 
 
@@ -849,6 +885,7 @@ def _test_out(request, school, test) -> TestOut:
                 number=i.position + 1,
                 stem=i.stem,
                 options=list(i.options),
+                option_pictures=[shown_picture(p["key"], p["alt"]) for p in i.option_pictures()],
                 correct_index=i.correct_index,
                 marks=i.marks,
                 explanation=i.explanation,
@@ -1105,6 +1142,7 @@ def choice_questions(request, test_id: int, text: str = "", topic: Optional[str]
                 marks=q.marks,
                 topic=q.topic,
                 has_picture=bool(q.image_key),
+                option_image_alts=[o.image_alt for o in sorted(q.options.all(), key=lambda o: o.position)],
             )
             for q in found.questions
         ],
@@ -1114,10 +1152,12 @@ def choice_questions(request, test_id: int, text: str = "", topic: Optional[str]
     )
 
 
-@router.get("/tests/{int:test_id}/preview/", response={200: PaperOut, 403: MessageOut, 404: MessageOut, 409: MessageOut})
+@router.get("/tests/{int:test_id}/preview/", response={200: dict, 403: MessageOut, 404: MessageOut, 409: MessageOut})
 def preview(request, test_id: int):
     """The paper as one student would get it ("Try it as a student"): a fresh order each
-    time, and no answer. Built by `paper.for_device()`, the function step 4 sends."""
+    time, and no answer. `paper.for_device()`'s own dict, the one step 4 sends, passed on
+    as it is: its shape is that function's (an option has `image` and `image_alt` only
+    when it has a picture), so what is reviewed is byte for byte what a device gets."""
     school = _school_of(request)
     refused = _test_reader(request, school)
     if refused:

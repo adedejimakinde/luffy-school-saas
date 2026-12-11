@@ -215,7 +215,7 @@ const DEADLINE = "2026-11-09T09:40:00.000Z";
 const NOW = "2026-11-09T09:00:00.000Z";
 
 /** A school that answers `/sit/api/` as `cbt/sit_views.py` does, or is unreachable. */
-function fakeSchool() {
+function fakeSchool({ paper = PAPER } = {}) {
   const school = {
     online: true,
     received: new Map(), // `${session}:${seq}` -> answer, as the unique key keeps them
@@ -258,7 +258,7 @@ function fakeSchool() {
     const payload = () => ({
       attempt: { id: 9, number: 1, session: school.session, started_at: NOW },
       student: { name: "Ada Obi", admission_number: "SM/001", class_name: "JSS 2A" },
-      paper: PAPER,
+      paper,
       answers: answers(),
       test: { id: 3, title: PAPER.title, calculator: true },
       ...state(),
@@ -310,7 +310,7 @@ function manualTimers() {
   return timers;
 }
 
-async function signedIn({ school = fakeSchool(), storage = memoryStorage(), clock } = {}) {
+async function signedIn({ school = fakeSchool(), storage = memoryStorage(), clock, cachesImpl = null } = {}) {
   const root = fakeRoot({ school: "St Mary's" });
   const timers = manualTimers();
   let mono = 0;
@@ -322,6 +322,7 @@ async function signedIn({ school = fakeSchool(), storage = memoryStorage(), cloc
     doc: null,
     onLine: () => school.online,
     monotonic: () => mono,
+    cachesImpl,
     ...timers,
   });
   await page.ready;
@@ -543,3 +544,70 @@ test("Safari, an iPhone, and a browser that keeps nothing are warned at the door
   assert.match(states.door({ fragile: true }), /This browser may not keep your answers if the power goes off/);
   assert.doesNotMatch(states.door({}), /may not keep your answers/);
 });
+
+// -- pictures in options (`docs/cbt.md`, "Pictures in options") ---------------------------
+
+/** A Cache Storage that keeps what it is given, and says what was asked of it when. */
+function fakeCaches(log = []) {
+  const kept = new Map();
+  const cache = {
+    match: async (url) => kept.get(String(url)) || undefined,
+    put: async (url, response) => {
+      log.push(`put ${url}`);
+      kept.set(String(url), response);
+    },
+  };
+  return { kept, log, open: async (name) => (log.push(`open ${name}`), cache) };
+}
+
+const PICTURED = {
+  ...PAPER,
+  items: PAPER.items.map((item, i) => ({
+    ...item,
+    image: i === 0 ? "/sit/pictures/q0/full.webp" : null,
+    image_alt: i === 0 ? "A map" : "",
+    options: item.options.map((o) =>
+      o.index === 2 ? { ...o, text: "", image: `/sit/pictures/opt${i}/full.webp`, image_alt: `Chart ${i}` } : o,
+    ),
+  })),
+};
+
+test("every picture in the paper, the options' too, is kept before the first question is drawn", async () => {
+  const school = fakeSchool({ paper: PICTURED });
+  const fetched = [];
+  const real = school.fetch;
+  const caches = fakeCaches();
+  school.fetch = async (url, init) => {
+    if (url.startsWith("/sit/pictures/")) {
+      fetched.push(url);
+      if (url.includes("opt5/")) return { ok: false, status: 404 };
+      return { ok: true, status: 200 };
+    }
+    if (url.endsWith("start/")) caches.log.push("start");
+    return real(url, init);
+  };
+  const { page } = await signedIn({ school, cachesImpl: caches });
+  assert.equal(page.state().step, "exam");
+  // Asked for after the school's start, and before anything waits on them.
+  assert.equal(caches.log[0], "start");
+  assert.equal(caches.log[1], "open sit-pictures");
+  assert.deepEqual(new Set(fetched), new Set(["/sit/pictures/q0/full.webp", ...PICTURED.items.map((_, i) => `/sit/pictures/opt${i}/full.webp`)]));
+  assert.equal(caches.kept.size, 20, "the question's and nineteen options': the one the school did not have is not kept");
+  assert.ok(!caches.kept.has("/sit/pictures/opt5/full.webp"));
+});
+
+test("a picture that cannot be fetched is said by its description, and its option is chosen all the same", async () => {
+  const school = fakeSchool({ paper: PICTURED });
+  const { root, page, timers } = await signedIn({ school, cachesImpl: fakeCaches() });
+  const src = "/sit/pictures/opt0/full.webp";
+  assert.match(root.innerHTML, new RegExp(`<img class="sit-option-picture" src="${src}" alt="Chart 0">`));
+  school.online = false;
+  await root.error({ tagName: "IMG", getAttribute: (name) => (name === "src" ? src : null) });
+  assert.doesNotMatch(root.innerHTML, /<img class="sit-option-picture"/);
+  assert.match(root.innerHTML, /data-option="2"[^>]*>.*?<span class="sit-option-picture sit-picture-missing">Picture: Chart 0<\/span>/);
+  await root.click({ "data-action": "choose", "data-option": "2" });
+  await timers.run();
+  assert.equal(page.state().answers[String(PICTURED.items[0].id)], 2);
+  assert.match(root.innerHTML, /class="sit-option chosen" role="radio" aria-checked="true" data-action="choose" data-option="2"/);
+});
+
