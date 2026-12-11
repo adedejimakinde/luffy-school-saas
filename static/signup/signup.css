@@ -640,10 +640,6 @@ body.flow .panel > .lede { margin-bottom: var(--sp-20); }
 .door-card .msg { padding: var(--sp-8) var(--sp-12); font-size: var(--fs-note); line-height: 1.4; border-radius: var(--field-radius); }
 .door-card .problem { display: flex; align-items: flex-start; gap: var(--sp-8); padding: var(--sp-8) var(--sp-12); border-radius: var(--field-radius); }
 .door-card .problem .icon { margin-top: 1px; }
-.door-card .resend { display: grid; gap: 0; justify-items: start; margin-top: var(--sp-8); }
-.door-card .resend form { display: block; }
-.door-card .resend button { display: inline; min-height: 0; padding: 0; line-height: 1.6; }
-.door-card .resend a { display: inline-flex; align-items: center; min-height: 36px; }
 
 /* The code button once tapped (`data-once`, signup-flow.js): still navy, plainly busy. */
 .door-card .btn-primary.busy, .door-card .btn-primary.busy:hover { cursor: progress; opacity: 0.8; transform: none; }
@@ -672,3 +668,59 @@ body.flow .panel > .lede { margin-bottom: var(--sp-20); }
 .door-card .resend .link-button:hover:not(:disabled), .door-card .resend .link-button:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
 .door-card .resend .link-button:disabled { color: var(--help-text); font-weight: 400; cursor: default; opacity: 1; }
 @media (max-width: 360px) { .otp { gap: 6px; } .door-card input.otp-box { height: 48px; min-height: 48px; } }
+
+/* == Last polish ==
+ * 1. One centred, 13px line under the code: "No email? Check spam, or send a new code in 0:54". */
+.door-card .resend { display: block; margin: var(--sp-4) 0 0; text-align: center; font-size: var(--fs-help); line-height: 1.5; color: var(--help-text); }
+.door-card .resend form { display: block; }
+:is(.door-card, body.flow .panel, .compact) .resend span, :is(.door-card, body.flow .panel, .compact) .resend button { font-size: var(--fs-help); font-weight: 400; line-height: 1.5; }
+:is(.door-card, body.flow .panel, .compact) .resend button { display: inline; min-height: 0; padding: 0; border: 0; background: none; color: var(--help-text); }
+:is(.door-card, body.flow .panel, .compact) .resend button:not(:disabled) { color: var(--brand); font-weight: 700; cursor: pointer; }
+
+/* 2. An error replaces the helper under its field: plain red text, a red border, never both lines. */
+:is(.door-card, body.flow .panel, .compact) .field:has(.problem) > .hint { display: none; }
+:is(.door-card, body.flow .panel, .compact) .field .problem {
+  display: block;
+  padding: 0;
+  background: none;
+  border-radius: 0;
+  color: var(--stop);
+  font-size: var(--fs-help);
+  line-height: 1.4;
+}
+:is(.door-card, body.flow .panel, .compact) .field .problem .icon { display: none; }
+:is(.door-card, body.flow .panel, .compact) :is(input, select, textarea)[aria-invalid="true"],
+:is(.door-card, body.flow .panel, .compact) .field:has(.problem) :is(input:not([type="checkbox"], [type="hidden"]), select) { border-color: var(--stop); }
+:is(.door-card, body.flow .panel, .compact) :is(input, select, textarea)[aria-invalid="true"]:focus-visible { border-color: var(--stop); box-shadow: 0 0 0 3px color-mix(in srgb, var(--stop) 18%, transparent); }
+.door-card .agree-field .problem { margin-left: 32px; }
+
+/* 3. Selects: the same height, left padding and size as the text inputs, so field text lines up. */
+:is(.door-card, body.flow .panel, .compact) select {
+  -webkit-appearance: none;
+  appearance: none;
+  height: var(--field-h);
+  padding: 0 40px 0 12px;
+  font-size: var(--fs-input);
+  line-height: normal;
+  background-color: var(--card);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none' stroke='%235B6475' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 16px;
+}
+
+/* 4. The line under the card: demo, a dot, sign in. It is about 380px of text, so on a phone (under 420px)
+ *    it stacks on two centred lines instead of wrapping with a dot left hanging. */
+.door-foot-line { font-size: var(--fs-note); }
+.door-foot-line:has(> .sep) { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: 0; }
+.door-foot-line:has(> .sep) > a { justify-content: center; }
+.door-foot-line:has(> .sep) > span:not(.sep) { text-align: center; }
+.door-foot-line .sep { width: 4px; height: 4px; margin: 0 var(--sp-8); border-radius: 50%; background: var(--help-text); vertical-align: middle; }
+@media (max-width: 639.98px) { .door-foot-line .sep { display: inline-block; } }
+@media (max-width: 419.98px) { .door-foot-line .sep { display: none; } .door-foot-line > a, .door-foot-line > span:not(.sep) { flex-basis: 100%; } }
+
+/* 5. The agreement: plain words, only the two links bold navy. */
+:is(.door-card, body.flow .panel, .compact) .field > label.agree { font-size: var(--fs-note); font-weight: 400; }
+:is(.door-card, body.flow .panel, .compact) .agree a { font-weight: 700; }
+.referral summary { min-height: 32px; }
+.referral { margin: calc(-1 * var(--sp-4)) 0; }
