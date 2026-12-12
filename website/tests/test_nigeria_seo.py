@@ -160,16 +160,15 @@ class TheCbtPageTests(Pages):
         for opinion in ("better", "worse", "best", "cheaper", "slow", "bad "):
             self.assertNotRegex(table.lower(), rf"(?<![a-z]){opinion}")
 
-    def test_it_describes_no_mode_that_does_not_exist(self):
+    def test_it_describes_the_modes_as_built_and_no_more(self):
         text = visible_text(self.page()).lower()
-        # The school CBT has one test screen; UTME-style and WAEC-style are not separate modes (`docs/cbt.md`, step 6).
-        self.assertIn("not as a separate setting", text)
-        # The one place the words appear is the question that says there is no such mode.
-        question = "is there a utme-style or a waec-style mode?"
-        self.assertIn(question, text)
-        rest = text.replace(question, "")
-        for claim in ("utme mode", "waec mode", "utme-style", "waec-style", "webcam", "offline server"):
-            self.assertNotIn(claim, rest)
+        self.assertIn("is there a utme-style or a wassce-style mode?", text)
+        for claim in ("utme-style practice", "wassce-style objectives", "up to four subjects", "out of 400",
+                      "exam hall header", "raw score and the percentage"):
+            self.assertIn(claim, text)
+        self.assertNotIn("not as a separate setting", text)
+        for claim in ("webcam", "offline server"):
+            self.assertNotIn(claim, text)
 
     def test_it_says_what_the_lock_does_not_do(self):
         self.assertIn("Classnode does not lock the computer", visible_text(self.page()))
