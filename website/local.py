@@ -355,9 +355,10 @@ PAGES = (
                     ),
                 ),
                 after=(
-                    "What Classnode does not do: it does not set WAEC, NECO or JAMB papers, and its UTME-style "
-                    "and WASSCE-style formats are not available yet. For JAMB-style practice your students can "
-                    'use the free <a href="/tools/cbt-practice/">Classnode CBT practice</a>.',
+                    "What Classnode does not do: it does not set WAEC, NECO or JAMB papers. A teacher can set a test "
+                    "as UTME-style practice, of up to four subjects on one timer, or as WASSCE-style objectives, "
+                    "of one subject. Students can also practise on the free "
+                    '<a href="/tools/cbt-practice/">Classnode CBT practice</a>.',
                     "Read the national guide to "
                     '<a href="/cbt-software-for-schools/">CBT software for schools in Nigeria</a>, or see how '
                     '<a href="/ibadan/result-computation-software/">result computation for Ibadan schools</a> '
@@ -375,8 +376,9 @@ PAGES = (
              "free first term."),
             ("Can Classnode prepare our students for WAEC CBT?",
              "Classnode lets students sit your school's own timed tests on a screen with a timer, a question "
-             "grid and a calculator, every term. Classnode does not supply WAEC questions and is not connected "
-             "to WAEC."),
+             "grid and a calculator, every term. A teacher can set a test as WASSCE-style objectives, of one "
+             "subject, or as UTME-style practice, of up to four subjects on one timer. Classnode does not "
+             "supply WAEC questions and is not connected to WAEC."),
             ("Do we need a computer lab for CBT in Classnode?",
              "No. Students can sit a Classnode test on a phone or a computer with Chrome. You need one device "
              "for each student sitting at the same time."),

@@ -47,9 +47,9 @@ GROUPS = [
             "Teachers keep question banks for each subject and class. The principal or vice "
             "principal approves a test before it opens. Students sit it on a phone or a computer, "
             "on a JAMB-style screen with a timer, a question grid, flag for review and a "
-            "calculator. Answers are saved through a network drop or a power cut. Scores are sent "
-            "into CA, and results are released to students and parents. Teachers get item "
-            "analysis, to see how each question did.",
+            "calculator. A test can be UTME-style practice or WASSCE-style objectives. "
+            "Answers survive a network drop or a power cut. Scores are sent into CA, "
+            "and results are released to students and parents. Teachers get item analysis.",
         ),
     ]),
     ("Fees, registers and parents", [

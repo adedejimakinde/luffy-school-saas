@@ -347,6 +347,19 @@ LANDINGS = (
                 ),
             ),
             Section(
+                "UTME-style practice and WASSCE-style objectives",
+                body=(
+                    "Every test is a class test, UTME-style practice or WASSCE-style objectives. The teacher "
+                    "or principal chooses while the test is a draft, and it cannot change once it is sent for "
+                    "approval. UTME-style practice takes up to four subjects on one timer, with a tab for each "
+                    "subject. Each subject is scored out of 100 and the total is out of 400. The keys A to D, N, "
+                    "P, F and S answer, move and flag, and S asks before it submits.",
+                    "WASSCE-style objectives take one subject. The exam hall header shows the candidate, "
+                    "admission number, subject, paper and time left, and the result is a raw score and a "
+                    "percentage.",
+                ),
+            ),
+            Section(
                 "Answers are saved when the network drops",
                 body=(
                     "Each answer a student chooses is saved on the device first and then sent to your "
@@ -552,11 +565,12 @@ LANDINGS = (
              "Your own teachers write them, in a question bank for each subject and class. Nothing is copied "
              "from JAMB, WAEC or NECO. Only that subject's teachers, the vice principal and the principal see "
              "a bank, and the administrator cannot open one."),
-            ("Is there a UTME-style or a WAEC-style mode?",
-             "Not as a separate setting. Every test is built the same way: the teacher chooses the number of "
-             "questions, the minutes and the classes, on a screen with a timer, a question grid, a flag and a "
-             "calculator. A school can shape a test like the paper its students will meet. Students can also "
-             "practise at UTME pace on our free CBT practice."),
+            ("Is there a UTME-style or a WASSCE-style mode?",
+             "Yes. A test is a class test, UTME-style practice or WASSCE-style objectives, chosen by the "
+             "teacher or principal while it is a draft. UTME-style practice takes up to four subjects on one "
+             "timer, with a tab for each subject, a score for each subject out of 100 and a total out of 400, "
+             "and keyboard shortcuts. WASSCE-style objectives take one subject, with an exam hall header, and "
+             "show the raw score and the percentage."),
             ("What does a school computer room need?",
              "Computers or phones with a current browser, Chrome for best results, a connection when students "
              "sign in and when answers are sent, power that mostly holds, a printer for the exam slips and an "

@@ -89,11 +89,6 @@ deploy are at the end.
 
 ## 3. Decisions and things not done
 
-- **WAEC-style and UTME-style modes are not live in a school's CBT.** `docs/cbt.md` step 6
-  is design only, so the CBT page does not claim them. One of its eight questions asks
-  "Is there a UTME-style or a WAEC-style mode?" and answers "Not as a separate setting";
-  `/facts/` lists it under what is not available. The free JAMB-style practice is live and is
-  described as such. Say the word when the modes ship and the page can claim them.
 - **No SaaSHub address was given**, so `SITE_SAASHUB_URL` is empty and nothing is
   written. Set it in `deploy/production.env` (a commented line is there) and it joins
   `sameAs` and `/llms.txt`.
