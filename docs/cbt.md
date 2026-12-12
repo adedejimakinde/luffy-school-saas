@@ -1,7 +1,6 @@
 # CBT: computer-based tests
 
-Status: **Phase 2, steps 0 to 5 built** (see "Built", at the end). Step 6 is still
-design. The screens are in [`docs/mockups/cbt/`](mockups/cbt/index.html), each at
+Status: **Phase 2, steps 0 to 6 built** (see "Built", at the end). The screens are in [`docs/mockups/cbt/`](mockups/cbt/index.html), each at
 375 and 1280 px in `docs/mockups/cbt/shots/`. The owner's decisions of 20, 23 and 24
 October 2026 are folded in below and summarised next. No question is open.
 
@@ -36,7 +35,7 @@ One PR per step, each cut from `main`.
 3. Question bank and tests. **Built** (see "Built").
 4. Test screen, with offline and power-cut resume. **Built** (see "Built").
 5. Marking, send to CA and release. **Built** (see "Built").
-6. UTME-style and WASSCE-style modes.
+6. UTME-style and WASSCE-style modes. **Built** (see "Built").
 
 Two layers on one engine:
 
@@ -190,9 +189,9 @@ How the can-do items work:
 | `TestPick` | section, question, version | A question ticked by hand: always on the paper. Only a question of the section's bank (trigger `a_ticked_question_is_from_its_tests_bank`); the version ticked, so an edit since is refused at the send, never copied quietly. Changes only while the test is a draft (trigger `a_set_tests_choice_is_fixed`). |
 | `TestTopicCount` | section, topic, count | How many come at random from one topic; `""` is "No topic". Changes only while the test is a draft (trigger `a_set_tests_choice_is_fixed`). |
 | `TestAudience` | test, class_group | Who may see and sit it. Every change after publishing writes `TestAudienceChange` (who, when, added/removed): access is the area this guards. |
-| `UtmeSubjects` | test, student, three subjects | A student with none cannot start (screen 4b). |
+| `UtmeSubjects` | test, student, three subjects | A student with none cannot start (screen 4b). **Not built in step 6** ("Left for later"): the sitting's subjects are the test's. |
 | `TestItem` | test, section, position, stem, image_key, image_alt, options (each option's words), option_images (each option's picture and its description, or `[]` when none has one), correct_index, explanation, attribution, origin question and version | **Copied at publish** (rule 2): a bank edit never reaches a published test. Trigger `a_published_item_is_frozen`. A wrong key is fixed by a `KeyCorrection` row (item, old, new, by, reason), never by an edit, and only before release. |
-| `ExamFormat` | kind, subject, question_count, duration, source | The settings above. |
+| `ExamFormat` | kind, subject, question_count, duration, by, at | The settings above, a row only where the school kept its own numbers; the defaults and their source are `cbt/formats.py` (step 6). |
 
 ### Sitting
 
@@ -574,6 +573,14 @@ unchanged.
 - Maths typesetting beyond powers and subscripts; audio for listening questions.
 - Importing a school's own questions from Word or a spreadsheet.
 - A NECO-style mode: one more `ExamFormat`, same engine as WASSCE-style objectives.
+- Each student choosing their own UTME subjects (`UtmeSubjects`, screen 4b). As built in
+  step 6, a UTME-style sitting's subjects are set on the test, and every student of its
+  classes sits all of them.
+- Choosing a UTME-style sitting's questions by hand or by topic for each subject. As
+  built, the choose page works on the first subject; the others are drawn at random from
+  their banks.
+- A to E questions in the exam modes. As built, both exam modes draw A to D questions
+  only.
 - Difficulty and discrimination statistics across terms.
 - The live provider connector.
 - Proctoring or lockdown: not planned, and never claimed.
@@ -1423,3 +1430,127 @@ before the next.
 `test_two_schools_with_the_same_ids_and_a_key_guessed_from_the_other` (a 404 for the
 other school's key, with equal question, test and attempt ids) and
 `test_another_schools_picture_cannot_be_named_in_an_option`.
+
+### Step 6, UTME-style and WASSCE-style modes
+
+A test is a **class test** (as steps 3 to 5 built it), **UTME-style practice** or
+**WASSCE-style objectives**: one engine with a different format, screen and score ("Two
+layers on one engine"). Every test made before this step is a class test: `Test.kind`
+already existed with `class` as its default, and migration 0010 adds tables, columns and
+constraints and writes no row (a test reads its SQL and refuses an `INSERT`, `UPDATE` or
+`DELETE`).
+
+**Where it lives.**
+
+| | |
+| --- | --- |
+| `cbt/formats.py` | the defaults and where they came from: UTME-style Use of English 60, other subjects 40, 2 hours, at most 4 subjects, each out of 100; WASSCE-style 50 questions, Mathematics 90 minutes, others 60. `defaults_for()` reads the school's `ExamFormat` rows over them. |
+| `cbt/modes.py` | `view_as()` (the mode page), `set_as()` (set a draft's mode, its subjects and numbers), `sections_of()`, `describe()` |
+| `cbt/models.py`, `cbt/migrations/0010_exam_modes_keep_scores_per_subject.py` | `ExamFormat` (a school's own numbers for a mode and subject, kept when the setter ticks "Keep these numbers"), `ReleasedTestScore.sections` (each subject's frozen score), `CaTransfer.section` and `subject_name` (which subject a send carried), and the constraint `a_test_draws_from_each_bank_once` |
+| `cbt/setting.py` | a test of several subjects: `writes_every_bank()`, `reads_every_bank()`; the copy at submit runs over every section, numbering positions on |
+| `cbt/choosing.py` | `pool_of()`: in an exam mode only questions with four options are drawn, offered or ticked |
+| `cbt/paper.py` | `ordered()`: a paper is its subjects one after another, each shuffled by its own seed (`section_seed()`; the first subject's is the attempt's own, so a class test's order is what it always was) and numbered from 1 |
+| `cbt/marking.py` | `score()`: a class test and a WASSCE-style paper are their marks; a UTME-style sitting is each subject scaled to 100 (`round_half_up()`) and their total, 100 for each subject. Item analysis numbers and names each subject. |
+| `cbt/ca.py` | a send names its subject (`section_of()`, refused without one when there are several); its marks are that subject's alone, into that subject's columns; only from who teaches that subject to the class, or the principal |
+| `cbt/release.py` | a release freezes each subject's score; corrections name their subject |
+| `cbt/bank_api.py` | `GET` and `POST /api/cbt/tests/{id}/mode/`; the tests list says each test's mode |
+| `cbt/views.py`, `static/test-mode/` | `/tests/mode/#<id>`, the mode page, linked as "Exam mode" from a draft the login may edit. Its own page because the Tests page is at its budget. |
+| `static/sit/modes.js` | the exam screen's mode parts: subject tabs, the subject's grid, the count line, the S key, the submit question per subject, and the WASSCE-style hall header |
+| `static/test-results/`, `static/test-scores/` | each subject's score under the total; WASSCE-style marks with a percentage; Send to CA asks which subject first |
+
+**Who sets a mode.** The test's teacher or the principal, while it is a draft (the same
+`setting._test_for(write=True)` as every edit of a draft). Once the test is sent for
+approval its mode is fixed: the service refuses, and the database already refused any
+change of `kind` (`a_set_test_keeps_its_paper`) and of a section
+(`a_set_tests_section_is_fixed`). The vice principal reads tests and does not set a mode;
+the administrator reaches no mode page (as no bank).
+
+**A UTME-style sitting of more than one subject** is set by the principal or by a named
+exam officer ("Decisions", Cross-subject practice), and only from banks the setter may set
+tests from: an added subject whose bank at the test's level they do not write is refused,
+in the same words whether the bank exists or not, and nothing changes. A teacher who is
+no exam officer sets a UTME-style paper of their own subject only. The first subject is
+always the test's own, so whose test it is (who runs its sitting, marks it, releases it)
+is what it was. Editing a test of several subjects needs a login that writes every one of
+its banks; reading its questions, one that reads every one.
+
+**At most four subjects**, each from its own bank once (`a_test_draws_from_each_bank_once`),
+each with its own count, on **one timer** for the whole sitting (default 2 hours). There
+is one attempt, one deadline and one submit: the answers kept on the device are kept per
+question, so per subject, and every one is counted at the one submit, and
+`close_overdue_attempts` closes the whole sitting at its one deadline.
+
+**The exam modes draw A to D only.** A UTME-style or WASSCE-style paper is drawn from the
+bank's questions with four options; A to E ones are left out, and the mode page says how
+many. A ticked A to E question is refused in an exam mode.
+
+**The screen.** UTME-style: a tab per subject with its answered count, in a strip that
+scrolls sideways on a phone and keeps the subject shown in view; the number grid of the
+subject shown; "Mathematics, question 13 of 40"; the calculator if allowed (on by
+default); Previous and Next; one submit for the whole sitting, whose question names each
+subject's unanswered. Keys: A to D choose, N next, P previous, F flag, S submit (which asks
+first), said in the key help on screen and at the door. WASSCE-style: the exam hall
+header, labelled Candidate, Admission number, Subject, Paper, with the time left; the
+calculator is off unless the teacher allows it; A to D, the grid and the flag as a class
+test. The header is the school's crest and colour and plain labels: no exam body's name
+or branding. Checked at 320 px with text at 130%: nothing wider than the screen; the
+subject tabs scroll inside their strip.
+
+**Scores.** UTME-style: each subject out of 100 and the total out of 100 for each subject
+(400 for four), with the per-question marking under it. WASSCE-style: the marks and a
+percentage. A class test: as step 5.
+
+**CA.** A UTME-style score goes to CA one subject at a time: the teacher chooses the
+subject and one of that subject's columns this term; the marks sent are that subject's
+alone, scaled to the column; the total is never sent. A sender reaches only the classes
+they teach that subject to (the principal, every class).
+
+**Page weights** (`tests/test_budget.py`, a 174,080 byte budget, HTML and its assets,
+uncompressed): `/sit/` 150,448 bytes, one frame for every mode because the mode is known
+only after the door (139,776 before this step); `/tests/` 167,429; `/tests/mode/` 119,957;
+`/tests/results/` 137,648; `/test-scores/` 80,045.
+
+**Differences from the request**, where `docs/cbt.md` was followed instead:
+
+- The names are "Class test", "UTME-style practice" and "WASSCE-style objectives" ("Names
+  and claims"), not "Standard" and "WAEC-style".
+- A sitting of several subjects needs the principal or a named exam officer, as well as
+  the setter's own banks (the request said the test's teacher or principal).
+- WASSCE-style draws A to D only ("Formats": options A to D), not A to E where the bank
+  has five.
+- Each school may keep its own counts and minutes per mode and subject (`ExamFormat`).
+
+**Not built**, in "Left for later": each student choosing their own UTME subjects
+(screen 4b), and choosing the other subjects' questions by hand or by topic.
+
+**Tests.** `cbt/tests/test_exam_modes.py` (two schools on their own hosts, whose first
+class, term, subject, assessment, test and student share ids), `tests/js/exam_modes.test.js`,
+the UTME-style keyboard, tabs and one submit in `tests/js/sit.test.js`, the mode page in
+`tests/test_pages.py` and `tests/test_budget.py`.
+
+#### Controls
+
+Broken, seen red, restored (`docs/operating-rules.md` rule 5). Each break was applied to the
+working tree, run over the whole of `cbt/tests/test_exam_modes.py` (29 tests) against a
+test database of its own, and the file put back byte for byte, checked, before the next.
+
+| the claim | the break | what failed |
+| --- | --- | --- |
+| A mode is set only while the test is a draft (service) | drop the draft check in `set_as()` | 1 error: `test_a_mode_is_fixed_once_the_test_is_sent_for_approval`, the change stopped by the database (the copied questions hold their subject, `PROTECT`), the second layer behind the triggers the same test asserts |
+| A sitting of several subjects needs the principal or an exam officer | drop the `may_span_subjects()` check | 1: `test_a_teacher_who_is_no_exam_officer_cannot_add_a_subject` |
+| A sitting uses only banks the setter may set tests from | drop the `writes_bank()` check | 1: `test_an_exam_officer_adds_only_banks_they_may_set_tests_from` |
+| The exam modes draw A to D only | `pool_of()` keeps A to E questions | 1: `test_the_exam_modes_draw_only_a_to_d_questions` |
+| Each subject is scored out of 100 and the total is their sum | use the raw marks | 4: the scoring test, the offline answers test, the one timer test and the release test |
+| CA never takes the total | a send with no subject takes the first | 1: `test_ca_takes_one_subjects_score_into_its_own_column_never_the_total` |
+| Only who teaches a subject sends its scores | every class of the test for every subject | 1: the same CA test (Kemi reached English) |
+| A release freezes each subject's score | freeze none | 1: `test_a_release_freezes_each_subjects_score_and_a_restore_hides_them` |
+| Each subject is numbered from 1 | number the whole paper on | 2: the paper test and the release's corrections |
+| A class test is ordered as before | shuffle the first subject by a seed of its own | 1: `test_a_class_test_has_one_subject_the_same_order_and_the_same_numbers` |
+
+The keyboard, the tabs, the hall header and the one submit are ordinary tests in
+`tests/js/exam_modes.test.js` and `tests/js/sit.test.js`.
+
+**Isolation** is held by the schema, and asserted in
+`test_another_schools_test_of_the_same_id_is_not_reached` (a mode set at one school
+leaves the other's test of the same id as it was, and a login of one school sets nothing
+at the other's host) and `test_a_utme_sitting_here_reaches_nothing_at_the_other_school`.

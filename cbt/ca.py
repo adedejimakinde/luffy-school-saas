@@ -22,6 +22,12 @@ the screen asks for it, naming them. If a test score has moved since the preview
 corrected, an attempt closed) the send is refused whole and the teacher previews again,
 so **what is written is what was previewed**.
 
+**One subject at a time** (`docs/cbt.md`, step 6). A UTME-style sitting of several
+subjects sends one subject's score, its own marks out of its own questions, into a column
+of that subject, chosen by the sender, and never the total across subjects: the send names
+the subject (`section_id`) and is refused without one. A test of one subject sends its one,
+as it always did. The classes a subject's scores go to are the sender's for that subject.
+
 **A test sat without the exam PIN never reaches CA** (`Test.may_send_to_ca`), checked
 here, by the service, whatever the screen sent.
 """
@@ -46,25 +52,47 @@ Outcome = CaTransferLine.Outcome
 NO_PIN = "This test was sat without the exam PIN, so its scores never go to a CA column."
 
 
-def _subject_id(test):
-    from .setting import subject_and_level
-
-    return subject_and_level(test)[0]
-
-
-def columns_of(test):
-    """The CA columns a test's scores may go into: its subject's papers this term."""
-    from gradebook.models import Assessment
-
-    return list(Assessment.objects.filter(term_id=test.term_id, subject_id=_subject_id(test)).order_by("position", "name", "id"))
+ONE_SUBJECT = (
+    "Choose which subject's score goes to CA. A sitting of several subjects sends one subject at a time, "
+    "into that subject's column, never the total."
+)
 
 
-def _column(test, assessment_id):
-    from gradebook.models import Assessment
-
-    found = Assessment.objects.filter(pk=assessment_id, term_id=test.term_id, subject_id=_subject_id(test)).first()
+def section_of(test, section_id=None):
+    """The subject a send carries: the one named, of this test, or the test's only one."""
+    sections = list(test.sections.select_related("bank__subject").order_by("position"))
+    if section_id in (None, ""):
+        if len(sections) == 1:
+            return sections[0]
+        raise Refused(ONE_SUBJECT)
+    try:
+        section_id = int(section_id)
+    except (TypeError, ValueError):
+        raise Refused(ONE_SUBJECT)
+    found = next((x for x in sections if x.pk == section_id), None)
     if found is None:
-        raise Refused("Choose one of this subject's CA columns for the test's term.")
+        raise Refused(ONE_SUBJECT)
+    return found
+
+
+def columns_of(test, section=None):
+    """The CA columns a subject's scores may go into: that subject's papers this term."""
+    from gradebook.models import Assessment
+
+    section = section or section_of(test)
+    return list(
+        Assessment.objects.filter(term_id=test.term_id, subject_id=section.bank.subject_id).order_by("position", "name", "id")
+    )
+
+
+def _column(test, assessment_id, section):
+    from gradebook.models import Assessment
+
+    found = Assessment.objects.filter(
+        pk=assessment_id, term_id=test.term_id, subject_id=section.bank.subject_id
+    ).first()
+    if found is None:
+        raise Refused(f"Choose one of {section.bank.subject.name}'s CA columns for the test's term.")
     return found
 
 
@@ -115,6 +143,7 @@ class Preview:
     out_of: int
     lines: List[Line]
     columns: list
+    section: object = None
     counts: Dict[str, int] = field(default_factory=dict)
     locked_classes: List[dict] = field(default_factory=list)
     replaces_by_hand: int = 0
@@ -132,14 +161,27 @@ def _ours(test, assessment) -> Dict[int, int]:
     return out
 
 
-def _preview(actor, school, test, assessment, existing) -> Preview:
+def _scope(actor, school, test, audience, section) -> set:
+    """The classes this send reaches: the sender's for the test and, for a subject other than
+    the test's own, for that subject too. The principal reaches every class."""
+    scope = access.classes_of(actor, school, test, audience)
+    if section.position == 0:
+        return scope
+    reach_ = access.reach(actor, school, test.term)
+    return {c for c in scope if reach_.teaches(section.bank.subject_id, c)}
+
+
+def _preview(actor, school, test, assessment, existing, section) -> Preview:
     from gradebook.models import Score
 
     if existing not in (CaTransfer.Existing.KEEP, CaTransfer.Existing.REPLACE):
         raise Refused("Say whether a mark a student already has is kept or replaced.")
     audience = audience_of(test)
-    scope = access.classes_of(actor, school, test, audience)
-    items = list(TestItem.objects.filter(test=test).order_by("position"))
+    scope = _scope(actor, school, test, audience, section)
+    if not scope:
+        raise NotAllowed(f"You do not teach {section.bank.subject.name} to any class of this test, so its scores are not yours to send.")
+    # This subject's questions alone: its own marks, out of its own questions.
+    items = list(TestItem.objects.filter(test=test, section=section).order_by("position"))
     out_of = sum(i.marks for i in items)
     keys = keys_of(test, items)
     answers = answers_of(test)
@@ -203,7 +245,8 @@ def _preview(actor, school, test, assessment, existing) -> Preview:
             locked.setdefault(line.class_name, {"class_name": line.class_name, "state": line.locked_state, "count": 0})
             locked[line.class_name]["count"] += 1
     return Preview(
-        test=test, assessment=assessment, existing=existing, out_of=out_of, lines=lines, columns=columns_of(test),
+        test=test, assessment=assessment, existing=existing, out_of=out_of, lines=lines,
+        columns=columns_of(test, section), section=section,
         counts=counts, locked_classes=list(locked.values()),
         replaces_by_hand=sum(1 for x in lines if x.will == "replace" and x.by_hand),
     )
@@ -219,20 +262,35 @@ def _sendable(actor, school, test_id, *, lock=False):
     return test
 
 
-def columns_as(actor, school, test_id) -> list:
-    return columns_of(_sendable(actor, school, test_id))
+def columns_as(actor, school, test_id, section_id=None) -> list:
+    test = _sendable(actor, school, test_id)
+    return columns_of(test, section_of(test, section_id))
 
 
-def preview_as(actor, school, test_id, assessment_id, existing) -> Preview:
+def subjects_as(actor, school, test_id) -> list:
+    """The subjects whose scores this login may send, each with its columns: one for a test
+    of one subject; for a sitting of several, those the sender teaches to one of its classes."""
+    test = _sendable(actor, school, test_id)
+    audience = audience_of(test)
+    out = []
+    for section in test.sections.select_related("bank__subject").order_by("position"):
+        if not _scope(actor, school, test, audience, section):
+            continue
+        out.append({"id": section.pk, "subject": section.bank.subject.name, "columns": columns_of(test, section)})
+    return out
+
+
+def preview_as(actor, school, test_id, assessment_id, existing, section_id=None) -> Preview:
     """What a send would do, for every student of this login's classes. Writes nothing."""
     with transaction.atomic():
         test = _sendable(actor, school, test_id)
         if test.state == test.State.PUBLISHED:
             sitting.settle_all(test)
-    return _preview(actor, school, test, _column(test, assessment_id), existing)
+    section = section_of(test, section_id)
+    return _preview(actor, school, test, _column(test, assessment_id, section), existing, section)
 
 
-def send_as(actor, school, test_id, assessment_id, existing, shown, *, confirm_replace=False) -> CaTransfer:
+def send_as(actor, school, test_id, assessment_id, existing, shown, *, confirm_replace=False, section_id=None) -> CaTransfer:
     """Send the scores the preview showed. `shown` is `{student id: {"score", "mark",
     "current", "version"}}` as the preview gave them."""
     from gradebook import services as gradebook
@@ -242,8 +300,9 @@ def send_as(actor, school, test_id, assessment_id, existing, shown, *, confirm_r
         test = _sendable(actor, school, test_id, lock=True)
         if test.state == test.State.PUBLISHED:
             sitting.settle_all(test)
-        assessment = _column(test, assessment_id)
-        preview = _preview(actor, school, test, assessment, existing)
+        section = section_of(test, section_id)
+        assessment = _column(test, assessment_id, section)
+        preview = _preview(actor, school, test, assessment, existing, section)
         sent = [x for x in preview.lines if x.test_score is not None]
         if {x.student_id for x in sent} != {sid for sid, v in shown.items() if v.get("score") is not None} or any(
             shown[x.student_id].get("score") != x.test_score for x in sent
@@ -256,7 +315,8 @@ def send_as(actor, school, test_id, assessment_id, existing, shown, *, confirm_r
             )
         number = (CaTransfer.objects.filter(test=test).aggregate(n=Max("number"))["n"] or 0) + 1
         transfer = CaTransfer.objects.create(
-            test=test, assessment=assessment, assessment_name=assessment.name, max_score=assessment.max_score,
+            test=test, section=section, subject_name=section.bank.subject.name,
+            assessment=assessment, assessment_name=assessment.name, max_score=assessment.max_score,
             out_of=preview.out_of, existing=existing, number=number, by_id=actor.pk, by_name=name_of(actor),
             role=_role_word(actor, school, test),
         )
@@ -306,4 +366,17 @@ def send_as(actor, school, test_id, assessment_id, existing, shown, *, confirm_r
     return transfer
 
 
-__all__ = ["NO_PIN", "Line", "Outcome", "Preview", "columns_as", "columns_of", "lock_of", "preview_as", "send_as"]
+__all__ = [
+    "NO_PIN",
+    "ONE_SUBJECT",
+    "Line",
+    "Outcome",
+    "Preview",
+    "columns_as",
+    "columns_of",
+    "lock_of",
+    "preview_as",
+    "section_of",
+    "send_as",
+    "subjects_as",
+]

@@ -234,9 +234,10 @@ class TheAiFilesSayBothPhrasesTests(Pages):
         for phrase in self.PHRASES:
             self.assertRegex(text, rf"Classnode[^.]*{re.escape(phrase)}", phrase)
 
-    def test_facts_lists_what_is_not_a_mode_today(self):
+    def test_facts_says_the_test_modes_a_school_has(self):
         text = visible_text(self.site("/facts/").content.decode())
-        self.assertIn("a school's CBT test has no separate UTME-style or WAEC-style mode", text)
+        self.assertIn("Classnode CBT has three test modes", text)
+        self.assertNotIn("a school's CBT test has no separate UTME-style or WAEC-style mode", text)
 
     def test_llms_full_carries_the_cbt_page_in_full(self):
         text = self.site("/llms-full.txt").content.decode()

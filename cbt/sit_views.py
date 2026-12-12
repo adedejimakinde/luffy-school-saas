@@ -53,7 +53,7 @@ from accounts.models import Role, STAFF_ROLES
 from accounts.throttling import client_address
 from schools import brand
 
-from . import sitting
+from . import modes, sitting
 
 COOKIE = "sit"
 PATH = "/sit/"
@@ -69,6 +69,7 @@ SIT_MODULES = (
     "sit/outbox.js",
     "sit/calculator.js",
     "sit/screen.js",
+    "sit/modes.js",
     "sit/api.js",
     "sit/states.js",
     "sit/app.js",
@@ -271,6 +272,9 @@ def door(request, school, body):
                 "duration": test.duration,
                 "questions": test.items.count(),
                 "calculator": test.calculator,
+                # The mode and its subjects (`docs/cbt.md`, step 6): "Is this you?" names them.
+                "mode": test.kind,
+                "subjects": [x["subject"] for x in modes.sections_of(test)],
             },
             "resuming": found.resuming,
             "minutes_left": found.minutes_left,

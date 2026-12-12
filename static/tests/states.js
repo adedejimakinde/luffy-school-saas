@@ -29,7 +29,7 @@ function classNames(classes) {
 function testRow(t, { summariesOnly }) {
   const what = `${esc(t.subject)}${t.level_name ? `, ${esc(keepTogether(t.level_name))}` : ""}. ${classNames(t.classes)}.`;
   const when = `Opens ${esc(t.opens)}, closes ${esc(t.closes)}. ${plural(t.duration, "minute", "minutes")} each.`;
-  const size = `${plural(t.size, "question", "questions")}. ${t.code_set ? "Test code set." : "No test code yet."}`;
+  const size = `${t.mode && t.mode !== "class" ? `${esc(t.mode_label)}. ` : ""}${plural(t.size, "question", "questions")}. ${t.code_set ? "Test code set." : "No test code yet."}`;
   const open = summariesOnly ? "" : `<a class="btn btn-quiet" href="#test/${esc(t.id)}">Open</a>`;
   const sitting = t.state === "published" ? `<a class="btn btn-quiet" href="sitting/#${esc(t.id)}" aria-label="The sitting of ${esc(t.title)}">Sitting</a>` : "";
   const results = t.state === "published" || t.state === "closed" ? `<a class="btn btn-quiet" href="results/#${esc(t.id)}">Results</a>` : "";
@@ -302,7 +302,7 @@ export function testForm(choices, test = null, { detail = "", choice = null } = 
 function itemRow(i) {
   return [
     `<li class="item" data-item="${esc(i.number)}">`,
-    `<p class="stem"><strong>${esc(i.number)}.</strong> ${lines(i.stem)} <span class="who">${plural(i.marks, "mark", "marks")}</span></p>`,
+    `<p class="stem"><strong>${i.subject ? `${esc(i.subject)} ` : ""}${esc(i.number)}.</strong> ${lines(i.stem)} <span class="who">${plural(i.marks, "mark", "marks")}</span></p>`,
     i.picture_url ? `<img class="picture" src="${esc(i.picture_url)}" alt="${esc(i.image_alt)}">` : "",
     `<ol class="options" type="A">${i.options
       .map((o, n) => {
@@ -377,6 +377,12 @@ function chosen(t) {
   ].join("");
 }
 
+/** The mode (docs/cbt.md, step 6), and on a draft the way to change it. */
+function mode(t) {
+  const said = t.mode_label || "Class test";
+  return `<p>Mode: ${esc(said)}.</p>${t.may_edit && t.state === "draft" ? `<p><a class="btn" href="mode/#${esc(t.id)}">Exam mode</a></p>` : ""}`;
+}
+
 export function testView(t, { detail = "", confirming = null, done: said = "" } = {}) {
   const settings = [
     t.shuffle_questions ? "questions shuffled" : "questions in order",
@@ -393,7 +399,8 @@ export function testView(t, { detail = "", confirming = null, done: said = "" } 
     '<p><a href="#">Tests</a></p>',
     `<h1>${esc(t.title)}</h1>`,
     `<p><span class="badge state-${esc(t.state)}">${esc(t.state_label)}</span> ${esc(t.subject)}, ${esc(t.level_name)}. ${classNames(t.classes)}.</p>`,
-    `<p class="hint">Opens ${esc(t.opens)}, closes ${esc(t.closes)}. ${plural(t.duration, "minute", "minutes")} each. ${plural(t.question_count, "question", "questions")}${t.total_marks ? `, ${plural(t.total_marks, "mark", "marks")}` : ""}. Set by ${esc(t.set_by)}.</p>`,
+    mode(t),
+    `<p class="hint">Opens ${esc(t.opens)}, closes ${esc(t.closes)}. ${plural(t.duration, "minute", "minutes")} each. ${plural(t.size || t.question_count, "question", "questions")}${t.total_marks ? `, ${plural(t.total_marks, "mark", "marks")}` : ""}. Set by ${esc(t.set_by)}.</p>`,
     `<p class="hint">${esc(settings.join("; "))}.</p>`,
     done(said),
     note(detail),

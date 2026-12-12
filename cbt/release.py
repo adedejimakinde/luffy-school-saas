@@ -51,7 +51,7 @@ from accounts.models import Membership, Role
 
 from . import access, paper, pins, sitting
 from .banks import NotYours, Refused, name_of, plain
-from .marking import LETTERS, MARKED_STATES, _test, answers_of, keys_of, latest_attempts, mark
+from .marking import LETTERS, MARKED_STATES, _test, answers_of, is_utme, keys_of, latest_attempts, score, subjects_of
 from .models import (
     MAX_WHY,
     Attempt,
@@ -153,13 +153,16 @@ def why_not_releasable(test, class_group_id) -> str:
     return ""
 
 
-def corrections_for(test, items, keys, attempt, answers) -> List[dict]:
-    """The student's own paper as they saw it, with what they chose and what was right."""
-    by_position = sorted(items, key=lambda i: i.position)
+def corrections_for(test, items, keys, attempt, answers, subjects=None) -> List[dict]:
+    """The student's own paper as they saw it, with what they chose and what was right.
+
+    In their order and numbering (`paper.ordered()`, which the sitting page was sent): a
+    sitting of several subjects numbers each subject from 1 and names it on each question
+    (`subjects`, `marking.subjects_of()`); a test of one is frozen exactly as before."""
     out = []
-    order = paper.order_for(attempt.seed, len(by_position), test.shuffle_questions)
-    for number, at in enumerate(order, start=1):
-        item = by_position[at]
+    positions = {x.section_id: x.position for x in subjects} if subjects and len(subjects) > 1 else None
+    names = [x.name for x in sorted(subjects, key=lambda x: x.position)] if positions else []
+    for index, number, item in paper.ordered(test, items, attempt.seed, positions or {}):
         shown = paper.option_order_for(attempt.seed, item.pk, len(item.options), test.shuffle_options)
         letter = {index: LETTERS[place] for place, index in enumerate(shown)}
         chosen = answers.get(item.pk)
@@ -178,6 +181,8 @@ def corrections_for(test, items, keys, attempt, answers) -> List[dict]:
             "marks": item.marks,
             "explanation": item.explanation,
         }
+        if names:
+            said["subject"] = names[index]
         # An option's picture is said by its description, as the question's is: the
         # review is opened by the student's door, which sends no picture. Only where there
         # is one, so a paper without option pictures is frozen exactly as it always was.
@@ -227,8 +232,11 @@ def release_as(actor, school, test_id, class_group_id) -> TestRelease:
         items = list(TestItem.objects.filter(test=test).order_by("position"))
         keys = keys_of(test, items)
         answers = answers_of(test)
+        subjects = subjects_of(test, items)
         subject_id, _ = subject_and_level(test)
         subject = Subject.objects.get(pk=subject_id).name
+        if len(subjects) > 1:
+            subject = ", ".join(x.name for x in subjects)[:64]
         closed = [
             a for a in latest_attempts(test).values() if not a.is_open and a.class_group_id == class_group_id
         ]
@@ -241,14 +249,15 @@ def release_as(actor, school, test_id, class_group_id) -> TestRelease:
         rows = []
         for a in closed:
             got = answers.get(a.pk, {})
-            m = mark(items, keys, got)
+            m = score(test, items, keys, got, subjects if is_utme(test) else None)
             rows.append(
                 ReleasedTestScore(
                     release=release, test=test, student_membership_id=a.student_membership_id,
                     student_name=a.student_name, admission_number=a.admission_number,
                     class_group_name=a.class_group_name, test_title=test.title, subject_name=subject,
                     attempt_number=a.number, score=m.score, out_of=m.out_of, right=m.right, questions=len(items),
-                    corrections=corrections_for(test, items, keys, a, got),
+                    corrections=corrections_for(test, items, keys, a, got, subjects),
+                    sections=[{k: v for k, v in x.items() if k != "section_id"} for x in m.sections],
                     released_by_name=release.by_name, released_at=release.at,
                 )
             )
@@ -291,6 +300,8 @@ def _summary(r) -> dict:
         "score": r.score,
         "out_of": r.out_of,
         "percent": round(100 * r.score / r.out_of) if r.out_of else None,
+        # A UTME-style sitting's score per subject, each out of 100; [] otherwise.
+        "sections": [{"subject": x["subject"], "score": x["score"], "out_of": x["out_of"]} for x in r.sections or []],
         "released_at": r.released_at.isoformat(),
         "released_by": r.released_by_name,
     }

@@ -126,7 +126,7 @@ function itemPart(r, i, { confirming }) {
     act = confirming === `key-${i.item_id}`
       ? [
           `<form data-form="key" data-item="${esc(i.item_id)}" class="confirm">`,
-          `<fieldset><legend>The right answer to question ${esc(i.number)}</legend>${i.options
+          `<fieldset><legend>The right answer to ${i.subject ? `${esc(i.subject)} ` : ""}question ${esc(i.number)}</legend>${i.options
             .map((text, n) => `<label class="choice"><input type="radio" name="new_index" value="${n}"${n === i.key ? " checked" : ""}> <span>${LETTERS[n]}. ${esc(text)}${optionPicture(i, n)}</span></label>`)
             .join("")}</fieldset>`,
           `<label for="key-why-${esc(i.item_id)}">Why, for the record</label>`,
@@ -139,13 +139,28 @@ function itemPart(r, i, { confirming }) {
   }
   return [
     `<li class="item-row" data-item="${esc(i.item_id)}">`,
-    `<p class="item-head"><strong>Question ${esc(i.number)}</strong> <span class="facility">${i.facility === null ? "-" : `${esc(i.facility)}% right`}</span> ${flags.join(" ")}</p>`,
+    `<p class="item-head"><strong>${i.subject ? `${esc(i.subject)}, question` : "Question"} ${esc(i.number)}</strong> <span class="facility">${i.facility === null ? "-" : `${esc(i.facility)}% right`}</span> ${flags.join(" ")}</p>`,
     `<p class="stem">${lines(i.stem)}</p>`,
     optionBars(i),
     i.blank ? `<p class="hint">${plural(i.blank, "student", "students")} left it blank.</p>` : "",
     act,
     "</li>",
   ].join("");
+}
+
+/**
+ * A student's score as the mode gives it (docs/cbt.md, step 6): the marks; with the
+ * percentage for a WASSCE-style paper; and for a UTME-style sitting the total with each
+ * subject out of 100 under it. Markup, its values escaped.
+ */
+export function scoreOf(r, row) {
+  if (row.score === null || row.score === undefined) return "-";
+  const total = esc(`${row.score}/${row.out_of}`);
+  if (r.mode === "wassce_style" && row.percent !== null && row.percent !== undefined) return `${total} <span class="hint">${esc(row.percent)}%</span>`;
+  if (r.mode === "utme_style" && (row.sections || []).length) {
+    return `${total}<span class="hint subject-scores">${row.sections.map((x) => `${esc(x.subject)} ${esc(x.score)}/${esc(x.out_of)}`).join("<br>")}</span>`;
+  }
+  return total;
 }
 
 function studentsTable(r) {
@@ -155,12 +170,12 @@ function studentsTable(r) {
     : "<tr><th>Student</th><th>Class</th><th>Score</th><th>Started</th><th>Submitted</th><th>Dropped off</th></tr>";
   const body = r.rows
     .map((row) => {
-      const score = row.score === null || row.score === undefined ? "-" : `${row.score}/${row.out_of}`;
+      const score = scoreOf(r, row);
       const state = row.state === "Submitted" || row.state === "The student submitted" || row.state === "Released" ? "" : ` <span class="label">${esc(row.state)}</span>`;
       const late = row.late_refused ? ` <span class="label label-warn">${plural(row.late_refused, "answer", "answers")} refused</span>` : "";
       const name = `<td class="stack-head" data-label="Student"><strong>${esc(row.name)}</strong>${row.number > 1 ? ` <span class="label">attempt ${esc(row.number)}</span>` : ""}${state}${late}</td>`;
-      if (r.released_only) return `<tr>${name}<td data-label="Class">${esc(row.class_name)}</td><td data-label="Score">${esc(score)}</td></tr>`;
-      return `<tr>${name}<td data-label="Class">${esc(row.class_name)}</td><td data-label="Score">${esc(score)}</td><td data-label="Started">${esc(clock(row.started_at))}</td><td data-label="Submitted">${esc(clock(row.submitted_at))}</td><td data-label="Dropped off">${esc(row.number ? row.disconnects : "")}</td></tr>`;
+      if (r.released_only) return `<tr>${name}<td data-label="Class">${esc(row.class_name)}</td><td data-label="Score">${score}</td></tr>`;
+      return `<tr>${name}<td data-label="Class">${esc(row.class_name)}</td><td data-label="Score">${score}</td><td data-label="Started">${esc(clock(row.started_at))}</td><td data-label="Submitted">${esc(clock(row.submitted_at))}</td><td data-label="Dropped off">${esc(row.number ? row.disconnects : "")}</td></tr>`;
     })
     .join("");
   return `<table class="stack results-students"><thead>${head}</thead><tbody>${body}</tbody></table>`;
@@ -213,7 +228,7 @@ export function resultsView(r, { detail = "", confirming = null, done: said = ""
     '<section class="state state-results" data-state="results">',
     '<p><a href="../">Tests</a></p>',
     `<h1>${esc(r.title)}</h1>`,
-    `<p><span class="badge state-${esc(r.state)}">${esc(r.state_label)}</span> ${esc(r.subject)}. ${status} Marked by the computer. ${released ? `${plural(released, "class", "classes")} released.` : "Not released."}</p>`,
+    `<p><span class="badge state-${esc(r.state)}">${esc(r.state_label)}</span> ${esc(modeLine(r))}. ${status} Marked by the computer. ${released ? `${plural(released, "class", "classes")} released.` : "Not released."}</p>`,
     r.released_only ? '<p class="hint">You see each student&#39;s score once its class is released. No question or answer is shown here.</p>' : "",
     r.open_attempts ? `<p class="msg">${plural(r.open_attempts, "student is", "students are")} still sitting it; their scores come when they finish.</p>` : "",
     done(said),
@@ -232,6 +247,16 @@ export function resultsView(r, { detail = "", confirming = null, done: said = ""
     transfersPart(r),
     "</section>",
   ].join("");
+}
+
+/** "Mathematics", or "UTME-style practice: Use of English, Physics, each out of 100". */
+export function modeLine(r) {
+  if (r.mode === "utme_style") {
+    const names = (r.subjects || []).map((x) => x.subject).join(", ");
+    return `UTME-style practice: ${names}, each out of 100, ${(r.subjects || []).length * 100} in all`;
+  }
+  if (r.mode === "wassce_style") return `WASSCE-style objectives: ${r.subject}, marks and a percentage`;
+  return r.subject;
 }
 
 // -- send to CA (screens 8a, 8b) ----------------------------------------------------------------
@@ -275,6 +300,22 @@ export function caView(p, { detail = "", confirming = null, sent = null } = {}) 
     "<p>Turn the test scores into marks in one CA column, for the classes you teach.</p>",
     note(detail),
   ];
+  // A sitting of several subjects: one subject's score at a time, into that subject's
+  // column, never the total (docs/cbt.md, step 6).
+  const subjects = p.subjects || [];
+  if (subjects.length > 1 || (subjects.length && !p.section)) {
+    parts.push(
+      '<nav class="ca-subjects" aria-label="Subject"><p>Which subject&#39;s score goes to CA? One subject at a time, into its own column, never the total.</p><ul class="classes">',
+      ...subjects.map((x) => `<li><a class="btn${p.section && p.section.id === x.id ? " btn-primary" : ""}" href="#ca/${esc(p.test_id)}/${esc(x.id)}"${p.section && p.section.id === x.id ? ' aria-current="true"' : ""}>${esc(x.subject)}</a></li>`),
+      "</ul></nav>",
+    );
+    if (!p.section) return [...parts, "</section>"].join("");
+  }
+  if (!subjects.length && p.subjects) {
+    parts.push('<p class="blank">None of this sitting&#39;s subjects is one you teach to its classes.</p></section>');
+    return parts.join("");
+  }
+  if (p.section && subjects.length > 1) parts.push(`<h2>${esc(p.section.subject)}</h2>`);
   if (!columns.length) {
     parts.push('<p class="blank">This subject has no CA column this term. Columns are set on Teaching.</p></section>');
     return parts.join("");
@@ -307,7 +348,7 @@ export function caView(p, { detail = "", confirming = null, sent = null } = {}) 
   const c = p.counts;
   parts.push(
     "<h2>What will happen</h2>",
-    `<p class="hint">Nothing is written until you send. ${esc(chosen.name)} is out of ${esc(chosen.max_score)}; the test is out of ${esc(p.out_of)}.</p>`,
+    `<p class="hint">Nothing is written until you send. ${esc(chosen.name)} is out of ${esc(chosen.max_score)}; ${p.section && subjects.length > 1 ? `${esc(p.section.subject)} on this test is` : "the test is"} out of ${esc(p.out_of)}.</p>`,
     ...p.locked_classes.map((l) => `<p class="msg"><span class="label label-stop">${esc(l.class_name)} cannot take marks now</span> Its results are ${esc(l.state === "released" ? "released" : l.state)}. Ask for them to be sent back, then send again.</p>`),
     p.lines.length ? `<table class="stack ca-lines"><thead><tr><th>Student</th><th>Class</th><th>Test</th><th>CA mark</th><th>In the column now</th></tr></thead><tbody>${p.lines.map(caLine).join("")}</tbody></table>` : '<p class="blank">Nobody in your classes sits this test.</p>',
     `<dl class="ca-counts"><div><dt>New marks</dt><dd>${esc(c.new || 0)}</dd></div><div><dt>Replaced</dt><dd>${esc(c.replace || 0)}</dd></div><div><dt>Kept as they are</dt><dd>${esc((c.kept || 0) + (c.same || 0))}</dd></div><div><dt>Did not sit, no mark</dt><dd>${esc(c.not_sat || 0)}</dd></div><div><dt>Locked, not sent</dt><dd>${esc(c.locked || 0)}</dd></div></dl>`,

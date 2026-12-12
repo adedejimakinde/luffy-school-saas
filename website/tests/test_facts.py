@@ -47,6 +47,13 @@ class TheFactsPageTests(BlogSetUp):
         self.assertTrue(any("JSS 1 to SSS 3" in s for s in statements))
         self.assertTrue(any("Classnode Edtech Limited" in s and "Lagos" in s for s in statements))
 
+    def test_the_cbt_test_modes_are_said_as_live_and_not_as_missing(self):
+        """`docs/cbt.md`, step 6: UTME-style practice and WASSCE-style objectives are built."""
+        what = " ".join(self.section("what"))
+        self.assertIn("UTME-style practice of up to four subjects", what)
+        self.assertIn("WASSCE-style objectives", what)
+        self.assertNotIn("mode", " ".join(self.section("not-available")).lower())
+
     def test_every_live_feature_is_there_and_nothing_else_is_claimed_as_live(self):
         live = " ".join(self.section("live"))
         for feature in features.FEATURES:
@@ -90,10 +97,10 @@ class TheFactsPageTests(BlogSetUp):
         self.assertIn('href="tel:+2348119677219"', self.page)
         self.assertIn('href="/#demo"', self.page)
 
-    def test_the_four_things_that_are_not_available_are_listed_and_only_there(self):
+    def test_the_three_things_that_are_not_available_are_listed_and_only_there(self):
         statements = self.section("not-available")
-        self.assertEqual(len(statements), 4)
-        for needle in ("UTME-style and WAEC-style test modes", "Custom domains", "Third-term cumulative average",
+        self.assertEqual(len(statements), 3)
+        for needle in ("Custom domains", "Third-term cumulative average",
                        "SSS electives switch"):
             with self.subTest(needle=needle):
                 self.assertEqual(sum(needle in s for s in statements), 1)
@@ -142,4 +149,4 @@ class TheFactsPageTests(BlogSetUp):
         self.assertEqual(urlsplit(f"https://{SITE}/facts/").path, "/facts/")
 
     def test_the_not_available_list_is_one_place_in_the_code(self):
-        self.assertEqual(len(facts.NOT_AVAILABLE), 4)
+        self.assertEqual(len(facts.NOT_AVAILABLE), 3)

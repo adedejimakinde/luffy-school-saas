@@ -65,16 +65,46 @@ def items_naming(key):
     return TestItem.objects.filter(Q(image_key=key) | Q(option_images__contains=[{"key": key}]))
 
 
-def for_device(test, items, seed, *, image_url=None) -> dict:
+def section_seed(seed, position: int) -> str:
+    """The seed a section's questions are shuffled by: the attempt's own for the first,
+    so a class test's order is exactly what it always was, and its own for each other
+    subject of a UTME-style sitting."""
+    return seed if position == 0 else f"{seed}:s{position}"
+
+
+def ordered(test, items, seed, sections=None) -> list:
+    """`[(section index, number in its section, item)]`: one student's paper in their order.
+
+    The test's subjects one after another, in their positions, and each subject's questions
+    shuffled by `section_seed()` and numbered from 1 within it. A test of one section is
+    numbered and ordered exactly as `order_for(seed, ...)` always ordered it. `sections`
+    is `{section id: position}`; read from the items when not given.
+    """
+    if sections is None:
+        sections = {s.pk: s.position for s in test.sections.all()} if len({i.section_id for i in items}) > 1 else {}
+    groups = {}
+    for item in sorted(items, key=lambda i: i.position):
+        groups.setdefault(sections.get(item.section_id, 0), []).append(item)
+    out = []
+    for index, position in enumerate(sorted(groups)):
+        group = groups[position]
+        for number, at in enumerate(order_for(section_seed(seed, position), len(group), test.shuffle_questions), start=1):
+            out.append((index, number, group[at]))
+    return out
+
+
+def for_device(test, items, seed, *, image_url=None, sections=None) -> dict:
     """The paper for one student: items in their order, options in theirs, no answers.
 
     `items` are the test's `TestItem` rows; `image_url(key)` says where a picture is
-    fetched from, or the key is left out.
+    fetched from, or the key is left out. `sections` is the test's subjects as
+    `cbt.modes.sections_of()` gives them; each item names the one it is in (`section`,
+    an index into them), and is numbered within it.
     """
-    items = sorted(items, key=lambda i: i.position)
+    sections = sections if sections is not None else _sections(test)
+    positions = {s["id"]: s["position"] for s in sections}
     shown = []
-    for number, at in enumerate(order_for(seed, len(items), test.shuffle_questions), start=1):
-        item = items[at]
+    for index, number, item in ordered(test, items, seed, positions):
         values = {name: getattr(item, name) for name in SENT}
         options = values["options"]
         pictures = option_pictures_of(options, values["option_images"])
@@ -83,6 +113,7 @@ def for_device(test, items, seed, *, image_url=None) -> dict:
             {
                 "id": values["id"],
                 "number": number,
+                "section": index,
                 "stem": values["stem"],
                 "image": image_url(picture) if picture and image_url else None,
                 "image_alt": values["image_alt"] if picture else "",
@@ -95,6 +126,8 @@ def for_device(test, items, seed, *, image_url=None) -> dict:
         )
     return {
         "title": test.title,
+        "mode": test.kind,
+        "sections": [{"subject": s["subject"], "count": s["count"]} for s in sections],
         "duration": test.duration,
         "can_go_back": test.can_go_back,
         "grid": test.grid,
@@ -103,4 +136,10 @@ def for_device(test, items, seed, *, image_url=None) -> dict:
     }
 
 
-__all__ = ["SENT", "for_device", "items_naming", "option_for_device", "option_order_for", "order_for"]
+def _sections(test) -> list:
+    from .modes import sections_of
+
+    return sections_of(test)
+
+
+__all__ = ["SENT", "for_device", "ordered", "section_seed", "items_naming", "option_for_device", "option_order_for", "order_for"]

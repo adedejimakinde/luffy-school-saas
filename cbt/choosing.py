@@ -96,9 +96,19 @@ def _by_name(topic) -> tuple:
     return (topic == "", topic.casefold(), topic)
 
 
-def topics_in(bank, exclude=()) -> List[tuple]:
-    """`[(topic, questions in use)]` of a bank, by name, with "No topic" last. One query."""
-    rows = live_questions(bank).exclude(pk__in=list(exclude)).values("topic").annotate(n=Count("id"))
+def pool_of(section):
+    """The questions in use a section draws from: its bank's, and in an exam mode only
+    those with four options, A to D (`docs/cbt.md`, step 6: "A to E questions are left
+    out"). A class test draws from every question in use, as before."""
+    rows = live_questions(section.bank)
+    if section.test.kind != Test.Kind.CLASS:
+        rows = rows.filter(option_count=4)
+    return rows
+
+
+def topics_in(section, exclude=()) -> List[tuple]:
+    """`[(topic, questions in use)]` a section draws from, by name, with "No topic" last. One query."""
+    rows = pool_of(section).exclude(pk__in=list(exclude)).values("topic").annotate(n=Count("id"))
     return sorted(((r["topic"], r["n"]) for r in rows), key=lambda p: _by_name(p[0]))
 
 
@@ -124,6 +134,11 @@ def problem(section, picks, counts, *, in_use: int, by_topic: dict) -> str:
                 return f"The question {quoted(question.stem)} has been retired since you ticked it."
             if question.version != pick.version:
                 return f"The question {quoted(question.stem)} has been edited since you ticked it."
+            if section.test.kind != Test.Kind.CLASS and question.option_count != 4:
+                return (
+                    f"The question {quoted(question.stem)} has options A to E, and this test takes "
+                    "questions with A to D only."
+                )
         if len(ticked) > count:
             return f"You ticked {len(ticked)} questions, and this test has {count}."
     rest = count - len(ticked)
@@ -202,10 +217,10 @@ def view_of(test, section) -> ChoiceView:
     """The choice as the page shows it. A fixed number of statements, whatever the bank."""
     picks = _picks(section)
     counts = sorted(TestTopicCount.objects.filter(section=section), key=lambda c: _by_name(c.topic))
-    topics = topics_in(section.bank)
+    topics = topics_in(section)
     ticked = {p.question_id for p in picks} if section.selection == Selection.HAND else set()
     if ticked:
-        left = dict(topics_in(section.bank, exclude=ticked))
+        left = dict(topics_in(section, exclude=ticked))
     else:
         left = dict(topics)
     said = problem(section, picks, counts, in_use=sum(left.values()), by_topic=left) if test.state == Test.State.DRAFT else ""
@@ -213,7 +228,12 @@ def view_of(test, section) -> ChoiceView:
 
 
 def _section(test):
-    return test.sections.select_related("bank", "bank__subject").first()
+    """The section the choose page works on: the test's first subject. In a UTME-style
+    sitting the other subjects draw at random from their banks (`docs/cbt.md`, step 6)."""
+    section = test.sections.select_related("bank", "bank__subject").first()
+    if section is not None:
+        section.test = test
+    return section
 
 
 def choice_as(actor, school, test_id) -> ChoiceView:
@@ -271,6 +291,11 @@ def choose_as(actor, school, test_id, choice: Choice) -> ChoiceView:
                 raise Refused("A question you ticked is not in this test's bank.")
             if question.retired_at is not None and question_id not in had:
                 raise Refused(f"The question {quoted(question.stem)} is retired, so it cannot be ticked.")
+            if test.kind != Test.Kind.CLASS and question.option_count != 4 and question_id not in had:
+                raise Refused(
+                    f"The question {quoted(question.stem)} has options A to E, and this test takes questions "
+                    "with A to D only."
+                )
             if not 1 <= version <= question.version:
                 raise Refused(f"Open the questions again: {quoted(question.stem)} has changed.")
 
@@ -285,7 +310,7 @@ def choose_as(actor, school, test_id, choice: Choice) -> ChoiceView:
             if n:
                 counts[topic] = counts.get(topic, 0) + n
         if from_topics:
-            known = dict(topics_in(section.bank))
+            known = dict(topics_in(section))
             for topic in counts:
                 if topic not in known:
                     raise Refused(f"No question in use has the topic {quoted(label(topic))}.")
@@ -342,7 +367,7 @@ def bank_page_as(actor, school, test_id, *, text="", topic: Optional[str] = None
     if test.state != Test.State.DRAFT:
         raise Refused("A test's questions are chosen while it is a draft. Withdraw it from approval first.")
     section = _section(test)
-    rows = live_questions(section.bank)
+    rows = pool_of(section)
     text = plain(text, limit=MAX_SEARCH, what="The search", required=False, lines=False)
     if text:
         rows = rows.filter(stem__icontains=text)
@@ -375,7 +400,7 @@ def paper_for(section, *, rng=None) -> list:
 
     rng = rng or random.SystemRandom()
     if section.selection == Selection.RANDOM:
-        return draw(section.bank, section.question_count, rng=rng)
+        return draw(section.bank, section.question_count, rng=rng, pool=pool_of(section))
     picks = list(TestPick.objects.filter(section=section).order_by("id")) if section.selection == Selection.HAND else []
     locked = (
         Question.objects.select_for_update().filter(pk__in=[p.question_id for p in picks]).prefetch_related("options").in_bulk()
@@ -384,7 +409,7 @@ def paper_for(section, *, rng=None) -> list:
         pick.question = locked[pick.question_id]
     counts = list(TestTopicCount.objects.filter(section=section).order_by("topic"))
     taken = {p.question_id for p in picks}
-    pool = [q for q in live_questions(section.bank).prefetch_related("options").order_by("id") if q.pk not in taken]
+    pool = [q for q in pool_of(section).prefetch_related("options").order_by("id") if q.pk not in taken]
     by_topic = {}
     for question in pool:
         by_topic.setdefault(question.topic, []).append(question)
@@ -415,6 +440,7 @@ __all__ = [
     "forget",
     "label",
     "paper_for",
+    "pool_of",
     "problem",
     "quoted",
     "summary",

@@ -27,6 +27,7 @@ import * as api from "./api.js";
 import { keyFor, press, START } from "./calculator.js";
 import { makeClock, spokenLeft, WARN_MS } from "./clock.js";
 import { idbStorage, makeOutbox } from "./outbox.js";
+import { firstOf } from "./modes.js";
 import * as states from "./states.js";
 
 /** Every 20 seconds, as `docs/cbt.md` says the server listens for. */
@@ -149,6 +150,9 @@ export function mount(
   const view = () => ({
     school,
     title: state.paper.title,
+    // The mode and its subjects (docs/cbt.md, step 6); a paper kept before step 6 has none.
+    mode: state.paper.mode || "class",
+    sections: state.paper.sections || [],
     student: state.student,
     items: state.paper.items,
     answers: state.answers,
@@ -211,6 +215,10 @@ export function mount(
       const tile = root.querySelector(".sit-strip .current");
       const strip = tile && tile.parentElement;
       if (strip && strip.scrollTo) strip.scrollTo({ left: Math.max(0, tile.offsetLeft - strip.clientWidth / 2 + tile.clientWidth / 2) });
+      // And the subject tabs keep the subject shown in view (docs/cbt.md, step 6).
+      const tab = root.querySelector(".sit-tabs .current");
+      const tabs = tab && tab.parentElement;
+      if (tabs && tabs.scrollTo) tabs.scrollTo({ left: Math.max(0, tab.offsetLeft - 16) });
     }
     if (!keep || !keep.action) return;
     const selector = `[data-action="${keep.action}"]${keep.index !== undefined ? `[data-index="${keep.index}"]` : ""}${keep.option !== undefined ? `[data-option="${keep.option}"]` : ""}`;
@@ -585,6 +593,12 @@ export function mount(
     } else if (k === "N") go(state.current + 1);
     else if (k === "P") go(state.current - 1);
     else if (k === "F") flag();
+    else if (k === "S" && state.paper.mode === "utme_style") {
+      // A UTME-style sitting: S asks to submit, and the question still has to be answered.
+      if (event.preventDefault) event.preventDefault();
+      state.asking = true;
+      draw();
+    }
   }
 
   // -- events -----------------------------------------------------------------------
@@ -656,6 +670,10 @@ export function mount(
     if (action === "next") return go(state.current + 1);
     if (action === "prev") return go(state.current - 1);
     if (action === "go") return go(Number(hit.dataset.index));
+    if (action === "subject") {
+      const to = firstOf(view(), Number(hit.dataset.section));
+      return to === undefined ? null : go(to);
+    }
     if (action === "flag") return flag();
     if (action === "calculator") {
       state.calcOpen = !state.calcOpen;

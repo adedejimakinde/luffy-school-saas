@@ -24,6 +24,7 @@ function scoreRow(s) {
     '<li class="score-row">',
     `<span class="what"><strong>${esc(s.test_title)}</strong><span class="hint">${esc(s.subject)}, released ${esc(day(s.released_at))}</span></span>`,
     `<span class="figure"><strong>${esc(s.score)}/${esc(s.out_of)}</strong>${s.percent === null || s.percent === undefined ? "" : `<span class="hint">${esc(s.percent)}%</span>`}</span>`,
+    subjectScores(s.sections),
     "</li>",
   ].join("");
 }
@@ -58,10 +59,23 @@ function answerText(text, alt) {
   return text ? `${esc(text)} (picture: ${esc(alt)})` : `Picture: ${esc(alt)}`;
 }
 
+/** "Your question 4", or "Mathematics, your question 4" in a sitting of several subjects. */
+function questionName(c) {
+  return c.subject ? `${esc(c.subject)}, your question ${esc(c.number)}` : `Your question ${esc(c.number)}`;
+}
+
+/** A UTME-style sitting's score in each subject, each out of 100; nothing for a test of one. */
+function subjectScores(sections) {
+  if (!sections || !sections.length) return "";
+  return `<ul class="subject-scores">${sections
+    .map((x) => `<li><span>${esc(x.subject)}</span> <strong>${esc(x.score)}/${esc(x.out_of)}</strong></li>`)
+    .join("")}</ul>`;
+}
+
 function correction(c) {
   return [
     '<li class="correction">',
-    `<p class="q"><strong>Your question ${esc(c.number)}</strong> <span class="label label-stop">Not right</span></p>`,
+    `<p class="q"><strong>${questionName(c)}</strong> <span class="label label-stop">Not right</span></p>`,
     `<p class="stem">${esc(c.stem)}</p>`,
     c.image_alt ? `<p class="hint">Picture: ${esc(c.image_alt)}</p>` : "",
     `<p class="answer"><span class="letter">${c.chosen ? esc(c.chosen) : "-"}</span> Your answer: ${c.chosen ? answerText(c.chosen_text, c.chosen_image_alt) : "none"}</p>`,
@@ -83,6 +97,7 @@ export function student(s, { all = false } = {}) {
     `<h2>${esc(t.test_title)}</h2>`,
     `<p class="hint">${esc(t.subject)}. Released by ${esc(t.released_by)} on ${esc(day(t.released_at))}.</p>`,
     `<p class="big"><strong>${esc(t.score)}</strong> out of ${esc(t.out_of)}</p>`,
+    subjectScores(t.sections),
     `<p class="tally"><span>${plural(t.right, "right", "right")}</span> <span>${plural(t.questions - t.right, "not right", "not right")}</span></p>`,
     // Another class has still to sit this paper, so the server sent the score and
     // no answers. Said in its own words; never "you got every question right".
@@ -104,7 +119,7 @@ export function student(s, { all = false } = {}) {
 function rightOne(c) {
   return [
     '<li class="correction">',
-    `<p class="q"><strong>Your question ${esc(c.number)}</strong> <span class="label label-ok">Right</span></p>`,
+    `<p class="q"><strong>${questionName(c)}</strong> <span class="label label-ok">Right</span></p>`,
     `<p class="stem">${esc(c.stem)}</p>`,
     `<p class="answer right"><span class="letter">${esc(c.right_letter)}</span> Your answer: ${answerText(c.right_text, c.right_image_alt)}</p>`,
     "</li>",

@@ -8,8 +8,9 @@ who is asking before they read a row; so does every route here. Mounted under
   test's teachers, the principal and the vice principal; **the administrator's is the
   released scores alone**, with no item, no option and no key.
 - `POST tests/{id}/items/{item}/key/`, `POST tests/{id}/close/`.
-- `GET tests/{id}/ca/?assessment=&existing=` (the preview, which writes nothing) and
-  `POST tests/{id}/ca/` (the send).
+- `GET tests/{id}/ca/?assessment=&existing=&section=` (the preview, which writes nothing)
+  and `POST tests/{id}/ca/` (the send). A UTME-style sitting of several subjects names the
+  subject (`section`): one subject's score into that subject's column, never the total.
 - `POST tests/{id}/classes/{class}/release/`, `POST releases/{id}/restore/`.
 - `GET scores/`: a parent's own children's released scores, and nothing else.
 """
@@ -42,6 +43,7 @@ class SendIn(Schema):
     existing: str = ""
     shown: Dict[str, dict] = {}
     confirm_replace: bool = False
+    section_id: Optional[int] = None
 
 
 class ReasonIn(Schema):
@@ -103,6 +105,8 @@ def results_out(r: marking.Results) -> dict:
         "sends_to_ca": r.sends_to_ca,
         "open_attempts": r.open_attempts,
         "answers_held_for": r.answers_held_for,
+        "mode": r.mode,
+        "subjects": r.subjects,
     }
 
 
@@ -151,19 +155,29 @@ def preview_out(p: ca.Preview) -> dict:
         "counts": p.counts,
         "locked_classes": p.locked_classes,
         "replaces_by_hand": p.replaces_by_hand,
+        "section": {"id": p.section.pk, "subject": p.section.bank.subject.name} if p.section else None,
     }
 
 
 @router.get("/tests/{int:test_id}/ca/", response=_OUT)
-def ca_preview(request, test_id: int, assessment: int = 0, existing: str = "keep"):
-    """The CA columns, and with one chosen, what a send would do. Writes nothing."""
+def ca_preview(request, test_id: int, assessment: int = 0, existing: str = "keep", section: int = 0):
+    """The subjects and their CA columns, and with one chosen, what a send would do. Writes
+    nothing."""
     school = _school_of(request)
 
     def act():
         if not assessment:
-            columns = ca.columns_as(request.user, school, test_id)
-            return {"test_id": test_id, "columns": [_column_out(c) for c in columns], "assessment": None, "lines": []}
-        return preview_out(ca.preview_as(request.user, school, test_id, assessment, existing))
+            subjects = ca.subjects_as(request.user, school, test_id)
+            chosen = next((x for x in subjects if x["id"] == section), subjects[0] if len(subjects) == 1 else None)
+            return {
+                "test_id": test_id,
+                "subjects": [{"id": x["id"], "subject": x["subject"]} for x in subjects],
+                "section": {"id": chosen["id"], "subject": chosen["subject"]} if chosen else None,
+                "columns": [_column_out(c) for c in chosen["columns"]] if chosen else [],
+                "assessment": None,
+                "lines": [],
+            }
+        return preview_out(ca.preview_as(request.user, school, test_id, assessment, existing, section or None))
 
     return _answer(act)
 
@@ -176,11 +190,12 @@ def ca_send(request, test_id: int, payload: SendIn):
     def act():
         transfer = ca.send_as(
             request.user, school, test_id, payload.assessment_id, payload.existing, payload.shown,
-            confirm_replace=payload.confirm_replace,
+            confirm_replace=payload.confirm_replace, section_id=payload.section_id,
         )
         lines = list(transfer.lines.all())
         return {
             "number": transfer.number,
+            "subject": transfer.subject_name,
             "assessment": transfer.assessment_name,
             "max_score": transfer.max_score,
             "existing": transfer.existing,

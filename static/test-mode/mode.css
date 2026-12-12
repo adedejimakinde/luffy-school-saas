@@ -1,0 +1,18 @@
+/*
+ * The mode page (`docs/cbt.md`, step 6): what `setup/setup.css` and `tests/tests.css` do
+ * not already give. Colours are `web/design.css`'s tokens.
+ *
+ * Every row wraps rather than squeezes, so a 320px phone with text at 130% keeps each
+ * subject, number box and button whole.
+ */
+.mode-block { margin: 12px 0; }
+.mode-subjects { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.mode-subject { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: flex-end; padding: 8px 0; border-bottom: 1px solid var(--divider); }
+.mode-subject > .mode-number:first-child { flex: 1 1 12rem; }
+.mode-number { display: grid; gap: 2px; min-width: 0; margin: 6px 0; }
+.mode-number label, .mode-number .label { margin: 0; overflow-wrap: anywhere; }
+.mode-number .hint { display: block; overflow-wrap: anywhere; }
+.mode-number input[type="number"] { width: 7rem; max-width: 100%; }
+.mode-number select { max-width: 100%; }
+.mode-subject .again { margin: 0 0 6px; min-height: var(--control); }
+.state-mode .tally { margin: 12px 0 0; font-size: var(--small); font-weight: 700; }

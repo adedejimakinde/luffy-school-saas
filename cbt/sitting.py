@@ -696,7 +696,7 @@ def payload_for(session, *, student=None, now=None) -> dict:
         "paper": paper_for(attempt),
         "answers": {str(k): v for k, v in answers.items()},
         **state_of(session, now),
-        "test": {"id": test.pk, "title": test.title, "calculator": test.calculator},
+        "test": {"id": test.pk, "title": test.title, "calculator": test.calculator, "mode": test.kind},
     }
 
 

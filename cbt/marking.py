@@ -84,10 +84,15 @@ class Mark:
     out_of: int
     right: int
     answered: int
+    #: A UTME-style sitting's subjects, each `{"section_id", "subject", "raw", "raw_out_of",
+    #: "score", "out_of", "right", "answered", "questions"}`, where `score` is out of 100;
+    #: `score` and `out_of` above are then their total (`docs/cbt.md`, step 6). Empty for a
+    #: class test and a WASSCE-style paper, whose score is the marks.
+    sections: list = field(default_factory=list)
 
 
 def mark(items, keys, answers) -> Mark:
-    """One attempt's score: the marks of each item answered with its key."""
+    """One attempt's marks: the marks of each item answered with its key."""
     score = right = answered = 0
     for item in items:
         chosen = answers.get(item.pk)
@@ -98,6 +103,63 @@ def mark(items, keys, answers) -> Mark:
             right += 1
             score += item.marks
     return Mark(score, sum(i.marks for i in items), right, answered)
+
+
+@dataclass
+class Subject:
+    section_id: int
+    position: int
+    name: str
+    items: list
+
+
+def subjects_of(test, items) -> List[Subject]:
+    """The test's subjects, first one first, each with its own items in paper order."""
+    rows = list(test.sections.select_related("bank__subject").order_by("position"))
+    by_section = defaultdict(list)
+    for item in sorted(items, key=lambda i: i.position):
+        by_section[item.section_id].append(item)
+    return [Subject(s.pk, s.position, s.bank.subject.name, by_section.get(s.pk, [])) for s in rows]
+
+
+def is_utme(test) -> bool:
+    return test.kind == Test.Kind.UTME_STYLE
+
+
+def score(test, items, keys, answers, subjects=None) -> Mark:
+    """One attempt's score as its mode gives it. A class test and a WASSCE-style paper:
+    the marks, as `mark()`. A UTME-style sitting: each subject's marks scaled to 100
+    (`round_half_up()`), and their total, out of 100 for each subject (400 for four)."""
+    if not is_utme(test):
+        return mark(items, keys, answers)
+    from .formats import UTME_SUBJECT_OUT_OF as HUNDRED
+
+    subjects = subjects if subjects is not None else subjects_of(test, items)
+    parts, total, right, answered = [], 0, 0, 0
+    for subject in subjects:
+        m = mark(subject.items, keys, answers)
+        scaled = round_half_up(m.score, m.out_of, HUNDRED) if m.out_of else 0
+        parts.append(
+            {
+                "section_id": subject.section_id,
+                "subject": subject.name,
+                "raw": m.score,
+                "raw_out_of": m.out_of,
+                "score": scaled,
+                "out_of": HUNDRED,
+                "right": m.right,
+                "answered": m.answered,
+                "questions": len(subject.items),
+            }
+        )
+        total += scaled
+        right += m.right
+        answered += m.answered
+    return Mark(total, HUNDRED * len(subjects), right, answered, parts)
+
+
+def percent(m: Mark) -> Optional[int]:
+    return round(100 * m.score / m.out_of) if m.out_of else None
 
 
 def latest_attempts(test) -> Dict[int, Attempt]:
@@ -113,8 +175,9 @@ def scores_of(test, items=None, keys=None) -> Dict[int, Mark]:
     items = items if items is not None else list(TestItem.objects.filter(test=test).order_by("position"))
     keys = keys if keys is not None else keys_of(test, items)
     answers = answers_of(test)
+    subjects = subjects_of(test, items) if is_utme(test) else None
     return {
-        sid: mark(items, keys, answers.get(a.pk, {}))
+        sid: score(test, items, keys, answers.get(a.pk, {}), subjects)
         for sid, a in latest_attempts(test).items()
         if not a.is_open
     }
@@ -183,6 +246,10 @@ class Row:
     disconnects: int = 0
     late_refused: int = 0
     released: bool = False
+    #: Out of 100 of the marks (or of the total, for a UTME-style sitting).
+    percent: Optional[int] = None
+    #: A UTME-style sitting's score per subject (`Mark.sections`).
+    sections: list = field(default_factory=list)
 
 
 @dataclass
@@ -207,6 +274,9 @@ class Results:
     #: The classes that have still to finish the paper. While any is named, a release
     #: shows a class its scores and no answers (`release.classes_still_to_finish()`).
     answers_held_for: List[str] = field(default_factory=list)
+    #: The test's mode and its subjects, first one first (`docs/cbt.md`, step 6).
+    mode: str = Test.Kind.CLASS
+    subjects: List[dict] = field(default_factory=list)
 
 
 def _iso(at):
@@ -237,15 +307,35 @@ def _distribution(marks: List[Mark], out_of: int) -> List[dict]:
     return [{"score": s, "count": counts.get(s, 0)} for s in range(out_of + 1)]
 
 
-def item_analysis(items, keys, answer_sets: List[dict], marks: List[Mark]) -> List[dict]:
+def item_analysis(items, keys, answer_sets: List[dict], marks: List[Mark], subjects=None) -> List[dict]:
     """Per question: how many chose each option, how many left it, the facility (percent
     right), the wrong option chosen most, and whether the strongest third mostly chose a
-    wrong one (a key to check). Over the closed attempts given, in the paper's order."""
+    wrong one (a key to check). Over the closed attempts given, in the paper's order.
+
+    For a sitting of several subjects (`subjects`, `subjects_of()`), each question is
+    numbered within its subject and names it, and the strongest third is read from that
+    subject's own marks, so a strong English paper says nothing about a Physics key."""
     n = len(answer_sets)
-    ranked = sorted(range(n), key=lambda k: -marks[k].score)
-    top = ranked[: max(1, n // 3)] if n >= 3 else []
+    where = {}
+    for subject in subjects or []:
+        for number, item in enumerate(subject.items, start=1):
+            where[item.pk] = (subject, number)
+    tops = {}
+
+    def top_of(item):
+        subject = where.get(item.pk, (None, 0))[0]
+        key = subject.section_id if subject else None
+        if key not in tops:
+            if n < 3:
+                tops[key] = []
+            else:
+                own = (lambda k: -mark(subject.items, keys, answer_sets[k]).score) if subject else (lambda k: -marks[k].score)
+                tops[key] = sorted(range(n), key=own)[: max(1, n // 3)]
+        return tops[key]
+
     out = []
     for item in items:
+        top = top_of(item)
         key = keys[item.pk]
         counts = Counter(a.get(item.pk) for a in answer_sets)
         chosen = [counts.get(i, 0) for i in range(len(item.options))]
@@ -259,10 +349,12 @@ def item_analysis(items, keys, answer_sets: List[dict], marks: List[Mark]) -> Li
             strong = Counter(answer_sets[k].get(item.pk) for k in top)
             favourite, times = max(((c, i) for i, c in strong.items() if i is not None), default=(0, None))[::-1]
             check = favourite is not None and favourite != key and times > strong.get(key, 0)
+        subject, number = where.get(item.pk, (None, item.position + 1))
         out.append(
             {
                 "item_id": item.pk,
-                "number": item.position + 1,
+                "number": number,
+                "subject": subject.name if subject else "",
                 "stem": item.stem,
                 "options": list(item.options),
                 #: `{"key", "alt"}` per option; the route turns a key into where it is fetched.
@@ -303,10 +395,14 @@ def results_as(actor, school, test_id) -> Results:
     subject = Subject.objects.filter(pk=subject_id).values_list("name", flat=True).first() or ""
     audience = audience_of(test)
     items = list(TestItem.objects.filter(test=test).order_by("position"))
-    out_of = sum(i.marks for i in items)
+    subjects = subjects_of(test, items)
+    out_of = 100 * len(subjects) if is_utme(test) else sum(i.marks for i in items)
     released = live_releases(test)
+    named = [{"subject": x.name, "questions": len(x.items), "out_of": 100 if is_utme(test) else sum(i.marks for i in x.items)} for x in subjects]
     if access.reads_released_only(actor, school, test) and not access.reads_results(actor, school, test):
-        return _released_only(test, subject, audience, released, out_of)
+        out = _released_only(test, subject, audience, released, out_of)
+        out.mode, out.subjects = test.kind, named
+        return out
 
     scope = access.classes_of(actor, school, test, audience)
     keys = keys_of(test, items)
@@ -350,8 +446,9 @@ def results_as(actor, school, test_id) -> Results:
             if a.is_open:
                 open_attempts += 1
             else:
-                m = mark(items, keys, answers.get(a.pk, {}))
+                m = score(test, items, keys, answers.get(a.pk, {}), subjects if is_utme(test) else None)
                 row.score, row.out_of, row.right, row.answered = m.score, m.out_of, m.right, m.answered
+                row.percent, row.sections = percent(m), m.sections
                 marks.append(m)
                 answer_sets.append(answers.get(a.pk, {}))
         rows.append(row)
@@ -367,7 +464,7 @@ def results_as(actor, school, test_id) -> Results:
         rows=rows,
         stats=_stats(marks, out_of, len(ids)),
         distribution=_distribution(marks, out_of),
-        items=item_analysis(items, keys, answer_sets, marks),
+        items=item_analysis(items, keys, answer_sets, marks, subjects if len(subjects) > 1 else None),
         corrections=[_correction_out(c) for c in KeyCorrection.objects.filter(test=test).select_related("item")],
         transfers=[_transfer_out(t) for t in CaTransfer.objects.filter(test=test).prefetch_related("lines")],
         may_correct=may_mark and not released,
@@ -377,6 +474,8 @@ def results_as(actor, school, test_id) -> Results:
         sends_to_ca=test.may_send_to_ca,
         open_attempts=open_attempts,
         answers_held_for=_held_for(test),
+        mode=test.kind,
+        subjects=named,
     )
 
 
@@ -435,6 +534,7 @@ def _transfer_out(t) -> dict:
     tally = Counter(line.outcome for line in t.lines.all())
     return {
         "number": t.number,
+        "subject": t.subject_name,
         "assessment": t.assessment_name,
         "max_score": t.max_score,
         "existing": t.existing,
@@ -454,7 +554,8 @@ def _released_only(test, subject, audience, released, out_of) -> Results:
             Row(
                 student_id=r.student_membership_id, name=r.student_name, admission_number=r.admission_number,
                 class_name=r.class_group_name, state="Released", number=r.attempt_number, score=r.score,
-                out_of=r.out_of, released=True,
+                out_of=r.out_of, released=True, percent=round(100 * r.score / r.out_of) if r.out_of else None,
+                sections=[{k: v for k, v in x.items() if k in ("subject", "score", "out_of")} for x in r.sections],
             )
         )
     classes = [
@@ -506,19 +607,21 @@ def correct_key_as(actor, school, test_id, item_id, new_index, reason) -> KeyCor
             raise Refused(f"{LETTERS[new_index]} is already the key.")
         after_keys = {**before_keys, item.pk: new_index}
         answers = answers_of(test)
+        subjects = subjects_of(test, items) if is_utme(test) else None
         changes = []
         for sid, a in latest_attempts(test).items():
             if a.is_open:
                 continue
             got = answers.get(a.pk, {})
-            before, after = mark(items, before_keys, got).score, mark(items, after_keys, got).score
+            before = score(test, items, before_keys, got, subjects).score
+            after = score(test, items, after_keys, got, subjects).score
             if before != after:
                 changes.append({"student_id": sid, "name": a.student_name, "class_name": a.class_group_name,
                                 "before": before, "after": after})
         changes.sort(key=lambda c: (c["class_name"], c["name"].casefold()))
         return KeyCorrection.objects.create(
             test=test, item=item, old_index=before_keys[item.pk], new_index=new_index, reason=reason,
-            changes=changes, out_of=sum(i.marks for i in items), by_id=actor.pk, by_name=name_of(actor),
+            changes=changes, out_of=100 * len(subjects) if subjects is not None else sum(i.marks for i in items), by_id=actor.pk, by_name=name_of(actor),
             role=_role_word(actor, school, test),
         )
 
@@ -561,7 +664,10 @@ __all__ = [
     "latest_attempts",
     "live_releases",
     "mark",
+    "percent",
     "results_as",
+    "score",
+    "subjects_of",
     "round_half_up",
     "scores_of",
 ]

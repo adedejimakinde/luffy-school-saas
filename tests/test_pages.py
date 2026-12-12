@@ -68,7 +68,7 @@ from signup.views import SIGNUP_FLOW_MODULES
 from cbt.sit_views import SIT_MODULES
 from practice.views import PRACTICE_MODULES
 from cbt.score_views import SCORES_MODULES
-from cbt.views import CHOOSE_MODULES, RESULTS_MODULES, SITTING_MODULES
+from cbt.views import CHOOSE_MODULES, MODE_MODULES, RESULTS_MODULES, SITTING_MODULES
 
 #: The tree that is served, which is also the tree on disk — see
 #: `settings.STATICFILES_DIRS` for why those two being the same is the whole
@@ -122,6 +122,8 @@ PAGES = {
     "tests/sitting": SITTING_MODULES,
     # How a draft's questions are chosen, beside the Tests page.
     "tests/choose": CHOOSE_MODULES,
+    # A draft's mode (CBT step 6), beside the Tests page.
+    "tests/mode": MODE_MODULES,
     "blog-editor": BLOG_EDITOR_MODULES,
     "website-editor": WEBSITE_EDITOR_MODULES,
     "website-photos": WEBSITE_PHOTOS_MODULES,

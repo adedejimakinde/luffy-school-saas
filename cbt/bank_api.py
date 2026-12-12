@@ -34,7 +34,7 @@ from accounts.session import session_auth
 from gradebook.models import Subject
 from typography import keep_together
 
-from . import access, banks, paper, setting
+from . import access, banks, modes, paper, setting
 from .models import (
     Question,
     QuestionBank,
@@ -169,6 +169,10 @@ class TestRowOut(Schema):
     size: int
     code_set: bool
     set_by: str
+    #: The mode (`docs/cbt.md`, step 6): `class`, `utme_style` or `wassce_style`, and how
+    #: the page says it ("UTME-style practice: English Language, Physics").
+    mode: str = "class"
+    mode_label: str = ""
 
 
 class ChoiceOut(Schema):
@@ -200,6 +204,8 @@ class ShownPictureOut(Schema):
 
 class ItemOut(Schema):
     number: int
+    #: The subject it is in, for a sitting of several; "" otherwise.
+    subject: str = ""
     stem: str
     options: List[str]
     #: One per option, in the order of `options`; `url` None where the option has none.
@@ -726,9 +732,11 @@ def _rows(tests):
     """Every test's row, in four queries whatever the number of tests."""
     tests = list(tests)
     ids = [t.pk for t in tests]
-    sections = {
-        s.test_id: s for s in TestSection.objects.filter(test_id__in=ids).select_related("bank", "bank__subject")
-    }
+    sections, sizes, subjects = {}, {}, {}
+    for s in TestSection.objects.filter(test_id__in=ids).select_related("bank", "bank__subject").order_by("position"):
+        sections.setdefault(s.test_id, s)
+        sizes[s.test_id] = sizes.get(s.test_id, 0) + s.question_count
+        subjects.setdefault(s.test_id, []).append({"subject": s.bank.subject.name})
     classes = {}
     for a in TestAudience.objects.filter(test_id__in=ids).select_related("class_group"):
         classes.setdefault(a.test_id, []).append(ClassOut(id=a.class_group_id, name=a.class_group.name))
@@ -750,9 +758,11 @@ def _rows(tests):
                 opens=_worded(t.opens_at),
                 closes=_worded(t.closes_at),
                 duration=t.duration,
-                size=section.question_count if section else 0,
+                size=sizes.get(t.pk, 0),
                 code_set=bool(t.code_digest),
                 set_by=t.created_by_name,
+                mode=t.kind,
+                mode_label=modes.describe(t, subjects.get(t.pk, [])),
             )
         )
     return out, sections
@@ -767,6 +777,13 @@ def _visible(request, school, tests):
     tests = list(tests)
     ids = [t.pk for t in tests]
     subjects = dict(TestSection.objects.filter(test_id__in=ids, position=0).values_list("test_id", "bank__subject_id"))
+    # A sitting of several subjects is listed only to who reads each of its banks, as its
+    # own page is (`setting.reads_questions()`).
+    bank_sets = {}
+    for test_id, subject_id, level in TestSection.objects.filter(test_id__in=ids).values_list(
+        "test_id", "bank__subject_id", "bank__level"
+    ):
+        bank_sets.setdefault(test_id, []).append((subject_id, level))
     classes = {}
     for test_id, class_id in TestAudience.objects.filter(test_id__in=ids).values_list("test_id", "class_group_id"):
         classes.setdefault(test_id, set()).add(class_id)
@@ -780,7 +797,10 @@ def _visible(request, school, tests):
         if reach.sees_test_summaries or reach.reads_all:
             out.append(t)
         elif reach.class_pairs and (
-            setting.teaches_it(reach, t, subjects.get(t.pk), theirs)
+            (
+                setting.teaches_it(reach, t, subjects.get(t.pk), theirs)
+                and all(reach.reads_bank(s, level) for s, level in bank_sets.get(t.pk, [])[1:])
+            )
             or (t.created_by_id == request.user.pk and not theirs)
         ):
             out.append(t)
@@ -854,10 +874,21 @@ def _test_out(request, school, test) -> TestOut:
         ChangeOut(what=f"{c.class_group_name} {c.kind}", by=c.by_name, note="", at=_worded(c.at))
         for c in TestAudienceChange.objects.filter(test=test)
     ]
-    writes = reach.writes_all or (bool(reach.class_pairs) and setting.teaches_it(reach, test)) or (
+    writes = reach.writes_all or (
+        bool(reach.class_pairs) and setting.teaches_it(reach, test) and setting.writes_every_bank(reach, test)
+    ) or (
         test.created_by_id == request.user.pk and bool(reach.class_pairs) and not row["classes"]
     )
     draft = test.state == Test.State.DRAFT
+    # A sitting of several subjects numbers each subject's questions from 1, as its paper does.
+    numbers = {}
+    parts = list(test.sections.select_related("bank__subject").order_by("position"))
+    if len(parts) > 1:
+        names = {p.pk: p.bank.subject.name for p in parts}
+        counted = {}
+        for i in items:
+            counted[i.section_id] = counted.get(i.section_id, 0) + 1
+            numbers[i.pk] = (counted[i.section_id], names.get(i.section_id, ""))
     class_choices = []
     if writes and section:
         class_choices = [
@@ -882,7 +913,8 @@ def _test_out(request, school, test) -> TestOut:
         total_marks=sum(i.marks for i in items),
         items=[
             ItemOut(
-                number=i.position + 1,
+                number=numbers.get(i.pk, (i.position + 1, ""))[0],
+                subject=numbers.get(i.pk, (0, ""))[1],
                 stem=i.stem,
                 options=list(i.options),
                 option_pictures=[shown_picture(p["key"], p["alt"]) for p in i.option_pictures()],
@@ -1150,6 +1182,56 @@ def choice_questions(request, test_id: int, text: str = "", topic: Optional[str]
         page=found.page,
         pages=found.pages,
     )
+
+
+# -- the mode: `docs/cbt.md`, step 6 ---------------------------------------------------------
+
+
+class ModeIn(Schema):
+    kind: str = "class"
+    question_count: int = 0
+    duration: int = 0
+    calculator: bool = False
+    #: Each subject after the test's own: `[{"subject_id", "question_count"}]`.
+    subjects: List[dict] = []
+    #: Keep these numbers as the school's for these subjects (`ExamFormat`).
+    keep: bool = False
+
+
+_MODE = {200: dict, 403: MessageOut, 404: MessageOut, 422: MessageOut}
+
+
+def _mode(request, test_id, act):
+    school = _school_of(request)
+    refused = _test_reader(request, school)
+    if refused:
+        return refused
+    try:
+        return 200, act(school)
+    except banks.NotYours as exc:
+        return 404, MessageOut(detail=str(exc))
+    except banks.NotAllowed as exc:
+        return 403, MessageOut(detail=str(exc))
+    except banks.Refused as exc:
+        return 422, MessageOut(detail=str(exc))
+
+
+@router.get("/tests/{int:test_id}/mode/", response=_MODE)
+def test_mode(request, test_id: int):
+    """The mode page: the test's mode and numbers, and the banks this login may add."""
+    return _mode(request, test_id, lambda school: modes.view_as(request.user, school, test_id))
+
+
+@router.post("/tests/{int:test_id}/mode/", response=_MODE)
+def set_mode(request, test_id: int, payload: ModeIn):
+    """Set a draft's mode. Refused once it is sent for approval; refused for a sitting of
+    several subjects unless the principal or an exam officer sets it, from their own banks."""
+
+    def act(school):
+        modes.set_as(request.user, school, test_id, modes.ModeDraft(**payload.model_dump()))
+        return modes.view_as(request.user, school, test_id)
+
+    return _mode(request, test_id, act)
 
 
 @router.get("/tests/{int:test_id}/preview/", response={200: dict, 403: MessageOut, 404: MessageOut, 409: MessageOut})

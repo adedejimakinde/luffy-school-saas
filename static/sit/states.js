@@ -21,6 +21,7 @@
 import { esc, keepTogether } from "../web/html.js";
 import { WARN_MS } from "./clock.js";
 import { calculator, LETTERS, legend, submitQuestion, timer } from "./screen.js";
+import * as modes from "./modes.js";
 
 export { calculator, LETTERS, legend, submitQuestion, timer };
 
@@ -89,7 +90,11 @@ export function confirm({ school = {}, who, test, resuming = false, minutesLeft 
     "<h1>Is this you?</h1>",
     `<dl class="sit-who">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>`,
     `<p><strong>${esc(test.title)}</strong></p>`,
+    test.mode === modes.UTME && (test.subjects || []).length
+      ? `<p>Subjects: ${esc(test.subjects.join(", "))}. One timer for the whole sitting, and one submit at the end.</p>`
+      : "",
     `<p>${esc(about)}</p>`,
+    test.mode === modes.UTME ? '<p class="sit-small">On a keyboard: A to D choose, N next, P previous, S submit.</p>' : "",
     noteOf(detail),
     '<div class="sit-actions">',
     `<button type="button" class="submit" data-action="start"${busy ? " disabled" : ""}>${resuming ? "Carry on" : "Start the test"}</button>`,
@@ -101,19 +106,24 @@ export function confirm({ school = {}, who, test, resuming = false, minutesLeft 
 
 // -- the exam screen ----------------------------------------------------------------
 
-/** One numbered tile: answered, not answered, flagged, current. */
-function tile(n, { answered, flagged, current, disabled }) {
+/** One numbered tile: answered, not answered, flagged, current. `n` is its number as the
+ * student reads it (within its subject, in a UTME-style sitting); `index` its place in the paper. */
+function tile(n, { answered, flagged, current, disabled, index = n - 1 }) {
   const said = [`Question ${n}`, answered ? "answered" : "not answered", flagged ? "flagged for review" : "", current ? "the one shown" : ""]
     .filter(Boolean)
     .join(", ");
   const cls = ["tile", answered ? "answered" : "", flagged ? "flagged" : "", current ? "current" : ""].filter(Boolean).join(" ");
-  return `<button type="button" class="${cls}" data-action="go" data-index="${n - 1}" aria-label="${esc(said)}"${current ? ' aria-current="true"' : ""}${disabled ? " disabled" : ""}>${n}</button>`;
+  return `<button type="button" class="${cls}" data-action="go" data-index="${index}" aria-label="${esc(said)}"${current ? ' aria-current="true"' : ""}${disabled ? " disabled" : ""}>${n}</button>`;
 }
 
 function tiles(view) {
-  return view.items
-    .map((item, i) =>
-      tile(i + 1, {
+  const tabbed = modes.hasTabs(view);
+  return modes
+    .shownIndexes(view)
+    .map((i) => [view.items[i], i])
+    .map(([item, i]) =>
+      tile(tabbed ? item.number : i + 1, {
+        index: i,
         answered: view.answers[String(item.id)] !== undefined && view.answers[String(item.id)] !== null,
         flagged: view.flags.includes(item.id),
         current: i === view.current,
@@ -125,6 +135,7 @@ function tiles(view) {
 
 function topBar(view) {
   const { student, title, school } = view;
+  if (view.mode === modes.WASSCE) return modes.hallBar(view, { crest: crest(school), timer: timer(view.leftMs) });
   return [
     '<header class="sit-top">',
     '<div class="sit-top-in">',
@@ -170,7 +181,6 @@ function question(view) {
   const missing = view.missing || [];
   const chosen = view.answers[String(item.id)];
   const flagged = view.flags.includes(item.id);
-  const n = view.current + 1;
   const total = view.items.length;
   const saved = chosen === undefined || chosen === null
     ? '<p class="sit-saved sit-saved-none" data-saved>Not answered yet</p>'
@@ -178,7 +188,7 @@ function question(view) {
   return [
     `<section class="card sit-question" aria-labelledby="stem-${esc(item.id)}">`,
     '<div class="sit-question-head">',
-    `<p class="sit-count">Question ${n} of ${total}</p>`,
+    `<p class="sit-count">${esc(modes.countLine(view))}</p>`,
     `<button type="button" class="sit-flag${flagged ? " on" : ""}" data-action="flag" aria-pressed="${flagged ? "true" : "false"}">${flagged ? "Flagged for review" : "Flag for review"}</button>`,
     "</div>",
     `<p class="sit-stem" id="stem-${esc(item.id)}">${lines(item.stem)}</p>`,
@@ -211,16 +221,6 @@ function summary(view) {
   ].join("");
 }
 
-function keyHints() {
-  return [
-    '<section class="sit-keys" aria-label="Keyboard shortcuts">',
-    '<p><span class="kbd">A</span><span class="kbd">B</span><span class="kbd">C</span><span class="kbd">D</span> choose</p>',
-    '<p><span class="kbd">N</span> next</p>',
-    '<p><span class="kbd">P</span> previous</p>',
-    '<p><span class="kbd">F</span> flag</p>',
-    "</section>",
-  ].join("");
-}
 
 /**
  * The exam screen. `view` is:
@@ -230,11 +230,12 @@ function keyHints() {
  */
 export function exam(view) {
   const grid = view.grid
-    ? `<section class="card sit-grid-card" aria-label="Questions"><p class="sit-grid-title">Questions</p><div class="sit-grid">${tiles(view)}</div>${legend()}</section>`
+    ? `<section class="card sit-grid-card" aria-label="Questions"><p class="sit-grid-title">${esc(modes.gridTitle(view))}</p><div class="sit-grid">${tiles(view)}</div>${legend()}</section>`
     : "";
   return [
-    `<div class="sit-exam" data-state="exam">`,
+    `<div class="sit-exam${view.mode && view.mode !== "class" ? ` sit-mode-${esc(view.mode)}` : ""}" data-state="exam">`,
     topBar(view),
+    modes.hasTabs(view) ? modes.tabs(view) : "",
     `<div class="sit-banners">${banners(view)}</div>`,
     view.timeUp
       ? '<p class="sit-banner sit-banner-warn" role="alert">Time is up. Your answers are being sent to the school.</p>'
@@ -242,14 +243,14 @@ export function exam(view) {
     view.grid ? `<nav class="sit-strip" aria-label="Questions">${tiles(view)}</nav>` : "",
     '<div class="sit-body">',
     `<main class="sit-main">${question(view)}</main>`,
-    `<aside class="sit-side">${grid}${summary(view)}${view.calcOpen ? calculator(view.calc) : ""}${keyHints()}</aside>`,
+    `<aside class="sit-side">${grid}${summary(view)}${view.calcOpen ? calculator(view.calc) : ""}${modes.keyHints(view)}</aside>`,
     "</div>",
     '<nav class="sit-bar" aria-label="Move between questions">',
     `<button type="button" class="btn" data-action="prev"${view.current === 0 || !view.canGoBack ? " disabled" : ""}>${icon("i-sit-prev")}Prev</button>`,
     view.calculator ? `<button type="button" class="btn" data-action="calculator" aria-expanded="${view.calcOpen ? "true" : "false"}">${icon("i-sit-calc")}Calculator</button>` : "",
     `<button type="button" class="btn btn-primary" data-action="next"${view.current === view.items.length - 1 ? " disabled" : ""}>Next${icon("i-sit-next")}</button>`,
     "</nav>",
-    view.asking ? submitQuestion(view) : "",
+    view.asking ? (modes.hasTabs(view) && view.sections.length > 1 ? modes.submitAsk(view) : submitQuestion(view)) : "",
     "</div>",
   ].join("");
 }
