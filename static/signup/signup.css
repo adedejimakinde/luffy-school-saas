@@ -282,11 +282,11 @@ button, .btn { font-size: var(--fs-16); }
 
 /* == The doors: sign-up, the code, preparing, joining, ready == */
 
-body.door-flow { min-height: 100vh; margin: 0; padding: var(--sp-24) var(--sp-16) var(--sp-32); background: var(--page); font-variant-numeric: tabular-nums; }
-.door-top { display: flex; justify-content: center; margin: 0 0 var(--sp-24); }
+body.door-flow { box-sizing: border-box; min-height: 100vh; margin: 0; padding: var(--sp-16) var(--sp-16) var(--sp-32); overflow-x: hidden; background: var(--page); font-variant-numeric: tabular-nums; }
+.door-top { display: flex; justify-content: center; margin: 0 0 var(--sp-16); }
 .door-top .logo { display: inline-flex; align-items: center; gap: 10px; min-height: var(--control); color: var(--brand); font-size: var(--fs-20); font-weight: 700; text-decoration: none; }
 .door-top .logo-mark { width: 32px; height: 32px; }
-.door-card { width: 100%; max-width: 460px; margin: 0 auto; padding: var(--sp-24) var(--sp-20); background: var(--card); border-radius: var(--radius-hero); box-shadow: var(--shadow-3); animation: rise 240ms ease both; }
+.door-card { box-sizing: border-box; width: 100%; max-width: var(--card-max); min-width: 0; margin: 0 auto; padding: var(--sp-24) var(--sp-20); background: var(--card); border-radius: var(--radius-hero); box-shadow: var(--shadow-3); animation: rise 240ms ease both; }
 @media (min-width: 640px) {
   body.door-flow { padding-top: 56px; }
   .door-top { margin-bottom: var(--sp-32); }
@@ -294,8 +294,14 @@ body.door-flow { min-height: 100vh; margin: 0; padding: var(--sp-24) var(--sp-16
 }
 .door-card .btn-primary { width: 100%; }
 .door-card form { display: grid; gap: var(--sp-20); }
-.door-foot-line { max-width: 460px; margin: var(--sp-16) auto 0; color: var(--muted); font-size: var(--fs-15); text-align: center; }
+.door-foot-line { max-width: var(--card-max); margin: var(--sp-16) auto 0; color: var(--muted); font-size: var(--fs-15); text-align: center; }
 .door-foot-line a { display: inline-flex; align-items: center; min-height: var(--control); font-weight: 700; }
+/* Links on the doors: navy, bold, no underline; underlined on hover and focus. */
+.door-card a, .door-foot-line a { color: var(--brand); font-weight: 700; text-decoration: none; }
+.door-card a:hover, .door-card a:focus-visible, .door-foot-line a:hover, .door-foot-line a:focus-visible { color: var(--brand); text-decoration: underline; text-underline-offset: 3px; }
+.signup, .signup > * { min-width: 0; }
+.door-card .field, .door-card .hint { min-width: 0; overflow-wrap: anywhere; }
+.door-card .cf-turnstile { width: 100%; max-width: 100%; }
 .small-print { margin: 0; color: var(--muted); font-size: var(--fs-15); text-align: center; }
 
 /* The honeypot: off screen, out of the tab order, named for nobody. */
@@ -307,15 +313,20 @@ body.door-flow { min-height: 100vh; margin: 0; padding: var(--sp-24) var(--sp-16
 
 .pw { position: relative; }
 .pw input { padding-right: 76px !important; }
-.pw button { position: absolute; right: 2px; top: 2px; bottom: 2px; min-height: 0; padding: 0 14px; border: 0; background: none; color: var(--brand); font-size: var(--fs-15); font-weight: 700; }
+.pw button { position: absolute; right: 1px; top: 1px; bottom: 1px; min-height: 0; padding: 0 14px; border: 0; border-radius: var(--radius); background: none; color: var(--brand); font-size: var(--fs-15); font-weight: 700; cursor: pointer; }
+.pw button[hidden] { display: none; }
+.pw button:hover { text-decoration: underline; }
+.pw button:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; text-decoration: underline; }
 
 /* Sign-up on a desk: what happens next on the left, the form on the right. */
 .signup { display: grid; gap: var(--sp-24); max-width: 1040px; margin: 0 auto; }
+/* On a phone the page starts at the form: logo, then "Sign up your school". */
+@media (max-width: 639.98px) { .signup-intro { display: none; } }
 .signup-intro h1 { margin: 0 0 var(--sp-8); }
 .signup-intro .lede { margin-bottom: 0; }
 .how { display: none; }
 @media (min-width: 1024px) {
-  .signup { grid-template-columns: minmax(0, 1fr) 460px; gap: 64px; align-items: center; padding-top: var(--sp-32); }
+  .signup { grid-template-columns: minmax(0, 1fr) var(--card-max); gap: 64px; align-items: center; padding-top: var(--sp-32); }
   .signup .door-card { margin: 0; }
   .signup-intro h1 { font-size: 2.25rem; }
   .how { display: block; margin: var(--sp-32) 0 0; }
@@ -502,6 +513,134 @@ button[type="submit"].btn-quiet:hover { min-height: var(--control); padding: 0 v
 .agree input[type="checkbox"] { flex: none; width: 20px; height: 20px; margin: 2px 0 0; }
 .agree a { font-weight: 700; }
 
+/* == Compact forms: one scale for every sign-up screen ==
+ * The sizes are web/form-scale.css form tokens. Applies to the door cards (sign-up,
+ * the code, joining, ready) and to the setup steps' panel; any later screen
+ * gets the same look by putting `.compact` on its card. */
+
+:is(.door-card, body.flow .panel, .compact) {
+  padding: var(--card-pad);
+  max-width: var(--card-max);
+  font-size: var(--fs-input);
+}
+body.flow .panel { max-width: none; }
+@media (min-width: 640px) {
+  :is(.door-card, body.flow .panel, .compact) { padding: var(--card-pad-lg); }
+  body.door-flow { padding-top: 40px; }
+  .door-top { margin-bottom: var(--sp-24); }
+}
+
+/* Heading and the line under it. */
+:is(.door-card, body.flow, .compact) h1, .signup-intro h1 {
+  margin: 0 0 var(--sp-4);
+  font-size: var(--fs-title);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.signup-intro h1 { margin-bottom: var(--sp-8); }
+@media (min-width: 640px) {
+  :is(.door-card, body.flow, .compact) h1, .signup-intro h1 { font-size: var(--fs-title-lg); }
+}
+:is(.door-card, body.flow, .compact) .lede, .signup-intro .lede {
+  margin: 0 0 var(--field-gap);
+  color: var(--help-text);
+  font-size: var(--fs-sub);
+  font-weight: 400;
+  line-height: 1.45;
+}
+.door-card .to { margin: 0 0 var(--field-gap); font-size: var(--fs-sub); }
+
+/* Fields: label, field, helper. */
+:is(.door-card, body.flow .panel, .compact) form { gap: var(--field-gap); }
+:is(.door-card, body.flow .panel, .compact) .fields { gap: var(--field-gap); }
+:is(.door-card, body.flow .panel, .compact) .field { display: grid; gap: 0; font-weight: 700; }
+:is(.door-card, body.flow .panel, .compact) .field > label,
+:is(.door-card, body.flow .panel, .compact) .field > span:not(.hint) {
+  margin: 0 0 var(--label-gap);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  line-height: 1.3;
+}
+:is(.door-card, body.flow .panel, .compact) :is(input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"]), select) {
+  min-height: var(--field-h);
+  padding: 0 12px;
+  font-size: var(--fs-input);
+  font-weight: 400;
+  line-height: 1.3;
+  border: 1px solid var(--field-line);
+  border-radius: var(--field-radius);
+}
+:is(.door-card, body.flow .panel, .compact) textarea { padding: 10px 12px; font-size: var(--fs-input); border: 1px solid var(--field-line); border-radius: var(--field-radius); }
+:is(.door-card, body.flow .panel, .compact) :is(input, select, textarea):focus-visible {
+  outline: 2px solid transparent;
+  border-color: var(--brand);
+  box-shadow: var(--field-ring);
+}
+:is(.door-card, body.flow .panel, .compact) .hint,
+:is(.door-card, body.flow .panel, .compact) .field .hint {
+  margin: var(--help-gap) 0 0;
+  color: var(--help-text);
+  font-size: var(--fs-help);
+  font-weight: 400;
+  line-height: 1.4;
+}
+:is(.door-card, body.flow .panel, .compact) .field .problem {
+  margin: var(--help-gap) 0 0;
+  color: var(--stop);
+  font-size: var(--fs-help);
+  font-weight: 400;
+  line-height: 1.4;
+}
+:is(.door-card, body.flow .panel, .compact) .field .problem .icon { width: 16px; height: 16px; }
+:is(.door-card, body.flow .panel, .compact) form > .problem, :is(.door-card, body.flow .panel, .compact) > .problem {
+  font-size: var(--fs-note);
+  line-height: 1.4;
+}
+.pw input { padding-right: 72px !important; }
+.pw button { font-size: var(--fs-label); font-weight: 700; }
+
+/* The checkbox row, the offer under the button, the links below the card. */
+.agree { min-height: 0; padding: 4px 0; font-size: var(--fs-note); line-height: 1.45; }
+.agree input[type="checkbox"] { margin: 1px 0 0; }
+.cta { gap: var(--sp-12); }
+.free { color: var(--text); font-size: var(--fs-note); font-weight: 700; }
+.door-foot-line { margin-top: var(--sp-12); font-size: var(--fs-note); }
+.door-foot-line a { min-height: 40px; font-weight: 700; }
+.resend, .resend button { font-size: var(--fs-note); }
+.resend button { font-weight: 700; }
+.small-print { font-size: var(--fs-help); color: var(--help-text); }
+
+/* The main button. */
+:is(.door-card, body.flow .panel, .compact) :is(button[type="submit"], .btn-primary) {
+  min-height: var(--button-h);
+  font-size: var(--fs-button);
+  font-weight: 700;
+  border-radius: var(--field-radius);
+}
+.door-card .btn-primary, .compact .btn-primary { width: 100%; }
+
+/* The code field is the one bigger field: six digits to read at a glance. */
+.code-input { height: 56px; font-size: var(--fs-title); letter-spacing: 0.4em; padding: 0 var(--sp-12); }
+
+/* Setup steps on a phone: the same card, the same gaps. */
+body.flow .group-head h2 { font-size: var(--fs-input); font-weight: 700; }
+body.flow .group-head p, body.flow .side > p { font-size: var(--fs-sub); color: var(--help-text); }
+body.flow .panel > .lede { margin-bottom: var(--sp-20); }
+
+/* The file chooser fits a 320px card: the label wraps, the input shrinks. */
+.drop > * { min-width: 0; max-width: 100%; }
+.drop label { text-align: center; overflow-wrap: anywhere; }
+.drop input[type="file"] { width: 100%; font-size: var(--fs-note); }
+.drop input[type="file"]::file-selector-button { min-height: 40px; padding: 8px 14px; font-size: var(--fs-note); font-weight: 700; border-radius: var(--field-radius); }
+
+/* The code screen: where it was sent, a refusal, and the two ways out. */
+.door-card .to { padding: var(--sp-8) var(--sp-12); font-size: var(--fs-note); line-height: 1.4; border-radius: var(--field-radius); }
+.door-card .to strong { display: inline; overflow-wrap: anywhere; }
+.door-card .msg { padding: var(--sp-8) var(--sp-12); font-size: var(--fs-note); line-height: 1.4; border-radius: var(--field-radius); }
+.door-card .problem { display: flex; align-items: flex-start; gap: var(--sp-8); padding: var(--sp-8) var(--sp-12); border-radius: var(--field-radius); }
+.door-card .problem .icon { margin-top: 1px; }
+
 /* The code button once tapped (`data-once`, signup-flow.js): still navy, plainly busy. */
 .door-card .btn-primary.busy, .door-card .btn-primary.busy:hover { cursor: progress; opacity: 0.8; transform: none; }
 /* "You have already created ...": the school's address may be long. */
@@ -509,9 +648,84 @@ button[type="submit"].btn-quiet:hover { min-height: var(--control); padding: 0 v
 .door-card a.btn-primary { text-decoration: none; }
 
 /* "Optional" beside a question that is (how they heard of us). */
-.field .optional { color: var(--muted); font-weight: 400; font-size: var(--fs-15); }
+.field .optional { color: var(--help-text); font-weight: 400; font-size: var(--fs-help); }
 /* The referral code: a small text link that opens one field (a <details>, no script). */
-.referral summary { display: inline-flex; align-items: center; min-height: var(--control); color: var(--brand); font-size: var(--fs-15); font-weight: 700; cursor: pointer; list-style: none; }
+.referral summary { display: inline-flex; align-items: center; min-height: var(--control); color: var(--brand); font-size: var(--fs-note); font-weight: 700; cursor: pointer; list-style: none; }
 .referral summary::-webkit-details-marker { display: none; }
 .referral summary:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 4px; }
 .referral[open] summary { margin-bottom: var(--sp-8); }
+
+/* == The code screen: six boxes, the address with Change inside it, Open Gmail == */
+.door-card .to { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-12); }
+.door-card .to span { min-width: 0; }
+.door-card .to a { flex: none; display: inline-flex; align-items: center; min-height: 32px; padding: 0 var(--sp-4); font-size: var(--fs-note); }
+.door-card .open-mail { width: 100%; min-height: var(--field-h); margin: 0 0 var(--field-gap); font-size: var(--fs-input); font-weight: 700; color: var(--brand); border-color: var(--field-line); border-radius: var(--field-radius); }
+.door-card .open-mail:hover { color: var(--brand); text-decoration: none; background: var(--brand-tint); }
+.otp { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--sp-8); }
+.door-card input.otp-box { width: 100%; min-width: 0; height: 52px; min-height: 52px; padding: 0; font-size: var(--fs-title); font-weight: 700; line-height: 1; text-align: center; font-variant-numeric: tabular-nums; }
+.door-card input.otp-box[aria-invalid="true"] { border-color: var(--stop); }
+.door-card .resend .link-button { color: var(--brand); text-decoration: none; }
+.door-card .resend .link-button:hover:not(:disabled), .door-card .resend .link-button:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
+.door-card .resend .link-button:disabled { color: var(--help-text); font-weight: 400; cursor: default; opacity: 1; }
+@media (max-width: 360px) { .otp { gap: 6px; } .door-card input.otp-box { height: 48px; min-height: 48px; } }
+
+/* == Last polish ==
+ * 1. One centred, 13px line under the code: "No email? Check spam, or send a new code in 0:54". */
+.door-card .resend { display: block; margin: var(--sp-4) 0 0; text-align: center; font-size: var(--fs-help); line-height: 1.5; color: var(--help-text); }
+.door-card .resend form { display: block; }
+:is(.door-card, body.flow .panel, .compact) .resend span, :is(.door-card, body.flow .panel, .compact) .resend button { font-size: var(--fs-help); font-weight: 400; line-height: 1.5; }
+:is(.door-card, body.flow .panel, .compact) .resend button { display: inline; min-height: 0; padding: 0; border: 0; background: none; color: var(--help-text); }
+:is(.door-card, body.flow .panel, .compact) .resend button:not(:disabled) { color: var(--brand); font-weight: 700; cursor: pointer; }
+
+/* 2. An error replaces the helper under its field: plain red text, a red border, never both lines. */
+:is(.door-card, body.flow .panel, .compact) .field:has(.problem) > .hint { display: none; }
+:is(.door-card, body.flow .panel, .compact) .field .problem {
+  display: block;
+  padding: 0;
+  background: none;
+  border-radius: 0;
+  color: var(--stop);
+  font-size: var(--fs-help);
+  line-height: 1.4;
+}
+:is(.door-card, body.flow .panel, .compact) .field .problem .icon { display: none; }
+:is(.door-card, body.flow .panel, .compact) :is(input, select, textarea)[aria-invalid="true"],
+:is(.door-card, body.flow .panel, .compact) .field:has(.problem) :is(input:not([type="checkbox"], [type="hidden"]), select) { border-color: var(--stop); }
+:is(.door-card, body.flow .panel, .compact) :is(input, select, textarea)[aria-invalid="true"]:focus-visible { border-color: var(--stop); box-shadow: 0 0 0 3px color-mix(in srgb, var(--stop) 18%, transparent); }
+.door-card .agree-field .problem { margin-left: 32px; }
+
+/* 3. Selects: the same height, left padding and size as the text inputs, so field text lines up. */
+:is(.door-card, body.flow .panel, .compact) select {
+  -webkit-appearance: none;
+  appearance: none;
+  height: var(--field-h);
+  padding: 0 40px 0 12px;
+  font-size: var(--fs-input);
+  line-height: normal;
+  background-color: var(--card);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none' stroke='%235B6475' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 16px;
+}
+
+/* 4. The line under the card: demo, a dot, sign in. It is about 380px of text, so on a phone (under 420px)
+ *    it stacks on two centred lines instead of wrapping with a dot left hanging. */
+.door-foot-line { font-size: var(--fs-note); }
+.door-foot-line:has(> .sep) { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: 0; }
+.door-foot-line:has(> .sep) > a { justify-content: center; }
+.door-foot-line:has(> .sep) > span:not(.sep) { text-align: center; }
+.door-foot-line .sep { width: 4px; height: 4px; margin: 0 var(--sp-8); border-radius: 50%; background: var(--help-text); vertical-align: middle; }
+@media (max-width: 639.98px) { .door-foot-line .sep { display: inline-block; } }
+@media (max-width: 419.98px) { .door-foot-line .sep { display: none; } .door-foot-line > a, .door-foot-line > span:not(.sep) { flex-basis: 100%; } }
+
+/* 5. The agreement: plain words, only the two links bold navy. */
+:is(.door-card, body.flow .panel, .compact) .field > label.agree { font-size: var(--fs-note); font-weight: 400; }
+:is(.door-card, body.flow .panel, .compact) .agree a { font-weight: 700; }
+.referral summary { min-height: 32px; }
+.referral { margin: calc(-1 * var(--sp-4)) 0; }
+
+/* Tap targets are 44px tall (tests/ui/screens.test.js): the Show button fills the 46px field,
+ * and "send a new code" is a 44px button on a line of its own under the sentence. */
+:is(.door-card, body.flow .panel, .compact) .resend form { display: flex; flex-direction: column; align-items: center; }
+:is(.door-card, body.flow .panel, .compact) .resend button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; margin-top: calc(-1 * var(--sp-8)); padding: 0 var(--sp-12); }

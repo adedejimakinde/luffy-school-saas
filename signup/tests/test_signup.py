@@ -7,6 +7,8 @@ other's schema, administrator or address would show.
 from datetime import timedelta
 from unittest import mock
 
+from django.conf import settings
+
 from django.core import mail
 from django.test import override_settings
 from django.utils import timezone
@@ -51,6 +53,20 @@ class SignUpPage(SignupCase):
         self.assertFalse(User.objects.filter(email="adaeze@example.com").exists())
         self.assertEqual(School.objects.count(), schools_before)
         self.assertEqual(len(self.job_args("send_code")), 1)
+
+    def test_the_code_page_offers_gmail_only_to_a_gmail_address_and_counts_down_the_resend(self):
+        self.post(email="ada@gmail.com")
+        page = self.client.get("/signup/code/", HTTP_HOST=PORTAL)
+        self.assertContains(page, "Open Gmail")
+        self.assertContains(page, "ada@gmail.com")
+        self.assertContains(page, "data-otp")
+        self.assertTrue(0 < page.context["resend_in"] <= settings.SIGNUP_RESEND_AFTER)
+        self.assertContains(page, f'data-resend="{page.context["resend_in"]}"')
+
+    def test_the_code_page_has_no_gmail_button_for_another_provider(self):
+        self.post()
+        page = self.client.get("/signup/code/", HTTP_HOST=PORTAL)
+        self.assertNotContains(page, "Open Gmail")
 
     def test_the_honeypot_shows_the_same_page_and_keeps_nothing(self):
         response = self.post(website="http://spam.example")

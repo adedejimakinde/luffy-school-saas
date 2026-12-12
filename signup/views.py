@@ -18,11 +18,15 @@ any point comes back to the same screen, and the sign-up form, opened again,
 says "You have already created <school>" with a button in.
 """
 
+import math
+from datetime import timedelta
+
 from django.conf import settings
 from django.contrib.auth import login as start_session
 from django.http import HttpResponseRedirect, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST
 
@@ -253,9 +257,23 @@ def code(request):
             error=error,
             notice=notice,
             minutes=max(1, round(settings.SIGNUP_CODE_TTL / 60)),
+            resend_in=_resend_in(signup),
+            open_gmail=email.rsplit("@", 1)[-1].lower() in GMAIL_HOSTS,
         ),
         status=400 if error else 200,
     )
+
+
+#: Addresses that get an "Open Gmail" button on the code page.
+GMAIL_HOSTS = ("gmail.com", "googlemail.com")
+
+
+def _resend_in(signup):
+    """Whole seconds until a new code may be asked for (0 when it may be now)."""
+    if signup is None or signup.code_sent_at is None:
+        return 0
+    ready = signup.code_sent_at + timedelta(seconds=settings.SIGNUP_RESEND_AFTER)
+    return max(0, math.ceil((ready - timezone.now()).total_seconds()))
 
 
 @never_cache

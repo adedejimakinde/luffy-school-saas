@@ -6,7 +6,7 @@
 {% comment %}
 The code page (`signup.views.code`). One field, `autocomplete="one-time-code"`,
 so a phone offers the code from the email. Resending is a form of its own, and
-the page says how long until it may be asked for: no countdown script. The
+with script the button counts down the seconds until it may be asked for. The
 code's form is sent once (`data-once`, signup-flow-app.js): its button turns into
 "Checking your code..." on the first tap. Sent twice anyway, the server
 confirms once and the second answer goes to the same next page.
@@ -14,12 +14,19 @@ confirms once and the second answer goes to the same next page.
 <main class="door-card">
   <h1>Check your email</h1>
   <p class="lede">Type the 6-digit code we sent you.</p>
-  <p class="to">Sent to <strong>{{ email }}</strong></p>
+  {% comment %}Where it went, with the way to change it inside the same box.{% endcomment %}
+  <p class="to"><span>Sent to <strong>{{ email }}</strong></span><a href="{% url 'signup' %}?again=1">Change</a></p>
+  {% if open_gmail %}<a class="btn open-mail" href="https://mail.google.com/mail/u/0/#inbox" target="_blank" rel="noopener">Open Gmail</a>{% endif %}
   {% if notice %}<p class="msg" role="status"><span>{{ notice }}</span></p>{% endif %}
-  <form method="post" action="" data-once>
+  <form method="post" action="" data-once data-otp>
     {% csrf_token %}
     <div class="field">
       <label for="code">Code</label>
+      {% comment %}
+      Without script this is the whole field. With it (signup-flow-app.js) six
+      boxes replace it and fill this input, which then stays hidden, so the
+      post is the same either way.
+      {% endcomment %}
       <input class="code-input" id="code" name="code" inputmode="numeric" pattern="[0-9 ]*" maxlength="7" autocomplete="one-time-code" required autofocus aria-describedby="code-hint{% if error %} code-error{% endif %}"{% if error %} aria-invalid="true"{% endif %}>
       <span class="hint" id="code-hint">The code works for {{ minutes }} minutes.</span>
       {% if error %}<p class="problem field-error" id="code-error" role="alert"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><span>{{ error }}</span></p>{% endif %}
@@ -27,8 +34,7 @@ confirms once and the second answer goes to the same next page.
     <button type="submit" class="btn-primary" data-busy="Checking your code...">Confirm email</button>
   </form>
   <div class="resend">
-    <form method="post" action="{% url 'signup-resend' %}">{% csrf_token %}<span>No email? Check spam, or </span><button type="submit">send a new code</button></form>
-    <a href="{% url 'signup' %}?again=1">Change email</a>
+    <form method="post" action="{% url 'signup-resend' %}" data-resend="{{ resend_in }}">{% csrf_token %}<span>No email? Check spam, or </span><button type="submit" class="link-button">send a new code</button></form>
   </div>
 </main>
 <p class="door-foot-line">Need help? <a href="mailto:{{ support }}">{{ support }}</a></p>

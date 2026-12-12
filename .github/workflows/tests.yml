@@ -170,6 +170,10 @@ jobs:
       # through psycopg2. Everything WeasyPrint needs is in both.
       - name: WeasyPrint system libraries
         run: |
+          # The runner image also lists Microsoft's package source, which now and
+          # then answers 403; `apt-get update` then exits 100 and the job ends
+          # before a single test runs. Nothing below comes from it, so leave it out.
+          sudo grep -rl 'packages.microsoft.com' /etc/apt/sources.list.d/ 2>/dev/null | xargs -r sudo rm -f || true
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz0b libffi8 fonts-dejavu-core
@@ -398,6 +402,10 @@ jobs:
       # WeasyPrint, and it will not import without Pango.
       - name: WeasyPrint system libraries
         run: |
+          # The runner image also lists Microsoft's package source, which now and
+          # then answers 403; `apt-get update` then exits 100 and the job ends
+          # before a single test runs. Nothing below comes from it, so leave it out.
+          sudo grep -rl 'packages.microsoft.com' /etc/apt/sources.list.d/ 2>/dev/null | xargs -r sudo rm -f || true
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz0b libffi8 fonts-dejavu-core
