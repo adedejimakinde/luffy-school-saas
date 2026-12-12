@@ -67,6 +67,34 @@ CHOOSE_MODULES = (
 )
 
 
+#: The mode page's modules (CBT step 6), entry point last.
+MODE_MODULES = (
+    "web/html.js",
+    "web/http.js",
+    "web/picker.js",
+    "test-mode/api.js",
+    "test-mode/states.js",
+    "test-mode/app.js",
+)
+
+
+def mode_page(request):
+    """The frame for `/tests/mode/`: a draft's mode, a class test, UTME-style practice or
+    WASSCE-style objectives, with its subjects and numbers (`docs/cbt.md`, step 6).
+
+    Its own page beside the Tests page, as Choose the questions is. `cbt.bank_api` answers
+    only who writes the test, and never the administrator.
+    """
+    return render(
+        request,
+        "cbt/test_mode_page.html",
+        {
+            "import_map": pages.import_map(*MODE_MODULES),
+            "portal_host": sign_in_host(request),
+        },
+    )
+
+
 def choose_page(request):
     """The frame for `/tests/choose/`: how a draft's questions are chosen (at random, by
     topic, or by hand), with the bank a page at a time.
@@ -149,11 +177,13 @@ def exam_slips_page(request):
 
 __all__ = [
     "CHOOSE_MODULES",
+    "MODE_MODULES",
     "EXAM_SLIPS_MODULES",
     "RESULTS_MODULES",
     "SITTING_MODULES",
     "TESTS_MODULES",
     "choose_page",
+    "mode_page",
     "exam_slips_page",
     "results_page",
     "sitting_page",

@@ -434,6 +434,9 @@ class TestSection(models.Model):
         ordering = ["test_id", "position"]
         constraints = [
             models.UniqueConstraint(fields=["test", "position"], name="one_test_section_per_position"),
+            # A UTME-style sitting holds up to four subjects, each from its own bank
+            # (`docs/cbt.md`, step 6): never the same bank twice.
+            models.UniqueConstraint(fields=["test", "bank"], name="a_test_draws_from_each_bank_once"),
             models.CheckConstraint(
                 condition=Q(question_count__gte=1, question_count__lte=200),
                 name="a_test_section_has_one_to_200_questions",
@@ -443,6 +446,46 @@ class TestSection(models.Model):
             ),
             models.CheckConstraint(
                 condition=Q(rest_from__in=["bank", "topics"]), name="a_test_sections_rest_come_from_a_known_place"
+            ),
+        ]
+
+
+class ExamFormat(models.Model):
+    """A school's own numbers for an exam mode in one subject (`docs/cbt.md`, "Formats:
+    every number is a setting"). The defaults are `cbt.formats`, with their source and
+    date; a row here replaces them for this school, and only the mode page writes one,
+    when whoever sets a test asks it to keep that test's numbers. Each test keeps its own
+    numbers: changing a row never reaches a test already set.
+
+    `duration` is a WASSCE-style paper's minutes; a UTME-style sitting has one timer for
+    all its subjects, set on the test, so its rows leave it empty.
+    """
+
+    class Kind(models.TextChoices):
+        UTME_STYLE = "utme_style", "UTME-style practice"
+        WASSCE_STYLE = "wassce_style", "WASSCE-style objectives"
+
+    kind = models.CharField(max_length=16, choices=Kind)
+    subject = models.ForeignKey("gradebook.Subject", related_name="exam_formats", on_delete=models.PROTECT)
+    question_count = models.PositiveSmallIntegerField()
+    duration = models.PositiveSmallIntegerField(null=True, blank=True)
+    by_id = models.PositiveBigIntegerField()
+    by_name = models.CharField(max_length=255)
+    at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["kind", "subject"], name="one_exam_format_per_mode_and_subject"),
+            models.CheckConstraint(
+                condition=Q(kind__in=["utme_style", "wassce_style"]), name="an_exam_format_is_of_an_exam_mode"
+            ),
+            models.CheckConstraint(
+                condition=Q(question_count__gte=1, question_count__lte=200),
+                name="an_exam_format_has_one_to_200_questions",
+            ),
+            models.CheckConstraint(
+                condition=Q(duration__isnull=True) | Q(duration__gte=1, duration__lte=MAX_DURATION),
+                name="an_exam_format_gives_one_to_300_minutes",
             ),
         ]
 
@@ -1166,6 +1209,12 @@ class ReleasedTestScore(models.Model):
     right = models.PositiveIntegerField()
     questions = models.PositiveIntegerField()
     corrections = models.JSONField(default=list, blank=True)
+    #: A UTME-style sitting's score per subject, frozen with the total (`docs/cbt.md`, step
+    #: 6): `[{"subject", "raw", "raw_out_of", "score", "out_of", "right", "questions"}]`,
+    #: where `score` is out of 100 and `score`/`out_of` above are the total out of 400.
+    #: `[]` for a class test and a WASSCE-style paper, and for every row frozen before
+    #: step 6, by the column's own default, so no released score was rewritten.
+    sections = models.JSONField(default=list, db_default=Value([], output_field=models.JSONField()), blank=True)
     released_by_name = models.CharField(max_length=255)
     released_at = models.DateTimeField()
 
@@ -1191,6 +1240,13 @@ class CaTransfer(models.Model):
         REPLACE = "replace", "Replace it with the test mark"
 
     test = models.ForeignKey(Test, related_name="ca_transfers", on_delete=models.PROTECT)
+    #: Which subject's score was sent (`docs/cbt.md`, step 6): a UTME-style sitting sends one
+    #: subject's score into that subject's column, never the total. Null on a send made
+    #: before step 6, which was the test's one subject.
+    section = models.ForeignKey(
+        TestSection, related_name="ca_transfers", null=True, blank=True, on_delete=models.PROTECT
+    )
+    subject_name = models.CharField(max_length=64, blank=True, default="")
     assessment = models.ForeignKey("gradebook.Assessment", related_name="cbt_transfers", on_delete=models.PROTECT)
     assessment_name = models.CharField(max_length=64)
     max_score = models.PositiveSmallIntegerField()

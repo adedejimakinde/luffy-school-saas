@@ -386,8 +386,9 @@ class TheAdministratorNeverReadsABankOrAQuestionTests(BanksSetUp):
         )
         self.assertEqual(sorted(row), sorted(
             ["id", "title", "subject", "level_name", "classes", "state", "state_label", "opens_at", "closes_at",
-             "opens", "closes", "duration", "size", "code_set", "set_by"]
+             "opens", "closes", "duration", "size", "code_set", "set_by", "mode", "mode_label"]
         ))
+        self.assertEqual((row["mode"], row["mode_label"]), ("class", "Class test"))
         text = response.content.decode()
         self.assertNotRegex(text, r"What is|correct|explanation|options|stem")
 
@@ -433,7 +434,8 @@ class NoAnswerKeyReachesADeviceTests(BanksSetUp):
         self.assertEqual(len(body["items"]), 4)
         for item in body["items"]:
             with self.subTest(item=item["number"]):
-                self.assertEqual(sorted(item), ["id", "image", "image_alt", "marks", "number", "options", "stem"])
+                # `section`: which of the test's subjects it is in (`docs/cbt.md`, step 6).
+                self.assertEqual(sorted(item), ["id", "image", "image_alt", "marks", "number", "options", "section", "stem"])
                 for option in item["options"]:
                     self.assertEqual(sorted(option), ["index", "text"])
                 self.assertNotIn("explanation", item)

@@ -611,3 +611,42 @@ test("a picture that cannot be fetched is said by its description, and its optio
   assert.match(root.innerHTML, /class="sit-option chosen" role="radio" aria-checked="true" data-action="choose" data-option="2"/);
 });
 
+
+// -- a UTME-style sitting (docs/cbt.md, step 6) ---------------------------------------
+
+const UTME_PAPER = {
+  ...PAPER,
+  mode: "utme_style",
+  sections: [{ subject: "Use of English", count: 12 }, { subject: "Mathematics", count: 8 }],
+  items: PAPER.items.map((item, i) => ({ ...item, section: i < 12 ? 0 : 1, number: i < 12 ? i + 1 : i - 11 })),
+};
+
+test("a UTME-style sitting: tabs move between subjects, S asks first, and one submit sends both subjects", async () => {
+  const school = fakeSchool({ paper: UTME_PAPER });
+  const { root, page, timers } = await signedIn({ school });
+  assert.match(root.innerHTML, /Use of English, question 1 of 12/);
+  page.onKey({ key: "a", target: {} });
+  await root.click({ "data-action": "subject", "data-section": "1" });
+  assert.equal(page.state().current, 12);
+  assert.match(root.innerHTML, /Mathematics, question 1 of 8/);
+  school.online = false;
+  page.onKey({ key: "b", target: {} });
+  await timers.run();
+  assert.deepEqual((await page.outbox.attempt()).answers, { 100: 3, 112: 1 }, "kept on this computer, both subjects");
+  page.onKey({ key: "s", target: {} });
+  assert.equal(page.state().asking, true);
+  assert.match(root.innerHTML, /Submit the whole sitting anyway\?/);
+  assert.match(root.innerHTML, /Use of English<\/span> <span>11 unanswered/);
+  assert.match(root.innerHTML, /Mathematics<\/span> <span>7 unanswered/);
+  school.online = true;
+  await root.click({ "data-action": "submit" });
+  assert.equal(school.endedBy, "student");
+  assert.deepEqual([...school.received.values()].map((a) => [a.item, a.chosen]).sort(), [[100, 3], [112, 1]]);
+  assert.equal(school.calls.filter((c) => c === "submit/").length, 1);
+});
+
+test("S does nothing in a class test", async () => {
+  const { page } = await signedIn();
+  page.onKey({ key: "s", target: {} });
+  assert.equal(page.state().asking, false);
+});

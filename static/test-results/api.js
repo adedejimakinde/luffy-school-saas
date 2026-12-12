@@ -52,10 +52,15 @@ export const closeTest = ({ testId, fetchImpl = fetch }) => write(`tests/${id(te
 export const releaseClass = ({ testId, classId, fetchImpl = fetch }) => write(`tests/${id(testId)}/classes/${id(classId)}/release/`, {}, fetchImpl);
 export const restoreRelease = ({ releaseId, reason, fetchImpl = fetch }) => write(`releases/${id(releaseId)}/restore/`, { reason }, fetchImpl);
 /** The CA columns, or with `assessment` the preview of a send. Writes nothing. */
-export const previewCa = ({ testId, assessment = 0, existing = "keep", fetchImpl = fetch }) =>
-  read(`tests/${id(testId)}/ca/?assessment=${id(assessment)}&existing=${id(existing)}`, fetchImpl);
-export const sendCa = ({ testId, assessmentId, existing, shown, confirmReplace = false, fetchImpl = fetch }) =>
-  write(`tests/${id(testId)}/ca/`, { assessment_id: assessmentId, existing, shown, confirm_replace: confirmReplace }, fetchImpl);
+export const previewCa = ({ testId, assessment = 0, existing = "keep", section = 0, fetchImpl = fetch }) =>
+  read(`tests/${id(testId)}/ca/?assessment=${id(assessment)}&existing=${id(existing)}${section ? `&section=${id(section)}` : ""}`, fetchImpl);
+/** `sectionId`: the subject sent, for a sitting of several; one subject's score, never the total. */
+export const sendCa = ({ testId, assessmentId, existing, shown, confirmReplace = false, sectionId = null, fetchImpl = fetch }) =>
+  write(
+    `tests/${id(testId)}/ca/`,
+    { assessment_id: assessmentId, existing, shown, confirm_replace: confirmReplace, ...(sectionId ? { section_id: sectionId } : {}) },
+    fetchImpl,
+  );
 
 /** What the preview showed, per student, which the send carries back. */
 export function shownOf(preview) {

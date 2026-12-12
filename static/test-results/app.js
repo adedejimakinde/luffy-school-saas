@@ -34,17 +34,18 @@ export function htmlFor(state, { portal = "" } = {}) {
 /** `#ca/9` → `["ca", "9"]`; `#9` → `["results", "9"]`. */
 export function routeOf(hash) {
   const parts = String(hash || "").replace(/^#\/?/, "").split("/").filter(Boolean);
-  if (parts[0] === "ca") return ["ca", parts[1] || ""];
+  // `#ca/<test>/<section>`: a sitting of several subjects sends one subject at a time.
+  if (parts[0] === "ca") return parts[2] ? ["ca", parts[1] || "", parts[2]] : ["ca", parts[1] || ""];
   return ["results", parts[0] || ""];
 }
 
 const refusal = (answer) => ({ step: answer.refusal, ...answer.body });
 
 export async function load(route, { fetchImpl = fetch } = {}) {
-  const [view, testId] = route;
+  const [view, testId, section = ""] = route;
   if (!/^\d+$/.test(testId)) return { step: REFUSAL.WRONG_HOST };
   if (view === "ca") {
-    const answer = await api.previewCa({ testId, fetchImpl });
+    const answer = await api.previewCa({ testId, section: /^\d+$/.test(section) ? section : 0, fetchImpl });
     if (!answer.ok) return answer.rejected ? { step: REFUSAL.NOT_YOURS, detail: answer.detail } : refusal(answer);
     const results = await api.fetchResults({ testId, fetchImpl });
     return { step: "ca", preview: { ...answer.body, title: results.ok ? results.body.title : "" } };
@@ -131,16 +132,18 @@ export async function mount(root, { fetchImpl = fetch, location = window.locatio
       answered(result, results("Restored. Students and parents no longer see these scores. The release and your reason are kept."));
     } else if (state.step === "ca" && kind === "ca-preview") {
       const existing = radio(form, "existing") || "keep";
-      const result = await api.previewCa({ testId: state.preview.test_id, assessment: form.assessment.value, existing, fetchImpl });
+      const section = state.preview.section ? state.preview.section.id : 0;
+      const result = await api.previewCa({ testId: state.preview.test_id, assessment: form.assessment.value, existing, section, fetchImpl });
       answered(result, (preview) => {
-        state = { step: "ca", preview: { ...preview, title: state.preview.title } };
+        state = { step: "ca", preview: { ...preview, title: state.preview.title, subjects: state.preview.subjects } };
         draw();
       });
     } else if (state.step === "ca" && kind === "ca-send") {
       const p = state.preview;
       const result = await api.sendCa({
         testId: p.test_id, assessmentId: p.assessment.id, existing: p.existing, shown: api.shownOf(p),
-        confirmReplace: Boolean(form.confirm_replace && form.confirm_replace.checked), fetchImpl,
+        confirmReplace: Boolean(form.confirm_replace && form.confirm_replace.checked),
+        sectionId: p.section ? p.section.id : null, fetchImpl,
       });
       answered(result, (sent) => {
         state = { step: "ca", preview: p, sent };

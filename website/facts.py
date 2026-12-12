@@ -33,8 +33,6 @@ SETUP_TIME = (
 #: What Classnode does not do today. Written as plain facts, not as promises:
 #: no dates, no "soon".
 NOT_AVAILABLE = [
-    "UTME-style and WAEC-style test modes: a school's CBT test has no separate UTME-style or WAEC-style mode "
-    "today. The teacher sets the questions and the minutes, and the free CBT practice runs at UTME pace.",
     "Custom domains: a school's portal and website answer at a Classnode address such as school.classnode.co, "
     "and a school cannot use its own domain name today.",
     "Third-term cumulative average: report cards do not show a cumulative average for the third term today.",
@@ -70,6 +68,8 @@ def sections():
             "registers, CBT and a school website.",
             "Classnode CBT is CBT software for secondary schools in Nigeria: teachers set the tests, students sit "
             "them on a phone or a computer, and the computer marks them and sends the scores into CA.",
+            "Classnode CBT has three test modes: a class test, UTME-style practice of up to four subjects on one "
+            "timer with each subject scored out of 100, and WASSCE-style objectives scored in marks and a percentage.",
             "Classnode is for Nigerian secondary schools, from JSS 1 to SSS 3.",
             "Classnode is used by a school's principal, bursar, exam officer and teachers, "
             "and its parents check results on it.",

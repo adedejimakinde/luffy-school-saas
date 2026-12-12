@@ -88,7 +88,9 @@ class TestDraft:
 
 
 def subject_and_level(test) -> tuple:
-    section = test.sections.select_related("bank").first()
+    """The test's own subject and level: its first section's. A UTME-style sitting's other
+    subjects do not change whose test it is (`docs/cbt.md`, step 6)."""
+    section = test.sections.select_related("bank").order_by("position").first()
     return (section.bank.subject_id, section.bank.level) if section else (None, None)
 
 
@@ -111,11 +113,34 @@ def teaches_it(reach, test, subject_id=None, class_ids=None) -> bool:
     return any(reach.teaches(subject_id, c) for c in class_ids)
 
 
-def reads_questions(reach, test) -> bool:
-    """May this login read this test's questions? Never the administrator's reach."""
+def banks_of(test) -> list:
+    """`[(subject id, level)]` of every bank the test draws from, its first subject first."""
+    return list(test.sections.order_by("position").values_list("bank__subject_id", "bank__level"))
+
+
+def writes_every_bank(reach, test) -> bool:
+    """Does this reach write every bank the test draws from? A UTME-style sitting of several
+    subjects is only for who may use each of its banks (`docs/cbt.md`, step 6); a test of
+    one subject asks only what it always asked."""
+    if reach.writes_all:
+        return True
+    banks = banks_of(test)
+    return len(banks) <= 1 or all(reach.writes_bank(s, level) for s, level in banks)
+
+
+def reads_every_bank(reach, test) -> bool:
     if reach.reads_all:
         return True
-    return bool(reach.class_pairs) and teaches_it(reach, test)
+    banks = banks_of(test)
+    return len(banks) <= 1 or all(reach.reads_bank(s, level) for s, level in banks)
+
+
+def reads_questions(reach, test) -> bool:
+    """May this login read this test's questions? Never the administrator's reach. For a
+    sitting of several subjects, only a login that reads each of its banks."""
+    if reach.reads_all:
+        return True
+    return bool(reach.class_pairs) and teaches_it(reach, test) and reads_every_bank(reach, test)
 
 
 def _test_for(actor, school, test_id, *, write=False, lock=False):
@@ -131,7 +156,7 @@ def _test_for(actor, school, test_id, *, write=False, lock=False):
         raise NotYours(_NOT_YOURS)
     reach = access.reach(actor, school, test.term)
     if write:
-        allowed = reach.writes_all or (reach.class_pairs and teaches_it(reach, test))
+        allowed = reach.writes_all or (reach.class_pairs and teaches_it(reach, test) and writes_every_bank(reach, test))
         if not allowed and test.state == State.DRAFT and test.created_by_id == actor.pk and reach.class_pairs:
             allowed = not audience_ids(test)
     else:
@@ -284,8 +309,13 @@ def update_as(actor, school, test_id, draft: TestDraft) -> Test:
             if name != "term":
                 setattr(test, name, value)
         test.save()
-        section = test.sections.first()
+        section = test.sections.order_by("position").first()
         fields = ["bank", "question_count"]
+        if section.bank_id != checked["bank"].pk and test.sections.count() > 1:
+            raise Refused(
+                "This sitting has more than one subject. Set it back to one subject on its mode page "
+                "before changing where its questions come from."
+            )
         if section.bank_id != checked["bank"].pk:
             # Another bank: the questions ticked and the topics counted were the old one's,
             # so the choice goes back to the whole bank at random (the form says so).
@@ -331,10 +361,11 @@ def too_few(have, count) -> str:
     return f"The bank has {have} question{'' if have == 1 else 's'} in use, and this test asks for {count}."
 
 
-def draw(bank, count, *, rng=None):
-    """`count` of the bank's questions in use, at random, in the order drawn."""
+def draw(bank, count, *, rng=None, pool=None):
+    """`count` of the bank's questions in use (or of `pool`, a narrower query of them), at
+    random, in the order drawn."""
     rng = rng or random.SystemRandom()
-    pool = list(live_questions(bank).prefetch_related("options").order_by("id"))
+    pool = list((live_questions(bank) if pool is None else pool).prefetch_related("options").order_by("id"))
     if len(pool) < count:
         raise Refused(too_few(len(pool), count))
     return rng.sample(pool, count)
@@ -348,11 +379,13 @@ def _option_images(options) -> list:
     return [{"key": o.image_key, "alt": o.image_alt} for o in options]
 
 
-def _copy(test, section, questions):
+def _copy(test, section, questions, start=0):
+    """Copy a section's questions into the test, at positions from `start`: a sitting of
+    several subjects keeps one run of positions, its subjects one after another."""
     from .choosing import quoted
 
     rows = []
-    for i, q in enumerate(questions):
+    for i, q in enumerate(questions, start=start):
         options = sorted(q.options.all(), key=lambda o: o.position)
         # The cap again, now that every picture has had time to be drawn: one still being
         # drawn counts at the size it was sent, so no paper carries more.
@@ -387,19 +420,27 @@ def submit_as(actor, school, test_id, *, rng=None) -> Test:
             raise Refused("This test has been sent for approval already.")
         if test.opens_at <= timezone.now():
             raise Refused(f"This test was to open at {_when(test.opens_at)}. Move it later, then send it.")
-        section = test.sections.select_related("bank", "bank__subject").first()
+        sections = list(test.sections.select_related("bank", "bank__subject").order_by("position"))
+        section = sections[0]
         classes = audience_ids(test)
         if not classes:
             raise Refused("Choose at least one class to sit it.")
         if not reach.writes_all and not all(reach.teaches(section.bank.subject_id, c) for c in classes):
             raise NotAllowed("One of its classes is no longer yours for this subject.")
+        if not writes_every_bank(reach, test):
+            raise NotAllowed("One of this sitting's banks is no longer yours to set from.")
         # How the teacher chose them (`cbt.choosing`): at random from the whole bank,
         # by topic, or by hand. Resolved here, under the test's lock, and refused with a
-        # sentence if the choice no longer holds; never a question swapped quietly.
+        # sentence if the choice no longer holds; never a question swapped quietly. Each
+        # subject of a UTME-style sitting draws from its own bank, one after another.
         from .choosing import paper_for
 
-        questions = paper_for(section, rng=rng)
-        _copy(test, section, questions)
+        start = 0
+        for each in sections:
+            each.test = test
+            questions = paper_for(each, rng=rng)
+            _copy(test, each, questions, start)
+            start += len(questions)
         _move(actor, test, State.SUBMITTED)
     return test
 
@@ -483,7 +524,10 @@ __all__ = [
     "create_as",
     "delete_as",
     "draw",
+    "banks_of",
+    "reads_every_bank",
     "reads_questions",
+    "writes_every_bank",
     "send_back_as",
     "submit_as",
     "too_few",
