@@ -352,7 +352,15 @@ function linkForm(relationships, note) {
  * reader may change them, and a reader who may not sees them as text. A
  * refused save keeps what was typed, as the guardian form does.
  */
-export function detailsPanel({ body = {}, note = null, child = null, may_admit = false, may_take_off = false } = {}) {
+export function detailsPanel({
+  body = {},
+  note = null,
+  child = null,
+  may_admit = false,
+  may_take_off = false,
+  national = null,
+  prior = null,
+} = {}) {
   const {
     student = "",
     student_membership_id: id = "",
@@ -423,9 +431,126 @@ export function detailsPanel({ body = {}, note = null, child = null, may_admit =
           "</dl>",
           note ? `<p class="note" role="alert">${esc(note.detail)}</p>` : "",
         ].join(""),
+    national ? nationalSection(national, note) : "",
+    prior ? priorSection(prior, note) : "",
     may_admit ? admissionNumberForm(child, note) : "",
     may_take_off ? leaveForm(note) : "",
     '<button type="button" data-action="close-details">Close</button>',
+    "</section>",
+  ].join("");
+}
+
+function sectionNote(note, form) {
+  if (!note || note.form !== form) return "";
+  return `<p class="note" role="${note.kind === "saved" ? "status" : "alert"}">${esc(note.detail)}</p>`;
+}
+
+/**
+ * The child's NLIN and NIN (`docs/national-ca.md`). Only drawn for a reader the
+ * server answered: the principal, an administrator or the EMIS officer. The NIN
+ * is never part of a link or a note; a refused save puts what was typed back in
+ * the field it came from.
+ */
+export function nationalSection({ nlin = "", nin, may_edit = false } = {}, note = null) {
+  const mine = note && note.form === "national" && note.kind !== "saved";
+  const typed = (mine && note.typed) || {};
+  const shown = (key, value) => (typed[key] !== undefined ? typed[key] : value) || "";
+  const showsNin = nin !== undefined;
+  if (!may_edit) {
+    return [
+      '<section class="national" aria-labelledby="national-h">',
+      '<h3 id="national-h">National numbers</h3>',
+      '<dl class="facts">',
+      `<dt>NLIN</dt><dd>${esc(nlin) || "-"}</dd>`,
+      showsNin ? `<dt>NIN</dt><dd>${esc(nin) || "-"}</dd>` : "",
+      "</dl>",
+      "</section>",
+    ].join("");
+  }
+  return [
+    `<form class="national${mine ? ` ${esc(note.kind)}` : ""}" data-form="national" aria-labelledby="national-h">`,
+    '<h3 id="national-h">National numbers</h3>',
+    '<label for="nlin">NLIN (National Learner Identification Number, optional)</label>',
+    `<input id="nlin" name="nlin" value="${esc(shown("nlin", nlin))}" maxlength="64" autocomplete="off">`,
+    '<span class="hint">Kept apart from the state learner ID above.</span>',
+    showsNin
+      ? [
+          '<label for="nin">NIN (11 digits, optional)</label>',
+          `<input id="nin" name="nin" value="${esc(shown("nin", nin))}" inputmode="numeric" maxlength="13" autocomplete="off">`,
+          '<span class="hint">Seen only by the principal, an administrator and the EMIS officer.</span>',
+        ].join("")
+      : "",
+    '<button type="submit">Save national numbers</button>',
+    sectionNote(note, "national"),
+    "</form>",
+  ].join("");
+}
+
+const TERMS = [
+  ["first", "First term"],
+  ["second", "Second term"],
+  ["third", "Third term"],
+];
+
+/**
+ * CA from the school the child came from: history, shown and added to, never
+ * changed or removed. A later row for the same subject and term is the one the
+ * national CA file carries; the earlier stays here, marked.
+ */
+export function priorSection({ rows = [], may_add = false, subjects = [] } = {}, note = null) {
+  const mine = note && note.form === "prior-ca" && note.kind !== "saved";
+  const typed = (mine && note.typed) || {};
+  const list = rows.length
+    ? `<ul class="prior-rows stack-list">${rows
+        .map(
+          (r) =>
+            `<li${r.replaced ? ' class="replaced"' : ""}><strong>${esc(r.subject)}</strong>, ${esc(r.term)} ${esc(r.session)}: ` +
+            `${esc(r.ca_total)} of ${esc(r.ca_maximum)}. ${esc(r.previous_school_name)}` +
+            `${r.previous_school_nsin ? ` (NSIN ${esc(r.previous_school_nsin)})` : ""}` +
+            `${r.teacher_name ? `, taught by ${esc(r.teacher_name)}` : ""}. ` +
+            `<span class="hint">Recorded on ${esc(dayFirst(r.recorded_on))} by ${esc(r.recorded_by)}` +
+            `${r.replaced ? "; a later entry replaces it in the file" : ""}.</span></li>`,
+        )
+        .join("")}</ul>`
+    : '<p class="blank">No CA from a previous school.</p>';
+  const form = may_add
+    ? [
+        `<form class="prior-ca${mine ? ` ${esc(note.kind)}` : ""}" data-form="prior-ca">`,
+        "<h4>Add CA from the previous school</h4>",
+        '<p class="hint">Once added it cannot be changed or removed. Check it against the transfer papers first.</p>',
+        '<label for="prior-session">Session</label>',
+        `<input id="prior-session" name="session" placeholder="2026/2027" value="${esc(typed.session || "")}" maxlength="9" required>`,
+        '<label for="prior-term">Term</label>',
+        `<select id="prior-term" name="term_name">${TERMS.map(
+          ([v, l]) => `<option value="${v}"${typed.term_name === v ? " selected" : ""}>${l}</option>`,
+        ).join("")}</select>`,
+        '<label for="prior-subject">Subject</label>',
+        `<select id="prior-subject" name="subject_id" required>${subjects
+          .map(
+            (s) =>
+              `<option value="${esc(s.subject_id)}"${String(typed.subject_id) === String(s.subject_id) ? " selected" : ""}>${esc(s.name)}</option>`,
+          )
+          .join("")}</select>`,
+        '<label for="prior-total">CA total</label>',
+        `<input id="prior-total" name="ca_total" inputmode="numeric" value="${esc(typed.ca_total ?? "")}" required>`,
+        '<label for="prior-max">CA maximum</label>',
+        `<input id="prior-max" name="ca_maximum" inputmode="numeric" value="${esc(typed.ca_maximum ?? "")}" required>`,
+        '<label for="prior-school">Previous school</label>',
+        `<input id="prior-school" name="previous_school_name" value="${esc(typed.previous_school_name || "")}" maxlength="200" required>`,
+        '<label for="prior-nsin">Previous school&#39;s NSIN (optional)</label>',
+        `<input id="prior-nsin" name="previous_school_nsin" value="${esc(typed.previous_school_nsin || "")}" maxlength="64">`,
+        '<label for="prior-teacher">Subject teacher there (optional)</label>',
+        `<input id="prior-teacher" name="teacher_name" value="${esc(typed.teacher_name || "")}" maxlength="200">`,
+        '<button type="submit">Add</button>',
+        sectionNote(note, "prior-ca"),
+        "</form>",
+      ].join("")
+    : sectionNote(note, "prior-ca");
+  return [
+    '<section class="prior" aria-labelledby="prior-h">',
+    '<h3 id="prior-h">CA from a previous school</h3>',
+    list,
+    form,
     "</section>",
   ].join("");
 }

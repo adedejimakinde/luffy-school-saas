@@ -958,3 +958,38 @@ def set_subject_department(request, subject_id: int, payload: DepartmentIn):
     subject.department = payload.department
     subject.save(update_fields=["department"])
     return 200, DepartmentOut(subject_id=subject.pk, name=subject.name, department=subject.department)
+
+
+# ---------------------------------------------------------------------------
+# The school's national numbers and its EMIS officer (`docs/national-ca.md`).
+# ---------------------------------------------------------------------------
+
+
+class NationalNumbersIn(Schema):
+    #: Blank clears each; no officer is nobody.
+    nsin: str = ""
+    waec_centre_number: str = ""
+    neco_centre_number: str = ""
+    emis_officer: Optional[int] = None
+
+
+@router.put("/national/", response={200: dict, 403: MessageOut, 422: MessageOut})
+def set_national_numbers(request, payload: NationalNumbersIn):
+    """The NSIN, the WAEC and NECO centre numbers, and who the EMIS officer is."""
+    from . import national
+
+    school = _school_of(request)
+    refused = _refuse_outsiders(request, school)
+    if refused is not None:
+        return refused
+    try:
+        national.set_school_numbers_as(
+            request.user, school,
+            nsin=payload.nsin, waec_centre_number=payload.waec_centre_number,
+            neco_centre_number=payload.neco_centre_number, emis_officer=payload.emis_officer,
+        )
+    except national.NotAllowed as exc:
+        return 403, MessageOut(detail=str(exc))
+    except national.NationalIdRefused as exc:
+        return 422, MessageOut(detail=str(exc))
+    return 200, national.numbers_payload(school, with_staff=True)

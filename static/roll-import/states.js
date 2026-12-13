@@ -10,7 +10,7 @@
  */
 
 import { esc, keepTogether } from "../web/html.js";
-import { TEMPLATE_URL } from "./api.js";
+import { IDS_TEMPLATE_URL, TEMPLATE_URL } from "./api.js";
 
 /** The heading each column has in the template, for the preview's header. */
 export const COLUMNS = [
@@ -56,7 +56,7 @@ function head(term) {
 }
 
 /** Where every visit starts: the template, and the file chooser. */
-export function choose({ term = null, classes = [], note = null, busy = false } = {}) {
+export function choose({ term = null, classes = [], note = null, busy = false, idsNote = null } = {}) {
   return [
     '<section class="state state-choose" data-state="choose">',
     head(term),
@@ -65,6 +65,100 @@ export function choose({ term = null, classes = [], note = null, busy = false } 
     chooser({ disabled: !term, note, busy }),
     template(classes),
     "</div>",
+    idsCard({ note: idsNote, busy }),
+    "</section>",
+  ].join("");
+}
+
+/**
+ * NIN and NLIN for children already on the roll (`docs/national-ca.md`): matched
+ * by admission number, and never a new child. The same all-or-nothing check.
+ */
+function idsCard({ note = null, busy = false } = {}) {
+  return [
+    '<section class="card ids" id="national-ids" aria-labelledby="national-ids-h">',
+    '<h2 id="national-ids-h">Fill in NIN and NLIN</h2>',
+    "<p>For children already on the roll. Each row is matched by <strong>Admission number</strong>; ",
+    "a row that matches nobody is a problem, and no child is added. A blank cell leaves that number as it is.</p>",
+    "<p>Download the list of your children, fill in the <strong>NIN</strong> (11 digits) and ",
+    "<strong>NLIN</strong> columns, and choose it below.</p>",
+    `<p><a class="btn" href="${IDS_TEMPLATE_URL}" download>Download the list</a></p>`,
+    '<form data-form="ids-check">',
+    '<div class="field"><label for="ids_file">The filled-in list (.xlsx or .csv)</label>',
+    '<input id="ids_file" name="ids_file" type="file" required ',
+    'accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"></div>',
+    `<button type="submit"${busy ? " disabled" : ""}>Check the list</button>`,
+    note ? `<div class="msg" role="alert"><span class="label label-stop">Not read</span><p>${esc(note)}</p></div>` : "",
+    "</form>",
+    "</section>",
+  ].join("");
+}
+
+function idRow(r) {
+  const problems = r.problems || [];
+  const verdict = problems.length
+    ? `<span class="label label-stop">To fix</span><ul class="problems">${problems.map((p) => `<li>${esc(p.detail)}</li>`).join("")}</ul>`
+    : r.outcome === "updated"
+      ? `<span class="label label-warn">Fills in</span> ${esc((r.fills || []).join(" and "))}`
+      : '<span class="label">Nothing to change</span>';
+  return [
+    `<li class="id-row" data-line="${esc(r.line)}">`,
+    `<p><strong>Row ${esc(r.line)}</strong>: ${esc(r.student) || "No child"} `,
+    `<span class="quiet">(admission no. ${esc(r.reference) || "missing"})</span></p>`,
+    `<p class="quiet">NIN ${r.nin_given ? "given" : "not given"}. NLIN ${esc(r.nlin) || "not given"}.</p>`,
+    `<div>${verdict}</div>`,
+    "</li>",
+  ].join("");
+}
+
+/** Every row's verdict, then the one button, only when every row passed. */
+export function idsPreview({ term = null, fileName = "", ids = {}, busy = false, note = null } = {}) {
+  const rows = ids.rows || [];
+  const fills = rows.filter((r) => r.outcome === "updated").length;
+  let verdict;
+  if (!ids.fillable) {
+    verdict = [
+      '<div class="msg" role="alert">',
+      `<span class="label label-stop">${plural(ids.problem_rows || 0, "row", "rows")} to fix</span>`,
+      "<p>Nothing has been saved. Fix the rows marked below in your spreadsheet and choose it again.</p></div>",
+    ].join("");
+  } else if (!fills) {
+    verdict =
+      '<div class="msg" role="status"><span class="label label-ok">Already in</span><p>Every number in this file is already on the roll. Nothing will be saved.</p></div>';
+  } else {
+    verdict = [
+      '<div class="msg"><span class="label label-ok">Ready</span>',
+      `<p>Every row passed: ${plural(fills, "child", "children")} to fill in. Nothing is saved until you press the button.</p></div>`,
+      '<div class="actions">',
+      `<button type="button" class="submit" data-action="ids-save"${busy ? " disabled" : ""}>${busy ? "Saving&hellip;" : "Save NIN and NLIN"}</button>`,
+      "</div>",
+    ].join("");
+  }
+  return [
+    '<section class="state state-ids" data-state="ids-preview">',
+    head(term),
+    '<section class="card ids" id="national-ids">',
+    `<div class="card-head"><h2>${esc(fileName) || "Your list"}</h2><span class="label">${plural(rows.length, "row", "rows")}</span></div>`,
+    verdict,
+    note ? `<div class="msg" role="alert"><span class="label label-stop">Not saved</span><p>${esc(note)}</p></div>` : "",
+    `<ul class="id-rows stack-list">${rows.map(idRow).join("")}</ul>`,
+    '<div class="actions"><button type="button" data-action="again">Choose another file</button></div>',
+    "</section>",
+    "</section>",
+  ].join("");
+}
+
+export function idsDone({ term = null, ids = {} } = {}) {
+  return [
+    '<section class="state state-ids" data-state="ids-done">',
+    head(term),
+    '<section class="card ids" id="national-ids">',
+    '<div class="msg" role="status"><span class="label label-ok">Saved</span>',
+    `<p>NIN and NLIN filled in for ${plural(ids.updated || 0, "child", "children")}. `,
+    `${ids.skipped ? `${plural(ids.skipped, "row", "rows")} had nothing to change. ` : ""}No child was added.</p></div>`,
+    '<div class="actions"><a class="btn" href="/roll/">Back to the roll</a>',
+    '<button type="button" data-action="again">Fill in another list</button></div>',
+    "</section>",
     "</section>",
   ].join("");
 }

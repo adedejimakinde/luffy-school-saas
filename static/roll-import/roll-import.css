@@ -32,3 +32,10 @@
   table.rows.stack td.bad { text-decoration: none; }
   .rows td.check { min-width: 0; }
 }
+
+/* NIN and NLIN for children already on the roll. */
+.ids { margin-top: 16px; }
+.ids form { display: grid; gap: 16px; }
+.ids form button { justify-self: start; }
+.id-rows { margin: 12px 0; overflow-wrap: anywhere; }
+.id-rows p { margin: 0 0 4px; }

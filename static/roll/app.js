@@ -14,12 +14,16 @@ import {
   REFUSAL,
   SAVE,
   admit,
+  addPriorCa,
   fetchDetails,
+  fetchNational,
+  fetchPriorCa,
   fetchGuardians,
   fetchRoll,
   removePhoto,
   saveAdmissionNumber,
   saveDetails,
+  saveNational,
   takeOffTheRoll,
   uploadPhoto,
   addContact,
@@ -76,12 +80,34 @@ export function applyPanel(state, childId, result, typed = null) {
  */
 export function applyDetails(state, childId, result, { form = null, typed = null } = {}) {
   if (result.ok) {
-    return { ...state, details: { childId, body: result.body, note: null } };
+    // The national numbers and any previous school's CA are the panel's own
+    // sections, read beside it: kept while the same child's panel is open.
+    const same = state.details && state.details.childId === childId ? state.details : {};
+    return {
+      ...state,
+      details: { childId, body: result.body, note: null, national: same.national || null, prior: same.prior || null },
+    };
   }
   if (result.refusal) return { step: result.refusal, ...result.body };
   const kind = result.outcome === SAVE.NOT_ALLOWED ? "not-allowed" : "rejected";
   const details = state.details || { childId, body: {} };
   return { ...state, details: { ...details, note: { kind, form, detail: result.body.detail, typed } } };
+}
+
+/**
+ * The panel's national sections, read after the details. A 403 is "not for
+ * you" and the section is simply not drawn: a teacher or a vice principal
+ * never sees that a NIN exists.
+ */
+export function withSection(state, childId, key, result) {
+  if (!state.details || state.details.childId !== childId) return state;
+  return { ...state, details: { ...state.details, [key]: result.ok ? result.body : null } };
+}
+
+/** Which child the address asks to open (`/roll/?child=12`), from the readiness check's links. */
+export function childAsked(search) {
+  const value = new URLSearchParams(search || "").get("child");
+  return value && /^\d+$/.test(value) ? Number(value) : null;
 }
 
 /** Is the photo just uploaded for this child still with the media worker? */
@@ -121,7 +147,7 @@ export function applyWrite(state, key, result) {
   return { state: { ...state, notes }, reload: false };
 }
 
-export async function mount(root, { fetchImpl = fetch } = {}) {
+export async function mount(root, { fetchImpl = fetch, search = typeof location !== "undefined" ? location.search : "" } = {}) {
   const portal = root.dataset.portal || "";
   let state = { step: "loading" };
 
@@ -136,7 +162,18 @@ export async function mount(root, { fetchImpl = fetch } = {}) {
     draw();
   };
 
+  const openDetails = async (childId) => {
+    state = applyDetails({ ...state, panel: null }, childId, await fetchDetails({ studentMembershipId: childId, fetchImpl }));
+    if (state.step === "roll" && state.details && !state.details.note) {
+      state = withSection(state, childId, "national", await fetchNational({ studentMembershipId: childId, fetchImpl }));
+      state = withSection(state, childId, "prior", await fetchPriorCa({ studentMembershipId: childId, fetchImpl }));
+    }
+    draw();
+  };
+
   await load();
+  const asked = childAsked(search);
+  if (asked !== null && state.step === "roll") await openDetails(asked);
 
   const after = async (key, result) => {
     const applied = applyWrite(state, key, result);
@@ -162,13 +199,7 @@ export async function mount(root, { fetchImpl = fetch } = {}) {
       return;
     }
     if (action === "details") {
-      const childId = Number(hit.dataset.child);
-      state = applyDetails(
-        { ...state, panel: null },
-        childId,
-        await fetchDetails({ studentMembershipId: childId, fetchImpl }),
-      );
-      draw();
+      await openDetails(Number(hit.dataset.child));
       return;
     }
     if (action === "close-details") {
@@ -249,6 +280,46 @@ export async function mount(root, { fetchImpl = fetch } = {}) {
       });
       if (state.step === "roll" && !state.details.note) await load(state.notes);
       else draw();
+      return;
+    }
+    if (which === "national" && state.details) {
+      if (event.preventDefault) event.preventDefault();
+      const childId = state.details.childId;
+      const values = { nlin: form.nlin.value };
+      // A field that is not on the form is left as it is (`null` on the wire).
+      if (form.nin) values.nin = form.nin.value;
+      const result = await saveNational({ studentMembershipId: childId, values, fetchImpl });
+      if (result.ok) {
+        state = withSection(state, childId, "national", result);
+        state = { ...state, details: { ...state.details, note: { kind: "saved", form: "national", detail: "Saved." } } };
+      } else {
+        // What was typed goes back into the form, never into the note: the note names no NIN.
+        state = applyDetails(state, childId, result, { form: "national", typed: values });
+      }
+      draw();
+      return;
+    }
+    if (which === "prior-ca" && state.details) {
+      if (event.preventDefault) event.preventDefault();
+      const childId = state.details.childId;
+      const typed = {
+        session: form.session.value.trim(),
+        term_name: form.term_name.value,
+        subject_id: form.subject_id.value ? Number(form.subject_id.value) : null,
+        ca_total: form.ca_total.value.trim(),
+        ca_maximum: form.ca_maximum.value.trim(),
+        previous_school_name: form.previous_school_name.value,
+        previous_school_nsin: form.previous_school_nsin.value,
+        teacher_name: form.teacher_name.value,
+      };
+      const result = await addPriorCa({ studentMembershipId: childId, values: typed, fetchImpl });
+      if (result.ok) {
+        state = withSection(state, childId, "prior", result);
+        state = { ...state, details: { ...state.details, note: { kind: "saved", form: "prior-ca", detail: "Added." } } };
+      } else {
+        state = applyDetails(state, childId, result, { form: "prior-ca", typed });
+      }
+      draw();
       return;
     }
     if (which === "admission-number" && state.details) {

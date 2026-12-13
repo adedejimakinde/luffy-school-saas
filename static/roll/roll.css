@@ -52,6 +52,14 @@ form.link-guardian.rejected, form.link-guardian.not-allowed { background: var(--
 .details .facts dt { color: var(--muted); }
 .details .facts dd { margin: 0; }
 .details > button { margin-top: 12px; }
+/* The national numbers and a previous school's CA (`docs/national-ca.md`). */
+.details .national, .details .prior { border-top: 1px solid var(--divider); margin-top: 16px; padding-top: 12px; }
+.details form.national, .details form.prior-ca { display: grid; gap: 4px; max-width: 32rem; }
+.details form.national input, .details form.prior-ca :is(input, select) { width: 100%; max-width: 100%; }
+.details form.national button, .details form.prior-ca button { justify-self: start; margin-top: 8px; }
+.details form.prior-ca { margin-top: 12px; }
+.details .prior-rows { margin: 8px 0; overflow-wrap: anywhere; }
+.details .prior-rows .replaced { color: var(--muted); }
 
 /* On a phone each child is a card (`design.css`'s `.stack-list`): the name and
    handle, then "Admission no." and "Class" as labelled lines, then Guardians. */

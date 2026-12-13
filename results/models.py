@@ -3438,3 +3438,143 @@ class ClassCardPrint(models.Model):
     def __str__(self):
         kind = "preview" if self.preview else "cards"
         return f"{self.class_group_name} {self.term_label} {kind} ({self.state})"
+
+
+# -- The national CA upload (`docs/national-ca.md`) -----------------------------
+
+
+class NationalCaRecordIsKept(Exception):
+    """A national CA record was asked to change or go. It never does."""
+
+
+class _AppendOnly(models.Model):
+    """Refuses a second save and a delete, for the developer. The rule is the trigger."""
+
+    class Meta:
+        abstract = True
+
+    def save(self, *args, **kwargs):
+        if self.pk is not None and not self._state.adding:
+            raise NationalCaRecordIsKept(f"{type(self).__name__} {self.pk} is a record and does not change.")
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise NationalCaRecordIsKept(f"{type(self).__name__} {self.pk} is a record and is never deleted.")
+
+
+class NationalCaUpload(_AppendOnly):
+    """A class's CA for one term was uploaded to the exam bodies' portal. Append-only.
+
+    The principal or the EMIS officer says so on the national CA page, after
+    uploading the file this platform made. From then on the CA marks it covered
+    may not change (the guidelines: past CA must not be altered), unless the
+    principal reopens it, which is a `NationalCaReopen` row with a reason.
+
+    **What it covers is written down cell by cell** (`NationalCaUploadCell`), every
+    CA paper of the class's subjects for every child on the roster when it was
+    marked. The lock asks those rows, never the child's class today: a child moved
+    after the upload is still covered for the CA that went up, and a child placed
+    since is not (`docs/operating-rules.md` rule 1). Names are copied (rule 2).
+    """
+
+    class_group = models.ForeignKey("academics.ClassGroup", related_name="+", on_delete=models.PROTECT)
+    term = models.ForeignKey("academics.Term", related_name="+", on_delete=models.PROTECT)
+    class_group_name = models.CharField(max_length=64)
+    term_label = models.CharField(max_length=64)
+    marked_by_id = models.PositiveBigIntegerField()
+    marked_by_name = models.CharField(max_length=255)
+    at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-at", "-id"]
+        indexes = [models.Index(fields=["term", "class_group"])]
+
+    def __str__(self):
+        return f"{self.class_group_name} {self.term_label} uploaded by {self.marked_by_name}"
+
+
+class NationalCaUploadCell(models.Model):
+    """One CA paper of one child that an upload covered. Written with it; append-only.
+
+    Bare ids, not keys: a paper with no marks may still be removed from the
+    curriculum, and its record of having been uploaded empty stays.
+    """
+
+    upload = models.ForeignKey(NationalCaUpload, related_name="cells", on_delete=models.PROTECT)
+    assessment_id = models.PositiveBigIntegerField()
+    student_membership_id = models.PositiveBigIntegerField()
+
+    class Meta:
+        indexes = [models.Index(fields=["assessment_id", "student_membership_id"])]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["upload", "assessment_id", "student_membership_id"],
+                name="an_upload_covers_a_cell_once",
+            ),
+        ]
+
+
+class NationalCaReopen(_AppendOnly):
+    """The principal reopened an uploaded class's CA, and why. Append-only.
+
+    One per upload at most: reopened is the end of that upload. Marking the class
+    uploaded again makes a new `NationalCaUpload`.
+    """
+
+    upload = models.OneToOneField(NationalCaUpload, related_name="reopen", on_delete=models.PROTECT)
+    by_id = models.PositiveBigIntegerField()
+    by_name = models.CharField(max_length=255)
+    #: In the principal's words. Required, here and in the service.
+    reason = models.TextField()
+    at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(reason__regex=r"\S"), name="a_ca_reopen_says_why"),
+        ]
+
+    def __str__(self):
+        return f"reopened by {self.by_name}"
+
+
+class PriorSchoolCa(_AppendOnly):
+    """CA a child earned at the school they transferred from. Read-only history.
+
+    Added on the child's record by the principal or the EMIS officer, per session,
+    term and subject, with the previous school's name and NSIN. Never edited and
+    never deleted, by a trigger. A second row for the same session, term and
+    subject is a correction: the latest is the one the national CA file carries,
+    and the record shows both.
+
+    The child is a bare id into the shared `Membership` table; the subject's name
+    is copied (rule 2), so it reads the same after a subject is renamed.
+    """
+
+    student_membership_id = models.PositiveBigIntegerField(db_index=True)
+    student_name = models.CharField(max_length=255)
+    session = models.CharField(max_length=9)
+    term_name = models.CharField(max_length=16, choices=TermName)
+    subject_id = models.PositiveBigIntegerField(null=True, blank=True)
+    subject_name = models.CharField(max_length=100)
+    ca_total = models.PositiveSmallIntegerField()
+    ca_maximum = models.PositiveSmallIntegerField()
+    previous_school_name = models.CharField(max_length=200)
+    previous_school_nsin = models.CharField(max_length=64, blank=True, default="")
+    teacher_name = models.CharField(max_length=255, blank=True, default="")
+    recorded_by_id = models.PositiveBigIntegerField()
+    recorded_by_name = models.CharField(max_length=255)
+    at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-session", "term_name", "subject_name", "-at", "-id"]
+        constraints = [
+            models.CheckConstraint(condition=Q(session__regex=r"^[0-9]{4}/[0-9]{4}$"), name="a_prior_ca_session_is_a_session"),
+            models.CheckConstraint(condition=Q(term_name__in=["first", "second", "third"]), name="a_prior_ca_term_is_a_term"),
+            models.CheckConstraint(condition=Q(ca_maximum__gte=1), name="a_prior_ca_is_out_of_something"),
+            models.CheckConstraint(condition=Q(ca_total__lte=F("ca_maximum")), name="a_prior_ca_fits_its_maximum"),
+            models.CheckConstraint(condition=Q(previous_school_name__regex=r"\S"), name="a_prior_ca_names_its_school"),
+            models.CheckConstraint(condition=Q(subject_name__regex=r"\S"), name="a_prior_ca_names_its_subject"),
+        ]
+
+    def __str__(self):
+        return f"{self.student_name}: {self.subject_name} {self.term_name} {self.session} at {self.previous_school_name}"

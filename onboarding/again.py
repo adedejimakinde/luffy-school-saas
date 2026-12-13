@@ -123,6 +123,10 @@ _BLOCKERS = (
         " + (SELECT count(*) FROM results_promotiondecision)",
         "results have been released",
     ),
+    (
+        "SELECT (SELECT count(*) FROM results_priorschoolca) + (SELECT count(*) FROM results_nationalcaupload)",
+        "CA has been uploaded to the national portal or recorded from a child's previous school",
+    ),
 )
 
 

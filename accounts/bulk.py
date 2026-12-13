@@ -329,7 +329,7 @@ def _cell_text(value):
     return str(value).strip()
 
 
-def _xlsx_table(raw):
+def _xlsx_table(raw, required=REQUIRED_COLUMNS):
     """The first sheet that has a roll's header, as `(row number, cells)` pairs."""
     from openpyxl import load_workbook
 
@@ -361,7 +361,7 @@ def _xlsx_table(raw):
                 if not _blank(cells):
                     table.append((number, cells))
             header = {_column_key(c) for c in table[0][1]} if table else set()
-            if set(REQUIRED_COLUMNS) <= header:
+            if set(required) <= header:
                 return table
             tables.append(table)
         # No sheet has the header: read the first, and let `_read()` say which
@@ -377,15 +377,18 @@ _UNREADABLE = (
 )
 
 
-def read_upload(raw: bytes):
+def read_upload(raw: bytes, required=REQUIRED_COLUMNS):
     """An uploaded file's bytes as the rows `check()` and `admit()` read.
+
+    `required` is the header the right sheet of a workbook carries: a roll's by
+    default, or `ID_REQUIRED` for the NIN and NLIN file.
 
     The format is read from the file's first bytes, not from its name.
     """
     if len(raw) > MAX_FILE_BYTES:
         raise BulkError("That file is over 2 MB. A roll is far smaller: save only the students and try again.")
     if raw.startswith(_ZIP):
-        return _xlsx_table(raw)
+        return _xlsx_table(raw, required)
     if raw.startswith(_OLD_EXCEL):
         raise BulkError(
             "That is an older Excel file (.xls). In Excel choose File, Save As, "
@@ -519,6 +522,13 @@ def _read(source):
         key = _column_key(heading)
         if key and key not in seen:
             seen[key] = index
+    if "nin" in seen or "nlin" in seen:
+        # Read by this import, they would be ignored without a word, and the
+        # office would believe the numbers were in. They have their own file.
+        raise BulkError(
+            "That file has a NIN or NLIN column. Those are filled in for children already on the "
+            "roll from their own file: use \"Fill in NIN and NLIN\" on this page."
+        )
     missing = [c for c in REQUIRED_COLUMNS if c not in seen]
     if missing:
         raise BulkError(
@@ -1208,7 +1218,271 @@ def _why_no_email(planned, link, school):
     return "A phone number only."
 
 
+# ---------------------------------------------------------------------------
+# NIN and NLIN for children already on the roll (`docs/national-ca.md`).
+#
+# Its own file and its own two passes, with the same rules as the roll's: every
+# row is checked and every problem reported by its line, and nothing is written
+# unless every row passed, inside one transaction holding the roll's lock.
+#
+# **A row is a child already on the roll, matched by admission number, and
+# nobody else.** No other column names a child, no name is matched, and no
+# child is ever admitted by this file: a number nobody holds is a problem on
+# its line. A blank cell leaves what the roll has; a value fills or replaces it.
+#
+# **A NIN never comes back.** The check answers whether a row gave one, never
+# the number, and a problem says "that NIN", so neither the preview, the
+# report, nor any log line repeats it.
+# ---------------------------------------------------------------------------
+
+#: The header the file must carry: the admission number, and one of the two.
+ID_REQUIRED = ("reference",)
+ID_COLUMNS = ("reference", "nin", "nlin")
+#: Headings the office may use for the admission number.
+_REFERENCE_KEYS = ("reference", "admission_number", "admission_no", "admission")
+
+
+@dataclass
+class IdRow:
+    line: int
+    reference: str
+    #: Who the row is, when matched.
+    student: str = ""
+    nin_given: bool = False
+    nlin: str = ""
+    #: `UPDATED` when it changes anything, `SKIPPED` when the roll already says it.
+    outcome: str = ""
+    problems: list = field(default_factory=list)
+    membership_id: object = None
+    #: What the write sets, and only when it changes something. Never sent back.
+    nin: str = ""
+    nlin_to_write: str = ""
+    fills: list = field(default_factory=list)
+
+
+@dataclass
+class IdReport:
+    rows: list = field(default_factory=list)
+    problems: list = field(default_factory=list)
+
+    @property
+    def ok(self) -> bool:
+        return not self.problems
+
+    def count(self, outcome) -> int:
+        return sum(1 for r in self.rows if r.outcome == outcome)
+
+
+def _read_ids(source):
+    table = _csv_table(source) if isinstance(source, str) else list(source)
+    table = [(line, cells) for line, cells in table if not _blank(cells)]
+    if not table:
+        raise BulkError("That file has no header row, so its columns cannot be read.")
+    _, header = table[0]
+    seen = {}
+    for index, heading in enumerate(header):
+        key = _column_key(heading)
+        if key in _REFERENCE_KEYS:
+            key = "reference"
+        if key and key not in seen:
+            seen[key] = index
+    if "reference" not in seen:
+        raise BulkError("That file has no Admission number column: it is how each row is matched to a child.")
+    if "nin" not in seen and "nlin" not in seen:
+        raise BulkError("That file has neither a NIN column nor an NLIN column, so there is nothing to fill in.")
+    if len(table) == 1:
+        raise BulkError("That file has the headings and no children under them yet.")
+    if len(table) - 1 > MAX_ROWS:
+        raise BulkError(f"That file has more than {MAX_ROWS:,} children in it. Split it and send each part.")
+    rows = []
+    for line, cells in table[1:]:
+        rows.append(
+            (line, {key: (cells[index] if index < len(cells) else "") for key, index in seen.items() if key in ID_COLUMNS},
+             {key for key in ("nin", "nlin") if key in seen})
+        )
+    return rows
+
+
+def check_ids(school, source) -> IdReport:
+    """Read a NIN and NLIN file and say what it would do, row by row. **Writes nothing.**"""
+    from academics import national
+    from academics.models import StudentDetails
+    from accounts.models import LIVE_STATUSES
+
+    report = IdReport()
+    students = {}
+    for m in Membership.objects.filter(school=school, role=Role.STUDENT, status__in=LIVE_STATUSES).select_related("user"):
+        number = admission_numbers.clean(m.reference).lower()
+        if number:
+            students.setdefault(number, m)
+    held = {
+        row[0]: (row[1], row[2])
+        for row in StudentDetails.objects.values_list("student_membership_id", "nin", "nlin")
+    }
+    nin_holders = {nin: mid for mid, (nin, _) in held.items() if nin}
+    nlin_holders = {nlin.lower(): mid for mid, (_, nlin) in held.items() if nlin}
+    claimed, nins_in_file, nlins_in_file = {}, {}, {}
+
+    for line, row, present in _read_ids(source):
+        reference = admission_numbers.clean(str(row.get("reference", "") or ""))
+        result = IdRow(line=line, reference=reference)
+        report.rows.append(result)
+
+        def problem(column, detail):
+            item = RowProblem(line, column, detail)
+            result.problems.append(item)
+            report.problems.append(item)
+
+        child = students.get(reference.lower()) if reference else None
+        if not reference:
+            problem("reference", "An admission number is required: it is how the row is matched to a child.")
+        elif child is None:
+            problem("reference", f"No child on the roll has the admission number {reference}. This file adds nobody.")
+        elif child.pk in claimed:
+            problem("reference", f"Line {claimed[child.pk]} is already this child.")
+        if child is not None:
+            claimed.setdefault(child.pk, line)
+            result.student = _name_of(child)
+            result.membership_id = child.pk
+
+        nin = nlin = None
+        if "nin" in present:
+            try:
+                nin = national.read_nin(row.get("nin"))
+            except national.NationalIdRefused as exc:
+                problem("nin", str(exc))
+            if nin:
+                result.nin_given = True
+                if nin in nins_in_file:
+                    problem("nin", f"That NIN is also on line {nins_in_file[nin]}. Each child has their own.")
+                else:
+                    nins_in_file[nin] = line
+                holder = nin_holders.get(nin)
+                if holder is not None and (child is None or holder != child.pk):
+                    problem("nin", national.NIN_TAKEN)
+        if "nlin" in present:
+            try:
+                nlin = national.read_nlin(row.get("nlin"))
+            except national.NationalIdRefused as exc:
+                problem("nlin", str(exc))
+            if nlin:
+                result.nlin = nlin
+                if nlin.lower() in nlins_in_file:
+                    problem("nlin", f"That NLIN is also on line {nlins_in_file[nlin.lower()]}. Each child has their own.")
+                else:
+                    nlins_in_file[nlin.lower()] = line
+                holder = nlin_holders.get(nlin.lower())
+                if holder is not None and (child is None or holder != child.pk):
+                    problem("nlin", national.NLIN_TAKEN)
+
+        if result.problems or child is None:
+            continue
+        had_nin, had_nlin = held.get(child.pk, ("", ""))
+        if nin and nin != had_nin:
+            result.nin = nin
+            result.fills.append("NIN" if not had_nin else "NIN (replacing the one recorded)")
+        if nlin and nlin != had_nlin:
+            result.nlin_to_write = nlin
+            result.fills.append("NLIN" if not had_nlin else "NLIN (replacing the one recorded)")
+        result.outcome = UPDATED if result.fills else SKIPPED
+    return report
+
+
+def fill_ids(actor, school, source) -> IdReport:
+    """Fill in NIN and NLIN for the whole file, or for none of it."""
+    from academics import national
+
+    with transaction.atomic():
+        _lock_the_roll(school)
+        report = check_ids(school, source)
+        if not report.ok:
+            return report
+        for row in report.rows:
+            if row.outcome != UPDATED:
+                continue
+            national.record_ids(
+                row.membership_id,
+                nin=row.nin if row.nin else national.KEEP,
+                nlin=row.nlin_to_write if row.nlin_to_write else national.KEEP,
+                by=actor,
+            )
+    return report
+
+
+def ids_template_workbook(school) -> bytes:
+    """The NIN and NLIN file to fill in: every child on the roll, by admission number.
+
+    Each child's name and class are there to find them by, and their NLIN if the
+    roll has one. **Never their NIN**: this file is not the national CA file, and
+    a NIN goes into no other file this platform makes. A child with no admission
+    number is not listed: this file matches by it, and they need one first.
+    """
+    from openpyxl import Workbook
+    from openpyxl.styles import Font
+    from openpyxl.utils import get_column_letter
+
+    from academics.models import ClassGroup, ClassPlacement, StudentDetails, Term
+    from accounts.models import LIVE_STATUSES
+
+    term = Term.objects.filter(is_current=True).first()
+    children = [
+        m for m in Membership.objects.filter(school=school, role=Role.STUDENT, status__in=LIVE_STATUSES).select_related("user")
+        if admission_numbers.clean(m.reference)
+    ]
+    ids = [m.pk for m in children]
+    placed = {}
+    if term is not None:
+        names = dict(ClassGroup.objects.values_list("pk", "name"))
+        placed = {
+            sid: names.get(cid, "")
+            for sid, cid in ClassPlacement.objects.filter(term=term, student_membership_id__in=ids).values_list(
+                "student_membership_id", "class_group_id"
+            )
+        }
+    nlins = dict(StudentDetails.objects.filter(student_membership_id__in=ids).values_list("student_membership_id", "nlin"))
+
+    book = Workbook()
+    sheet = book.active
+    sheet.title = "NIN and NLIN"
+    headings = ("Admission number", "Student name", "Class", "NIN", "NLIN")
+    sheet.append(list(headings))
+    for col, heading in enumerate(headings, start=1):
+        sheet.cell(row=1, column=col).font = Font(bold=True)
+        sheet.column_dimensions[get_column_letter(col)].width = max(16, len(heading) + 8)
+    children.sort(key=lambda m: (placed.get(m.pk, ""), _name_of(m).casefold()))
+    for r, m in enumerate(children, start=2):
+        for col, value in enumerate((m.reference, _name_of(m), placed.get(m.pk, ""), "", nlins.get(m.pk, "")), start=1):
+            cell = sheet.cell(row=r, column=col, value=value)
+            cell.data_type = "s"
+            cell.number_format = "@"
+    for r in range(len(children) + 2, len(children) + 52):
+        for col in (1, 4, 5):
+            sheet.cell(row=r, column=col).number_format = "@"
+    sheet.freeze_panes = "A2"
+    notes = book.create_sheet("How to fill it in")
+    for line in (
+        "How to fill in NIN and NLIN",
+        "",
+        "One child to a row, matched by Admission number. Nobody new is added by this file.",
+        "NIN: the child's National Identification Number, exactly 11 digits.",
+        "NLIN: the National Learner Identification Number the exam bodies' portals ask for.",
+        "Leave a cell empty to keep what is recorded. Student name and Class are only to find the child by.",
+        "Nothing is saved until every row is right.",
+    ):
+        notes.append([line])
+    notes["A1"].font = Font(bold=True)
+    notes.column_dimensions["A"].width = 100
+    out = io.BytesIO()
+    book.save(out)
+    return out.getvalue()
+
+
 __all__ = [
+    "ID_REQUIRED",
+    "IdReport",
+    "check_ids",
+    "fill_ids",
+    "ids_template_workbook",
     "NEW",
     "SKIPPED",
     "UPDATED",

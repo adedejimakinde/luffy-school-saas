@@ -47,6 +47,7 @@ from idcards.access import PRINTING_ROLES as ID_CARD_ROLES
 from notices.services import SETTINGS_ROLES as NOTICES_ROLES
 from results.api import POSITION_VIEWING_ROLES
 from results.comments_api import VIEWING_ROLES as REMARK_ROLES
+from results.national_ca import USING_ROLES as NATIONAL_CA_ROLES
 from results.services import OPENING_ROLES as CHAIN_ROLES
 from schoolsite.access import READING_ROLES as WEBSITE_ROLES
 from timetable.services import READING_ROLES as TIMETABLE_ROLES
@@ -77,13 +78,15 @@ LINKS = (
     Link("results", "/results/", "i-results", "Results", CHAIN_ROLES, "Results"),
     Link("broadsheet", "/broadsheet/", "i-sheet", "Broadsheets", POSITION_VIEWING_ROLES, "Results"),
     Link("absences", "/absences/", "i-absent", "Absences", ABSENCE_ROLES, "Results"),
+    # The EMIS officer's too, by naming (`named_keys()`, as `academics.national.menu_keys()`).
+    Link("national-ca", "/results/national-ca/", "i-flag", "National CA", NATIONAL_CA_ROLES, "Results"),
     Link("fees", "/fees/", "i-fees", "Fees", FEES_ROLES, "Office"),
     Link("bank", "/bank/", "i-bank", "Bank", FEES_ROLES, "Office"),
     Link("setup", "/setup/", "i-settings", "Setup", SETUP_ROLES, "Office"),
     Link("teaching", "/teaching/", "i-book", "Subjects", SETUP_ROLES, "Office"),
     Link("subject-teachers", "/subject-teachers/", "i-staff", "Who teaches what", SUBJECT_TEACHER_ROLES, "Office"),
     # The principal and the administrator by role; an exam officer by the principal's
-    # naming, which `cbt.access.menu_keys()` reads (`menu_for()`'s `also`).
+    # naming, which `named_keys()` reads as `cbt.access.menu_keys()` does (`menu_for()`'s `also`).
     Link("exam-slips", "/exam-slips/", "i-flag", "Exam slips", EXAM_SLIP_ROLES, "Office"),
     # The principal, the vice principal (academic) and the administrator, as `idcards.api` admits.
     Link("id-cards", "/id-cards/", "i-people", "ID cards", ID_CARD_ROLES, "Office"),
@@ -220,10 +223,51 @@ def _menu(context, current):
         # Asked once per request: `shell_open` and `shell_close` both build the menu.
         also = getattr(request, "_menu_also", None)
         if also is None:
-            from cbt.access import menu_keys
-
-            also = request._menu_also = menu_keys(roles, request.user, request.school)
+            also = request._menu_also = named_keys(roles, request.user, request.school)
     return menu_for(roles, current, also)
+
+
+def named_keys(roles, actor, school) -> frozenset:
+    """Links a login holds by naming rather than by role, read in one statement.
+
+    The exam slips page for an exam officer (`cbt.access.menu_keys()`), and the National CA
+    page and the roll for the EMIS officer (`academics.national.menu_keys()`). Each is asked
+    of the same logins those functions ask, and both are answered by one statement over the
+    login's memberships here, so a teacher pays for one question, not two. The principal,
+    the administrator and a parent are never asked.
+    """
+    from django.db import connection
+    from django.db.models import Exists, OuterRef, Subquery
+
+    from academics.models import NationalSettings
+    from academics.national import EMIS_LINKS, NIN_ROLES
+    from accounts.models import STAFF_ROLES, Membership
+    from cbt.access import OFFICER_ROLES, PRINTING_ROLES
+    from cbt.models import ExamOfficerGrant
+
+    roles = set(roles)
+    asks_exam = bool(roles & OFFICER_ROLES) and not roles & PRINTING_ROLES
+    asks_emis = bool(roles & STAFF_ROLES) and not roles & NIN_ROLES
+    if not (asks_exam or asks_emis) or not getattr(actor, "is_authenticated", False):
+        return frozenset()
+    # Grants and the naming are this school's own tables: read only on its own schema.
+    if school is None or connection.schema_name != school.schema_name:
+        return frozenset()
+    named = NationalSettings.objects.filter(pk=1, emis_officer_membership_id=OuterRef("pk"))
+    latest = ExamOfficerGrant.objects.filter(membership_id=OuterRef("pk")).order_by("-id").values("kind")[:1]
+    rows = (
+        Membership.objects.with_access()
+        .filter(user_id=actor.pk, school=school, role__in=STAFF_ROLES)
+        .annotate(emis=Exists(named), grant=Subquery(latest))
+        .values_list("role", "emis", "grant")
+    )
+    keys = set()
+    for role, emis, grant in rows:
+        if asks_exam and role in OFFICER_ROLES and grant == ExamOfficerGrant.Kind.NAMED:
+            keys.add("exam-slips")
+        if asks_emis and emis:
+            keys |= EMIS_LINKS
+    return frozenset(keys)
 
 
 def initials(name: str) -> str:
@@ -370,5 +414,5 @@ def shell_close(context, current):
 
 __all__ = [
     "LINKS", "Link", "Menu", "PLATFORM_LINKS", "TABS", "brand_head", "brand_mark", "initials", "menu_for",
-    "platform_menu", "register",
+    "named_keys", "platform_menu", "register",
 ]

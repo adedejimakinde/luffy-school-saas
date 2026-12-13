@@ -30,6 +30,9 @@ export const DOOR_URL = `${BASE}door/`;
 export const CHECK_URL = `${BASE}check/`;
 export const IMPORT_URL = `${BASE}file/`;
 export const TEMPLATE_URL = `${BASE}template/`;
+export const IDS_CHECK_URL = `${BASE}ids/check/`;
+export const IDS_FILL_URL = `${BASE}ids/file/`;
+export const IDS_TEMPLATE_URL = `${BASE}ids/template/`;
 
 /**
  * Which page-level state an answer produces.
@@ -104,4 +107,14 @@ export function checkFile({ file, fetchImpl = fetch }) {
 /** The whole file admitted, or none of it. */
 export function importFile({ file, fetchImpl = fetch }) {
   return postFile(IMPORT_URL, file, { fetchImpl });
+}
+
+/** NIN and NLIN for children on the roll: every row's verdict. Writes nothing. */
+export function checkIds({ file, fetchImpl = fetch }) {
+  return postFile(IDS_CHECK_URL, file, { fetchImpl });
+}
+
+/** The whole list written, or none of it. */
+export function fillIds({ file, fetchImpl = fetch }) {
+  return postFile(IDS_FILL_URL, file, { fetchImpl });
 }
