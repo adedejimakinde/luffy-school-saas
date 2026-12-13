@@ -314,3 +314,49 @@ export async function removePhoto({ studentMembershipId, fetchImpl = fetch }) {
     return { ok: false, refusal: REFUSAL.BROKEN, body: { detail: String(error) } };
   }
 }
+
+export function nationalUrl(studentMembershipId) {
+  return `${rollUrl()}${encodeURIComponent(studentMembershipId)}/national/`;
+}
+
+export function priorCaUrl(studentMembershipId) {
+  return `/api/results/national-ca/students/${encodeURIComponent(studentMembershipId)}/prior-ca/`;
+}
+
+/**
+ * A child's NLIN and NIN (`docs/national-ca.md`). Asked only by a reader the
+ * server lets see them: anybody else gets a 403, and the panel shows nothing.
+ */
+export async function fetchNational({ studentMembershipId, fetchImpl = fetch }) {
+  try {
+    return panelAnswer(await getJson(nationalUrl(studentMembershipId), { fetchImpl }), 200);
+  } catch (error) {
+    return { ok: false, refusal: REFUSAL.BROKEN, body: { detail: String(error) } };
+  }
+}
+
+/** Save the NIN and the NLIN. Blank clears each. The NIN goes in the body, never the URL. */
+export async function saveNational({ studentMembershipId, values, fetchImpl = fetch }) {
+  try {
+    return panelAnswer(await putJson(nationalUrl(studentMembershipId), values, { fetchImpl }), 200);
+  } catch (error) {
+    return { ok: false, refusal: REFUSAL.BROKEN, body: { detail: String(error) } };
+  }
+}
+
+/** CA a child brought from a previous school: read-only history, added to and never changed. */
+export async function fetchPriorCa({ studentMembershipId, fetchImpl = fetch }) {
+  try {
+    return panelAnswer(await getJson(priorCaUrl(studentMembershipId), { fetchImpl }), 200);
+  } catch (error) {
+    return { ok: false, refusal: REFUSAL.BROKEN, body: { detail: String(error) } };
+  }
+}
+
+export async function addPriorCa({ studentMembershipId, values, fetchImpl = fetch }) {
+  try {
+    return panelAnswer(await postJson(priorCaUrl(studentMembershipId), values, { fetchImpl }), 200);
+  } catch (error) {
+    return { ok: false, refusal: REFUSAL.BROKEN, body: { detail: String(error) } };
+  }
+}

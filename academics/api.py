@@ -288,6 +288,9 @@ class SetUpOut(Schema):
     #: The affective and psychomotor sections, their traits and the scale, with
     #: the latest changes (`results.conduct_api`). Edited through that router.
     conduct: Optional[dict] = None
+    #: The school's NSIN, WAEC and NECO centre numbers and EMIS officer, and the
+    #: staff the officer may be chosen from (`academics.national`).
+    national: Optional[dict] = None
 
 
 class NewTermIn(Schema):
@@ -348,6 +351,19 @@ def _conduct_settings(actor, school):
     return conduct_api.settings_payload().dict()
 
 
+def _national_numbers(school) -> dict:
+    from . import national
+
+    row = national.settings_row()
+    return {
+        "nsin": row.nsin,
+        "waec_centre_number": row.waec_centre_number,
+        "neco_centre_number": row.neco_centre_number,
+        "emis_officer": row.emis_officer_membership_id,
+        "staff": [{"membership_id": pk, "label": label} for pk, label in national.staff_choices(school)],
+    }
+
+
 @router.get("/setup/", response={200: SetUpOut, 403: MessageOut})
 def setup(request):
     """Every term and every class group, in the order each declares.
@@ -379,6 +395,7 @@ def setup(request):
         ],
         departments=[{"value": d.value, "label": d.label} for d in Department],
         conduct=_conduct_settings(request.user, school),
+        national=_national_numbers(school),
     )
 
 
@@ -958,3 +975,38 @@ def set_subject_department(request, subject_id: int, payload: DepartmentIn):
     subject.department = payload.department
     subject.save(update_fields=["department"])
     return 200, DepartmentOut(subject_id=subject.pk, name=subject.name, department=subject.department)
+
+
+# ---------------------------------------------------------------------------
+# The school's national numbers and its EMIS officer (`docs/national-ca.md`).
+# ---------------------------------------------------------------------------
+
+
+class NationalNumbersIn(Schema):
+    #: Blank clears each; no officer is nobody.
+    nsin: str = ""
+    waec_centre_number: str = ""
+    neco_centre_number: str = ""
+    emis_officer: Optional[int] = None
+
+
+@router.put("/national/", response={200: dict, 403: MessageOut, 422: MessageOut})
+def set_national_numbers(request, payload: NationalNumbersIn):
+    """The NSIN, the WAEC and NECO centre numbers, and who the EMIS officer is."""
+    from . import national
+
+    school = _school_of(request)
+    refused = _refuse_outsiders(request, school)
+    if refused is not None:
+        return refused
+    try:
+        national.set_school_numbers_as(
+            request.user, school,
+            nsin=payload.nsin, waec_centre_number=payload.waec_centre_number,
+            neco_centre_number=payload.neco_centre_number, emis_officer=payload.emis_officer,
+        )
+    except national.NotAllowed as exc:
+        return 403, MessageOut(detail=str(exc))
+    except national.NationalIdRefused as exc:
+        return 422, MessageOut(detail=str(exc))
+    return 200, _national_numbers(school)

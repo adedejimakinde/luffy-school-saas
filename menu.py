@@ -47,6 +47,7 @@ from idcards.access import PRINTING_ROLES as ID_CARD_ROLES
 from notices.services import SETTINGS_ROLES as NOTICES_ROLES
 from results.api import POSITION_VIEWING_ROLES
 from results.comments_api import VIEWING_ROLES as REMARK_ROLES
+from results.national_ca import USING_ROLES as NATIONAL_CA_ROLES
 from results.services import OPENING_ROLES as CHAIN_ROLES
 from schoolsite.access import READING_ROLES as WEBSITE_ROLES
 from timetable.services import READING_ROLES as TIMETABLE_ROLES
@@ -77,6 +78,8 @@ LINKS = (
     Link("results", "/results/", "i-results", "Results", CHAIN_ROLES, "Results"),
     Link("broadsheet", "/broadsheet/", "i-sheet", "Broadsheets", POSITION_VIEWING_ROLES, "Results"),
     Link("absences", "/absences/", "i-absent", "Absences", ABSENCE_ROLES, "Results"),
+    # The EMIS officer's too, by naming (`academics.national.menu_keys()`).
+    Link("national-ca", "/results/national-ca/", "i-flag", "National CA", NATIONAL_CA_ROLES, "Results"),
     Link("fees", "/fees/", "i-fees", "Fees", FEES_ROLES, "Office"),
     Link("bank", "/bank/", "i-bank", "Bank", FEES_ROLES, "Office"),
     Link("setup", "/setup/", "i-settings", "Setup", SETUP_ROLES, "Office"),
@@ -220,9 +223,12 @@ def _menu(context, current):
         # Asked once per request: `shell_open` and `shell_close` both build the menu.
         also = getattr(request, "_menu_also", None)
         if also is None:
+            from academics.national import menu_keys as national_keys
             from cbt.access import menu_keys
 
-            also = request._menu_also = menu_keys(roles, request.user, request.school)
+            also = request._menu_also = menu_keys(roles, request.user, request.school) | national_keys(
+                roles, request.user, request.school
+            )
     return menu_for(roles, current, also)
 
 

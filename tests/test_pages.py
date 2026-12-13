@@ -54,6 +54,7 @@ from results.views import (
     COMMENTS_MODULES,
     INDEX_MODULES,
     MASTER_BROADSHEET_MODULES,
+    NATIONAL_CA_MODULES,
     OGSERA_MODULES,
 )
 from notices.views import SETTINGS_MODULES
@@ -108,6 +109,7 @@ PAGES = {
     "checker": CHECKER_MODULES,
     "notices-settings": SETTINGS_MODULES,
     "ogsera": OGSERA_MODULES,
+    "national-ca": NATIONAL_CA_MODULES,
     "teaching": TEACHING_MODULES,
     "subject-teachers": SUBJECT_TEACHERS_MODULES,
     "exam-slips": EXAM_SLIPS_MODULES,

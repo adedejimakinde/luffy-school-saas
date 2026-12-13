@@ -1,0 +1,26 @@
+/* The national CA upload page. Colours, type, cards and messages are `web/design.css`'s. */
+main { max-width: 48rem; }
+.term, .muted { color: var(--muted); }
+.card { margin: 12px 0; }
+form.chooser { display: grid; gap: 12px; }
+form.chooser .field { display: grid; gap: 4px; min-width: 0; }
+form.chooser label, form.reopen label { font-weight: 700; }
+form.chooser select, form.reopen textarea { width: 100%; max-width: 100%; }
+form.chooser button { justify-self: start; }
+@media (min-width: 40rem) {
+  form.chooser { grid-template-columns: 1fr 1fr auto; align-items: end; }
+}
+.check-list, .class-rows { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+.check-item { border-left: 4px solid var(--warn); padding: 4px 0 4px 12px; overflow-wrap: anywhere; }
+.check-title { font-weight: 700; margin: 0 0 4px; }
+.check-item .items { margin: 4px 0 8px; padding-left: 18px; }
+.check-item .items li { margin: 4px 0; }
+.check-item .items a { line-height: 1.6; }
+.class-row { border-top: 1px solid var(--divider); padding-top: 12px; overflow-wrap: anywhere; }
+.class-name { font-weight: 700; margin: 0; }
+.class-row p { margin: 4px 0; }
+.uploaded { color: var(--ok); font-weight: 700; }
+.reopened { color: var(--warn); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+form.reopen { display: grid; gap: 6px; margin-top: 8px; }
+.download { margin-top: 12px; }

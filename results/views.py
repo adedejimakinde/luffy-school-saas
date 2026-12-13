@@ -174,6 +174,29 @@ def ogsera_page(request):
     )
 
 
+#: The national CA upload page's own modules.
+NATIONAL_CA_MODULES = (
+    "web/html.js",
+    "web/http.js",
+    "national-ca/api.js",
+    "national-ca/states.js",
+    "national-ca/app.js",
+)
+
+
+def national_ca_page(request):
+    """The frame for the national CA readiness check and export (`docs/national-ca.md`).
+
+    A shell: who may use it is `national_ca_api`'s answer to the first fetch,
+    and no child, score or NIN is drawn here.
+    """
+    return render(
+        request,
+        "results/national_ca_page.html",
+        {"import_map": pages.import_map(*NATIONAL_CA_MODULES), "portal_host": sign_in_host(request)},
+    )
+
+
 def comments_page(request):
     """The frame for writing the two remarks. Reads one row, holds no remark.
 

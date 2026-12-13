@@ -246,6 +246,17 @@ export async function saveLga({ lga, school_code = "", fetchImpl = fetch }) {
   return classify(answer, 200);
 }
 
+/** The NSIN, the WAEC and NECO centre numbers and the EMIS officer. Blank clears each. */
+export async function saveNationalNumbers({ values, fetchImpl = fetch }) {
+  let answer;
+  try {
+    answer = await putJson("/api/academics/national/", values, { fetchImpl });
+  } catch (error) {
+    return { ok: false, refusal: REFUSAL.BROKEN, body: { detail: String(error) } };
+  }
+  return classify(answer, 200);
+}
+
 /** Whether the Ogun State card opens with the ministry's heading. */
 export async function saveShowMinistry({ show_ministry, fetchImpl = fetch }) {
   let answer;

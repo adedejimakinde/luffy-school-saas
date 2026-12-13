@@ -546,6 +546,18 @@ class StudentDetails(models.Model):
     sex = models.CharField(max_length=8, choices=Sex, blank=True, default="")
     date_of_birth = models.DateField(null=True, blank=True)
 
+    #: The child's National Identification Number: eleven digits, or blank.
+    #: Unique at this school when present, by the constraint below. **Private**:
+    #: read through `academics.national` only, which shows it to the principal,
+    #: the administrator and the EMIS officer, and puts it in no log, message,
+    #: card or export but the national CA file (`docs/national-ca.md`).
+    nin = models.CharField(max_length=11, blank=True, default="")
+    #: The National Learner Identification Number the exam bodies' portals ask
+    #: for (NEDI). Its format is not yet published, so it is kept as typed,
+    #: trimmed, and unique at this school ignoring case. Not `learner_id`,
+    #: which is the state's own number (Ogun's LIN) and stays its own field.
+    nlin = models.CharField(max_length=64, blank=True, default="")
+
     #: The passport photograph as the card prints it: a JPEG, cropped to a
     #: passport frame and re-encoded by `academics.details.redraw_photo()` from
     #: whatever was uploaded, as a crest is (`results.look`). Nothing of the
@@ -574,6 +586,22 @@ class StudentDetails(models.Model):
                 condition=Q(sex__in=["", "female", "male"]),
                 name="a_childs_sex_is_female_male_or_unsaid",
             ),
+            # A NIN is eleven digits or nothing. The service says so in words
+            # first (`national.read_nin()`); this holds it for every other writer.
+            models.CheckConstraint(
+                condition=Q(nin="") | Q(nin__regex=r"^[0-9]{11}$"),
+                name="a_nin_is_eleven_digits",
+            ),
+            models.UniqueConstraint(
+                fields=["nin"],
+                condition=~Q(nin=""),
+                name="one_child_per_nin_per_school",
+            ),
+            models.UniqueConstraint(
+                Upper("nlin"),
+                condition=~Q(nlin=""),
+                name="one_child_per_nlin_per_school",
+            ),
             # A floor, not a ceiling: "not in the future" depends on today,
             # which a constraint cannot read. The service refuses that.
             models.CheckConstraint(
@@ -585,3 +613,37 @@ class StudentDetails(models.Model):
 
     def __str__(self):
         return f"details of membership {self.student_membership_id}"
+
+
+class NationalSettings(models.Model):
+    """The school's own numbers for the national CA upload, and its EMIS officer.
+
+    One row per school, in its own schema (`pk=1`), made the first time any of it
+    is set; a school with no row has none of it. Kept by the principal and the
+    administrator on the setup page (`academics.national.set_school_numbers_as()`),
+    and every change is written to the setup log (`audit`), so who named which
+    EMIS officer, and when, is never lost when the row changes.
+
+    All optional. `docs/national-ca.md`.
+    """
+
+    #: The school's National School Identification Number, as the exam bodies'
+    #: portals ask for it. Kept as typed, trimmed: its format is not published.
+    nsin = models.CharField(max_length=64, blank=True, default="")
+    waec_centre_number = models.CharField(max_length=32, blank=True, default="")
+    neco_centre_number = models.CharField(max_length=32, blank=True, default="")
+    #: The member of staff named EMIS officer: a bare id into the shared
+    #: `Membership` table, as every tenant table holds one (`docs/tenancy.md`).
+    #: The EMIS officer sees a child's NIN and uses the national CA page.
+    emis_officer_membership_id = models.PositiveBigIntegerField(null=True, blank=True)
+
+    updated_by_id = models.PositiveBigIntegerField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(pk=1), name="one_national_settings_row_per_school"),
+        ]
+
+    def __str__(self):
+        return f"national settings (NSIN {self.nsin or 'not set'})"

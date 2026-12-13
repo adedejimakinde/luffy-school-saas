@@ -32,6 +32,7 @@ import {
   saveContactEmail,
   saveDepartment,
   saveLga,
+  saveNationalNumbers,
   saveShowMinistry,
   saveShowPosition,
   saveTemplate,
@@ -313,6 +314,16 @@ export async function mount(root, { fetchImpl = fetch } = {}) {
         "lga",
         await saveLga({ lga: form.lga.value, school_code: form.school_code ? form.school_code.value : "", fetchImpl }),
       );
+      return;
+    }
+    if (which === "national") {
+      const values = {
+        nsin: form.nsin.value,
+        waec_centre_number: form.waec_centre_number.value,
+        neco_centre_number: form.neco_centre_number.value,
+        emis_officer: form.emis_officer.value ? Number(form.emis_officer.value) : null,
+      };
+      await after("national", await saveNationalNumbers({ values, fetchImpl }));
       return;
     }
     if (which === "contact-email") {

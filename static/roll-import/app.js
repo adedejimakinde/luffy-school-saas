@@ -7,7 +7,7 @@
  * problems and the page draws them as a preview again, by row.
  */
 
-import { REFUSAL, checkFile, fetchDoor, importFile } from "./api.js";
+import { REFUSAL, checkFile, checkIds, fetchDoor, fillIds, importFile } from "./api.js";
 import * as states from "./states.js";
 
 /** The markup for one state. Pure, so every branch is testable. */
@@ -19,6 +19,10 @@ export function htmlFor(state, { portal = "" } = {}) {
       return states.preview(state);
     case "done":
       return states.done(state);
+    case "ids-preview":
+      return states.idsPreview(state);
+    case "ids-done":
+      return states.idsDone(state);
     case REFUSAL.NOT_THE_OFFICE:
       return states.notTheOffice(state);
     case REFUSAL.WRONG_HOST:
@@ -73,6 +77,22 @@ export function afterCheck(state, answer, fileName) {
   return { step: "preview", term: state.term, classes: state.classes, fileName, preview: answer.body };
 }
 
+/** What a NIN and NLIN check, or save, does. A refused file is a note on the chooser. */
+export function afterIds(state, answer, fileName, { saving = false } = {}) {
+  const refused = pageRefusal(answer);
+  if (refused) return refused;
+  if (answer.rejected) {
+    if (saving) return { ...state, busy: false, note: answer.body.detail || "That list could not be saved." };
+    return { step: "choose", term: state.term, classes: state.classes, idsNote: answer.body.detail || "That file could not be read." };
+  }
+  const ids = answer.body;
+  if (saving && ids.saved) return { step: "ids-done", term: state.term, classes: state.classes, ids };
+  return {
+    step: "ids-preview", term: state.term, classes: state.classes, fileName, ids,
+    note: saving ? "The roll changed since this list was checked. Nothing was saved." : null,
+  };
+}
+
 export async function mount(root, { fetchImpl = fetch } = {}) {
   const portal = root.dataset.portal || "";
   const door = await fetchDoor({ fetchImpl });
@@ -83,9 +103,25 @@ export async function mount(root, { fetchImpl = fetch } = {}) {
     root.innerHTML = htmlFor(state, { portal });
   };
   draw();
+  // The readiness check links here (`#national-ids`); the card is drawn after the
+  // page loads, so the browser's own jump to it has already happened.
+  const asked = typeof location !== "undefined" ? location.hash : "";
+  const target = asked === "#national-ids" && root.querySelector ? root.querySelector(asked) : null;
+  if (target && target.scrollIntoView) target.scrollIntoView();
 
   root.addEventListener("submit", async (event) => {
     const form = event.target;
+    if (form && form.dataset && form.dataset.form === "ids-check") {
+      if (event.preventDefault) event.preventDefault();
+      const chosen = form.ids_file && form.ids_file.files && form.ids_file.files[0];
+      if (!chosen) return;
+      file = chosen;
+      state = { ...state, busy: true, idsNote: null };
+      draw();
+      state = afterIds(state, await checkIds({ file, fetchImpl }), file.name);
+      draw();
+      return;
+    }
     if (!form || !form.file) return;
     if (event.preventDefault) event.preventDefault();
     const chosen = form.file && form.file.files && form.file.files[0];
@@ -116,6 +152,13 @@ export async function mount(root, { fetchImpl = fetch } = {}) {
       root.ownerDocument.body.append(link);
       link.click();
       link.remove();
+      return;
+    }
+    if (action === "ids-save" && state.step === "ids-preview" && state.ids.fillable && file && !state.busy) {
+      state = { ...state, busy: true, note: null };
+      draw();
+      state = afterIds(state, await fillIds({ file, fetchImpl }), state.fileName, { saving: true });
+      draw();
       return;
     }
     if (action === "admit" && state.step === "preview" && state.preview.admissible && file && !state.busy) {

@@ -139,6 +139,8 @@ test("saving sends the three values and reads the roll again", async () => {
         }
         return { status: 200, body: DETAILS };
       }],
+      // Not this reader's: the national numbers are refused and not drawn.
+      ["/1/national/", { status: 403, body: { detail: "Not yours." } }],
       ["/api/enrolment/roll/", () => {
         rollReads += 1;
         return { status: 200, body: ROLL };

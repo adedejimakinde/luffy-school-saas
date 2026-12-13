@@ -302,6 +302,37 @@ def _require_the_sheet_is_open(assessment, membership):
     )
 
 
+def _require_not_uploaded_nationally(assessment, membership, value=None):
+    """A CA mark that went up to the national portal stays as it went, until reopened.
+
+    `docs/national-ca.md`. Asked of the upload's own record of what it covered
+    (`results.national_ca.covering_upload()`), never of the child's class today,
+    for rule 1's reason. The paper named Exam is never CA and never locked here.
+    Writing the mark it already holds changes nothing and is let through, so a
+    retried save is not refused for having worked. The database holds the same
+    rule (`gradebook_scores_stop_at_national_upload`).
+    """
+    # Deferred, as `_require_the_sheet_is_open()` defers its import: `results`
+    # imports this app.
+    from results.national_ca import covering_upload
+
+    upload = covering_upload(assessment, membership.pk)
+    if upload is None:
+        return
+    if value is not None:
+        current = _current(assessment, membership.pk)
+        if current is not None and current.value == value:
+            return
+    raise MarksLocked(
+        f"{assessment.subject.name} {assessment.name} for {membership.name} was uploaded to the "
+        f"national CA portal with {upload.class_group_name}'s {upload.term_label} CA on "
+        f"{upload.at:%d %B %Y} by {upload.marked_by_name}. Past CA must not be altered, so this "
+        f"mark cannot be changed. The principal can reopen it, with a written reason, on the "
+        f"National CA upload page.",
+        state="uploaded",
+    )
+
+
 def _require_a_mark_this_assessment_can_hold(assessment, value):
     if not isinstance(value, int) or isinstance(value, bool):
         raise InvalidScore(
@@ -412,6 +443,7 @@ def set_score(assessment, membership, value, *, expected_version=None, by=None):
         # can only ask about the class they sit in now.
         _require_this_card_has_not_gone_home(assessment, membership)
         _require_the_sheet_is_open(assessment, membership)
+        _require_not_uploaded_nationally(assessment, membership, value)
 
         if expected_version is ANY_VERSION:
             return _write_regardless(assessment, membership.pk, value, by)
@@ -625,6 +657,7 @@ def clear_score(assessment, membership, *, expected_version, by=None):
 
         _require_this_card_has_not_gone_home(assessment, membership)
         _require_the_sheet_is_open(assessment, membership)
+        _require_not_uploaded_nationally(assessment, membership)
 
         rows = Score.objects.filter(
             assessment=assessment, student_membership_id=membership.pk

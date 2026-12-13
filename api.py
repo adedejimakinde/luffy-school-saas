@@ -74,6 +74,7 @@ from results.comments_api import router as comments_router
 from results.conduct_api import router as conduct_router
 from results.session_api import router as year_settings_router
 from results.ogsera_api import router as ogsera_router
+from results.national_ca_api import router as national_ca_router
 from results.health_api import router as health_router
 from results.broadsheet_api import router as broadsheet_router
 from results.print_api import router as print_router
@@ -163,6 +164,9 @@ api.add_router("/results/", comments_router, tags=["results"])
 api.add_router("/results/", health_router, tags=["results"])
 # Filling an OGSERA template (Ogun State template schools).
 api.add_router("/results/", ogsera_router, tags=["results"])
+# The national CA upload: the check, the file, and the record of uploads
+# (`results.national_ca`, `docs/national-ca.md`).
+api.add_router("/results/", national_ca_router, tags=["results"])
 # The conduct and skills sections: switches, traits and scale (the setup page).
 api.add_router("/results/", conduct_router, tags=["results"])
 # How the year is reckoned: the term weighting and the pass mark (audit G-04).

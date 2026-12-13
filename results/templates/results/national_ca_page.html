@@ -1,0 +1,27 @@
+{% load static shell %}
+{% include "design/doc_open.html" %}
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>National CA upload</title>
+
+{% comment %}
+The frame for the national CA readiness check and export (`docs/national-ca.md`).
+Names no child, no score and no NIN; who may use it is the API's answer to the
+first fetch: the principal, an administrator and the school's EMIS officer.
+{% endcomment %}
+
+{% include "design/head.html" %}
+<link rel="stylesheet" href="{% static 'national-ca/national-ca.css' %}">
+<script type="importmap">{{ import_map|safe }}</script>
+<script type="module" defer src="{% static 'national-ca/app.js' %}"></script>
+
+{% shell_open "national-ca" %}
+    <main id="national-ca" data-portal="{{ portal_host }}">
+      <noscript>
+        <h1>National CA upload</h1>
+        <p>This page needs JavaScript. Please turn it on, or ask whoever set
+        up this system for you.</p>
+      </noscript>
+      <p class="state state-loading">Loading&hellip;</p>
+    </main>
+{% shell_close "national-ca" %}

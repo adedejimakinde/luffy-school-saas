@@ -44,7 +44,7 @@ from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404
 from ninja import Router, Schema
 
-from academics import details
+from academics import details, national
 from academics import services as academics
 from academics.models import ClassGroup, ClassPlacement, Term
 from accounts import bulk, guardian_contacts
@@ -195,6 +195,15 @@ def _refuse_outsiders(request, school):
     return None
 
 
+def _refuse_all_but_roll_readers(request, school):
+    """The office, and the school's EMIS officer, who reads the roll and a child's
+    details to keep their national numbers (`docs/national-ca.md`). Asked by the
+    reads alone: every write here asks its own service's question again."""
+    if national.is_emis_officer(request.user, school):
+        return None
+    return _refuse_outsiders(request, school)
+
+
 @router.get("/roll/", response={200: RollOut, 403: MessageOut})
 def roll(request):
     """Every child enrolled here, and where they sit this term.
@@ -209,7 +218,7 @@ def roll(request):
     make the office think the admission had failed.
     """
     school = _school_of(request)
-    refused = _refuse_outsiders(request, school)
+    refused = _refuse_all_but_roll_readers(request, school)
     if refused is not None:
         return refused
 
@@ -1363,10 +1372,13 @@ def _details_out(request, school, child) -> DetailsOut:
     )
 
 
-def _details_child(request):
-    """Host, then authority, then the child: the order every route here keeps."""
+def _details_child(request, *, reading=False):
+    """Host, then authority, then the child: the order every route here keeps.
+
+    `reading` admits the EMIS officer too, for the reads; a write is the office's.
+    """
     school = _school_of(request)
-    refused = _refuse_outsiders(request, school)
+    refused = (_refuse_all_but_roll_readers if reading else _refuse_outsiders)(request, school)
     if refused is not None:
         return school, refused
     return school, None
@@ -1377,7 +1389,7 @@ def _details_child(request):
     response={200: DetailsOut, 403: MessageOut, 404: MessageOut},
 )
 def child_details(request, student_membership_id: int):
-    school, refused = _details_child(request)
+    school, refused = _details_child(request, reading=True)
     if refused:
         return refused
     child = details.student_here(school, student_membership_id)
@@ -1467,7 +1479,7 @@ def clear_child_photo(request, student_membership_id: int):
 def child_photo(request, student_membership_id: int):
     """The child's photo, from this school's schema: WebP where the browser
     takes it, JPEG otherwise. `?size=small` is the half-size frame for a list."""
-    school, refused = _details_child(request)
+    school, refused = _details_child(request, reading=True)
     if refused:
         return refused
     child = details.student_here(school, student_membership_id)
@@ -1489,4 +1501,197 @@ def child_photo(request, student_membership_id: int):
     response = HttpResponse(photo, content_type="image/jpeg")
     response["Cache-Control"] = "private, max-age=0, must-revalidate"
     response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+# ---------------------------------------------------------------------------
+# A child's NIN and NLIN (`academics.national`, `docs/national-ca.md`).
+#
+# Their own route, beside the details and not inside them, so the NIN has one
+# door: read in full by the principal, an administrator and the EMIS officer,
+# and by nobody else. The roll is already refused to everybody else, and this
+# asks again. Written in a JSON body, never in a URL.
+# ---------------------------------------------------------------------------
+
+
+class NationalIdsOut(Schema):
+    student_membership_id: int
+    nlin: str = ""
+    #: The NIN in full, for those who may see it. Absent for anybody else.
+    nin: Optional[str] = None
+    may_edit: bool = False
+
+
+class NationalIdsIn(Schema):
+    #: Absent leaves each as it is; blank clears it.
+    nin: Optional[str] = None
+    nlin: Optional[str] = None
+
+
+def _ids_out(request, school, child) -> NationalIdsOut:
+    see = national.may_see_nin(request.user, school)
+    row = national.ids_for([child.pk], show_nin=see).get(child.pk, {})
+    return NationalIdsOut(
+        student_membership_id=child.pk,
+        nlin=row.get("nlin", ""),
+        nin=(row.get("nin") or "") if see else None,
+        may_edit=national.may_keep_ids(request.user, school),
+    )
+
+
+@router.get(
+    "/roll/{int:student_membership_id}/national/",
+    response={200: NationalIdsOut, 403: MessageOut, 404: MessageOut},
+    exclude_none=True,
+)
+def child_national_ids(request, student_membership_id: int):
+    school, refused = _details_child(request, reading=True)
+    if refused:
+        return refused
+    if not national.may_see_nin(request.user, school):
+        return 403, MessageOut(detail=national.MAY_NOT_KEEP_IDS)
+    child = details.student_here(school, student_membership_id)
+    if child is None:
+        return 404, MessageOut(detail=_NO_SUCH_CHILD)
+    return 200, _ids_out(request, school, child)
+
+
+@router.put(
+    "/roll/{int:student_membership_id}/national/",
+    response={200: NationalIdsOut, 403: MessageOut, 404: MessageOut, 422: MessageOut},
+    exclude_none=True,
+)
+def set_child_national_ids(request, student_membership_id: int, payload: NationalIdsIn):
+    school, refused = _details_child(request, reading=True)
+    if refused:
+        return refused
+    if not national.may_keep_ids(request.user, school):
+        return 403, MessageOut(detail=national.MAY_NOT_KEEP_IDS)
+    child = details.student_here(school, student_membership_id)
+    if child is None:
+        return 404, MessageOut(detail=_NO_SUCH_CHILD)
+    try:
+        national.set_ids_as(
+            request.user, school, child,
+            nin=national.KEEP if payload.nin is None else payload.nin,
+            nlin=national.KEEP if payload.nlin is None else payload.nlin,
+        )
+    except national.NotAllowed as exc:
+        return 403, MessageOut(detail=str(exc))
+    except national.NationalIdRefused as exc:
+        return 422, MessageOut(detail=str(exc))
+    return 200, _ids_out(request, school, child)
+
+
+# -- NIN and NLIN from a file, for children already on the roll ------------------
+
+
+class IdRowOut(Schema):
+    """One row of the file as it was read. The NIN is never sent back, only whether one was given."""
+
+    line: int
+    reference: str
+    student: str = ""
+    nin_given: bool = False
+    nlin: str = ""
+    outcome: str = ""
+    fills: List[str] = []
+    problems: List[RowProblemOut]
+
+
+class IdReportOut(Schema):
+    rows: List[IdRowOut]
+    problem_rows: int
+    #: True when every row passed, and so the file may be saved.
+    fillable: bool
+    updated: int = 0
+    skipped: int = 0
+    #: True once written. A check never writes.
+    saved: bool = False
+
+
+def _id_report_out(report, *, saved=False) -> IdReportOut:
+    return IdReportOut(
+        rows=[
+            IdRowOut(
+                line=r.line, reference=r.reference, student=r.student, nin_given=r.nin_given,
+                nlin=r.nlin, outcome=r.outcome if report.ok else "", fills=r.fills,
+                problems=[RowProblemOut(line=p.line, column=p.column, detail=p.detail) for p in r.problems],
+            )
+            for r in report.rows
+        ],
+        problem_rows=sum(1 for r in report.rows if r.problems),
+        fillable=report.ok,
+        updated=report.count(bulk.UPDATED) if report.ok else 0,
+        skipped=report.count(bulk.SKIPPED) if report.ok else 0,
+        saved=saved and report.ok,
+    )
+
+
+def _id_source(request):
+    raw, problem = _upload(request)
+    if problem:
+        return None, (422, problem)
+    try:
+        return bulk.read_upload(raw, bulk.ID_REQUIRED), None
+    except bulk.BulkError as exc:
+        return None, (422, MessageOut(detail=str(exc)))
+
+
+@router.post(
+    "/roll/import/ids/check/",
+    response={200: IdReportOut, 403: MessageOut, 422: MessageOut},
+)
+def import_ids_check(request):
+    """Read a NIN and NLIN file and judge every row. **Writes nothing.**"""
+    school = _school_of(request)
+    refused = _may_import(request, school)
+    if refused:
+        return refused
+    source, problem = _id_source(request)
+    if problem:
+        return problem
+    try:
+        return 200, _id_report_out(bulk.check_ids(school, source))
+    except bulk.BulkError as exc:
+        return 422, MessageOut(detail=str(exc))
+
+
+@router.post(
+    "/roll/import/ids/file/",
+    response={200: IdReportOut, 403: MessageOut, 422: MessageOut},
+)
+def import_ids_file(request):
+    """Fill in NIN and NLIN for the whole file, or for none of it."""
+    school = _school_of(request)
+    refused = _may_import(request, school)
+    if refused:
+        return refused
+    source, problem = _id_source(request)
+    if problem:
+        return problem
+    try:
+        report = bulk.fill_ids(request.user, school, source)
+    except bulk.BulkError as exc:
+        return 422, MessageOut(detail=str(exc))
+    except national.NationalIdRefused as exc:
+        # A number claimed between the check and the write. Nothing was
+        # written: `fill_ids()` holds the whole file in one transaction.
+        return 422, MessageOut(detail=str(exc))
+    return 200, _id_report_out(report, saved=True)
+
+
+@router.get("/roll/import/ids/template/", response={403: MessageOut})
+def import_ids_template(request):
+    """The NIN and NLIN workbook: every child with an admission number, and never a NIN."""
+    school = _school_of(request)
+    refused = _may_import(request, school)
+    if refused:
+        return refused
+    response = HttpResponse(
+        bulk.ids_template_workbook(school),
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+    response["Content-Disposition"] = 'attachment; filename="nin-and-nlin.xlsx"'
+    response["Cache-Control"] = "private, no-store"
     return response

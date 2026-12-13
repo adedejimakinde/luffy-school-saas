@@ -55,6 +55,7 @@ from results.views import (
     chain_page,
     checker_page,
     comments_page,
+    national_ca_page,
     ogsera_page,
 )
 from sync.views import service_worker
@@ -173,6 +174,7 @@ urlpatterns = [
     # The third staff surface, on the same terms as the two above.
     path("results/", chain_page, name="results-chain"),
     # "Print without a crest", asked once before the first print (`onboarding.crest_ask`).
+    path("results/national-ca/", national_ca_page, name="national-ca"),
     path("results/crest-later/", crest_ask.print_without, name="results-crest-later"),
     path("broadsheet/", broadsheet_page, name="broadsheet"),
     # One class's master broadsheet: the table, and its PDF and Excel files.
