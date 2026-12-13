@@ -5,7 +5,7 @@
  * log; it comes back as a Blob for the page to offer as a download.
  */
 
-import { csrfToken, getJson, postJson } from "../web/http.js";
+import { csrfToken, getJson, postJson, putJson } from "../web/http.js";
 
 export const REFUSAL = {
   NOT_YOURS: "not-yours",
@@ -21,6 +21,8 @@ export const CHECK_URL = `${BASE}check/`;
 export const EXPORT_URL = `${BASE}export/`;
 export const UPLOADED_URL = `${BASE}uploaded/`;
 export const REOPEN_URL = `${BASE}reopen/`;
+/** The school's national numbers are the school's settings (`academics/api.py`). */
+export const NUMBERS_URL = "/api/academics/national/";
 
 export function refusalFor(status, body) {
   if (status === 403) return REFUSAL.NOT_YOURS;
@@ -73,6 +75,15 @@ export async function fetchCheck({ termId, classGroupId, fetchImpl = fetch }) {
 export async function markUploaded({ termId, classGroupId, fetchImpl = fetch }) {
   try {
     return answerFrom(await postJson(UPLOADED_URL, which({ termId, classGroupId }), { fetchImpl }), { softRefusals: true });
+  } catch (error) {
+    return broken(error);
+  }
+}
+
+/** The NSIN, the centre numbers and the EMIS officer. Blank clears each. */
+export async function saveNumbers({ values, fetchImpl = fetch }) {
+  try {
+    return answerFrom(await putJson(NUMBERS_URL, values, { fetchImpl }), { softRefusals: true });
   } catch (error) {
     return broken(error);
   }

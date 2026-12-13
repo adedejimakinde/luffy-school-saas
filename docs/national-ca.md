@@ -28,8 +28,8 @@ change (`results/national_ca.py`, `LEADING` and `TRAILING`).
 | EMIS officer (named)    | yes           | yes               | no      | yes                  | yes         |
 | Anybody else            | no            | no                | no      | no                   | no          |
 
-The EMIS officer is one member of staff, named on the setup page
-(`#national`) by the principal or an administrator. It is a naming, not a role,
+The EMIS officer is one member of staff, named under National numbers on the
+National CA page (`#national`) by the principal or an administrator. It is a naming, not a role,
 in the same way as `cbt`'s exam officer: a membership keeps one role per school.
 Naming somebody else ends the first one's access at once. The setup log keeps
 who named whom. The officer also gets the roll (read only, plus the national
@@ -39,7 +39,10 @@ numbers), so the readiness check's links to a child's record open for them.
 
 - **School** (`academics.NationalSettings`, one row per school): NSIN, WAEC
   centre number, NECO centre number and the EMIS officer. All optional. Kept on
-  setup; each change goes to the setup log with what it was and what it became.
+  the National CA page, under National numbers: the principal and an
+  administrator change them (`PUT /api/academics/national/`), the EMIS officer
+  reads them. They are not on the setup page, which is at its size budget. Each
+  change goes to the setup log with what it was and what it became.
 - **Child** (`academics.StudentDetails`): `nin` and `nlin`, both optional.
   - NIN: exactly 11 digits (`a_nin_is_eleven_digits`), one child per NIN per
     school (`one_child_per_nin_per_school`).
@@ -82,7 +85,7 @@ there was nothing to add them to. When one is built, it should carry `nin` and
 Choose a term and a class, or all classes. The readiness check comes first, in
 this order, each with a link to where it is fixed:
 
-1. The school's NSIN is not recorded (setup).
+1. The school's NSIN is not recorded (National numbers, on the same page).
 2. Children with no NIN (each child links to their record; the fix is the list).
 3. Children with no NLIN (the same).
 4. Classes whose results are not yet approved, with the subjects and where the

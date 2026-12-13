@@ -152,6 +152,51 @@ function exportCard({ check, busy, download }) {
 }
 
 /** The one working screen. `check` is null until the first check comes back. */
+/**
+ * The school's national numbers: the NSIN every record carries, the WAEC and
+ * NECO centre numbers and the EMIS officer. The principal and an administrator
+ * change them here; the EMIS officer reads them. All optional.
+ */
+export function numbersCard({ numbers = {}, keeps = false, busy = false, n = null, saved = false } = {}) {
+  const fields = [
+    ["nsin", "NSIN (National School Identification Number)", 64],
+    ["waec_centre_number", "WAEC centre number", 32],
+    ["neco_centre_number", "NECO centre number", 32],
+  ];
+  const parts = ['<section class="card numbers" aria-labelledby="national">', '<h2 id="national">National numbers</h2>'];
+  if (!keeps) {
+    parts.push(
+      '<dl class="numbers-list">',
+      ...fields.map(([key, label]) => `<dt>${esc(label)}</dt><dd>${esc(numbers[key]) || "Not set"}</dd>`),
+      "</dl>",
+      '<p class="muted">The principal or an administrator changes these.</p>',
+      "</section>",
+    );
+    return parts.join("");
+  }
+  const staff = numbers.staff || [];
+  parts.push(
+    '<form class="numbers-form" data-form="national">',
+    ...fields.map(
+      ([key, label, max]) =>
+        `<div class="field"><label for="${key}">${esc(label)}</label><input id="${key}" name="${key}" value="${esc(numbers[key] || "")}" maxlength="${max}" autocomplete="off"></div>`,
+    ),
+    '<div class="field"><label for="emis_officer">EMIS officer</label>',
+    `<select id="emis_officer" name="emis_officer">${options(
+      staff.map((m) => ({ id: m.membership_id, name: m.label })),
+      numbers.emis_officer,
+      "Nobody",
+    )}</select>`,
+    '<span class="muted">One member of staff, who may then use this page and keep the children&#39;s NIN and NLIN.</span></div>',
+    note(n),
+    saved ? '<div class="msg" role="status"><span class="label label-ok">Saved</span><p>The national numbers are saved.</p></div>' : "",
+    `<button type="submit"${busy ? " disabled" : ""}>Save national numbers</button>`,
+    "</form>",
+    "</section>",
+  );
+  return parts.join("");
+}
+
 export function page({
   door = {},
   picked = {},
@@ -161,6 +206,8 @@ export function page({
   download = null,
   reopening = null,
   reopenNote = null,
+  numbersNote = null,
+  numbersSaved = false,
 } = {}) {
   const parts = ['<section class="state state-page" data-state="page">', head(), chooser({ door, picked, busy })];
   if (!(door.terms || []).length) parts.push("<p>No term has been set up yet. Terms are added on the setup page.</p>");
@@ -177,6 +224,7 @@ export function page({
       "</section>",
     );
   }
+  if (door.numbers) parts.push(numbersCard({ numbers: door.numbers, keeps: door.may_keep_numbers, busy, n: numbersNote, saved: numbersSaved }));
   parts.push("</section>");
   return parts.join("");
 }

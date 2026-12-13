@@ -6,7 +6,7 @@
  * redrawn from the answer rather than from what was clicked.
  */
 
-import { REFUSAL, exportFile, fetchCheck, fetchDoor, markUploaded, reopen } from "./api.js";
+import { REFUSAL, exportFile, fetchCheck, fetchDoor, markUploaded, reopen, saveNumbers } from "./api.js";
 import * as states from "./states.js";
 
 export function htmlFor(state, { portal = "" } = {}) {
@@ -75,7 +75,7 @@ export async function mount(root, { fetchImpl = fetch, makeUrl = (blob) => URL.c
     const classGroupId = hit.dataset.class;
 
     if (action === "export") {
-      page({ busy: true, note: null, download: null });
+      page({ busy: true, note: null, download: null, numbersSaved: false });
       const answer = await exportFile({ ...state.picked, format: hit.dataset.format, fetchImpl });
       if (answer.refusal) {
         state = refused(answer);
@@ -115,8 +115,30 @@ export async function mount(root, { fetchImpl = fetch, makeUrl = (blob) => URL.c
         picked: { termId: form.term_id.value, classGroupId: form.class_group_id.value },
         download: null,
         reopening: null,
+        numbersSaved: false,
       };
       await runCheck();
+      return;
+    }
+    if (which === "national") {
+      const values = {
+        nsin: form.nsin.value,
+        waec_centre_number: form.waec_centre_number.value,
+        neco_centre_number: form.neco_centre_number.value,
+        emis_officer: form.emis_officer.value ? Number(form.emis_officer.value) : null,
+      };
+      page({ busy: true, numbersNote: null, numbersSaved: false });
+      const answer = await saveNumbers({ values, fetchImpl });
+      if (answer.refusal) {
+        state = refused(answer);
+        draw();
+        return;
+      }
+      if (!answer.ok) return page({ numbersNote: answer.body.detail });
+      // The NSIN is part of the check: ask for it again with the new numbers.
+      state = { ...state, door: { ...state.door, numbers: answer.body } };
+      if (state.picked.termId) await runCheck({ numbersSaved: true });
+      else page({ numbersSaved: true });
       return;
     }
     if (which === "reopen") {
@@ -137,5 +159,9 @@ export async function mount(root, { fetchImpl = fetch, makeUrl = (blob) => URL.c
 
 if (typeof document !== "undefined") {
   const root = document.getElementById("national-ca");
-  if (root) mount(root);
+  if (root) {
+    // An enhancement: if it cannot load, each select opens the system menu.
+    import("../web/picker.js").then((picker) => picker.enhanceSelects(root), () => {});
+    mount(root);
+  }
 }

@@ -288,9 +288,6 @@ class SetUpOut(Schema):
     #: The affective and psychomotor sections, their traits and the scale, with
     #: the latest changes (`results.conduct_api`). Edited through that router.
     conduct: Optional[dict] = None
-    #: The school's NSIN, WAEC and NECO centre numbers and EMIS officer, and the
-    #: staff the officer may be chosen from (`academics.national`).
-    national: Optional[dict] = None
 
 
 class NewTermIn(Schema):
@@ -351,19 +348,6 @@ def _conduct_settings(actor, school):
     return conduct_api.settings_payload().dict()
 
 
-def _national_numbers(school) -> dict:
-    from . import national
-
-    row = national.settings_row()
-    return {
-        "nsin": row.nsin,
-        "waec_centre_number": row.waec_centre_number,
-        "neco_centre_number": row.neco_centre_number,
-        "emis_officer": row.emis_officer_membership_id,
-        "staff": [{"membership_id": pk, "label": label} for pk, label in national.staff_choices(school)],
-    }
-
-
 @router.get("/setup/", response={200: SetUpOut, 403: MessageOut})
 def setup(request):
     """Every term and every class group, in the order each declares.
@@ -395,7 +379,6 @@ def setup(request):
         ],
         departments=[{"value": d.value, "label": d.label} for d in Department],
         conduct=_conduct_settings(request.user, school),
-        national=_national_numbers(school),
     )
 
 
@@ -1009,4 +992,4 @@ def set_national_numbers(request, payload: NationalNumbersIn):
         return 403, MessageOut(detail=str(exc))
     except national.NationalIdRefused as exc:
         return 422, MessageOut(detail=str(exc))
-    return 200, _national_numbers(school)
+    return 200, national.numbers_payload(school, with_staff=True)

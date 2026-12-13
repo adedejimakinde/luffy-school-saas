@@ -4,8 +4,8 @@ main { max-width: 48rem; }
 .card { margin: 12px 0; }
 form.chooser { display: grid; gap: 12px; }
 form.chooser .field { display: grid; gap: 4px; min-width: 0; }
-form.chooser label, form.reopen label { font-weight: 700; }
-form.chooser select, form.reopen textarea { width: 100%; max-width: 100%; }
+form.chooser label, form.reopen label, .numbers-form label { font-weight: 700; }
+form.chooser select, form.reopen textarea, .numbers-form input, .numbers-form select { width: 100%; max-width: 100%; }
 form.chooser button { justify-self: start; }
 @media (min-width: 40rem) {
   form.chooser { grid-template-columns: 1fr 1fr auto; align-items: end; }
@@ -24,3 +24,9 @@ form.chooser button { justify-self: start; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 form.reopen { display: grid; gap: 6px; margin-top: 8px; }
 .download { margin-top: 12px; }
+.numbers-form { display: grid; gap: 12px; }
+.numbers-form .field { display: grid; gap: 4px; min-width: 0; }
+.numbers-form button { justify-self: start; }
+.numbers-list { margin: 8px 0; display: grid; gap: 4px; }
+.numbers-list dt { font-weight: 700; }
+.numbers-list dd { margin: 0 0 8px; overflow-wrap: anywhere; }

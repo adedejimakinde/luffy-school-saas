@@ -178,6 +178,7 @@ def ogsera_page(request):
 NATIONAL_CA_MODULES = (
     "web/html.js",
     "web/http.js",
+    "web/picker.js",
     "national-ca/api.js",
     "national-ca/states.js",
     "national-ca/app.js",

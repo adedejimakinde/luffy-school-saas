@@ -118,6 +118,23 @@ def may_keep_school_numbers(actor, school) -> bool:
     return can_set_up(actor, school)
 
 
+def numbers_payload(school, *, with_staff: bool) -> dict:
+    """The NSIN, the centre numbers and the EMIS officer, as the National CA page shows
+    them. `with_staff` adds the staff the officer may be chosen from, for those who keep
+    them (`may_keep_school_numbers()`)."""
+    row = settings_row()
+    payload = {
+        "nsin": row.nsin,
+        "waec_centre_number": row.waec_centre_number,
+        "neco_centre_number": row.neco_centre_number,
+        "emis_officer": row.emis_officer_membership_id,
+        "staff": [],
+    }
+    if with_staff:
+        payload["staff"] = [{"membership_id": pk, "label": label} for pk, label in staff_choices(school)]
+    return payload
+
+
 # -- reading what was typed ----------------------------------------------------
 
 
@@ -343,6 +360,7 @@ __all__ = [
     "menu_keys",
     "nin_holder",
     "nlin_holder",
+    "numbers_payload",
     "read_nin",
     "read_nlin",
     "record_ids",

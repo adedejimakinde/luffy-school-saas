@@ -151,10 +151,11 @@ QUERIES["/home/"] += 2
 #: Help and next steps draws tips and support, and reads nothing of its own;
 #: like Home it does not ask for the portal's hostname.
 QUERIES["/help/"] = 14
-#: These logins are teachers, whom the principal may have named exam officer, so
-#: the menu asks whether they are one (`cbt.access.menu_keys()`): one statement and
-#: its search path, once per page. The principal, the administrator, a bursar and a
-#: parent are never asked, and cost what they did; nor are the pages with no staff
+#: These logins are teachers, whom the principal may have named exam officer or
+#: EMIS officer, so the menu asks whether they are either (`menu.named_keys()`): one
+#: statement and its search path, once per page, for both questions. A bursar may be
+#: named EMIS officer and is asked the same one statement. The principal, the
+#: administrator and a parent are never asked, and cost what they did; nor are the pages with no staff
 #: menu (the public page, the cards, the result checker and the exam door).
 for _path in SCHOOL_PAGES:
     if _path not in ("/", "/cards/", "/cards/1/1/", "/check/", "/sit/", "/test-scores/"):

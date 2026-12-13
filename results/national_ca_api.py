@@ -11,6 +11,7 @@ from typing import List, Optional, Union
 from django.http import Http404, HttpResponse
 from ninja import Router, Schema
 
+from academics import national
 from academics.models import ClassGroup, ClassPlacement, Term, TermName
 from accounts.session import session_auth
 
@@ -42,6 +43,10 @@ class DoorOut(Schema):
     classes: List[ClassOut]
     may_mark_uploaded: bool
     may_reopen: bool
+    #: The school's NSIN, centre numbers and EMIS officer (`academics.national`);
+    #: `staff` is filled only for those who may change them.
+    numbers: dict
+    may_keep_numbers: bool
 
 
 class ItemOut(Schema):
@@ -169,6 +174,7 @@ def door(request):
     school, refused = _gate(request)
     if refused:
         return refused
+    keeps = national.may_keep_school_numbers(request.user, school)
     return 200, DoorOut(
         terms=[
             TermOut(term_id=t.pk, session=t.session, name=t.name, label=TermName(t.name).label, is_current=t.is_current)
@@ -177,6 +183,8 @@ def door(request):
         classes=[ClassOut(class_group_id=g.pk, name=g.name) for g in ClassGroup.objects.filter(is_active=True)],
         may_mark_uploaded=national_ca.may_mark_uploaded(request.user, school),
         may_reopen=national_ca.may_reopen(request.user, school),
+        numbers=national.numbers_payload(school, with_staff=keeps),
+        may_keep_numbers=keeps,
     )
 
 

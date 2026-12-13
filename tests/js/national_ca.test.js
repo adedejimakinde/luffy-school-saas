@@ -2,7 +2,7 @@
  * The national CA upload page (`results/national_ca_api.py`), and the parts of
  * other pages it leans on: the NIN and NLIN on a child's record, a previous
  * school's CA, the NIN and NLIN list on the roll import, and the school's
- * national numbers on setup.
+ * national numbers on the page itself.
  */
 
 import { test } from "node:test";
@@ -15,7 +15,6 @@ import { childAsked } from "../../static/roll/app.js";
 import { nationalSection, priorSection } from "../../static/roll/states.js";
 import * as importStates from "../../static/roll-import/states.js";
 import { afterIds } from "../../static/roll-import/app.js";
-import { shape } from "../../static/setup/states.js";
 import { forgetToken } from "../../static/web/http.js";
 import { fakeRoot } from "./fake_dom.js";
 
@@ -30,7 +29,7 @@ const DOOR = {
 };
 
 const PROBLEMS = [
-  { key: "nsin", title: "The school's NSIN is not recorded.", items: [], fix_label: "Add it on setup", fix_href: "/setup/#national" },
+  { key: "nsin", title: "The school's NSIN is not recorded.", items: [], fix_label: "Fill it in under National numbers", fix_href: "#national" },
   {
     key: "no-nin", title: "1 child has no NIN recorded.",
     items: [{ text: "Ada Obi (JSS 1A)", href: "/roll/?child=1" }],
@@ -88,7 +87,7 @@ test("the readiness check comes first, in words, with a link to fix each", () =>
 
   assert.ok(html.indexOf("Readiness check") < html.indexOf("Download the file"));
   assert.match(html, /The school&#39;s NSIN is not recorded\./);
-  assert.match(html, /href="\/setup\/#national"/);
+  assert.match(html, /href="#national"/);
   assert.match(html, /href="\/roll\/\?child=1"/);
   assert.match(html, /href="\/roll\/import\/#national-ids"/);
   assert.match(html, /2 things to fix/);
@@ -318,18 +317,63 @@ test("a saved list says how many and that nobody was added", () => {
   assert.match(html, /No child was added\./);
 });
 
-// -- setup ----------------------------------------------------------------------
+// -- the national numbers ----------------------------------------------------------
 
-test("setup keeps the school's national numbers and names the EMIS officer", () => {
-  const html = shape({
-    national: {
-      nsin: "NS-1", waec_centre_number: "W1", neco_centre_number: "N1", emis_officer: 5,
-      staff: [{ membership_id: 5, label: "Mr Okafor (Teacher)" }],
-    },
-  });
+const NUMBERS = {
+  nsin: "NS-1", waec_centre_number: "W1", neco_centre_number: "N1", emis_officer: 5,
+  staff: [{ membership_id: 5, label: "Mr Okafor (Teacher)" }],
+};
 
-  assert.match(html, /id="national"/);
+test("the principal keeps the school's national numbers and names the EMIS officer here", () => {
+  const html = states.page({ door: { ...DOOR, numbers: NUMBERS, may_keep_numbers: true }, picked: { termId: 3 } });
+
+  assert.match(html, /<h2 id="national">National numbers<\/h2>/);
   assert.match(html, /id="nsin"[^>]*value="NS-1"/);
   assert.match(html, /<option value="5" selected>Mr Okafor \(Teacher\)<\/option>/);
-  assert.doesNotMatch(shape({}), /id="nsin"/);
+  assert.match(html, /data-form="national"/);
+});
+
+test("the EMIS officer reads the national numbers and cannot change them", () => {
+  const numbers = { ...NUMBERS, nsin: "", staff: [] };
+  const html = states.page({ door: { ...DOOR, numbers, may_keep_numbers: false }, picked: { termId: 3 } });
+
+  assert.match(html, /id="national"/);
+  assert.match(html, /<dd>Not set<\/dd>/);
+  assert.match(html, /<dd>W1<\/dd>/);
+  assert.doesNotMatch(html, /data-form="national"|<input id="nsin"/);
+});
+
+test("saving the numbers asks for the check again, so a new NSIN clears its line", async () => {
+  forgetToken();
+  const root = fakeRoot({});
+  const seen = [];
+  let checks = 0;
+  await mount(root, {
+    fetchImpl: serve(
+      [
+        ["/check/", () => {
+          checks += 1;
+          return { status: 200, body: { ...CHECK, problems: checks > 1 ? [] : PROBLEMS } };
+        }],
+        ["/api/academics/national/", (o) => {
+          assert.equal(o.method, "PUT");
+          assert.deepEqual(JSON.parse(o.body), { nsin: "NS-2", waec_centre_number: "W1", neco_centre_number: "N1", emis_officer: 5 });
+          return { status: 200, body: { ...NUMBERS, nsin: "NS-2" } };
+        }],
+        ["/api/results/national-ca/", { status: 200, body: { ...DOOR, numbers: NUMBERS, may_keep_numbers: true } }],
+      ],
+      seen,
+    ),
+  });
+  assert.match(root.innerHTML, /2 things to fix/);
+
+  await root.submit(
+    { nsin: "NS-2", waec_centre_number: "W1", neco_centre_number: "N1", emis_officer: "5" },
+    { form: "national" },
+  );
+
+  assert.equal(checks, 2);
+  assert.match(root.innerHTML, /id="nsin"[^>]*value="NS-2"/);
+  assert.match(root.innerHTML, /The national numbers are saved\./);
+  assert.doesNotMatch(root.innerHTML, /2 things to fix/);
 });

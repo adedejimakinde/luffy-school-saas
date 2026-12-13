@@ -25,7 +25,7 @@ export function shape({
   terms = [], classes = [], card: card_ = null, contact_email = "", about = "", address = "", phone = "",
   short_name = "", short_name_default = "",
   lga = "", lga_choices = [], school_code = "", subjects = [], departments = [], conduct = null, notes = {},
-  changing = null, national = null,
+  changing = null,
 } = {}) {
   return [
     '<section class="state state-setup" data-state="setup">',
@@ -60,7 +60,6 @@ export function shape({
     card(conduct ? conductSettings(conduct, notes) : ""),
 
     card(localGovernment(lga, lga_choices, notes, school_code)),
-    card(national ? nationalNumbers(national, notes) : ""),
     card(card_ && card_.template === "ogun" ? subjectDepartments(subjects, departments, notes) : ""),
 
     card(contactEmail(contact_email, notes)),
@@ -87,38 +86,6 @@ function contactEmail(address, notes) {
     `<input id="contact_email" name="contact_email" type="email" value="${esc(address)}" placeholder="office@yourschool.example">`,
     '<button type="submit">Save contact email</button>',
     notes.contact_email ? `<p class="note" role="alert">${esc(notes.contact_email.detail)}</p>` : "",
-    "</form>",
-  ].join("");
-}
-
-/**
- * The school's national numbers (`docs/national-ca.md`): its NSIN, which every
- * national CA record carries, its WAEC and NECO centre numbers, and the member
- * of staff named EMIS officer, who may then use the National CA page and keep
- * the children's NIN and NLIN. All optional.
- */
-function nationalNumbers({ nsin = "", waec_centre_number = "", neco_centre_number = "", emis_officer = null, staff = [] }, notes) {
-  const note = notes.national;
-  return [
-    '<h2 id="national">National numbers</h2>',
-    '<p class="hint">Used on the <a href="/results/national-ca/">National CA upload</a> page. All optional.</p>',
-    `<form class="national-form${note ? ` ${esc(note.kind)}` : ""}" data-form="national">`,
-    '<label for="nsin">NSIN (National School Identification Number)</label>',
-    `<input id="nsin" name="nsin" value="${esc(nsin)}" maxlength="64" autocomplete="off">`,
-    '<label for="waec_centre_number">WAEC centre number</label>',
-    `<input id="waec_centre_number" name="waec_centre_number" value="${esc(waec_centre_number)}" maxlength="32" autocomplete="off">`,
-    '<label for="neco_centre_number">NECO centre number</label>',
-    `<input id="neco_centre_number" name="neco_centre_number" value="${esc(neco_centre_number)}" maxlength="32" autocomplete="off">`,
-    '<label for="emis_officer">EMIS officer</label>',
-    `<select id="emis_officer" name="emis_officer"><option value="">Nobody</option>${staff
-      .map(
-        (m) =>
-          `<option value="${esc(m.membership_id)}"${String(emis_officer) === String(m.membership_id) ? " selected" : ""}>${esc(m.label)}</option>`,
-      )
-      .join("")}</select>`,
-    '<span class="hint">One member of staff, who may then check and download the national CA file and keep the children&#39;s NIN and NLIN.</span>',
-    '<button type="submit">Save national numbers</button>',
-    note ? `<p class="note" role="alert">${esc(note.detail)}</p>` : "",
     "</form>",
   ].join("");
 }

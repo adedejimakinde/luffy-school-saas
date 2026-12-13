@@ -316,7 +316,7 @@ def readiness(term, classes) -> list:
         problems.append(
             Problem(
                 "nsin", "The school's NSIN is not set. Every record carries it.",
-                fix_label="Set it on the setup page", fix_href="/setup/#national",
+                fix_label="Fill it in under National numbers", fix_href="#national",
             )
         )
 

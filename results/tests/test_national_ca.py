@@ -292,11 +292,20 @@ class TheSchoolsNumbersTests(NationalSetUp):
         refused = self.send(self.head, "put", "/api/academics/national/", {"emis_officer": self.grace_teacher.pk})
         self.assertEqual(refused.status_code, 422)
 
-    def test_setup_shows_them_to_its_keepers(self):
+    def test_the_page_shows_them_to_its_keepers_and_to_the_officer_read_only(self):
         self.name_officer()
-        body = self.get(self.head, "/api/academics/setup/").json()
-        self.assertEqual(body["national"]["nsin"], "NSIN-SM-1")
-        self.assertEqual(body["national"]["emis_officer"], self.officer.pk)
+        head = self.get(self.head, "/api/results/national-ca/").json()
+        self.assertTrue(head["may_keep_numbers"])
+        self.assertEqual(head["numbers"]["nsin"], "NSIN-SM-1")
+        self.assertEqual(head["numbers"]["emis_officer"], self.officer.pk)
+        self.assertIn(self.officer.pk, [m["membership_id"] for m in head["numbers"]["staff"]])
+
+        officer = self.get(self.officer, "/api/results/national-ca/").json()
+        self.assertFalse(officer["may_keep_numbers"])
+        self.assertEqual(officer["numbers"]["nsin"], "NSIN-SM-1")
+        self.assertEqual(officer["numbers"]["staff"], [])
+        refused = self.send(self.officer, "put", "/api/academics/national/", {"nsin": "X"})
+        self.assertEqual(refused.status_code, 403)
 
 
 # -- the readiness check ------------------------------------------------------------------
@@ -338,7 +347,7 @@ class TheReadinessCheckTests(NationalSetUp):
         self.assertEqual(answer.status_code, 200)
         problems = {p["key"]: p for p in answer.json()["problems"]}
 
-        self.assertEqual(problems["nsin"]["fix_href"], "/setup/#national")
+        self.assertEqual(problems["nsin"]["fix_href"], "#national")
         self.assertIn({"text": "Ada Obi (JSS 1A)", "href": f"/roll/?child={self.ada.pk}"}, problems["no-nin"]["items"])
         self.assertEqual(problems["no-nin"]["fix_href"], "/roll/import/#national-ids")
         self.assertEqual(problems["no-teacher"]["fix_href"], "/subject-teachers/")
