@@ -634,6 +634,8 @@ restore test. As root:
 install -m 644 -o root -g root /opt/classnode/deploy/cron/classnode /etc/cron.d/classnode
 ```
 
+The deploy never touches that file, so it must be installed again, with the same command, after any change to `deploy/cron/classnode`; see `docs/deployment.md`.
+
 **Confirm.** `ls -l /etc/cron.d/classnode` shows `-rw-r--r-- 1 root root`. Until step
 26 the backup lines fail and write that to `/var/log/classnode-backup.log`. That is
 by design (there is nowhere to back up to yet), not a fault. After 01:15 UTC the next
