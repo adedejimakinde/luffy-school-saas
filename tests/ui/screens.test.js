@@ -1830,6 +1830,11 @@ describe("the homepage's motion", () => {
       assert.equal(await page.locator(".tour-slide img").count(), 5);
       assert.equal(await page.locator('.tour-slide img[loading="lazy"]').count(), 4);
       assert.equal(await hint(page), "Moves on every 3 seconds. Choose a tab to stop.");
+      // The sentence is for a screen reader only: it takes no room on screen.
+      assert.deepEqual(await page.locator("[data-hint]").evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return [r.width, r.height, getComputedStyle(el).position];
+      }), [1, 1, "absolute"]);
       // The line is gold and 3px tall; the current tab is bold One Blue, the others full ink.
       const look = await page.evaluate(() => {
         const css = (el, p) => getComputedStyle(el)[p];
