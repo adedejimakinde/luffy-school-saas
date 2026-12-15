@@ -27,7 +27,10 @@ school in Abeokuta at the end of its first term:
   twelve hours**, with a test code and three JSS 2A students' exam PINs that `reset`
   prints (`SIT_DEMO_STUDENTS`), so a visit can sit it at `/sit/`. Eight of JSS 2B
   (`SAT_STUDENTS`) have sat it already, so its results, item analysis and Send to CA
-  show real numbers; nothing is released.
+  show real numbers; nothing is released. JSS 2A's sitting is open by hand with five
+  students part way (`PART_WAY`: started, some questions answered, not submitted, an
+  hour of extra time for a power cut), so `/tests/live/` has a sitting to show, and
+  `cfc.teacher` is named invigilator of the test (`INVIGILATOR`).
 - **Its website**, Modern Campus with the school's details and drawn photos, published.
 
 ## What keeps it apart from real schools
@@ -624,6 +627,18 @@ SIT_DEMO_STUDENTS = 3
 #: Who has sat the test already when `reset` finishes (CBT step 5): eight of JSS 2B.
 SAT_CLASS = "JSS 2B"
 SAT_STUDENTS = 8
+#: JSS 2A's sitting is open by hand, and these students of it (the ones after the three
+#: whose PINs are printed) are part way through: how many of the ten questions each has
+#: answered. Started, not submitted, so `/tests/live/` shows them.
+PART_WAY = (2, 4, 5, 7, 9)
+#: The last this many of them were heard from at the reset, so they show as writing for
+#: the next minute; the rest went quiet earlier and show as offline.
+PART_WAY_ONLINE = 2
+#: Each of them was given this long for a power cut, so they are still sitting an hour
+#: after the reset and not closed by the clock a few minutes into a visit.
+PART_WAY_EXTRA_MINUTES = 60
+#: The one named invigilator of the test: a login that can sign in (`SIGN_INS`).
+INVIGILATOR = "teacher"
 
 
 def test_opens(now):
@@ -641,7 +656,7 @@ def _cbt(school, staff, groups, subjects, write=print):
     PINs and the code are printed once, here, for the visit; a school sees them only on
     a slip and on its own Tests page.
     """
-    from cbt import banks, demo, pins, setting, sittings
+    from cbt import banks, demo, invigilators, pins, setting, sittings
     from cbt.models import SittingControl
 
     for subject_name, code in BANK_SUBJECTS.items():
@@ -672,7 +687,22 @@ def _cbt(school, staff, groups, subjects, write=print):
     sittings.control_as(setter, school, test.pk, sat.pk, SittingControl.Kind.OPENED, "Sat in period 1, before the visit")
     finished = demo.sit_finished(school, test, pins.roster(school, sat, pins.current_term())[:SAT_STUDENTS], rng=random.Random(SLUG))
     sittings.control_as(setter, school, test.pk, sat.pk, SittingControl.Kind.CLOSED, "Period 1 is over")
+    # JSS 2A is sitting now: its sitting opened by hand, a handful of students part way
+    # (started, some answered, not submitted) so the live screen has something to show, and
+    # one member of staff named to watch it (`docs/demo-school.md`).
     group = groups[SIT_DEMO_CLASS]
+    sittings.control_as(setter, school, test.pk, group.pk, SittingControl.Kind.OPENED, "Period 2 is sitting now")
+    roster = pins.roster(school, group, pins.current_term())
+    writing = roster[SIT_DEMO_STUDENTS:SIT_DEMO_STUDENTS + len(PART_WAY)]
+    part_way = demo.sit_part_way(
+        school, test, writing, PART_WAY, rng=random.Random(SLUG), online_last=PART_WAY_ONLINE
+    )
+    for student in writing:
+        sittings.extend_as(
+            setter, school, test.pk, student.pk, PART_WAY_EXTRA_MINUTES, "Lost time to a power cut in the computer room"
+        )
+    invigilator = staff[INVIGILATOR]
+    invigilators.name_as(principal, school, test.pk, invigilator.pk)
     slips = []
     for student in pins.roster(school, group, pins.current_term())[:SIT_DEMO_STUDENTS]:
         slips.extend(pins.print_student_as(staff["admin"].user, school, group.pk, student.pk).slips)
@@ -682,6 +712,8 @@ def _cbt(school, staff, groups, subjects, write=print):
     write(f"    ({len(finished)} of {SAT_CLASS} sat it earlier; their results are on Tests, not released)")
     for slip in slips:
         write(f"    {slip.student_name} ({SIT_DEMO_CLASS}): admission number {slip.admission_number}, PIN {slip.printed_pin}")
+    write(f"    {len(part_way)} of {SIT_DEMO_CLASS} are part way through; {invigilator.user.full_name} is named invigilator,")
+    write("    so the live screen is on Tests, Watch it live, and on Invigilate in the invigilator's menu")
     return test
 
 

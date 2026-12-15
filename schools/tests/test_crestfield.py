@@ -14,6 +14,7 @@ term, a class, a child, a register and a principal of its own. What these hold:
   the flag cannot be put on any other school.
 """
 
+import contextlib
 import json
 import shutil
 import tempfile
@@ -224,7 +225,11 @@ class DemoSchoolTests(OwnFilesRoot, TestCase):
             self.assertTrue(any(m.answered for m in scores.values()))
             self.assertEqual(
                 list(SittingControl.objects.filter(test=test).values_list("class_group_name", "kind")),
-                [(crestfield.SAT_CLASS, "closed"), (crestfield.SAT_CLASS, "opened")],
+                [
+                    (crestfield.SIT_DEMO_CLASS, "opened"),
+                    (crestfield.SAT_CLASS, "closed"),
+                    (crestfield.SAT_CLASS, "opened"),
+                ],
             )
             self.assertFalse(TestRelease.objects.exists())
 
@@ -739,3 +744,136 @@ class TheDemoDataTests(SimpleTestCase):
         self.assertEqual(len(set(everyone)), 300)
         self.assertLess(len(guardians), len(people.AREA_CODES) * 100, "a fictional number for every guardian")
         self.assertTrue(any(len(g.children) > 1 for g in guardians), "some families have two children here")
+
+
+class TheLiveSittingTests(OwnFilesRoot, TestCase):
+    """JSS 2A's sitting is open with five students part way and one named invigilator, so
+    `/tests/live/` has something to show; a reset twice leaves one of each.
+
+    Nine to a class: three whose PINs are printed for a visitor, five part way, one over.
+    Built through the services a school uses, and read back over the live view's own route.
+    """
+
+    PER_CLASS = 3 + len(crestfield.PART_WAY) + 1
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.said = []
+        cls.school = crestfield.create(PASSWORDS, SUFFIX, write=cls.said.append, per_class=cls.PER_CLASS)
+        connection.set_schema_to_public()
+
+    def tearDown(self):
+        connection.set_schema_to_public()
+
+    def member(self, key):
+        return Membership.objects.get(school=self.school, user__username=f"cfc.{key}")
+
+    def live(self, who, test_id, class_id, *, at=None):
+        """The live view's JSON, as it reads `at` (a moment after the build, by default)."""
+        self.client.force_login(who)
+        with mock.patch("django.utils.timezone.now", return_value=at) if at else contextlib.nullcontext():
+            response = self.client.get(f"/api/cbt/tests/{test_id}/live/?class_id={class_id}", HTTP_HOST=DEMO)
+        connection.set_schema_to_public()
+        self.assertEqual(response.status_code, 200, response.content)
+        return response.json()
+
+    def test_five_students_of_the_second_class_are_part_way_and_nobody_has_submitted_there(self):
+        with schema_context(self.school.schema_name):
+            from cbt import sitting
+            from cbt.models import Attempt, SittingControl, Test, TestItem
+
+            test = Test.objects.get()
+            opened = SittingControl.objects.filter(test=test, class_group_name=crestfield.SIT_DEMO_CLASS)
+            self.assertEqual(list(opened.values_list("kind", flat=True)), ["opened"])
+            attempts = list(Attempt.objects.filter(test=test, class_group_name=crestfield.SIT_DEMO_CLASS).order_by("pk"))
+            self.assertEqual(len(attempts), len(crestfield.PART_WAY))
+            self.assertTrue(all(a.is_open and a.submitted_at is None for a in attempts))
+            self.assertEqual(
+                [len(sitting.counted_answers(a)) for a in attempts], list(crestfield.PART_WAY),
+                "some questions answered, none of them all",
+            )
+            self.assertLess(max(crestfield.PART_WAY), TestItem.objects.filter(test=test).count())
+            self.assertTrue(all(a.started_at < timezone.now() for a in attempts))
+            # None of them is a student whose PIN a visitor is given.
+            from cbt.models import ExamPin
+
+            printed = set(
+                ExamPin.objects.filter(class_group__name=crestfield.SIT_DEMO_CLASS).values_list("student_membership_id", flat=True)
+            )
+            self.assertFalse(printed & {a.student_membership_id for a in attempts})
+            # JSS 2B stays as it was: sat, and closed.
+            sat = Attempt.objects.filter(test=test, class_group_name=crestfield.SAT_CLASS)
+            self.assertEqual(sat.count(), min(self.PER_CLASS, crestfield.SAT_STUDENTS))
+            self.assertTrue(all(not a.is_open for a in sat))
+
+    def test_the_live_view_shows_who_is_writing_offline_and_not_started_with_no_answers(self):
+        with schema_context(self.school.schema_name):
+            from academics.models import ClassGroup
+            from cbt.models import Test
+
+            from cbt.models import AttemptSession
+
+            test_id = Test.objects.get().pk
+            class_id = ClassGroup.objects.get(name=crestfield.SIT_DEMO_CLASS).pk
+            # Ten seconds after the last contact: the last two were heard from at the build,
+            # the others minutes before, which is more than the heartbeat gap.
+            heard = AttemptSession.objects.filter(attempt__class_group_id=class_id).order_by("-last_seen_at").first()
+            at = heard.last_seen_at + timedelta(seconds=10)
+        view = self.live(self.member("principal").user, test_id, class_id, at=at)
+        summary = view["summary"]
+        self.assertEqual(summary["started"], len(crestfield.PART_WAY))
+        self.assertEqual(summary["writing"], crestfield.PART_WAY_ONLINE)
+        self.assertEqual(summary["offline"], len(crestfield.PART_WAY) - crestfield.PART_WAY_ONLINE)
+        self.assertEqual(summary["submitted"], 0)
+        self.assertEqual(summary["not_started"], self.PER_CLASS - len(crestfield.PART_WAY))
+        self.assertTrue(view["live"])
+        started = [r for r in view["rows"] if r["status"] in ("writing", "offline")]
+        self.assertEqual(sorted(r["answered"] for r in started), sorted(crestfield.PART_WAY))
+        self.assertTrue(all(r["deadline"] > view["now"] for r in started), "time is left for each")
+        self.assertEqual({r["extra_minutes"] for r in started}, {crestfield.PART_WAY_EXTRA_MINUTES})
+        text = json.dumps(view).lower()
+        for leak in ("correct", "chosen", "explanation", "score"):
+            self.assertNotIn(leak, text)
+
+    def test_the_teacher_is_the_one_named_invigilator_and_it_is_logged(self):
+        with schema_context(self.school.schema_name):
+            from cbt.models import InvigilatorGrant, Test
+
+            grants = list(InvigilatorGrant.objects.filter(test=Test.objects.get()))
+        self.assertEqual(len(grants), 1)
+        [grant] = grants
+        self.assertEqual((grant.kind, grant.membership_id), ("named", self.member(crestfield.INVIGILATOR).pk))
+        self.assertEqual(grant.by_id, self.member("principal").user_id)
+        self.assertEqual(grant.by_role, "principal")
+        # A login that can sign in, as the demo's page says.
+        self.assertIn(crestfield.INVIGILATOR, crestfield.SIGN_INS)
+        self.client.force_login(self.member(crestfield.INVIGILATOR).user)
+        response = self.client.get("/api/cbt/live/", HTTP_HOST=DEMO)
+        connection.set_schema_to_public()
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual([t["title"] for t in response.json()["tests"]], [crestfield.TEST_TITLE])
+
+    def test_the_run_says_who_is_part_way_and_who_watches(self):
+        text = "\n".join(self.said)
+        self.assertIn(f"{len(crestfield.PART_WAY)} of {crestfield.SIT_DEMO_CLASS} are part way through", text)
+        self.assertIn("is named invigilator", text)
+
+    def test_a_reset_twice_leaves_one_of_everything(self):
+        crestfield.reset({}, write=lambda *_: None, per_class=self.PER_CLASS)
+        first = counts(self.school)
+        crestfield.reset({}, write=lambda *_: None, per_class=self.PER_CLASS)
+        self.assertEqual(counts(self.school), first)
+        self.assertEqual(first["cbt_invigilatorgrant"], 1)
+        self.assertEqual(first["cbt_test"], 1)
+        self.assertEqual(first["cbt_attempt"], len(crestfield.PART_WAY) + crestfield.SAT_STUDENTS)
+        self.assertEqual(first["cbt_timeextension"], len(crestfield.PART_WAY))
+        with schema_context(self.school.schema_name):
+            from cbt.models import SittingControl
+
+            self.assertEqual(
+                sorted(SittingControl.objects.values_list("class_group_name", "kind")),
+                [("JSS 2A", "opened"), ("JSS 2B", "closed"), ("JSS 2B", "opened")],
+            )
+        self.assertEqual(
+            Membership.objects.filter(school=self.school, user__username=f"cfc.{crestfield.INVIGILATOR}").count(), 1
+        )

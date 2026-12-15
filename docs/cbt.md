@@ -291,6 +291,16 @@ considered, kept so the reasoning can be checked:
   `not_me`.
 - A guardian session never reaches `/sit/` (D2).
 
+**"Take a test" (`cbt.door_link`).** A school's website (every Sign in list of the Modern
+Campus theme, the bar's and the phone menu's) and its staff and parent sign-in pages carry one
+plain link, "Take a test", to `/sit/` on the school's own address and never a portal path.
+There is no per-school CBT switch, so a school has CBT on for this link when it has a test
+approved or closed in the current term (any approved or closed test while no term is current);
+a school that stops setting tests loses the link when its next term becomes current. The portal's
+own doors never carry it. One statement; the website's page is cached for ten minutes
+(`schoolsite.views.CACHE_SECONDS`), so the link follows within that. Tests:
+`cbt/tests/test_take_a_test_link.py`, at two schools.
+
 ### Exam PINs and slips
 
 **Built in step 2.** `cbt.ExamPin(student_membership_id, term, class_group, digest,
@@ -485,6 +495,10 @@ schools.
   refuses to start while one exists. The demo server runs with `DEBUG` off and
   `DEMO_SERVER=1`, which `deploy/init-env.sh` already refuses on a production
   `secrets.env`.
+
+- **Crestfield** (`docs/demo-school.md`, "Showing the live screen") shows the live screen: the
+  test's second class, JSS 2A, is open by hand with five students part way and `cfc.teacher` is
+  named invigilator, all through the services a school uses (`cbt.demo.sit_part_way`).
 
 ## Controls owed in Phase 2
 

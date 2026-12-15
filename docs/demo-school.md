@@ -23,7 +23,7 @@ made up; any match with a real person is chance.
 | Term | twelve weeks ending on the day of the reset, less two days of mid-term; a register for every school day |
 | Results | the Ogun State sheet, every paper marked, both conduct sections rated, remarks written. Released: JSS 1A, JSS 2A, SS 1A (with result-checker slips printed). Waiting on the principal: six classes. Still open with the class teacher: JSS 2B, SS 3A, SS 3B |
 | Fees | every class billed (tuition and two levies); about half paid in full, a third part-paid, the rest owing |
-| CBT | the vice principal named exam officer; JSS 3A's exam slips printed; thirty questions written for Crestfield (Mathematics, Basic Science, English; nothing from WAEC, NECO or JAMB, `schools/crestfield/questions.py`) in three JSS 2 banks, each by its subject's teacher; one test approved and **open to sit**, JSS 2 Mathematics for JSS 2A and JSS 2B, set by `cfc.teacher`, calculator on, open from a minute or two after the reset for twelve hours; `reset` prints its test code and three JSS 2A students' admission numbers and exam PINs, to sit it at `crestfield.<domain>/sit/` |
+| CBT | the vice principal named exam officer; JSS 3A's exam slips printed; thirty questions written for Crestfield (Mathematics, Basic Science, English; nothing from WAEC, NECO or JAMB, `schools/crestfield/questions.py`) in three JSS 2 banks, each by its subject's teacher; one test approved and **open to sit**, JSS 2 Mathematics for JSS 2A and JSS 2B, set by `cfc.teacher`, calculator on, open from a minute or two after the reset for twelve hours; JSS 2B has sat it and is closed; JSS 2A's sitting is open with five students part way and `cfc.teacher` named invigilator ("Showing the live screen" below); `reset` prints its test code and three JSS 2A students' admission numbers and exam PINs, to sit it at `crestfield.<domain>/sit/` |
 | Website | Modern Campus: a slideshow of three stock photos of adult staff (a principal, a teacher and a bursar; no child is shown), the facts, the principal's message with her portrait, an album of the same three photos, the admissions band and Visit us; the motto on About. Published |
 | Setup | finished, with the contact email and the crest in the setup log |
 
@@ -31,6 +31,31 @@ made up; any match with a real person is chance.
 step 5, so a student who sits it sees what they answered and not a score. There are no
 notices to families: the only notices Classnode has are messages, and this
 school sends none. There is no noticeboard feature to fill.
+
+## Showing the live screen
+
+For the CBT visit: the test's live screen (`docs/cbt.md`, "Live invigilation"), with a
+sitting that is running when `reset` finishes. Reset a few minutes before the visit.
+
+- **Who to sign in as.** `cfc.principal` for the whole picture: **Tests**, the JSS 2
+  Mathematics test, **Watch it live**, then JSS 2A. For the named invigilator, `cfc.teacher`
+  (Mrs Temitope Alabi), whom the principal named invigilator of this one test: the menu has
+  **Invigilate** beside Tests, it lists this test, and it opens the live screen and nothing
+  else of the sitting. The sitting page's **Invigilators** section, signed in as the
+  principal, shows who was named, by whom and when, and is where to name or remove anybody.
+- **What is on it.** JSS 2A's sitting is open by hand. Five of its students (not the three
+  whose PINs `reset` prints) have started and answered 2, 4, 5, 7 and 9 of the ten questions,
+  and none has submitted; the rest of the class has not started. Each has an hour of extra
+  time, given for a power cut, so they are still sitting an hour after the reset and not
+  closed by the clock a few minutes in. For about a minute after the reset the last two
+  show as **Writing, online now**; then all five show **Offline since** the time they were
+  last heard from, because nothing here is a live computer. JSS 2B shows as submitted.
+- **To see somebody writing.** Open `/sit/` on a phone, sign in as one of the three printed
+  students (the test code, admission number and PIN `reset` printed) and answer a question.
+  Their line moves to **Writing, online now**, their answered count goes up and the screen
+  refreshes by itself every 15 seconds. It shows counts and times only, never an answer.
+- **Running it twice** changes nothing: reset rebuilds the school's schema, so one
+  invigilator, one open sitting and five attempts are all there are.
 
 ## Sign-ins
 

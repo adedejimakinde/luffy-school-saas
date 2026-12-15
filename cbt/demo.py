@@ -49,4 +49,37 @@ def sit_finished(school, test, students, *, rng=None, started=None, ability=None
     return attempts
 
 
-__all__ = ["sit_finished"]
+def sit_part_way(school, test, students, answered, *, rng=None, now=None, online_last=0):
+    """Each of `students` has started `test` and answered some of it, and has not submitted.
+
+    The n-th of them has `answered[n]` questions answered, through `sitting.start()` and
+    `sitting.sync()` as a device does (the door is skipped, as in `sit_finished`). They
+    started a minute or two apart, the last about a minute ago; each one's last contact is
+    just after their last answer, so they show as offline (quiet for more than the
+    heartbeat gap) in the live view, except the last `online_last`, whose last contact is
+    `now`: those show as writing for the next minute. Nothing is in the future. Returns the
+    attempts.
+    """
+    rng = rng or random.Random(test.pk)
+    now = now or timezone.now()
+    items = list(TestItem.objects.filter(test=test).order_by("position"))
+    attempts = []
+    count = len(students)
+    for n, (student, many) in enumerate(zip(students, answered)):
+        at = now - timedelta(minutes=2 * (count - n) + 1)
+        ticket = sitting._ticket(school, test, student)
+        begun = sitting.start(school, ticket, seat=f"Seat {n + 11}", now=at)
+        batch = []
+        for seq, item in enumerate(items[:many], start=1):
+            chosen = item.correct_index if rng.random() < 0.7 else rng.choice(
+                [i for i in range(len(item.options)) if i != item.correct_index]
+            )
+            batch.append({"seq": seq, "item": item.pk, "chosen": chosen, "chosen_at": (at + timedelta(seconds=30 * seq)).isoformat()})
+        last = now if n >= count - online_last else at + timedelta(seconds=30 * many + 10)
+        sitting.sync(school, begun.token, answers=batch, now=last)
+        begun.attempt.refresh_from_db()
+        attempts.append(begun.attempt)
+    return attempts
+
+
+__all__ = ["sit_finished", "sit_part_way"]
