@@ -233,9 +233,10 @@ class UnderTheBudgetTests(ContractSetUp):
             counts.append((len(cold), len(warm)))
         # Drawn: the tenant, the published revision, the card's look (read for
         # the key and twice by `results.look`) and the portal's hostname, for
-        # the Sign in menu. From the cache: the tenant, the revision and the
-        # look for the key. Each after its search path.
-        self.assertEqual(counts, [(10, 6), (10, 6)])
+        # the Sign in menu, and whether the school has used CBT this term, for
+        # "Take a test" (`cbt.door_link`: one statement). From the cache: the
+        # tenant, the revision and the look for the key. Each after its search path.
+        self.assertEqual(counts, [(12, 6), (12, 6)])
 
 
 class TheNigerianAlphabetsTests(ContractSetUp):

@@ -103,9 +103,12 @@ def _door_brand(request) -> dict:
     answers None before any query. On a school's own host it is that school's, shown
     to anybody, because the host is already the school's own public address.
     """
+    from cbt.door_link import cbt_is_on
     from schools.brand import classnode_href, for_request
 
-    return {"door": True, "brand": for_request(request, door=True), "classnode_href": classnode_href()}
+    brand = for_request(request, door=True)
+    # "Take a test": only on a school's own host, where `/sit/` is its own exam door.
+    return {"door": True, "brand": brand, "classnode_href": classnode_href(), "take_a_test": bool(brand) and cbt_is_on()}
 
 
 #: The roll page's own modules.
