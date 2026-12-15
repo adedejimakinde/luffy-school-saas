@@ -476,7 +476,9 @@ LANDINGS = (
                     "test.",
                     "A printer for the exam slips, one for each student.",
                     "An invigilator at each sitting. Classnode does not lock the computer. It records when "
-                    "a student leaves the test page and shows that to the teacher.",
+                    "a student leaves the test page and shows that to the teacher. The invigilator has a "
+                    "live screen of the sitting, on a computer or a phone, and the principal or an exam "
+                    "officer can name any member of staff as invigilator for one test.",
                     "A plan for a class bigger than the room: the teacher opens each class's sitting by "
                     "hand, so classes sit in turns.",
                 ),
@@ -497,8 +499,10 @@ LANDINGS = (
                     "sitting is opened for the class.",
                     "<b>Step 7.</b> Students sign in at your school's own address with the code, their "
                     "admission number and their PIN, check \"Is this you\" and start.",
-                    "<b>Step 8.</b> The invigilator watches the sitting log, which shows who started, who "
-                    "dropped off and who left the page, and gives extra time with a reason.",
+                    "<b>Step 8.</b> The invigilator watches the live screen. It shows who has started, who "
+                    "is writing, who is offline, how many questions each student has answered and how much "
+                    "time is left. It refreshes on its own and shows no answers. A teacher of the test, an "
+                    "exam officer or the administrator gives extra time, with a reason.",
                     "<b>Step 9.</b> When the test closes the teacher reads the results and the item "
                     "analysis, and corrects a key if one is wrong.",
                     "<b>Step 10.</b> The teacher sends the scores into CA, and releases them to students "
