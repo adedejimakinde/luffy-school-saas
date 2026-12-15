@@ -22,7 +22,7 @@ jobs:
   # the pull request's own file list through the API, so it needs no checkout
   # and bills about a minute. If the API cannot answer, the screens run: a
   # failure to ask must never be read as "nothing changed". On `main` it
-  # answers false, because `main` runs no screens (see `shard` below).
+  # always answers true, so the screens run on every push to `main`.
   changes:
     name: changes
     runs-on: ubuntu-24.04
@@ -40,7 +40,7 @@ jobs:
           EVENT: ${{ github.event_name }}
         run: |
           if [ "$EVENT" != pull_request ]; then
-            echo "screens=false" >> "$GITHUB_OUTPUT"
+            echo "screens=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           if ! files=$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[].filename'); then
@@ -72,8 +72,8 @@ jobs:
   #
   # Pull requests only. The same code has already passed the whole suite on the
   # pull request, so a push to `main` does not run it a second time: it runs
-  # `pins`, `image` and `publish`, and `test` reports on them (below). `main`
-  # has no screens either, for the same reason.
+  # `pins`, `image` and `publish`, and `test` reports on them (below). The
+  # screens still run on `main`.
   shard:
     name: tests ${{ matrix.shard }}/4
     if: github.event_name == 'pull_request'
@@ -467,7 +467,7 @@ jobs:
           name: screens
           path: screens/
           if-no-files-found: warn
-          retention-days: 30
+          retention-days: 3
 
       - name: The server's log, if it failed
         if: failure()
@@ -623,7 +623,7 @@ jobs:
   #
   # **Why the `if` names its needs.** An `if` with no status function gets an
   # implicit `success()`, and GitHub evaluates that over every ancestor job, not
-  # just the direct `needs`. On `main` the shards and `screens` are skipped by
+  # just the direct `needs`. On `main` the shards are skipped by
   # design, so `test` (which has `always()`) is green but `publish` was skipped
   # with it, and 4a74985 could not be deployed (#338). `!cancelled()` replaces
   # the implicit check, and the three jobs that matter are required explicitly:
