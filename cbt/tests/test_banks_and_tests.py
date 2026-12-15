@@ -144,7 +144,7 @@ class BanksSetUp(RefusalAssertions, ChainSetUp):
             ids.append(response.json()["id"])
         return ids
 
-    def test_body(self, classes=None, count=4, **over):
+    def paper_body(self, classes=None, count=4, **over):
         body = {
             "title": "First CA test",
             "subject_id": self.maths_id,
@@ -159,7 +159,7 @@ class BanksSetUp(RefusalAssertions, ChainSetUp):
         return body
 
     def set_test(self, who=None, host=HOST, **over):
-        response = self.post(who or self.teacher, "tests/", self.test_body(**over), host=host)
+        response = self.post(who or self.teacher, "tests/", self.paper_body(**over), host=host)
         self.assertEqual(response.status_code, 200, response.content)
         return response.json()["id"]
 
@@ -217,12 +217,12 @@ class ATeacherReachesOnlyTheirOwnSubjectsAndLevelsTests(BanksSetUp):
 
     def test_a_teacher_sets_tests_only_for_the_classes_they_teach(self):
         self.fill()
-        refused = self.post(self.teacher, "tests/", self.test_body(classes=[self.jss1a_id, self.jss1b_id]))
+        refused = self.post(self.teacher, "tests/", self.paper_body(classes=[self.jss1a_id, self.jss1b_id]))
 
         self.assertEqual(refused.status_code, 403)
         self.assertIn("JSS 1B", refused.json()["detail"])
-        self.assertEqual(self.post(self.teacher, "tests/", self.test_body(subject_id=self.english_id)).status_code, 403)
-        self.assertEqual(self.post(self.tayo, "tests/", self.test_body()).status_code, 403)
+        self.assertEqual(self.post(self.teacher, "tests/", self.paper_body(subject_id=self.english_id)).status_code, 403)
+        self.assertEqual(self.post(self.tayo, "tests/", self.paper_body()).status_code, 403)
         test_id = self.set_test()
         self.assertEqual(self.get(self.teacher, f"tests/{test_id}/").status_code, 200)
         self.assertEqual(self.get(self.tayo, f"tests/{test_id}/").status_code, 404)
@@ -242,7 +242,7 @@ class ATeacherReachesOnlyTheirOwnSubjectsAndLevelsTests(BanksSetUp):
         self.assertFalse(detail["may_edit"] or detail["may_withdraw"])
         self.assertEqual(self.get(self.vp, f"tests/{test_id}/preview/").status_code, 200)
         self.assertEqual(self.add(self.vp).status_code, 403)
-        self.assertEqual(self.post(self.vp, "tests/", self.test_body()).status_code, 403)
+        self.assertEqual(self.post(self.vp, "tests/", self.paper_body()).status_code, 403)
         # A write the vice principal does not reach is "no such test of yours".
         self.assertIn(self.post(self.vp, f"tests/{test_id}/withdraw/").status_code, (403, 404))
         with connected_to(self.stmarys):
@@ -328,7 +328,7 @@ class TheAdministratorNeverReadsABankOrAQuestionTests(BanksSetUp):
             (f"questions/{question_id}/", {**self.question(7), "version": 1}),
             (f"questions/{question_id}/retire/", {}),
             (f"questions/{question_id}/delete/", {}),
-            ("tests/", self.test_body()),
+            ("tests/", self.paper_body()),
             (f"tests/{test_id}/submit/", {}),
             (f"tests/{test_id}/approve/", {}),
             (f"tests/{test_id}/classes/", {"class_group_ids": [self.jss1a_id]}),
@@ -519,7 +519,7 @@ class ATestKeepsTheCopyItWasSentWithTests(BanksSetUp):
         self.fill(count=8)
         test_id = self.set_test(count=4)
         self.post(self.teacher, f"tests/{test_id}/submit/")
-        refused = self.post(self.teacher, f"tests/{test_id}/", self.test_body(title="Changed"))
+        refused = self.post(self.teacher, f"tests/{test_id}/", self.paper_body(title="Changed"))
         self.assertEqual(refused.status_code, 422)
 
         self.assertEqual(self.post(self.head, f"tests/{test_id}/send-back/", {"note": ""}).status_code, 422)
@@ -527,7 +527,7 @@ class ATestKeepsTheCopyItWasSentWithTests(BanksSetUp):
         self.assertEqual(back.status_code, 200)
         self.assertEqual(back.json()["state"], "draft")
         self.assertEqual(self.items(test_id), [])
-        self.assertEqual(self.post(self.teacher, f"tests/{test_id}/", self.test_body(title="Changed", count=6)).status_code, 200)
+        self.assertEqual(self.post(self.teacher, f"tests/{test_id}/", self.paper_body(title="Changed", count=6)).status_code, 200)
         self.assertEqual(self.post(self.teacher, f"tests/{test_id}/submit/").status_code, 200)
         self.assertEqual(len(self.items(test_id)), 6)
 
@@ -602,7 +602,7 @@ class OneSchoolsBanksAndTestsAreNeverAnothersTests(BanksSetUp):
     def test_equal_ids_at_two_schools_reach_only_their_own(self):
         mine = self.published()
         self.fill(self.grace_teacher, 6, host=THEIR_HOST, subject_id=self.grace_maths_id)
-        body = self.test_body(classes=[self.grace_group_id], subject_id=self.grace_maths_id, title="Grace's own")
+        body = self.paper_body(classes=[self.grace_group_id], subject_id=self.grace_maths_id, title="Grace's own")
         theirs = self.post(self.grace_teacher, "tests/", body, host=THEIR_HOST).json()["id"]
         self.assertEqual(mine, theirs)
         with connected_to(self.grace):

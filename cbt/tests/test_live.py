@@ -83,7 +83,7 @@ class LiveSetUp(test_sitting.SittingSetUp):
     def grace_published(self):
         """Grace's own approved test, which has St Mary's test's id."""
         self.fill(self.grace_teacher, 4, host=THEIR_HOST, subject_id=self.grace_maths_id)
-        body = self.test_body(classes=[self.grace_group_id], subject_id=self.grace_maths_id)
+        body = self.paper_body(classes=[self.grace_group_id], subject_id=self.grace_maths_id)
         response = self.post(self.grace_teacher, "tests/", body, host=THEIR_HOST)
         self.assertEqual(response.status_code, 200, response.content)
         test_id = response.json()["id"]

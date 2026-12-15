@@ -50,7 +50,7 @@ from cbt.models import (
 )
 from cbt.sitting import ALREADY_SAT, NOT_OPEN_NOW, NOT_OPENED, WAIT
 # The module, not the class: a class in this module's namespace is collected here too,
-# and `BanksSetUp` carries a helper whose name starts with `test`.
+# and a setup class is a test case, whose tests it would repeat here.
 from cbt.tests import test_banks_and_tests
 from results.tests.fixtures import HOST, THEIR_HOST
 from schools.tests.tenants import connected_to
@@ -204,7 +204,7 @@ class TheDoorTests(SittingSetUp):
 
     def grace_published(self):
         self.fill(self.grace_teacher, 4, host=THEIR_HOST, subject_id=self.grace_maths_id)
-        body = self.test_body(classes=[self.grace_group_id], subject_id=self.grace_maths_id)
+        body = self.paper_body(classes=[self.grace_group_id], subject_id=self.grace_maths_id)
         response = self.post(self.grace_teacher, "tests/", body, host=THEIR_HOST)
         self.assertEqual(response.status_code, 200, response.content)
         test_id = response.json()["id"]
