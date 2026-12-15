@@ -590,7 +590,7 @@ def terms(request):
 #: A page whose content is the blog's (`site-blog`) is dated by its newest post
 #: when that is later.
 LASTMOD = {
-    "site-home": "2026-12-11",
+    "site-home": "2026-12-15",
     "site-faq": "2026-12-11",
     "site-about": "2026-12-11",
     "site-facts": "2026-12-11",
@@ -605,7 +605,7 @@ LASTMOD = {
     **{subject.route: "2026-12-11" for subject in practice.SUBJECTS},
     "site-pricing": "2026-12-11",
     "site-result-computation": "2026-12-11",
-    "site-cbt": "2026-12-11",
+    "site-cbt": "2026-12-15",
     "site-school-result-checker": "2026-12-11",
     "site-fees": "2026-12-11",
     "site-school-website": "2026-12-11",

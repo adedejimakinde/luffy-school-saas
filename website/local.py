@@ -39,7 +39,7 @@ from .landing import SHOTS as LANDING_SHOTS, Shot, fill
 #: page prints `MODIFIED` as "Last updated", the WebPage gives both, and the
 #: sitemap's `<lastmod>` is the same day (`website.views.LASTMOD`, which reads it).
 PUBLISHED = "2026-12-06"
-MODIFIED = "2026-12-06"
+MODIFIED = "2026-12-15"
 
 #: The places the pages name. Text only: there is no office in any of them.
 CITIES = ("Ibadan", "Ogbomoso", "Oyo", "Iseyin", "Saki")
@@ -357,7 +357,7 @@ PAGES = (
                 after=(
                     "What Classnode does not do: it does not set WAEC, NECO or JAMB papers. A teacher can set a test "
                     "as UTME-style practice, of up to four subjects on one timer, or as WASSCE-style objectives, "
-                    "of one subject. Students can also practise on the free "
+                    "of one subject, with a calculator only if the teacher allows it. Students can also practise on the free "
                     '<a href="/tools/cbt-practice/">Classnode CBT practice</a>.',
                     "Read the national guide to "
                     '<a href="/cbt-software-for-schools/">CBT software for schools in Nigeria</a>, or see how '

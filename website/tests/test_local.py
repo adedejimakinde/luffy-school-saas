@@ -228,7 +228,7 @@ class TheWordsTests(LocalSetUp):
             (stamp,) = re.findall(r'Last updated <time datetime="([^"]+)">([^<]+)</time>', text)
             (webpage,) = by_type(text)["WebPage"]
             with self.subTest(path=path):
-                self.assertEqual(stamp, (local.MODIFIED, "6 December 2026"))
+                self.assertEqual(stamp, (local.MODIFIED, "15 December 2026"))
                 self.assertEqual(webpage["dateModified"], local.MODIFIED)
 
     def test_the_price_is_the_settings(self):

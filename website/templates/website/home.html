@@ -146,7 +146,7 @@ first picture loads with the page. Same demo school as the hero's screen.
         </div>
       </div>
     </div>
-    <p class="tour-hint" data-hint hidden>Moves on every 3 seconds. Choose a tab to stop.</p>
+    <p class="visually-hidden" data-hint role="status">Moves on every 3 seconds. Choose a tab to stop.</p>
   </div>
 </section>
 
@@ -508,7 +508,7 @@ list.scrollTo({left:tb[i].offsetLeft-(list.clientWidth-tb[i].offsetWidth)/2,beha
 if(!fromScroll){const x=box.clientWidth*i;goal=Math.abs(box.scrollLeft-x)>2?x:null;box.scrollTo({left:x,behavior:calm?"auto":"smooth"})}run()},
 stop=()=>{if(!auto)return;auto=false;cancelAnimationFrame(raf);raf=0;tb.forEach((b,j)=>bar(j).style.transform="");say()},
 hold=(k,on)=>{on?held.add(k):held.delete(k);run()};
-list.hidden=hint.hidden=false;say();
+list.hidden=false;say();
 tb.forEach((b,j)=>b.onclick=()=>{stop();go(j)});
 list.onkeydown=e=>{const d={ArrowRight:1,ArrowLeft:-1}[e.key];if(!d)return;e.preventDefault();stop();go(i+d);tb[i].focus()};
 const rest=()=>{if(goal!=null&&Math.abs(box.scrollLeft-goal)>2)return;goal=null;const k=Math.round(box.scrollLeft/box.clientWidth);if(k!=i){stop();go(k,1)}};

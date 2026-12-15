@@ -355,8 +355,8 @@ LANDINGS = (
                     "subject. Each subject is scored out of 100 and the total is out of 400. The keys A to D, N, "
                     "P, F and S answer, move and flag, and S asks before it submits.",
                     "WASSCE-style objectives take one subject. The exam hall header shows the candidate, "
-                    "admission number, subject, paper and time left, and the result is a raw score and a "
-                    "percentage.",
+                    "admission number, subject, paper and time left, the calculator shows only if the teacher "
+                    "allows it, and the result is a raw score and a percentage.",
                 ),
             ),
             Section(
@@ -569,8 +569,8 @@ LANDINGS = (
              "Yes. A test is a class test, UTME-style practice or WASSCE-style objectives, chosen by the "
              "teacher or principal while it is a draft. UTME-style practice takes up to four subjects on one "
              "timer, with a tab for each subject, a score for each subject out of 100 and a total out of 400, "
-             "and keyboard shortcuts. WASSCE-style objectives take one subject, with an exam hall header, and "
-             "show the raw score and the percentage."),
+             "and keyboard shortcuts. WASSCE-style objectives take one subject, with an exam hall header and a "
+             "calculator only if the teacher allows it, and show the raw score and the percentage."),
             ("What does a school computer room need?",
              "Computers or phones with a current browser, Chrome for best results, a connection when students "
              "sign in and when answers are sent, power that mostly holds, a printer for the exam slips and an "

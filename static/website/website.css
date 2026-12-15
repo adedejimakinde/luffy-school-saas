@@ -476,8 +476,7 @@ html { scroll-padding-top: calc(var(--head) + 8px); }
   height: auto;
   filter: drop-shadow(0 18px 22px color-mix(in srgb, var(--text) 22%, transparent));
 }
-.tour-lead, .tour-copy p, .tour-hint { text-wrap: balance; }
-.tour-hint { margin: 12px 0 0; font-size: var(--copy-note); }
+.tour-lead, .tour-copy p { text-wrap: balance; }
 @media (max-width: 699.98px) {
   .tour-slide { grid-template-columns: minmax(0, 1fr); }
   .tour-copy { order: 2; }
