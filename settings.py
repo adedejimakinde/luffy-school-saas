@@ -710,6 +710,14 @@ SIT_MAX_FAILURES_PER_ADDRESS = int(
     os.environ.get("SIT_MAX_FAILURES_PER_ADDRESS", 100)
 )
 
+# The CBT live view's refreshes (`cbt.live`, docs/cbt.md "Live invigilation"): every
+# request counted, per signed-in account, over a minute. The page asks every fifteen
+# seconds, four a minute, so twenty is five screens open under one account at once; a
+# sixth is told to wait and tries again when told, rather than the lab's computers
+# between them asking the school for the room every few seconds.
+CBT_LIVE_WINDOW = int(os.environ.get("CBT_LIVE_WINDOW", 60))
+CBT_LIVE_MAX_PER_ACCOUNT = int(os.environ.get("CBT_LIVE_MAX_PER_ACCOUNT", 20))
+
 # "Forgot password" (`accounts.password_reset`, docs/sign-in-page.md "Forgot
 # password"). These count **requests**, not wrong answers, over an hour: each
 # request that reaches an account is an email to somebody who may not have asked

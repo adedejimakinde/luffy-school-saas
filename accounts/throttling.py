@@ -44,7 +44,7 @@ import math
 from datetime import timedelta
 
 from django.conf import settings
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.utils import timezone
 
 from .identifiers import canonical_username
@@ -70,6 +70,8 @@ def _window(scope=None) -> timedelta:
         return timedelta(seconds=settings.PASSWORD_RESET_THROTTLE_WINDOW)
     if scope in _SIGNUP_SCOPES:
         return timedelta(seconds=settings.SIGNUP_THROTTLE_WINDOW)
+    if scope == SignInScope.CBT_LIVE:
+        return timedelta(seconds=settings.CBT_LIVE_WINDOW)
     return timedelta(seconds=settings.SIGN_IN_THROTTLE_WINDOW)
 
 
@@ -103,6 +105,8 @@ def _limit(scope) -> int:
         return settings.SIGNUP_MAX_PER_EMAIL
     if scope == SignInScope.JOIN_ADDRESS:
         return settings.JOIN_MAX_PER_ADDRESS
+    if scope == SignInScope.CBT_LIVE:
+        return settings.CBT_LIVE_MAX_PER_ACCOUNT
     return settings.SIGN_IN_MAX_FAILURES_PER_IDENTIFIER
 
 
@@ -167,7 +171,7 @@ def key_for(scope, value: str) -> str:
         SignInScope.JOIN_ADDRESS,
     ):
         return value
-    if scope in (SignInScope.CHECKER_NUMBER, SignInScope.RESET_ACCOUNT):
+    if scope in (SignInScope.CHECKER_NUMBER, SignInScope.RESET_ACCOUNT, SignInScope.CBT_LIVE):
         return hashlib.sha256((value or "").encode("utf-8")).hexdigest()
     normalized = canonical_username((value or "").strip()).casefold()
     return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
@@ -257,6 +261,37 @@ def record_request(scope, value: str) -> None:
     site does not read as though asking for a link were a mistake.
     """
     record_failure(scope, value)
+
+
+def take(scope, value: str):
+    """Count one request against `value` and say whether it is over the limit: the
+    seconds to wait if so, else None. **One statement**, for a route asked every few
+    seconds (`cbt.live`): an upsert that starts a fresh window when the old one has run
+    out and hands back the count, so the read and the write cannot race.
+
+    `record_request()` then `blocked_for()` would be four statements and a row lock on a
+    path that is asked four times a minute per open page. The table is the public
+    schema's, named in full, so a school's `search_path` cannot point it elsewhere.
+    """
+    now = timezone.now()
+    window = _window(scope)
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """
+            INSERT INTO public.accounts_signinattempts AS counter (scope, key, failures, window_started_at)
+            VALUES (%s, %s, 1, %s)
+            ON CONFLICT (scope, key) DO UPDATE SET
+                failures = CASE WHEN counter.window_started_at <= %s THEN 1 ELSE counter.failures + 1 END,
+                window_started_at = CASE WHEN counter.window_started_at <= %s THEN EXCLUDED.window_started_at
+                                         ELSE counter.window_started_at END
+            RETURNING failures, window_started_at
+            """,
+            [scope, key_for(scope, value), now, now - window, now - window],
+        )
+        count, started = cursor.fetchone()
+    if count <= _limit(scope):
+        return None
+    return max(1, math.ceil((started + window - now).total_seconds()))
 
 
 def clear(scope, value: str) -> None:

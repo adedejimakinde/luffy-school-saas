@@ -29,13 +29,13 @@ from ninja import Router, Schema
 
 from academics.models import ClassGroup, ClassPlacement, TermName
 from accounts.models import Membership, Role
-from accounts.session import session_auth
 from typography import keep_together
 
 from . import access, officers, pdf, pins
+from .gate import cbt_staff_auth
 from .models import ExamOfficerGrant, PinSlipPrint
 
-router = Router(auth=session_auth)
+router = Router(auth=cbt_staff_auth)
 
 _MAY_NOT_PRINT = "Exam slips are printed by the principal, the administrator or an exam officer."
 _MAY_NOT_NAME = "Exam officers are named by the principal."

@@ -31,7 +31,7 @@ from accounts.views import (
 )
 from attendance.views import absences_page, register_page
 from cbt import score_views, sit_views
-from cbt.views import choose_page, exam_slips_page, mode_page, results_page, sitting_page, tests_page
+from cbt.views import choose_page, exam_slips_page, live_page, mode_page, results_page, sitting_page, tests_page
 from fees.views import bank_page, fees_log_page, fees_page
 from gradebook.views import marking_page, subject_teachers_page, subject_teachers_seen, teaching_page
 from home.views import home_page
@@ -157,6 +157,9 @@ urlpatterns = [
     # A test's results, item analysis, release and Send to CA (`docs/cbt.md`, step 5).
     path("tests/results/", results_page, name="test-results"),
     path("tests/sitting/", sitting_page, name="test-sitting"),
+    # The live view of a running sitting, and a named invigilator's tests (`docs/cbt.md`,
+    # "Live invigilation").
+    path("tests/live/", live_page, name="test-live"),
     path("tests/choose/", choose_page, name="test-choose"),
     path("tests/mode/", mode_page, name="test-mode"),
     path("promotion/", promotion_page, name="promotion"),

@@ -1,0 +1,32 @@
+/*
+ * The live view of a sitting (`docs/cbt.md`, "Live invigilation"). Colours and type are
+ * `web/design.css`'s tokens; this is the layout. One column of cards on a phone, a row
+ * per student on a lab desktop. Everything wraps rather than squeezes, so 320px with text
+ * at 130% keeps every status and count on the screen.
+ */
+main { max-width: 72rem; }
+h1 { margin: 0 0 8px; overflow-wrap: anywhere; }
+.hint { color: var(--muted); font-size: var(--small); font-weight: 400; }
+.live-refresh { margin: 8px 0 12px; font-size: var(--small); }
+.live-classes { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.live-classes a { display: inline-flex; align-items: center; min-height: var(--control); padding: 0 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+.live-classes a[aria-current="page"] { border-color: var(--brand); color: var(--brand); font-weight: 700; background: var(--brand-tint); }
+.live-summary { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
+.live-summary div { display: flex; flex-direction: column-reverse; min-width: 6.5rem; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+.live-summary dd { margin: 0; font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.live-summary dt { color: var(--muted); font-size: var(--small); }
+.live-summary [data-summary="offline"] { border-color: var(--stop); }
+.live-rows, .live-tests { list-style: none; margin: 0; padding: 0; }
+.live-tests li { padding: 12px 0; border-bottom: 1px solid var(--divider); overflow-wrap: anywhere; }
+.live-row { display: grid; gap: 4px 16px; padding: 10px 12px; border-bottom: 1px solid var(--divider); min-width: 0; overflow-wrap: anywhere; }
+.live-row p { margin: 0; }
+.live-row.live-offline { border-left: 4px solid var(--stop); background: var(--stop-bg); }
+.live-row.live-not_started { border-left: 4px solid var(--warn); }
+.live-figures { display: flex; flex-wrap: wrap; gap: 4px 16px; font-variant-numeric: tabular-nums; }
+.live-left { font-weight: 700; }
+.live-flags { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.live-row .label { white-space: normal; }
+@media (min-width: 60rem) {
+  .live-row { grid-template-columns: minmax(14rem, 2fr) minmax(12rem, 1.4fr) minmax(12rem, 1.4fr); align-items: center; }
+  .live-flags { grid-column: 1 / -1; }
+}

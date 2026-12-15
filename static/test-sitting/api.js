@@ -48,6 +48,13 @@ export const giveExtraTime = ({ testId, studentId, minutes, reason, fetchImpl = 
 export const allowRetake = ({ testId, studentId, reason, fetchImpl = fetch }) =>
   write(`tests/${id(testId)}/students/${id(studentId)}/retake/`, { reason }, fetchImpl);
 
+/** A test's invigilators (`cbt/live_api.py`): who is named, who could be, and every act. */
+export const fetchInvigilators = ({ testId, fetchImpl = fetch }) => send(() => getJson(`${BASE}tests/${id(testId)}/invigilators/`, { fetchImpl }), { write: true });
+export const nameInvigilator = ({ testId, membershipId, fetchImpl = fetch }) =>
+  write(`tests/${id(testId)}/invigilators/`, { membership_id: Number(membershipId) }, fetchImpl);
+export const removeInvigilator = ({ testId, membershipId, fetchImpl = fetch }) =>
+  write(`tests/${id(testId)}/invigilators/${id(membershipId)}/remove/`, {}, fetchImpl);
+
 
 /** A class's slips, or one student's: the PDF (the one place a PIN is written out), or a sentence. */
 export async function printSlips({ classGroupId, studentId = null, replace = false, fetchImpl = fetch }) {

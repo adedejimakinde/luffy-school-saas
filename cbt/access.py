@@ -33,7 +33,7 @@ from django.db.models import QuerySet
 
 from dataclasses import dataclass, field
 
-from accounts.models import Membership, Role
+from accounts.models import STAFF_ROLES, Membership, Role
 
 from .models import ExamOfficerGrant
 
@@ -283,15 +283,111 @@ def grants_retake(actor, school, test) -> bool:
     return teaches_test(actor, school, test) or is_exam_officer(actor, school)
 
 
+#: Who reads every sitting log by role, with no query (`reads_sitting_log()`).
+_READS_EVERY_LOG = frozenset({Role.ADMIN.value, Role.VICE_PRINCIPAL_ACADEMIC.value, Role.PRINCIPAL.value})
+
+
 def reads_sitting_log(actor, school, test) -> bool:
     """Who reads the sitting log: who runs it or gives time, the vice principal."""
     if not _here(school):
         return False
     roles = _roles(actor, school)
-    if roles & {Role.ADMIN.value, Role.VICE_PRINCIPAL_ACADEMIC.value, Role.PRINCIPAL.value}:
+    if roles & _READS_EVERY_LOG:
         return True
     return teaches_test(actor, school, test) or is_exam_officer(actor, school)
 
+
+
+# -- live invigilation -------------------------------------------------------------------
+#
+# `docs/cbt.md`, "Live invigilation". The live view of a sitting is read by **everybody who
+# reads the sitting log** (`reads_sitting_log()`), and by a member of staff the principal or
+# an exam officer named invigilator of **that test** (`InvigilatorGrant`). Being named adds
+# that one live view and nothing else: no question, score, event history, PIN, extra time,
+# retake or code, and nothing of another test. What their own role gives them is unchanged.
+
+#: Who names and removes invigilators by role. An exam officer does too, by naming.
+INVIGILATOR_NAMING_ROLES = frozenset({Role.PRINCIPAL.value})
+
+#: Whom "Invigilate" in the menu, and the list of a login's own invigilations, are offered
+#: to once named: every role of staff but the principal and the administrator, who reach
+#: every sitting from the Tests page. Read by `menu.named_keys()` too, in its one statement.
+INVIGILATING_ROLES = STAFF_ROLES - {Role.PRINCIPAL.value, Role.ADMIN.value}
+
+
+def offers_invigilate(roles) -> bool:
+    """Are "Invigilate" and the list of a login's own invigilations offered to these roles,
+    once named? Not to the principal or the administrator, whatever else they hold."""
+    roles = set(roles)
+    return bool(roles & INVIGILATING_ROLES) and not roles & (STAFF_ROLES - INVIGILATING_ROLES)
+
+
+def names_invigilators(actor, school) -> bool:
+    """May this login name and remove invigilators here? The principal, an exam officer."""
+    if not _here(school):
+        return False
+    if _roles(actor, school) & INVIGILATOR_NAMING_ROLES:
+        return True
+    return is_exam_officer(actor, school)
+
+
+def _staff_ids_of(actor, school):
+    """The actor's staff memberships here that can act now, as a query."""
+    return (
+        Membership.objects.with_access()
+        .filter(user=actor, school=school, role__in=STAFF_ROLES)
+        .values("pk")
+    )
+
+
+def invigilated_tests(actor, school, test_id=None, *, roles=None) -> set:
+    """The ids of the tests this login is named invigilator of here, now. One statement,
+    and one more for the roles unless the caller already has them.
+
+    The latest row per (test, membership) decides, so a removal is read on the very next
+    request. A suspended or ended membership invigilates nothing while it is so.
+    """
+    if not getattr(actor, "is_authenticated", False) or not _here(school):
+        return set()
+    if not (_roles(actor, school) if roles is None else roles) & STAFF_ROLES:
+        return set()
+    from .models import InvigilatorGrant
+
+    rows = InvigilatorGrant.objects.filter(membership_id__in=_staff_ids_of(actor, school))
+    if test_id is not None:
+        rows = rows.filter(test_id=test_id)
+    latest = (
+        rows.order_by("test_id", "membership_id", "-id")
+        .distinct("test_id", "membership_id")
+        .values_list("test_id", "kind")
+    )
+    return {t for t, kind in latest if kind == InvigilatorGrant.Kind.NAMED}
+
+
+def is_invigilator(actor, school, test) -> bool:
+    """Is this login named invigilator of this test here, and not removed?"""
+    return test.pk in invigilated_tests(actor, school, test.pk)
+
+
+def live_access(actor, school, test) -> tuple:
+    """`(watches, reads_log)`: may this login read the live view of this test, and the full
+    sitting log too? The roles are asked once. A login whose roles could never read the log
+    (a bursar) costs one more statement, for its grants; a parent or a student none."""
+    if not _here(school) or not getattr(actor, "is_authenticated", False):
+        return False, False
+    roles = _roles(actor, school)
+    if roles & _READS_EVERY_LOG:
+        return True, True
+    if not roles & STAFF_ROLES:
+        return False, False
+    if roles & (TEST_ROLES | OFFICER_ROLES) and (teaches_test(actor, school, test) or is_exam_officer(actor, school)):
+        return True, True
+    return test.pk in invigilated_tests(actor, school, test.pk, roles=roles), False
+
+
+def watches_live(actor, school, test) -> bool:
+    """Reads the live view of this test: who reads its sitting log, and its invigilators."""
+    return live_access(actor, school, test)[0]
 
 
 # -- marking, CA and release: step 5 -----------------------------------------------------
@@ -372,6 +468,8 @@ def menu_keys(roles, actor, school) -> frozenset:
 
 __all__ = [
     "APPROVING_ROLES",
+    "INVIGILATING_ROLES",
+    "INVIGILATOR_NAMING_ROLES",
     "BANK_ROLES",
     "NOBODY",
     "Reach",
@@ -391,7 +489,13 @@ __all__ = [
     "can_read_banks",
     "gives_extra_time",
     "grants_retake",
+    "invigilated_tests",
     "is_exam_officer",
+    "is_invigilator",
+    "live_access",
+    "names_invigilators",
+    "offers_invigilate",
+    "watches_live",
     "reads_sitting_log",
     "runs_sitting",
     "teaches_test",

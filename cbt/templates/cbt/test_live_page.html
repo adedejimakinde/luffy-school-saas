@@ -1,0 +1,28 @@
+{% load static shell %}
+{% include "design/doc_open.html" %}
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Invigilate</title>
+
+{% comment %}
+The live view of a sitting (`docs/cbt.md`, "Live invigilation"), beside the sitting page.
+Its own stylesheet and three small modules, so a page refreshed all morning in a lab costs
+little. No `login_required`, for the oracle reason `cbt/views.py` gives. No student is in
+the frame: the page asks `cbt.live_api`, which asks who is asking.
+{% endcomment %}
+
+{% include "design/head.html" %}
+<link rel="stylesheet" href="{% static 'test-live/live.css' %}">
+<script type="importmap">{{ import_map|safe }}</script>
+<script type="module" defer src="{% static 'test-live/app.js' %}"></script>
+
+{% shell_open "invigilate" %}
+    <main id="test-live" data-portal="{{ portal_host }}">
+      <noscript>
+        <h1>Invigilate</h1>
+        <p>This page needs JavaScript. Please turn it on, or ask whoever set
+        up this system for you.</p>
+      </noscript>
+      <p class="state state-loading">Loading your school&hellip;</p>
+    </main>
+{% shell_close "invigilate" %}

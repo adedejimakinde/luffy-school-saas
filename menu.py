@@ -75,6 +75,9 @@ LINKS = (
     # Question banks and tests: teachers, the vice principal and the principal; the
     # administrator for the list alone, with no question in it (`cbt.access`).
     Link("tests", "/tests/", "i-book", "Tests", TEST_ROLES, "Teaching"),
+    # A member of staff the principal or an exam officer named invigilator of a test: the
+    # live view of that test, by naming alone (`named_keys()`, `cbt.access.offers_invigilate()`).
+    Link("invigilate", "/tests/live/", "i-people", "Invigilate", frozenset(), "Teaching"),
     Link("results", "/results/", "i-results", "Results", CHAIN_ROLES, "Results"),
     Link("broadsheet", "/broadsheet/", "i-sheet", "Broadsheets", POSITION_VIEWING_ROLES, "Results"),
     Link("absences", "/absences/", "i-absent", "Absences", ABSENCE_ROLES, "Results"),
@@ -230,11 +233,14 @@ def _menu(context, current):
 def named_keys(roles, actor, school) -> frozenset:
     """Links a login holds by naming rather than by role, read in one statement.
 
-    The exam slips page for an exam officer (`cbt.access.menu_keys()`), and the National CA
-    page and the roll for the EMIS officer (`academics.national.menu_keys()`). Each is asked
-    of the same logins those functions ask, and both are answered by one statement over the
-    login's memberships here, so a teacher pays for one question, not two. The principal,
-    the administrator and a parent are never asked.
+    The exam slips page for an exam officer (`cbt.access.menu_keys()`), the National CA
+    page and the roll for the EMIS officer (`academics.national.menu_keys()`), and
+    Invigilate for a member of staff named invigilator of a test (`cbt.access.
+    invigilated_tests()`). Each is asked of the same logins those functions ask, and all
+    are answered by one statement over the login's memberships here, so a teacher pays for
+    one question, not three. The logins Invigilate is offered to (a teacher, the vice
+    principal, a bursar) are already asked one of the other two. The principal, the
+    administrator and a parent are never asked.
     """
     from django.db import connection
     from django.db.models import Exists, OuterRef, Subquery
@@ -242,27 +248,37 @@ def named_keys(roles, actor, school) -> frozenset:
     from academics.models import NationalSettings
     from academics.national import EMIS_LINKS, NIN_ROLES
     from accounts.models import STAFF_ROLES, Membership
-    from cbt.access import OFFICER_ROLES, PRINTING_ROLES
-    from cbt.models import ExamOfficerGrant
+    from cbt.access import OFFICER_ROLES, PRINTING_ROLES, offers_invigilate
+    from cbt.models import ExamOfficerGrant, InvigilatorGrant
 
     roles = set(roles)
     asks_exam = bool(roles & OFFICER_ROLES) and not roles & PRINTING_ROLES
     asks_emis = bool(roles & STAFF_ROLES) and not roles & NIN_ROLES
-    if not (asks_exam or asks_emis) or not getattr(actor, "is_authenticated", False):
+    asks_live = offers_invigilate(roles)
+    if not (asks_exam or asks_emis or asks_live) or not getattr(actor, "is_authenticated", False):
         return frozenset()
     # Grants and the naming are this school's own tables: read only on its own schema.
     if school is None or connection.schema_name != school.schema_name:
         return frozenset()
     named = NationalSettings.objects.filter(pk=1, emis_officer_membership_id=OuterRef("pk"))
     latest = ExamOfficerGrant.objects.filter(membership_id=OuterRef("pk")).order_by("-id").values("kind")[:1]
+    # A `named` row for some test that no later row for that test and membership undoes.
+    undone = InvigilatorGrant.objects.filter(
+        test_id=OuterRef("test_id"), membership_id=OuterRef("membership_id"), id__gt=OuterRef("id")
+    )
+    invigilates = InvigilatorGrant.objects.filter(
+        membership_id=OuterRef("pk"), kind=InvigilatorGrant.Kind.NAMED
+    ).filter(~Exists(undone))
     rows = (
         Membership.objects.with_access()
         .filter(user_id=actor.pk, school=school, role__in=STAFF_ROLES)
-        .annotate(emis=Exists(named), grant=Subquery(latest))
-        .values_list("role", "emis", "grant")
+        .annotate(emis=Exists(named), grant=Subquery(latest), live=Exists(invigilates))
+        .values_list("role", "emis", "grant", "live")
     )
     keys = set()
-    for role, emis, grant in rows:
+    for role, emis, grant, live in rows:
+        if asks_live and live:
+            keys.add("invigilate")
         if asks_exam and role in OFFICER_ROLES and grant == ExamOfficerGrant.Kind.NAMED:
             keys.add("exam-slips")
         if asks_emis and emis:

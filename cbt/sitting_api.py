@@ -15,13 +15,12 @@ from typing import List, Optional
 from django.http import Http404
 from ninja import Router, Schema
 
-from accounts.session import session_auth
-
 from . import sittings
 from .banks import NotYours, Refused
+from .gate import cbt_staff_auth
 from .models import SittingControl
 
-router = Router(auth=session_auth)
+router = Router(auth=cbt_staff_auth)
 
 
 class MessageOut(Schema):
@@ -106,6 +105,8 @@ class LogOut(Schema):
     may_extend: bool
     may_retake: bool
     may_print: bool = False
+    #: The principal or an exam officer: the Invigilators section (`cbt.live_api`).
+    may_name_invigilators: bool = False
     classes: List[ClassOut]
     rows: List[RowOut]
     code_changes: List[dict]
@@ -152,6 +153,7 @@ def _log_out(log, code=None) -> LogOut:
         may_extend=log.may_extend,
         may_retake=log.may_retake,
         may_print=log.may_print,
+        may_name_invigilators=log.may_name_invigilators,
         classes=[ClassOut(**c) for c in log.classes],
         rows=[RowOut(**r.__dict__) for r in log.rows],
         code_changes=log.code_changes,

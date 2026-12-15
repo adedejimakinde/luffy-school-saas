@@ -151,12 +151,53 @@ function studentRow(log, r, confirming) {
   ].join("");
 }
 
-export function sittingView(log, { detail = "", confirming = null, done: said = "", code = null } = {}) {
+/** The principal's and an exam officer's: who invigilates this test, and naming one. An
+ * invigilator sees the live view of this test alone (`docs/cbt.md`, "Live invigilation"). */
+export function invigilatorsPart(board, confirming) {
+  if (!board) return "";
+  const named = board.current.length
+    ? `<ul class="classes">${board.current
+        .map((i) => {
+          const asking = confirming === `remove-inv-${i.membership_id}`;
+          const act = asking
+            ? `<div class="confirm"><p>Remove ${esc(i.name)}? They lose the live view at once.</p><button type="button" class="submit" data-action="remove-invigilator" data-member="${esc(i.membership_id)}">Remove</button><button type="button" class="again" data-action="keep" data-default>Not now</button></div>`
+            : `<div class="actions"><button type="button" data-action="ask-remove-inv-${esc(i.membership_id)}" aria-label="Remove ${esc(i.name)} as invigilator">Remove</button></div>`;
+          return `<li class="group sit-class" data-invigilator="${esc(i.membership_id)}"><span class="name">${esc(i.name)}</span><span class="level">${esc(i.role)}. Named by ${esc(i.by)}, ${esc(shortTime(i.at))}.</span>${act}</li>`;
+        })
+        .join("")}</ul>`
+    : '<p class="blank">Nobody is named invigilator of this test yet.</p>';
+  const form = board.staff.length
+    ? [
+        '<form data-form="invigilator" class="confirm">',
+        '<label for="invigilator-pick">Name a member of staff</label>',
+        `<select id="invigilator-pick" name="membership_id" required><option value="">Choose</option>${board.staff
+          .map((m) => `<option value="${esc(m.membership_id)}">${esc(m.name)} (${esc(m.role)})</option>`)
+          .join("")}</select>`,
+        '<button type="submit" class="submit">Name invigilator</button>',
+        "</form>",
+      ].join("")
+    : "";
+  const history = board.history.length
+    ? `<details><summary>Who named and removed whom (${board.history.length})</summary><ul class="history">${board.history
+        .map((h) => `<li>${esc(shortTime(h.at))}: ${esc(h.what)} ${esc(h.name)}, by ${esc(h.by)} (${esc(h.by_role)})</li>`)
+        .join("")}</ul></details>`
+    : "";
+  return [
+    "<h2>Invigilators</h2>",
+    '<p class="hint">An invigilator sees the live view of this test and nothing else: who is writing, who is offline, how many questions each has answered and their time left. No question, score, history, PIN, extra time or retake. Logged with who named them and when.</p>',
+    named,
+    form,
+    history,
+  ].join("");
+}
+
+export function sittingView(log, { detail = "", confirming = null, done: said = "", code = null, board = null } = {}) {
   return [
     '<section class="state state-sitting" data-state="sitting">',
     `<p><a href="../">Tests</a></p>`,
     `<h1>${esc(log.title)}: the sitting</h1>`,
     `<p class="hint">Opens ${esc(shortTime(log.opens_at))}, closes ${esc(shortTime(log.closes_at))}. ${plural(log.duration, "minute", "minutes")} each, the school&#39;s clock. Students sign in at this school&#39;s address, /sit/.</p>`,
+    `<p><a class="btn" href="../live/#${esc(log.test_id)}">Watch it live</a></p>`,
     done(said),
     note(detail),
     "<h2>Test code</h2>",
@@ -168,6 +209,7 @@ export function sittingView(log, { detail = "", confirming = null, done: said = 
     log.rows.length
       ? `<ul class="sitting-log">${log.rows.map((r) => studentRow(log, r, confirming)).join("")}</ul>`
       : '<p class="blank">Nobody is placed in its classes this term.</p>',
+    log.may_name_invigilators ? invigilatorsPart(board, confirming) : "",
     "</section>",
   ].join("");
 }

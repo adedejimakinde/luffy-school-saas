@@ -56,6 +56,16 @@ SITTING_MODULES = (
 )
 
 
+#: The live view's modules (`docs/cbt.md`, "Live invigilation"), entry point last.
+LIVE_MODULES = (
+    "web/html.js",
+    "web/http.js",
+    "test-live/api.js",
+    "test-live/states.js",
+    "test-live/app.js",
+)
+
+
 #: Choose the questions' modules, entry point last.
 CHOOSE_MODULES = (
     "web/html.js",
@@ -130,6 +140,23 @@ def sitting_page(request):
     )
 
 
+def live_page(request):
+    """The frame for `/tests/live/`: the live view of a running sitting, and with no test
+    named, the tests this login invigilates (`docs/cbt.md`, "Live invigilation").
+
+    Its own page, light, for a screen left open in a computer room: no student is in the
+    frame, and `cbt.live_api` asks who is asking before it reads one.
+    """
+    return render(
+        request,
+        "cbt/test_live_page.html",
+        {
+            "import_map": pages.import_map(*LIVE_MODULES),
+            "portal_host": sign_in_host(request),
+        },
+    )
+
+
 def results_page(request):
     """The frame for `/tests/results/`: a test's results, item analysis, release and Send to
     CA. Its own page beside the Tests page, so neither carries the other's modules.
@@ -179,12 +206,14 @@ __all__ = [
     "CHOOSE_MODULES",
     "MODE_MODULES",
     "EXAM_SLIPS_MODULES",
+    "LIVE_MODULES",
     "RESULTS_MODULES",
     "SITTING_MODULES",
     "TESTS_MODULES",
     "choose_page",
     "mode_page",
     "exam_slips_page",
+    "live_page",
     "results_page",
     "sitting_page",
     "tests_page",
