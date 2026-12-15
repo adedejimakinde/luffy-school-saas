@@ -56,6 +56,7 @@ from cbt.api import router as cbt_router
 from cbt.sitting_api import router as cbt_sitting_router
 from cbt.results_api import router as cbt_results_router
 from cbt.live_api import router as cbt_live_router
+from cbt.gate import NOT_CBT_STAFF, NOT_HERE, NotCbtStaff
 from fees.api import router as fees_router
 from fees.bank_api import router as fees_bank_router
 from fees.virtual_api import router as fees_virtual_router
@@ -232,6 +233,12 @@ def card_withheld(request, exc):
         },
         status=403,
     )
+
+
+@api.exception_handler(NotCbtStaff)
+def not_cbt_staff(request, exc):
+    """The CBT door's 404 (`cbt.gate`): a code for the pages and a sentence for a person."""
+    return api.create_response(request, {"code": NOT_CBT_STAFF, "detail": NOT_HERE}, status=404)
 
 
 @api.exception_handler(AuthenticationError)

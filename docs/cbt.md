@@ -643,7 +643,10 @@ invigilator keeps what their teaching already gives them and gains only the live
 **Every staff CBT route answers 404 to a login with no CBT role here** (`cbt.gate`): a
 bursar, a parent or a student, a bursar named invigilator included, is told the route is
 not there before any route is asked, where before some routes answered 403 with a sentence.
-The principal, the vice principal, a teacher and the administrator are asked by each route
+The 404 is the same on every route behind the door: `{"code": "not_cbt_staff", "detail": "Tests
+are run by teachers, the principal and the vice principal."}`, so the CBT pages say "This
+page is not yours" and not "This is not a school's address", which a bare 404 means to
+them. The principal, the vice principal, a teacher and the administrator are asked by each route
 as before. The two kinds of route outside the gate ask their own question: the live view
 and the invigilator routes, and a family's released scores (`GET /api/cbt/scores/`, which
 answers anybody with their own children here, so staff an empty list).

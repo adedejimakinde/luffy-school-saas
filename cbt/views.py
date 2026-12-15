@@ -49,6 +49,7 @@ RESULTS_MODULES = (
 SITTING_MODULES = (
     "web/html.js",
     "web/http.js",
+    "web/picker.js",
     "exam-slips/print.js",
     "test-sitting/api.js",
     "test-sitting/states.js",

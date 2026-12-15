@@ -417,6 +417,11 @@ class InvigilatorsTests(LiveSetUp):
                     self.assertEqual(response.json(), {"children": []})
                     continue
                 self.assertIn(response.status_code, (404, 405), response.content)
+                if response.status_code == 404 and path.startswith(f"/api/cbt/tests/{self.test_id}/"):
+                    # The door's own 404, coded so the pages say "not yours" (`cbt.gate`); the
+                    # invigilator routes ask their own question (`cbt.live_api`).
+                    door = "/invigilators/" not in path
+                    self.assertEqual(response.json().get("code"), "not_cbt_staff" if door else None, path)
 
         self.assertEqual(self.remove(self.head, self.bursar).status_code, 200)
         self.assertEqual(self.live(self.bursar).status_code, 404, "removed: gone on the very next request")

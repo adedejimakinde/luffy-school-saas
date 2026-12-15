@@ -181,7 +181,8 @@ class SettingTheModeTests(test_marking.test_sitting.test_banks_and_tests.BanksSe
             with self.subTest(who=who.user.username):
                 self.assertEqual(self.post(who, f"tests/{self.test_id}/mode/", body).status_code, status)
                 self.assertEqual(self.get(who, f"tests/{self.test_id}/mode/").status_code, status)
-        self.assertEqual(self.post(self.student, f"tests/{self.test_id}/mode/", body).status_code, 403)
+        # No CBT role here: the door's 404 (`cbt.gate`).
+        self.assertEqual(self.post(self.student, f"tests/{self.test_id}/mode/", body).status_code, 404)
 
     def test_a_mode_is_fixed_once_the_test_is_sent_for_approval(self):
         self.english()

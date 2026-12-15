@@ -87,12 +87,15 @@ class OnlyWhoCanPrintSlipsAreOfferedTheButtonsTests(SlipsFromTheSittingSetUp):
 
     def test_the_routes_refuse_anybody_else_whatever_the_page_drew(self):
         before = self.counts(self.stmarys)
-        for who in (self.vp, self.bursar_or_other()):
+        bursar = self.bursar_or_other()
+        for who in (self.vp, bursar):
+            # The bursar holds no CBT role here: the door's 404 (`cbt.gate`).
+            refused = 404 if who is bursar else 403
             with self.subTest(who=who.user.username):
                 response, slips = self.printing(who, self.jss1a_id, replace=True)
-                self.assertEqual(response.status_code, 403)
+                self.assertEqual(response.status_code, refused)
                 response, slips = self.printing(who, self.jss1a_id, student=self.children["ada"].pk)
-                self.assertEqual(response.status_code, 403)
+                self.assertEqual(response.status_code, refused)
                 self.assertIsNone(slips)
         self.assertEqual(self.counts(self.stmarys), before)
 

@@ -51,7 +51,13 @@ export async function mount(
     fetchImpl = fetch,
     location = window.location,
     doc = typeof document === "undefined" ? null : document,
-    timers = { setTimeout, clearTimeout, setInterval, clearInterval },
+    // Wrapped: a browser's timer called as a method of another object throws "Illegal invocation".
+    timers = {
+      setTimeout: (fn, ms) => setTimeout(fn, ms),
+      clearTimeout: (id) => clearTimeout(id),
+      setInterval: (fn, ms) => setInterval(fn, ms),
+      clearInterval: (id) => clearInterval(id),
+    },
     clock = () => Date.now(),
   } = {},
 ) {

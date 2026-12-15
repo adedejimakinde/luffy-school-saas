@@ -4,8 +4,10 @@
 administrator reach CBT by their roles, and each route then asks its own question of them
 (`cbt.access`), answering 403 with a sentence where the page has one to say. **Anybody else
 signed in here** (a bursar, a parent, a student, a bursar named invigilator) is told the
-route is not there, 404, before any route is asked: the same answer as a route that does
-not exist, so nothing about the school's tests can be learnt from which routes refuse.
+route is not there, 404, before any route is asked: the same answer on every route behind
+the door, whatever the test, so nothing about the school's tests can be learnt from which
+routes refuse. Its body carries `code: "not_cbt_staff"` and one plain sentence, so the CBT
+pages can say "This page is not yours" rather than "not a school's address".
 
 Two kinds of route stay on the plain `session_auth`, each asking its own question: the
 live view and the invigilator routes (`cbt.live_api`), which an invigilator of any staff
@@ -16,8 +18,6 @@ Reads `request.school_roles`, which `SchoolAccessMiddleware` already read with
 **refuse**: a login it lets through is asked again by `roles_at()` in the route's own gate.
 """
 
-from django.http import Http404
-
 from accounts.models import Role
 from accounts.session import SchoolSessionAuth
 
@@ -27,11 +27,23 @@ CBT_ROLES = frozenset(
 )
 
 
+#: The 404's `code`: the CBT pages say "This page is not yours" for it, not "not a school's
+#: address", which is what a bare 404 means to them (the portal's host).
+NOT_CBT_STAFF = "not_cbt_staff"
+
+#: The 404's sentence, under "This page is not yours".
+NOT_HERE = "Tests are run by teachers, the principal and the vice principal."
+
+
+class NotCbtStaff(Exception):
+    """Raised by the door; `api.py` answers it 404 `{"code", "detail"}` (`not_cbt_staff`)."""
+
+
 class CbtStaffAuth(SchoolSessionAuth):
     def authenticate(self, request, key):
         user = super().authenticate(request, key)
         if user is not None and not set(getattr(request, "school_roles", ())) & CBT_ROLES:
-            raise Http404("Not found.")
+            raise NotCbtStaff()
         return user
 
 

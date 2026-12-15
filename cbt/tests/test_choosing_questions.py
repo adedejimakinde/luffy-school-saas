@@ -341,10 +341,11 @@ class OnlyWhoWritesTheTestChoosesTests(ChoosingSetUp):
                     self.assertNotRegex(response.content.decode(), KEYS)
             with self.subTest(named=named, path="choose"):
                 self.assertEqual(self.choose(test_id, self.admin, selection="hand", picked=self.picked(ids[1])).status_code, 403)
+        # A login with no CBT role here is not found on any staff CBT route (`cbt.gate`).
         for who in (self.bursar, self.parent_user, self.student):
             for path in self.paths(test_id):
                 with self.subTest(who=str(who), path=path):
-                    self.assertEqual(self.get(who, path).status_code, 403)
+                    self.assertEqual(self.get(who, path).status_code, 404)
         with connected_to(self.stmarys):
             self.assertEqual(list(TestPick.objects.values_list("question_id", flat=True)), [ids[0]])
 

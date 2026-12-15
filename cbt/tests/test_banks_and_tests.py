@@ -414,13 +414,14 @@ class NobodyElseReachesAnythingTests(BanksSetUp):
             self.assertEqual(Question.objects.count(), 6)
 
     def test_a_student_never_reaches_a_route_that_carries_a_key(self):
-        """Every route a staff member reads a key through refuses a student first."""
+        """Every route a staff member reads a key through refuses a student first: the CBT
+        door's 404 (`cbt.gate`), a code and a sentence and nothing else."""
         test_id = self.published()
         for path in (f"tests/{test_id}/", f"banks/{self.maths_id}/1/", "tests/", "banks/"):
             with self.subTest(path=path):
                 response = self.get(self.student, path)
-                self.assertEqual(response.status_code, 403)
-                self.assertEqual(sorted(response.json()), ["detail"])
+                self.assertEqual(response.status_code, 404)
+                self.assertEqual(sorted(response.json()), ["code", "detail"])
 
 
 class NoAnswerKeyReachesADeviceTests(BanksSetUp):

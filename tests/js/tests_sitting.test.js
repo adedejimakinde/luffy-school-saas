@@ -362,3 +362,22 @@ test("naming one asks the school and redraws the section from its answer", async
   assert.match(root.innerHTML, /Named\. They see the live view of this test/);
   assert.match(root.innerHTML, /data-action="ask-remove-inv-71"/);
 });
+
+test("the CBT door's coded 404 is 'not yours'; a bare 404 is still the portal's host", async () => {
+  const { refusalFor, REFUSAL } = await import("../../static/test-sitting/api.js");
+  assert.equal(refusalFor(404, { code: "not_cbt_staff", detail: "Tests are run by teachers." }), REFUSAL.NOT_YOURS);
+  assert.equal(refusalFor(404, { detail: "Not Found" }), REFUSAL.WRONG_HOST);
+  assert.equal(refusalFor(404, null), REFUSAL.WRONG_HOST);
+  for (const page of ["tests", "test-choose", "test-results", "exam-slips", "test-mode"]) {
+    const api = await import(`../../static/${page}/api.js`);
+    assert.equal(api.refusalFor(404, { code: "not_cbt_staff" }), api.REFUSAL.NOT_YOURS, page);
+    assert.equal(api.refusalFor(404, {}), api.REFUSAL.WRONG_HOST, page);
+  }
+  const root = fakeRoot();
+  await mount(root, {
+    fetchImpl: async () => ({ ok: false, status: 404, headers: { get: () => "application/json" }, json: async () => ({ code: "not_cbt_staff", detail: "Tests are run by teachers, the principal and the vice principal." }) }),
+    location: { hash: "#9" },
+  });
+  assert.match(root.innerHTML, /This page is not yours/);
+  assert.match(root.innerHTML, /Tests are run by teachers, the principal and the vice principal\./);
+});

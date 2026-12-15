@@ -162,5 +162,9 @@ export async function mount(root, { fetchImpl = fetch, location = window.locatio
 
 if (typeof document !== "undefined") {
   const root = document.getElementById("test-sitting");
-  if (root) mount(root);
+  if (root) {
+    // The staff list for naming an invigilator is a select: the picker, as an enhancement.
+    import("../web/picker.js").then((picker) => picker.enhanceSelects(root), () => {});
+    mount(root);
+  }
 }
