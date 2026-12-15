@@ -186,14 +186,16 @@ class OnlyThePrincipalTheAdministratorAndAnExamOfficerPrintTests(ExamSlipsSetUp)
     def test_nobody_else_reads_or_prints_and_a_refusal_writes_nothing(self):
         student = self.children["ada"]
         for who in (self.teacher, self.tayo, self.vp, self.bursar, student):
+            # The bursar and the student hold no CBT role here: the door's 404 (`cbt.gate`).
+            refused = 404 if who in (self.bursar, student) else 403
             with self.subTest(role=who.role, who=who.user.username):
-                self.assertEqual(self.overview(who).status_code, 403)
-                self.assertEqual(self.class_slips(who, self.jss1a_id).status_code, 403)
+                self.assertEqual(self.overview(who).status_code, refused)
+                self.assertEqual(self.class_slips(who, self.jss1a_id).status_code, refused)
                 response, slips, _ = self.print_class(who, self.jss1a_id)
-                self.assertEqual(response.status_code, 403)
+                self.assertEqual(response.status_code, refused)
                 self.assertIsNone(slips)
                 response, _ = self.print_student(who, self.jss1a_id, self.children["ada"])
-                self.assertEqual(response.status_code, 403)
+                self.assertEqual(response.status_code, refused)
         self.assertEqual(self.pins_of(), [])
         self.assertEqual(self.prints(), [])
 
@@ -233,7 +235,8 @@ class OnlyThePrincipalTheAdministratorAndAnExamOfficerPrintTests(ExamSlipsSetUp)
         self.assertEqual(len(self.prints()), 2)
 
     def test_an_exam_officer_whose_teaching_place_is_suspended_cannot_print(self):
-        """Still signed in here as the bursar, so the refusal is the grant's, not the door's."""
+        """Still signed in here as the bursar, which is no CBT role: the door's 404
+        (`cbt.gate`) before the grant is asked."""
         sola = User.objects.create_user("sola", PASSWORD, full_name="Sola Ige")
         teaching = grant_membership(sola, self.stmarys, Role.TEACHER)
         grant_membership(sola, self.stmarys, Role.BURSAR)
@@ -244,8 +247,8 @@ class OnlyThePrincipalTheAdministratorAndAnExamOfficerPrintTests(ExamSlipsSetUp)
         Membership.objects.filter(pk=teaching.pk).update(status=MembershipStatus.SUSPENDED)
         response, _, _ = self.print_class(sola, self.jss1a_id)
 
-        self.assertEqual(response.status_code, 403)
-        self.assertEqual(self.overview(sola).status_code, 403)
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(self.overview(sola).status_code, 404)
         self.assertEqual(len(self.prints()), 1)
 
     def test_no_term_open_refuses_with_a_sentence(self):
@@ -274,9 +277,11 @@ class OnlyThePrincipalNamesExamOfficersTests(ExamSlipsSetUp):
         self.name(self.head, self.teacher)
         before = len(self.grants())
         for who in (self.admin, self.vp, self.teacher, self.tayo, self.bursar):
+            # The bursar holds no CBT role here: the door's 404 (`cbt.gate`).
+            refused = 404 if who is self.bursar else 403
             with self.subTest(who=who.user.username):
-                self.assertEqual(self.name(who, self.tayo).status_code, 403)
-                self.assertEqual(self.end(who, self.teacher).status_code, 403)
+                self.assertEqual(self.name(who, self.tayo).status_code, refused)
+                self.assertEqual(self.end(who, self.teacher).status_code, refused)
         self.assertEqual(len(self.grants()), before)
         with connected_to(self.stmarys):
             self.assertEqual(access.officer_memberships([self.teacher.pk, self.tayo.pk]), {self.teacher.pk})

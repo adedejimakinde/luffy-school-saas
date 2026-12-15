@@ -30,11 +30,11 @@ from django.utils import timezone
 from ninja import Router, Schema
 
 from academics.models import ClassGroup
-from accounts.session import session_auth
 from gradebook.models import Subject
 from typography import keep_together
 
 from . import access, banks, modes, paper, setting
+from .gate import cbt_staff_auth
 from .models import (
     Question,
     QuestionBank,
@@ -46,7 +46,7 @@ from .models import (
     TestStateChange,
 )
 
-router = Router(auth=session_auth)
+router = Router(auth=cbt_staff_auth)
 
 _NOT_BANKS = "Question banks are read by teachers of the subject, the vice principal and the principal."
 _NOT_TESTS = "Tests are set by teachers and approved by the principal or the vice principal."

@@ -14,7 +14,8 @@ const BASE = "/api/cbt/";
 
 export function refusalFor(status, body) {
   if (status === 403) return REFUSAL.NOT_YOURS;
-  if (status === 404) return REFUSAL.WRONG_HOST;
+  // `cbt.gate`: signed in here with no CBT role. Any other 404 is the portal's host.
+  if (status === 404) return body && body.code === "not_cbt_staff" ? REFUSAL.NOT_YOURS : REFUSAL.WRONG_HOST;
   if (status === 401) return body && body.code === "session_expired" ? REFUSAL.EXPIRED : REFUSAL.SIGNED_OUT;
   return REFUSAL.BROKEN;
 }
@@ -47,6 +48,13 @@ export const giveExtraTime = ({ testId, studentId, minutes, reason, fetchImpl = 
   write(`tests/${id(testId)}/students/${id(studentId)}/extra-time/`, { minutes, reason }, fetchImpl);
 export const allowRetake = ({ testId, studentId, reason, fetchImpl = fetch }) =>
   write(`tests/${id(testId)}/students/${id(studentId)}/retake/`, { reason }, fetchImpl);
+
+/** A test's invigilators (`cbt/live_api.py`): who is named, who could be, and every act. */
+export const fetchInvigilators = ({ testId, fetchImpl = fetch }) => send(() => getJson(`${BASE}tests/${id(testId)}/invigilators/`, { fetchImpl }), { write: true });
+export const nameInvigilator = ({ testId, membershipId, fetchImpl = fetch }) =>
+  write(`tests/${id(testId)}/invigilators/`, { membership_id: Number(membershipId) }, fetchImpl);
+export const removeInvigilator = ({ testId, membershipId, fetchImpl = fetch }) =>
+  write(`tests/${id(testId)}/invigilators/${id(membershipId)}/remove/`, {}, fetchImpl);
 
 
 /** A class's slips, or one student's: the PDF (the one place a PIN is written out), or a sentence. */

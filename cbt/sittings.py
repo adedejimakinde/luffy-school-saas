@@ -303,6 +303,9 @@ class Log:
     may_print: bool
     code_changes: List[dict]
     controls: List[dict]
+    #: May this login name and remove the test's invigilators (`access.names_invigilators`)?
+    #: Only draws the section: the routes ask again.
+    may_name_invigilators: bool = False
 
 
 def _iso(at):
@@ -458,6 +461,7 @@ def sitting_log_as(actor, school, test_id) -> Log:
         may_extend=access.gives_extra_time(actor, school, test),
         may_retake=may_retake,
         may_print=may_print,
+        may_name_invigilators=access.names_invigilators(actor, school),
         code_set=bool(test.code_digest),
         code_changes=[
             {"what": f"Code {c.kind}", "by": c.by_name, "role": c.role, "at": _iso(c.at)}

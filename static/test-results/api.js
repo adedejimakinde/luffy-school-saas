@@ -20,7 +20,8 @@ const BASE = "/api/cbt/";
 
 export function refusalFor(status, body) {
   if (status === 403) return REFUSAL.NOT_YOURS;
-  if (status === 404) return REFUSAL.WRONG_HOST;
+  // `cbt.gate`: signed in here with no CBT role. Any other 404 is the portal's host.
+  if (status === 404) return body && body.code === "not_cbt_staff" ? REFUSAL.NOT_YOURS : REFUSAL.WRONG_HOST;
   if (status === 401) return body && body.code === "session_expired" ? REFUSAL.EXPIRED : REFUSAL.SIGNED_OUT;
   return REFUSAL.BROKEN;
 }

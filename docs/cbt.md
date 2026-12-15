@@ -413,7 +413,14 @@ by the clock: that is a retake.
 | Principal | All | All | All; release and restore; sets cross-subject practice; names exam officers |
 | Exam officer (a teacher, the vice principal or the administrator, named by the principal) | Their own, as a teacher | Cross-subject practice and, for extra time, PIN slips and retakes, any test in the school | No scores beyond what their role already shows |
 | Administrator | **None** | Title, class, window, size and code state; never the questions before the test opens. Opens and closes sittings, changes the code | The sitting log from the start; **scores only after release**. Prints PIN slips; gives extra time |
+| Invigilator (any member of staff, named for **one test** by the principal or an exam officer) | Nothing beyond their own role | The **live view of that test** alone: no other test, no question, no event history, no PIN printing, no extra time, no retake, no code | None: per student a **count** of questions answered, never which, and no score |
+| Bursar, parent, student (not named) | Never | **404** on every staff CBT route and on the live view | A parent's and a student's own released scores, on `/test-scores/` |
 | Platform staff | None of a school's content (as `gradebook` excludes them) | None | None; they run provider removal |
+
+**The live view** (`/tests/live/`, "Live invigilation" below) is read by everybody who reads
+the sitting log (the test's teachers, the principal, the vice principal, an exam officer
+and the administrator) and by that test's named invigilators. Nothing anybody could do
+before it changes: being named invigilator adds the one live view and takes nothing away.
 
 Tenant isolation as everywhere else: every table above lives in the school's schema;
 the provider tables below are the only shared ones, and they hold no school data.
@@ -563,6 +570,117 @@ line in two minutes. `cbt.SignInRefusal` is append-only (migration 0005).
 nothing new; a wrong code is written only when a test is open to the student's class,
 because no sitting was waiting on them otherwise; and the throttle's own counts are
 unchanged.
+
+## Live invigilation
+
+Built so that whoever stands in a computer room during a test can see, on the room's own
+desktop or on a phone, who is writing, who has dropped off and how long each has left,
+without the full sitting log and without anything a student must not see over their
+shoulder.
+
+**The page.** `/tests/live/#<test id>` for all of a test's classes, `#<test id>/<class id>`
+for one; the sitting page links to it ("Watch it live"), and a named invigilator reaches it
+from **Invigilate** in the menu, which lists their tests. A summary line, then one line per
+student, offline and not started first:
+
+| status, in the page's words | when |
+| --- | --- |
+| Not started | placed in the class, no attempt |
+| Writing, online now | an open attempt whose computer was heard from within the heartbeat gap (`sitting.GAP_SECONDS`, 60 s; a heartbeat comes every 20 s) |
+| Offline since HH:MM | an open attempt whose computer has been quiet longer than that; the time is the last contact (`AttemptSession.last_seen_at`) |
+| Submitted at HH:MM | the student submitted |
+| Closed by the clock at HH:MM | the deadline and its late window have passed; the live view only says so, and the server closes it the next time anything touches it |
+| Ended by staff at HH:MM | the sitting was closed by hand with "end every attempt" |
+
+Beside each: **Answered N of M**, where N is the questions with a current choice (the
+counted answers, `sitting.counted_answers()`'s rule, less any cleared) and M the paper's
+size; **time left**, from the server's deadline with extra time, counted down on the
+device each second against the school's clock (set from `now` on every answer) and
+corrected on every refresh; and the flags the log already counts: **Left the page N
+times**, **Computer replaced**, **Late answers refused**. The summary counts started,
+writing, offline, submitted (closed by the clock and ended by staff included: their answers
+are in) and not started.
+
+**Refreshing.** Every 15 seconds while the sitting runs; **paused while the tab is hidden**
+and asked again as soon as it is shown; **stopped** once nobody is writing and nobody else
+can start (no open attempt, and no class open with somebody not started). If the school
+cannot be reached the page keeps what it last showed and says when it tried.
+
+**The endpoint** is `GET /api/cbt/tests/{id}/live/?class_id=`, separate from the sitting
+log and light: those fields and nothing else, no events, no sign-ins, no actions. **Two
+statements for the rows whatever the class**: the roster with names and admission numbers,
+and each student's latest attempt with its extra minutes, last contact, answers counted and
+flags worked out by the database in correlated subqueries. With the test, its classes, the
+access check, the session and the counter, a request is a fixed number of statements:
+`cbt.tests.test_live` pins it at 40 students and at 300. **Nothing is written** but the
+counter. **Counted per account**: `CBT_LIVE_MAX_PER_ACCOUNT` (20) requests per
+`CBT_LIVE_WINDOW` (60 s), five screens open under one account, in the sign-in throttle's
+table (`SignInScope.CBT_LIVE`) by one upsert (`throttling.take()`); past it a 429 with
+`retry_after` and `Retry-After`, and the page waits exactly that long.
+
+**No item, option, choice or score** is in the answer, as a key or a value: the test walks
+every key of the JSON against a list decided in it.
+
+**Invigilators.** `cbt.InvigilatorGrant(test, membership_id, kind, membership_name, role,
+by_id, by_name, by_role, at)`, kind `named` or `removed`, append-only (trigger
+`cbt_invigilator_grants_are_append_only`); the latest row for a (test, membership) decides
+(`access.invigilated_tests()`). **The principal or an exam officer** names any member of
+staff of this school who can act here, on the sitting page's Invigilators section, and
+removes them there; both are logged with who and when, and the section shows the history.
+**A removal takes effect on the invigilator's very next request**: nothing is cached. A
+suspended or ended membership invigilates nothing while it is so. Routes:
+`GET /api/cbt/tests/{id}/invigilators/`, `POST` to it with `membership_id`, and
+`POST .../invigilators/{membership_id}/remove/`; `GET /api/cbt/live/` lists the login's own
+(404 when there are none), and is offered, as the menu link is, to a teacher, the vice
+principal or a bursar, never the principal or the administrator, who reach every sitting
+from the Tests page.
+
+**What an invigilator sees** is the live view of that test, and nothing else: not another
+test's, not the sitting log (no event history, no failed sign-ins), no question, no score,
+no PIN printing, no extra time, no retake, no code, no opening or closing. A teacher named
+invigilator keeps what their teaching already gives them and gains only the live view.
+
+**Every staff CBT route answers 404 to a login with no CBT role here** (`cbt.gate`): a
+bursar, a parent or a student, a bursar named invigilator included, is told the route is
+not there before any route is asked, where before some routes answered 403 with a sentence.
+The 404 is the same on every route behind the door: `{"code": "not_cbt_staff", "detail": "Tests
+are run by teachers, the principal and the vice principal."}`, so the CBT pages say "This
+page is not yours" and not "This is not a school's address", which a bare 404 means to
+them. The principal, the vice principal, a teacher and the administrator are asked by each route
+as before. The two kinds of route outside the gate ask their own question: the live view
+and the invigilator routes, and a family's released scores (`GET /api/cbt/scores/`, which
+answers anybody with their own children here, so staff an empty list).
+
+### Controls
+
+`cbt/tests/test_live.py`, on two schools whose first test, class and student share ids:
+
+- each status, the answered count (a change of mind is one question, a cleared answer
+  none), the deadline with extra time, the flags, the order and the summary; closed by the
+  clock without a write; one class at a time, and a class that does not sit it is 404;
+- the refresh stops once nobody is writing and nobody else can start;
+- **no key of the answer** names an item, an option, a choice, a score, a mark, an event or
+  a key, and no stem or option text is in it, read as the administrator;
+- **40 and 300 students cost the same**, pinned, with the counted answers read in one
+  statement, as the principal, a teacher of the test and an invigilator;
+- the counter: past the limit a 429 with the wait, another account not held up, a new
+  window open again;
+- everybody who reads the log reads the live view and the log as before; a bursar, a
+  parent, a student and a teacher who teaches none of it get 404, and the same id at a
+  school with no such test is 404;
+- naming and removing by the principal and an exam officer, logged, refused to a teacher,
+  the vice principal and the administrator (403) and a bursar or parent (404), refused for
+  a student or another school's staff; the rows cannot be edited or deleted;
+- an invigilator sees that test's live view, gets 404 on another test, on **every other
+  route under `/api/cbt/`** (each one enumerated from the URL configuration), and at the
+  other school, sees the test in their list and Invigilate in their menu, and loses all of
+  it on the next request once removed; a teacher named gains the view and nothing they
+  lacked; a suspended one sees nothing.
+
+`tests/js/tests_live.test.js` holds the page: the words, the countdown against the school's
+clock, pausing while hidden, stopping, and waiting on a 429. `tests/test_budget.py` holds
+its weight, and `tests/test_menu.py` that Invigilate is linked exactly where `/api/cbt/live/`
+answers.
 
 ## Left for later
 

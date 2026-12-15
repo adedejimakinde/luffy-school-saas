@@ -311,3 +311,73 @@ test("a refused print says the school's sentence and saves nothing", async () =>
   assert.deepEqual(saved, []);
   assert.match(root.innerHTML, /No term is open\./);
 });
+
+// -- invigilators (`docs/cbt.md`, "Live invigilation") --
+
+const BOARD = {
+  test_id: 9,
+  title: "First CA",
+  current: [{ membership_id: 70, name: "Femi <b>Sanni</b>", role: "Bursar", by: "Grace Head", at: "2026-11-09T07:00:00Z" }],
+  staff: [{ membership_id: 71, name: "Tayo Ojo", role: "Teacher" }],
+  history: [{ what: "Named", name: "Femi Sanni", by: "Grace Head", by_role: "principal", at: "2026-11-09T07:00:00Z" }],
+};
+
+test("the principal or an exam officer names and removes invigilators; nobody else sees the section", () => {
+  const html = states.sittingView({ ...LOG, may_name_invigilators: true }, { board: BOARD });
+  assert.match(html, /<h2>Invigilators<\/h2>/);
+  assert.match(html, /Femi &lt;b&gt;Sanni&lt;\/b&gt;/, "a name is text");
+  assert.match(html, /data-action="ask-remove-inv-70"/);
+  assert.match(html, /<option value="71">Tayo Ojo \(Teacher\)<\/option>/);
+  assert.match(html, /data-form="invigilator"/);
+  assert.match(html, /Named Femi Sanni, by Grace Head \(principal\)/);
+  assert.match(html, /No question, score, history, PIN, extra time or retake/);
+  const asking = states.sittingView({ ...LOG, may_name_invigilators: true }, { board: BOARD, confirming: "remove-inv-70" });
+  assert.match(asking, /They lose the live view at once/);
+  assert.match(asking, /data-action="remove-invigilator" data-member="70"/);
+  const teacher = states.sittingView(LOG, { board: BOARD });
+  assert.doesNotMatch(teacher, /Invigilators/);
+  assert.match(teacher, /<a class="btn" href="..\/live\/#9">Watch it live<\/a>/, "everybody who reads the log can watch");
+});
+
+test("naming one asks the school and redraws the section from its answer", async () => {
+  forgetToken();
+  const asked = [];
+  const fetchImpl = async (url, options = {}) => {
+    asked.push([options.method || "GET", url, options.body || ""]);
+    const body = url.endsWith("/api/csrf/")
+      ? { csrf_token: "t" }
+      : url.endsWith("/sitting/")
+        ? { ...LOG, may_name_invigilators: true }
+        : url.endsWith("/invigilators/") && options.method === "POST"
+          ? { ...BOARD, current: [...BOARD.current, { membership_id: 71, name: "Tayo Ojo", role: "Teacher", by: "Grace Head", at: "2026-11-09T07:05:00Z" }], staff: [] }
+          : BOARD;
+    return { status: 200, json: async () => body, headers: { get: () => "application/json" } };
+  };
+  const root = fakeRoot();
+  await mount(root, { fetchImpl, location: { hash: "#9" } });
+  assert.match(root.innerHTML, /Femi &lt;b&gt;Sanni/);
+  await root.submit({ dataset: { form: "invigilator" }, membership_id: { value: "71" } });
+  const named = asked.find(([method, url]) => method === "POST" && url.endsWith("/invigilators/"));
+  assert.deepEqual(JSON.parse(named[2]), { membership_id: 71 });
+  assert.match(root.innerHTML, /Named\. They see the live view of this test/);
+  assert.match(root.innerHTML, /data-action="ask-remove-inv-71"/);
+});
+
+test("the CBT door's coded 404 is 'not yours'; a bare 404 is still the portal's host", async () => {
+  const { refusalFor, REFUSAL } = await import("../../static/test-sitting/api.js");
+  assert.equal(refusalFor(404, { code: "not_cbt_staff", detail: "Tests are run by teachers." }), REFUSAL.NOT_YOURS);
+  assert.equal(refusalFor(404, { detail: "Not Found" }), REFUSAL.WRONG_HOST);
+  assert.equal(refusalFor(404, null), REFUSAL.WRONG_HOST);
+  for (const page of ["tests", "test-choose", "test-results", "exam-slips", "test-mode"]) {
+    const api = await import(`../../static/${page}/api.js`);
+    assert.equal(api.refusalFor(404, { code: "not_cbt_staff" }), api.REFUSAL.NOT_YOURS, page);
+    assert.equal(api.refusalFor(404, {}), api.REFUSAL.WRONG_HOST, page);
+  }
+  const root = fakeRoot();
+  await mount(root, {
+    fetchImpl: async () => ({ ok: false, status: 404, headers: { get: () => "application/json" }, json: async () => ({ code: "not_cbt_staff", detail: "Tests are run by teachers, the principal and the vice principal." }) }),
+    location: { hash: "#9" },
+  });
+  assert.match(root.innerHTML, /This page is not yours/);
+  assert.match(root.innerHTML, /Tests are run by teachers, the principal and the vice principal\./);
+});

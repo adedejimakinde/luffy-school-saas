@@ -97,6 +97,7 @@ SCHOOL_PAGES = (
     "/tests/",
     "/tests/results/",
     "/tests/sitting/",
+    "/tests/live/",
     "/tests/choose/",
     "/tests/mode/",
     # The exam door and screen (CBT step 4): a frame, opened here by a member of staff.

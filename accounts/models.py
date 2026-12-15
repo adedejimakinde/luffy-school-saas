@@ -1212,6 +1212,11 @@ class SignInScope(models.TextChoices):
     SIGNUP_ADDRESS = "signup_address", "Sign-up network address"
     SIGNUP_EMAIL = "signup_email", "Sign-up email"
     JOIN_ADDRESS = "join_address", "Join link network address"
+    #: The CBT live view (`cbt.live`, `docs/cbt.md` "Live invigilation"): requests per
+    #: signed-in account per minute, **not failures**, so a page left open on several
+    #: lab computers under one account cannot hammer the school. Counted in one
+    #: statement per request (`throttling.take()`).
+    CBT_LIVE = "cbt_live", "CBT live view account"
 
 
 class SignInAttempts(models.Model):

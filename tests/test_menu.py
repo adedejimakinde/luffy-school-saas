@@ -48,6 +48,8 @@ FIRST_FETCH = {
     "tests": "/api/cbt/tests/",
     "website": "/api/website/",
     "national-ca": "/api/results/national-ca/",
+    # The tests this login is named invigilator of (`cbt.live_api.my_invigilations`).
+    "invigilate": "/api/cbt/live/",
 }
 
 TEACHER = {"home", "register", "marking", "comments", "timetable", "tests", "results", "broadsheet"}

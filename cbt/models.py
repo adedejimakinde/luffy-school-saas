@@ -752,6 +752,48 @@ class SittingControl(models.Model):
         ]
 
 
+class InvigilatorGrant(models.Model):
+    """A member of staff named invigilator of one test, or removed. Append-only.
+    `docs/cbt.md`, "Live invigilation".
+
+    The principal or an exam officer names any member of staff of this school
+    (`cbt.invigilators`). An invigilator sees the live view of **that test** alone: who
+    is writing, who is offline, how many questions each has answered and their time left.
+    Never a question, a score, the event history, a PIN, extra time, a retake or the code.
+    **The latest row for a (test, membership) decides** (`access.is_invigilator()`), so
+    removing is a `removed` row and takes effect on the next request. Nothing is edited or
+    deleted (trigger `cbt_invigilator_grants_are_append_only`).
+    """
+
+    class Kind(models.TextChoices):
+        NAMED = "named", "Named"
+        REMOVED = "removed", "Removed"
+
+    test = models.ForeignKey(Test, related_name="invigilator_grants", on_delete=models.PROTECT)
+    membership_id = models.PositiveBigIntegerField()
+    kind = models.CharField(max_length=8, choices=Kind)
+    #: Their name and role here as they read when this row was written.
+    membership_name = models.CharField(max_length=255)
+    role = models.CharField(max_length=16)
+    by_id = models.PositiveBigIntegerField()
+    by_name = models.CharField(max_length=255)
+    #: "principal" or "exam officer".
+    by_role = models.CharField(max_length=24)
+    at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["at", "id"]
+        indexes = [models.Index(fields=["test", "membership_id"])]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(kind__in=["named", "removed"]), name="an_invigilator_is_named_or_removed"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.membership_name} {self.kind} invigilator of test {self.test_id} by {self.by_name}"
+
+
 class SignInRefusal(models.Model):
     """A sign-in at the exam door that did not get through, and the real reason. **Staff
     only. Append-only.** `docs/cbt.md`, "The staff attempt log".

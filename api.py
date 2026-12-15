@@ -55,6 +55,8 @@ from attendance.services import MARKING_ROLES
 from cbt.api import router as cbt_router
 from cbt.sitting_api import router as cbt_sitting_router
 from cbt.results_api import router as cbt_results_router
+from cbt.live_api import router as cbt_live_router
+from cbt.gate import NOT_CBT_STAFF, NOT_HERE, NotCbtStaff
 from fees.api import router as fees_router
 from fees.bank_api import router as fees_bank_router
 from fees.virtual_api import router as fees_virtual_router
@@ -122,6 +124,9 @@ api.add_router("/cbt/", cbt_sitting_router, tags=["cbt"])
 # Marking, key corrections, sending to CA and release (`docs/cbt.md`, step 5), and a
 # parent's own children's released scores (`/test-scores/`).
 api.add_router("/cbt/", cbt_results_router, tags=["cbt"])
+# Live invigilation (`docs/cbt.md`, "Live invigilation"): the light live view of a sitting,
+# counted per account, and a test's named invigilators.
+api.add_router("/cbt/", cbt_live_router, tags=["cbt"])
 
 # Tenant-host only in practice — `_school_of()` in that module answers 404 on the
 # portal, where `attendance_register` does not exist at all rather than existing
@@ -228,6 +233,12 @@ def card_withheld(request, exc):
         },
         status=403,
     )
+
+
+@api.exception_handler(NotCbtStaff)
+def not_cbt_staff(request, exc):
+    """The CBT door's 404 (`cbt.gate`): a code for the pages and a sentence for a person."""
+    return api.create_response(request, {"code": NOT_CBT_STAFF, "detail": NOT_HERE}, status=404)
 
 
 @api.exception_handler(AuthenticationError)

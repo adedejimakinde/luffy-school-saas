@@ -37,11 +37,18 @@ export function routeOf(hash) {
 
 const refusal = (answer) => ({ step: answer.refusal, ...answer.body });
 
+/** The test's invigilators, for a login that may name them; none for anybody else. */
+async function boardFor(log, fetchImpl) {
+  if (!log.may_name_invigilators) return null;
+  const answer = await api.fetchInvigilators({ testId: log.test_id, fetchImpl });
+  return answer.ok ? answer.body : null;
+}
+
 /** The sitting of the test the hash names, read from the school. */
 export async function load(route, { fetchImpl = fetch } = {}) {
   const answer = await api.fetchSitting({ testId: route[0] || "", fetchImpl });
   if (!answer.ok) return answer.rejected ? { step: REFUSAL.NOT_YOURS, detail: answer.detail } : refusal(answer);
-  return { step: "sitting", log: answer.body };
+  return { step: "sitting", log: answer.body, board: await boardFor(answer.body, fetchImpl) };
 }
 
 export async function mount(root, { fetchImpl = fetch, location = window.location, save = saveFile } = {}) {
@@ -82,6 +89,13 @@ export async function mount(root, { fetchImpl = fetch, location = window.locatio
       return draw();
     }
     if (state.step !== "sitting") return null;
+    if (action === "remove-invigilator") {
+      const result = await api.removeInvigilator({ testId: state.log.test_id, membershipId: hit.dataset.member, fetchImpl });
+      return answered(result, (board) => {
+        state = { ...state, board, confirming: null, detail: "", done: "Removed. They lose the live view at once. This is logged." };
+        draw();
+      });
+    }
     if (action === "print-class" || action === "print-student") {
       const one = action === "print-student";
       const result = await api.printSlips({
@@ -96,13 +110,13 @@ export async function mount(root, { fetchImpl = fetch, location = window.locatio
       const said = one
         ? `Printed. Saved as ${result.filename}. Their earlier slip no longer works.`
         : `Printed. Saved as ${result.filename}. Hand the slips out; any earlier slips for these students no longer work.`;
-      state = again.ok ? { step: "sitting", log: again.body, code: state.code, done: said } : { ...state, confirming: null, detail: "", done: said };
+      state = again.ok ? { step: "sitting", log: again.body, board: state.board, code: state.code, done: said } : { ...state, confirming: null, detail: "", done: said };
       return draw();
     }
     if (action === "set-code") {
       const result = await api.setCode({ testId: state.log.test_id, fetchImpl });
       return answered(result, (log) => {
-        state = { step: "sitting", log, code: log.code, done: "" };
+        state = { step: "sitting", log, board: state.board, code: log.code, done: "" };
         draw();
       });
     }
@@ -127,12 +141,18 @@ export async function mount(root, { fetchImpl = fetch, location = window.locatio
     } else if (kind === "extra") {
       result = await api.giveExtraTime({ testId, studentId: form.dataset.student, minutes: Number(form.minutes.value || 0), reason: form.reason.value, fetchImpl });
       said = "Extra time given. Their timer grows when their computer next hears from the school.";
+    } else if (kind === "invigilator") {
+      const named = await api.nameInvigilator({ testId, membershipId: form.membership_id.value, fetchImpl });
+      return answered(named, (board) => {
+        state = { ...state, board, confirming: null, detail: "", done: "Named. They see the live view of this test from Invigilate in their menu. This is logged." };
+        draw();
+      });
     } else if (kind === "retake") {
       result = await api.allowRetake({ testId, studentId: form.dataset.student, reason: form.reason.value, fetchImpl });
       said = "Retake allowed. They sign in again with the code and their slip.";
     } else return;
     answered(result, (log) => {
-      state = { step: "sitting", log, done: said };
+      state = { step: "sitting", log, board: state.board, done: said };
       draw();
     });
   });
@@ -142,5 +162,9 @@ export async function mount(root, { fetchImpl = fetch, location = window.locatio
 
 if (typeof document !== "undefined") {
   const root = document.getElementById("test-sitting");
-  if (root) mount(root);
+  if (root) {
+    // The staff list for naming an invigilator is a select: the picker, as an enhancement.
+    import("../web/picker.js").then((picker) => picker.enhanceSelects(root), () => {});
+    mount(root);
+  }
 }

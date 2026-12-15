@@ -24,9 +24,10 @@ from accounts.session import session_auth
 
 from . import ca, marking, release
 from .banks import NotYours, Refused
+from .gate import cbt_staff_auth
 from .sittings import NotAllowed
 
-router = Router(auth=session_auth)
+router = Router(auth=cbt_staff_auth)
 
 
 class MessageOut(Schema):
@@ -229,9 +230,12 @@ def restore(request, release_id: int, payload: ReasonIn):
     return _answer(act)
 
 
-@router.get("/scores/", response={200: dict})
+@router.get("/scores/", response={200: dict}, auth=session_auth)
 def family_scores(request):
-    """A parent's own children's released scores. Empty for anybody else."""
+    """A parent's own children's released scores. Empty for anybody else.
+
+    A family's route, not staff's: it stays on `session_auth`, outside `cbt.gate`, and
+    answers every login with its own children here, which for staff is none."""
     school = _school_of(request)
     return {"children": release.family_scores_as(request.user, school)}
 
