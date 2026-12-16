@@ -12,6 +12,13 @@
  *
  * Every value from the paper goes through `esc()`: a question is plain text, drawn as
  * text, never as markup.
+ *
+ * **Pictures** (`practice/pictures.py`): the stem's under the stem, and each option's inside
+ * its option, with the description as its `alt`. Only the question shown is drawn, so a
+ * picture is fetched when its question is first shown and not before; `loading="lazy"`
+ * keeps the review's from coming all at once. Its width and height hold its place while
+ * it loads. A picture that could not be fetched (`missing`, offline before it was ever
+ * shown) is said by its description in its place, as on `/sit/`.
  */
 
 import { esc } from "../web/html.js";
@@ -22,6 +29,23 @@ import { itemsOf, outcome, score, timeUsed } from "./paper.js";
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const lines = (text) => esc(text).replace(/\n/g, "<br>");
 const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="#${name}"/></svg>`;
+
+/** How wide each kind of picture is drawn, for the browser to choose between its two sizes. */
+const SIZES = { "sit-picture": "(max-width: 40rem) 100vw, 48rem", "sit-option-picture": "(max-width: 30rem) 80vw, 20rem" };
+
+/**
+ * One picture of the paper (`{ src, small, alt, width, height, small_width }`), or its
+ * description where it could not be fetched. `""` where there is none.
+ */
+export function picture(p, className, missing = []) {
+  if (!p || !p.src) return "";
+  if (missing.includes(p.src)) return `<span class="${className} sit-picture-missing">Picture: ${esc(p.alt || "")}</span>`;
+  const size = p.width && p.height ? ` width="${esc(p.width)}" height="${esc(p.height)}"` : "";
+  const choice = p.small && p.small_width && p.width
+    ? ` srcset="${esc(p.small)} ${esc(p.small_width)}w, ${esc(p.src)} ${esc(p.width)}w" sizes="${SIZES[className]}"`
+    : "";
+  return `<img class="${className}" src="${esc(p.src)}"${choice}${size} alt="${esc(p.alt || "")}" loading="lazy" decoding="async">`;
+}
 
 export const TEXT = {
   OFFLINE: "You are offline. Your answers are kept on this device, and you can finish and see your score without a connection.",
@@ -87,6 +111,7 @@ function banners(view) {
 
 function question(view) {
   const item = view.items[view.current];
+  const missing = view.missing || [];
   const chosen = view.answers[String(item.id)];
   const flagged = view.flags.includes(item.id);
   const section = view.sections[item.section];
@@ -101,11 +126,12 @@ function question(view) {
     `<button type="button" class="sit-flag${flagged ? " on" : ""}" data-action="flag" aria-pressed="${flagged ? "true" : "false"}">${flagged ? "Flagged for review" : "Flag for review"}</button>`,
     "</div>",
     `<p class="sit-stem" id="stem-${esc(item.id)}">${lines(item.stem)}</p>`,
+    picture(item.picture, "sit-picture", missing),
     `<div class="sit-options" role="radiogroup" aria-labelledby="stem-${esc(item.id)}">`,
     item.options
       .map((o, i) => {
         const on = chosen === o.index;
-        return `<button type="button" class="sit-option${on ? " chosen" : ""}" role="radio" aria-checked="${on ? "true" : "false"}" data-action="choose" data-option="${esc(o.index)}" data-key="${LETTERS[i]}"${view.closed ? " disabled" : ""}><span class="sit-letter" aria-hidden="true">${LETTERS[i]}</span><span class="sit-option-text"><span class="sr">Option ${LETTERS[i]}: </span>${esc(o.text)}</span></button>`;
+        return `<button type="button" class="sit-option${on ? " chosen" : ""}" role="radio" aria-checked="${on ? "true" : "false"}" data-action="choose" data-option="${esc(o.index)}" data-key="${LETTERS[i]}"${view.closed ? " disabled" : ""}><span class="sit-letter" aria-hidden="true">${LETTERS[i]}</span><span class="sit-option-text"><span class="sr">Option ${LETTERS[i]}: </span>${esc(o.text)}${picture(o.picture, "sit-option-picture", missing)}</span></button>`;
       })
       .join(""),
     "</div>",
@@ -142,8 +168,8 @@ function keyHints() {
 
 /**
  * The exam screen. `view` is
- * `{ title, sections, items, answers, flags, current, leftMs, online, calcOpen, calc, asking, closed, timeUp }`,
- * where `items` is `paper.itemsOf()`.
+ * `{ title, sections, items, answers, flags, current, leftMs, online, calcOpen, calc, asking, closed, timeUp, missing }`,
+ * where `items` is `paper.itemsOf()` and `missing` the pictures that could not be fetched.
  */
 export function exam(view) {
   return [
@@ -171,7 +197,7 @@ export function exam(view) {
 
 const WORDS = { right: "Correct", wrong: "Wrong", blank: "Not answered" };
 
-function reviewItem(item, answers) {
+function reviewItem(item, answers, missing = []) {
   const chosen = answers[String(item.id)];
   const result = outcome(item, answers);
   const options = item.options
@@ -180,7 +206,7 @@ function reviewItem(item, answers) {
       const mine = chosen !== undefined && chosen !== null && Number(chosen) === o.index;
       const notes = [right ? "correct answer" : "", mine ? "your answer" : ""].filter(Boolean);
       const cls = ["practice-option", right ? "right" : "", mine && !right ? "wrong" : ""].filter(Boolean).join(" ");
-      return `<li class="${cls}"><span class="sit-letter" aria-hidden="true">${LETTERS[i]}</span><span class="practice-option-text"><span class="sr">Option ${LETTERS[i]}: </span>${esc(o.text)}${notes.length ? ` <strong class="practice-mark">(${notes.join(", ")})</strong>` : ""}</span></li>`;
+      return `<li class="${cls}"><span class="sit-letter" aria-hidden="true">${LETTERS[i]}</span><span class="practice-option-text"><span class="sr">Option ${LETTERS[i]}: </span>${esc(o.text)}${picture(o.picture, "sit-option-picture", missing)}${notes.length ? ` <strong class="practice-mark">(${notes.join(", ")})</strong>` : ""}</span></li>`;
     })
     .join("");
   const letter = LETTERS[item.options.findIndex((o) => o.index === Number(item.answer))];
@@ -189,6 +215,7 @@ function reviewItem(item, answers) {
     `<p class="practice-review-head"><span class="sit-count">Question ${item.number}</span><span class="practice-verdict practice-verdict-${result}">${WORDS[result]}</span></p>`,
     item.topic ? `<p class="sit-small">${esc(item.topic)}</p>` : "",
     `<p class="practice-review-stem">${lines(item.stem)}</p>`,
+    picture(item.picture, "sit-picture", missing),
     `<ol class="practice-options">${options}</ol>`,
     `<p><strong>Answer: ${letter}.</strong> ${lines(item.explanation)}</p>`,
     "</li>",
@@ -199,7 +226,7 @@ function reviewItem(item, answers) {
  * The result: the score per subject and the total, the time used, Copy result, the call
  * to action, and every question with its answer and explanation.
  */
-export function results({ attempt, cta, ctaHref, onlyWrong = false, copied = "" }) {
+export function results({ attempt, cta, ctaHref, onlyWrong = false, copied = "", missing = [] }) {
   const result = score(attempt.paper, attempt.answers);
   const items = itemsOf(attempt.paper);
   const mock = result.subjects.length > 1;
@@ -214,7 +241,7 @@ export function results({ attempt, cta, ctaHref, onlyWrong = false, copied = "" 
         `<section class="practice-review-section" aria-labelledby="review-${s}">`,
         `<h4 id="review-${s}">${esc(section.name)}</h4>`,
         shown.length
-          ? `<ol class="practice-review">${shown.map((it) => reviewItem(it, attempt.answers)).join("")}</ol>`
+          ? `<ol class="practice-review">${shown.map((it) => reviewItem(it, attempt.answers, missing)).join("")}</ol>`
           : "<p>Every question in this subject was right.</p>",
         "</section>",
       ].join("");

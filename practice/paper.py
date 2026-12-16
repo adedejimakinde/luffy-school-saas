@@ -5,6 +5,13 @@ even its id. The paper carries each question's answer and explanation, because t
 test is marked in the browser, with no network, and reviewed there at the end
 (`static/practice/app.js`). Nothing a candidate does is sent back except the two
 counts below.
+
+**A picture travels with its question** (`practice.pictures`): the stem's under
+`picture`, and each option's on the option, so it follows its option through the shuffle,
+each as `{src, small, alt, width, height, small_width}`. A question or option with no
+picture is sent exactly as before, with no `picture` key at all. A question naming a
+picture that is no longer there, or that could not be drawn, is not drawn into a paper:
+a missing picture never stands between a candidate and an answer.
 """
 
 import random
@@ -13,7 +20,10 @@ from django.db import IntegrityError, transaction
 from django.db.models import F
 from django.utils import timezone
 
-from .models import PracticeCount, PracticeQuestion
+from files import service
+
+from . import pictures
+from .models import IMAGE_FIELDS, PracticeCount, PracticeQuestion
 from .subjects import BY_SLUG, ENGLISH, MOCK_CHOICES, SECONDS_PER_QUESTION
 
 _random = random.SystemRandom()
@@ -43,19 +53,44 @@ def subjects_for(mode, subjects):
     raise Refused("Choose one subject or a full mock.")
 
 
-def _item(question):
+def _picture(found, key, alt):
+    return {**pictures.shown(found[key]), "alt": alt}
+
+
+def _option(question, i, found):
+    option = {"index": i, "text": question.options[i]}
+    key, alt = question.option_pictures[i]
+    if key:
+        option["picture"] = _picture(found, key, alt)
+    return option
+
+
+def _item(question, found=None):
     order = [0, 1, 2, 3]
     _random.shuffle(order)
-    options = question.options
-    return {
+    item = {
         "id": question.id,
         "topic": question.topic,
         "stem": question.stem,
         # `index` is the option's own letter (0 for A); the list is in the order drawn.
-        "options": [{"index": i, "text": options[i]} for i in order],
+        "options": [_option(question, i, found) for i in order],
         "answer": question.answer_index,
         "explanation": question.explanation,
     }
+    if question.stem_image:
+        item["picture"] = _picture(found, question.stem_image, question.stem_image_alt)
+    return item
+
+
+def _drawable(subject):
+    """The ids of the subject's live questions whose every picture is there, and those pictures.
+
+    The pictures are looked up only when a question names one, in one query.
+    """
+    rows = list(PracticeQuestion.objects.live().filter(subject=subject).values_list("id", *IMAGE_FIELDS))
+    keys = sorted({k for row in rows for k in row[1:] if k})
+    found = service.find_many(keys) if keys else {}
+    return [row[0] for row in rows if all(pictures.usable(found, k) for k in row[1:] if k)], found
 
 
 def draw(mode, subjects):
@@ -67,12 +102,12 @@ def draw(mode, subjects):
     sections = []
     for slug in subjects_for(mode, subjects):
         subject = BY_SLUG[slug]
-        ids = list(PracticeQuestion.objects.live().filter(subject=slug).values_list("id", flat=True))
+        ids, shown = _drawable(slug)
         if not ids:
             raise NoQuestions(f"There are no {subject.name} questions yet. Try another subject.")
         chosen = _random.sample(ids, min(subject.questions, len(ids)))
         found = PracticeQuestion.objects.live().in_bulk(chosen)
-        items = [_item(found[pk]) for pk in chosen if pk in found]
+        items = [_item(found[pk], shown) for pk in chosen if pk in found]
         sections.append({"subject": slug, "name": subject.name, "items": items})
     total = sum(len(section["items"]) for section in sections)
     return {"mode": mode, "sections": sections, "seconds": total * SECONDS_PER_QUESTION}

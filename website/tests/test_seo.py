@@ -212,8 +212,11 @@ class TheSitemapTests(SiteSetUp):
         # And the blog's: its later pages, its posts and their pictures, each
         # held by `blog/tests/test_public.py` to published posts only.
         blog = {"blog-page", "blog-post", "blog-image", "blog-image-small"}
-        # And the CBT practice's two routes the test calls, held by `practice/tests/`: never pages.
-        practice = {"site-cbt-practice-paper", "site-cbt-practice-count"}
+        # And the CBT practice's two routes the test calls, and its questions' pictures,
+        # held by `practice/tests/` (the pictures to live questions only): never pages.
+        practice = {
+            "site-cbt-practice-paper", "site-cbt-practice-count", "site-cbt-practice-picture", "site-cbt-practice-picture-small",
+        }
         self.assertEqual(
             {p.name for p in urlpatterns},
             {*PAGES, "site-sitemap", "site-sitemap-pages", "site-sitemap-blog", "site-sitemap-tools", "site-llms", "site-llms-full", "site-indexnow-key", "site-manifest", *blog, *practice},
