@@ -468,3 +468,93 @@ test("a browser that refuses storage still runs the test to the end", async () =
   await root.click({ "data-action": "submit" });
   assert.match(root.innerHTML, /<strong>50<\/strong>\/100/);
 });
+
+// -- pictures -------------------------------------------------------------------------------
+
+const PICTURES = "/tools/cbt-practice/pictures/";
+
+/** A paper whose first question has a picture under its stem, and whose own B is a picture with no words. */
+function picturedPaper(n = 3) {
+  const paper = subjectPaper(n);
+  const first = paper.sections[0].items[0];
+  first.picture = { src: `${PICTURES}aaaa.webp`, small: `${PICTURES}aaaa-small.webp`, alt: "A cell with its parts labelled", width: 640, height: 320, small_width: 320 };
+  const b = first.options.find((o) => o.index === 1);
+  b.text = "";
+  b.picture = { src: `${PICTURES}bbbb.webp`, small: `${PICTURES}bbbb-small.webp`, alt: "The thin line around the cell", width: 120, height: 80, small_width: 60 };
+  return paper;
+}
+
+const examOf = (paper, more = {}) => states.exam({
+  title: "Biology practice", sections: paper.sections, items: itemsOf(paper), answers: {}, flags: [], current: 0,
+  leftMs: 60_000, online: true, calcOpen: false, calc: { shown: "0" }, asking: false, closed: false, timeUp: false, ...more,
+});
+
+test("a picture is drawn under its stem and inside its option, described, sized and fetched only when shown", () => {
+  const paper = picturedPaper();
+  const html = examOf(paper);
+  assert.match(html, new RegExp(
+    `</p><img class="sit-picture" src="${PICTURES}aaaa.webp" srcset="${PICTURES}aaaa-small.webp 320w, ${PICTURES}aaaa.webp 640w" sizes="[^"]+" width="640" height="320" alt="A cell with its parts labelled" loading="lazy" decoding="async"><div class="sit-options"`,
+  ));
+  // Inside its own option's button, which stays a radio a key or a tap chooses.
+  assert.match(html, new RegExp(
+    `data-option="1" data-key="B"><span class="sit-letter" aria-hidden="true">B</span><span class="sit-option-text"><span class="sr">Option B: </span><img class="sit-option-picture" src="${PICTURES}bbbb.webp"[^>]* width="120" height="80" alt="The thin line around the cell" loading="lazy" decoding="async"></span></button>`,
+  ));
+  assert.equal((html.match(/<img /g) || []).length, 2, "the other options have none");
+  // Only the question shown is drawn, so another question's picture is not asked for.
+  assert.doesNotMatch(examOf(paper, { current: 1 }), /<img /);
+});
+
+test("a picture's description is text, and a picture with no address draws nothing", () => {
+  const paper = picturedPaper(1);
+  paper.sections[0].items[0].picture.alt = '"><script>alert(1)</script>';
+  paper.sections[0].items[0].options[0].picture = { alt: "no src" };
+  const html = examOf(paper);
+  assert.doesNotMatch(html, /<script/);
+  assert.match(html, /alt="&quot;&gt;&lt;script&gt;alert\(1\)&lt;\/script&gt;"/);
+  assert.doesNotMatch(html, /no src/);
+});
+
+test("the result shows the same pictures, each with its description, fetched as they are scrolled to", () => {
+  const paper = picturedPaper();
+  const attempt = { paper, answers: { 1: 1 }, startedAt: 0, deadline: 120_000, finishedAt: 60_000 };
+  const html = states.results({ attempt, cta: "x", ctaHref: "/" });
+  assert.match(html, new RegExp(`<p class="practice-review-stem">Biology question 1</p><img class="sit-picture" src="${PICTURES}aaaa.webp"[^>]*alt="A cell with its parts labelled" loading="lazy"`));
+  assert.match(html, new RegExp(`<span class="sr">Option B: </span><img class="sit-option-picture" src="${PICTURES}bbbb.webp"[^>]*alt="The thin line around the cell" loading="lazy" decoding="async"> <strong class="practice-mark">\\(your answer\\)</strong>`));
+  assert.doesNotMatch(html, DASHES);
+});
+
+test("a picture that cannot be fetched offline is said by its description; answers and the clock go on, and it is asked for again online", async () => {
+  const site = fakeSite(picturedPaper());
+  const { root, app, storage, ticks, clock } = page({ site });
+  await app.ready;
+  await root.click({ "data-action": "start" });
+  await settle();
+  assert.match(root.innerHTML, /<img class="sit-picture"/);
+  site.online = false;
+  app.exam().setOnline(false);
+  const img = (src) => ({ tagName: "IMG", getAttribute: (name) => (name === "src" ? src : null) });
+  await root.error(img(`${PICTURES}aaaa.webp`));
+  await root.error(img(`${PICTURES}bbbb.webp`));
+  assert.match(root.innerHTML, /<span class="sit-picture sit-picture-missing">Picture: A cell with its parts labelled<\/span>/);
+  assert.match(root.innerHTML, /<span class="sit-option-picture sit-picture-missing">Picture: The thin line around the cell<\/span><\/span><\/button>/);
+  assert.doesNotMatch(root.innerHTML, /<img /);
+  // The picture option is chosen and kept as any other, with no network.
+  await root.click({ "data-action": "choose", "data-option": "1" });
+  assert.deepEqual(JSON.parse(storage.getItem("cbt-practice:subject:biology")).answers, { 1: 1 });
+  // Back online: both are asked for again.
+  site.online = true;
+  app.exam().setOnline(true);
+  assert.equal((root.innerHTML.match(/<img class="sit-(option-)?picture"/g) || []).length, 2);
+  assert.doesNotMatch(root.innerHTML, /sit-picture-missing/);
+  // A reload keeps the pictures with the paper, and the answer with them.
+  const second = page({ site: { ...site, online: false }, storage, clock, ticks });
+  await second.app.ready;
+  assert.match(second.root.innerHTML, new RegExp(`src="${PICTURES}aaaa.webp"`));
+  assert.match(second.root.innerHTML, /class="sit-option chosen"[^>]*data-option="1"/);
+  // And the clock runs out as it does for any test: submitted, with the pictures in the review.
+  clock.t += 121_000;
+  ticks.at(-1)();
+  assert.match(second.root.innerHTML, /data-state="results"/);
+  assert.match(second.root.innerHTML, /Time is up/);
+  assert.match(second.root.innerHTML, new RegExp(`<img class="sit-option-picture" src="${PICTURES}bbbb.webp"`));
+});

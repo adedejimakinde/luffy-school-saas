@@ -208,6 +208,12 @@ export function mount(
     return null;
   });
 
+  // A picture that could not be fetched: an image's error does not bubble, so it is caught on the way down.
+  root.addEventListener("error", (event) => {
+    const img = event.target;
+    if (exam && img && img.tagName === "IMG") exam.pictureFailed(img.getAttribute("src"));
+  }, true);
+
   if (doc && doc.addEventListener) doc.addEventListener("keydown", (event) => exam && exam.onKey(event));
   if (win && win.addEventListener) {
     win.addEventListener("online", () => {

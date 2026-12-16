@@ -11,6 +11,7 @@ site only. No school, no account, no sign in. Every page says, word for word:
 | `/tools/cbt-practice/mock/` | Use of English and three chosen subjects: 180 questions in 2 hours |
 | `/tools/cbt-practice/paper/` | GET: a fresh paper (JSON), never cached, never indexed |
 | `/tools/cbt-practice/count/` | POST: one test started or finished (JSON), nothing else |
+| `/tools/cbt-practice/pictures/<key>.webp` | GET: a live question's picture (`-small.webp`, half as wide), never a draft's |
 
 The subjects, their titles, intros and questions and answers are `practice/subjects.py`.
 The pace is the UTME's: 180 questions in 2 hours is 40 seconds a question, and a
@@ -48,10 +49,68 @@ every view), on the portal's `/admin/practice/practicequestion/`:
   A to D, date `2026-12-02` or `02/12/2026`, blank status is draft. Every row is checked
   first: one bad row saves nothing and the page lists each problem by row. A row whose
   subject and stem are already in the bank is skipped, so a file can be imported twice.
+  A question may carry pictures, imported with a zip beside the CSV: see "Pictures".
+- **Pictures in the admin**: the question's page shows a small preview of each picture,
+  sent by the admin's own route to staff superusers only. Its description is edited
+  there; the picture itself comes only through the import.
 
 **Demo questions.** `python manage.py seed_practice_demo` adds three per subject, each
 stem starting `DEMO:`, topic `Demo`, as drafts with no reviewer, so they are never served.
 They are for tests and a fresh demo; real questions come through the admin.
+
+## Pictures
+
+A question's stem and each of its options may carry a picture: a diagram, a graph, a
+labelled cell. Optional everywhere: a question without one is stored, sent and shown
+exactly as before.
+
+**In the CSV**, ten more columns, all optional and in any order beside the others:
+`stem_image, stem_image_alt, option_a_image, option_a_image_alt, option_b_image,
+option_b_image_alt, option_c_image, option_c_image_alt, option_d_image,
+option_d_image_alt`. A file with only the twelve columns imports exactly as before.
+
+- Each `_image` cell is blank or a **file name** in the zip (`cell-diagram.png`), matched
+  ignoring case. No folder and no `..`.
+- Each picture needs its **`_alt`**: what it shows, for a candidate who cannot see it, at
+  most 200 characters. An `_alt` with no picture is a mistake and is refused.
+- **An option with a picture may have no words.** Every option has words, a picture, or
+  both, and the four must still differ. The model and the database hold both rules.
+
+**The zip** is uploaded beside the CSV on the import page (Pictures (zip)), and only
+needed when the file names pictures.
+
+| limit | |
+|---|---|
+| types | PNG, JPG, WebP, SVG, by the file's own bytes, not its name |
+| one picture | at most 500 KB, and about 16 million pixels |
+| the zip | at most 20 MB, as uploaded and as unpacked |
+| names | the file names alone: a folder, `..` or a name twice in the zip is refused |
+
+**Checked before anything is saved.** Every row, every picture a row names and every
+file in the zip. A picture not in the zip, one with no description, a wrong type, one too
+large, a folder or `..`, or a file in the zip that is not a picture: nothing is saved,
+and the page lists each problem by row, or by file for one no row names.
+
+**Kept as a school's CBT question picture is** (`practice/pictures.py`): through the one
+upload service (`files.service`, kind `question_image`) in the public schema, drawn as a
+WebP at most 960 px wide and one half as wide, with nothing of the original kept. A
+picture named by several rows is kept once.
+
+**SVG is drawn as a PNG on import** (`files/svg.py`), never kept or served as SVG. It is
+cleaned first: no DTD entities, and out go scripts, event handlers, `foreignObject`,
+`image`, animation, links (`a` keeps its text) and every reference outside the picture.
+Then resvg draws it 640 to 960 px wide, and the PNG goes on as any other picture.
+
+**On the page.** The stem's picture is under the stem and each option's inside its
+option button, with its description as `alt`, its width and height set so the page keeps
+its place, `loading="lazy"`, and a phone's half-width copy in `srcset`. Only the question
+shown is drawn, so a picture is fetched when its question first shows, and the page as
+opened weighs what it did. The result's review shows the same pictures. A picture that
+cannot be fetched (offline before its question was shown) is said by its description in
+its place and asked for again when the network is back; answering, the timer and the
+submit never wait on one. A question whose picture is gone or could not be drawn is not
+put in a paper. The route sends a picture only while a live question names it, and a
+browser keeps it an hour.
 
 ## The page: start, sit, result
 
@@ -107,9 +166,12 @@ a browser a stale module (`practice/tests/test_pages.py`, `TheSpeedBudgetTests`)
 
 - `practice/tests/`: separation, only live served, selection and shuffle, counts and
   privacy, the admin and the CSV import, the demo seed, and the pages (titles, JSON-LD,
-  FAQ, sitemap, `llms.txt`, words, dashes, budget).
+  FAQ, sitemap, `llms.txt`, words, dashes, budget). `test_pictures.py`: the import with
+  and without the picture columns, every refusal, SVG never served, the paper and the
+  picture route, and the admin's previews.
 - `tests/js/practice.test.js` (`npm test`): the sums, the screens, and the page against a
   fake site: the network dropping mid-test, a reload, the clock running out, and that
-  only counts are ever sent.
+  only counts are ever sent; pictures on the exam screen and the result, and a picture
+  that cannot be fetched offline.
 - `tests/ui/cbt_practice.test.js` (`npm run screens`): a real browser at 320px with text
   at 130%, the network cut mid-test, and a reload.

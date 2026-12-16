@@ -96,3 +96,8 @@
 .practice-option.right .sit-letter { color: var(--card); background: var(--ok); }
 .practice-option.wrong { border-color: var(--stop); background: var(--stop-bg); }
 .practice-mark { font-size: var(--small); }
+
+/* -- pictures: the stem's and the options', on the exam screen and in the review --------- */
+
+.practice .sit-picture-missing { overflow-wrap: anywhere; }
+.practice-option .sit-option-picture { max-width: min(100%, 16rem); }

@@ -9,12 +9,15 @@ practice request names a school's schema or table.
 **No person.** The paper is drawn and sent; the answers and the score never come back.
 The one write is `count`, which adds one to a number (`practice.paper.count`) and keeps
 nothing about who asked: no address, no cookie, no time but the day.
+
+**A question's picture** is `picture`, sent only while a live question names it
+(`practice.pictures.sendable`), from the platform's own files, as a blog post's picture is.
 """
 
 import json
 
 from django.conf import settings
-from django.http import HttpResponse, JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.templatetags.static import static
 from django.urls import reverse
 from django.utils.safestring import mark_safe
@@ -27,6 +30,7 @@ from website.crawlers import NOINDEX, site_url
 from website.views import site_page
 
 from . import paper as papers
+from . import pictures
 from .subjects import (
     BY_SLUG, CTA, ENGLISH, HOME, HOME_FAQ, MOCK, MOCK_FAQ, MOCK_OPTIONS, MOCK_QUESTIONS, MOCK_SECONDS,
     NOT_AFFILIATED, SUBJECTS, duration_words,
@@ -254,3 +258,27 @@ def count(request):
     response["Cache-Control"] = "no-store"
     response["X-Robots-Tag"] = NOINDEX
     return response
+
+
+@require_http_methods(["GET", "HEAD"])
+def picture(request, key, small=False):
+    """A live question's picture, as WebP: `/tools/cbt-practice/pictures/<key>.webp`, or `-small.webp`.
+
+    Anything else is a 404: a draft's or a retired question's picture, a key no question
+    names, one still being drawn. Kept by a browser for an hour, so a test that loses its
+    network keeps the pictures it has shown, and a picture whose question is retired stops
+    being sent here at once and in a browser within the hour.
+    """
+    from files.views import send
+
+    stored = pictures.sendable(key)
+    if stored is None:
+        raise Http404("No such picture.")
+    response = send(stored, "small.webp" if small else "full.webp", cache_control="public, max-age=3600")
+    response["X-Robots-Tag"] = NOINDEX
+    return response
+
+
+@require_http_methods(["GET", "HEAD"])
+def picture_small(request, key):
+    return picture(request, key, small=True)

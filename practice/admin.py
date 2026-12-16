@@ -10,16 +10,26 @@ Only a live question is ever served (`practice.paper`), and a question goes live
 with a reviewer and the date they reviewed it (the model's check and its database
 constraint). Questions are retired, not deleted, so the bank keeps its history; a draft
 may be deleted.
+
+Pictures come in with the CSV, in a zip beside it (`practice.importing`,
+`practice.pictures`). The question's page shows a small preview of each, sent by this
+admin's own route (`picture_view`) to a staff superuser only, so a draft's picture is
+seen here and nowhere else. A picture's key is not edited by hand; its description is.
 """
 
 from django import forms
 from django.contrib import admin, messages
+from django.http import Http404
 from django.shortcuts import redirect
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
+from django.utils.html import format_html
 
-from . import importing
-from .models import PracticeCount, PracticeQuestion
+from files import service
+from files.views import PRIVATE, send
+
+from . import importing, pictures
+from .models import IMAGE_FIELDS, PracticeCount, PracticeQuestion
 
 
 def staff_superuser(request):
@@ -46,6 +56,28 @@ class SuperuserOnly:
 
 class ImportForm(forms.Form):
     file = forms.FileField(label="CSV file", help_text="UTF-8, with a header row. At most 2 MB.")
+    pictures = forms.FileField(
+        label="Pictures (zip)", required=False,
+        help_text="Only if the file names pictures: a .zip of them, at most 20 MB. PNG, JPG, WebP or SVG, "
+        "at most 500 KB each, named as the file names them, with no folders.",
+    )
+
+
+def _preview(field):
+    @admin.display(description=PracticeQuestion._meta.get_field(field).verbose_name)
+    def show(self, obj):
+        key = getattr(obj, field, "") if obj else ""
+        if not key:
+            return "No picture"
+        src = reverse("admin:practice_practicequestion_picture", args=[key])
+        return format_html(
+            '<img src="{}" alt="{}" style="display:block;max-width:240px;max-height:160px;height:auto;'
+            'border:1px solid #ccc;background:#fff">',
+            src, getattr(obj, f"{field}_alt", ""),
+        )
+
+    show.__name__ = f"{field}_preview"
+    return show
 
 
 @admin.register(PracticeQuestion)
@@ -53,12 +85,20 @@ class PracticeQuestionAdmin(SuperuserOnly, admin.ModelAdmin):
     list_display = ("short_stem", "subject", "topic", "answer", "status", "reviewer", "reviewed_on", "updated_at")
     list_filter = ("status", "subject")
     search_fields = ("stem", "topic", "explanation", "reviewer")
-    readonly_fields = ("created_at", "updated_at")
+    readonly_fields = ("created_at", "updated_at", *(f"{f}_preview" for f in IMAGE_FIELDS))
     fieldsets = (
-        (None, {"fields": ("subject", "topic", "stem")}),
-        ("Options", {"fields": ("option_a", "option_b", "option_c", "option_d", "answer", "explanation")}),
+        (None, {"fields": ("subject", "topic", "stem", "stem_image_preview", "stem_image_alt")}),
+        ("Options", {"fields": (
+            *(n for x in "abcd" for n in (f"option_{x}", f"option_{x}_image_preview", f"option_{x}_image_alt")),
+            "answer", "explanation",
+        )}),
         ("Review", {"fields": ("reviewer", "reviewed_on", "status", "created_at", "updated_at")}),
     )
+    stem_image_preview = _preview("stem_image")
+    option_a_image_preview = _preview("option_a_image")
+    option_b_image_preview = _preview("option_b_image")
+    option_c_image_preview = _preview("option_c_image")
+    option_d_image_preview = _preview("option_d_image")
     actions = ("make_live", "retire", "back_to_draft")
     change_list_template = "admin/practice/practicequestion/change_list.html"
 
@@ -106,8 +146,21 @@ class PracticeQuestionAdmin(SuperuserOnly, admin.ModelAdmin):
     def get_urls(self):
         return [
             path("import/", self.admin_site.admin_view(self.import_view), name="practice_practicequestion_import"),
+            path(
+                "picture/<str:key>/", self.admin_site.admin_view(self.picture_view),
+                name="practice_practicequestion_picture",
+            ),
             *super().get_urls(),
         ]
+
+    def picture_view(self, request, key):
+        """A question's picture, for its preview here: any question's, live or not, to staff superusers only."""
+        if not staff_superuser(request):
+            raise Http404("No such picture.")
+        stored = service.find(key)
+        if stored is None or stored.kind != pictures.KIND or not pictures.naming(key).exists():
+            raise Http404("No such picture.")
+        return send(stored, "small.webp", cache_control=PRIVATE)
 
     def import_view(self, request):
         if not self.has_add_permission(request):
@@ -115,16 +168,23 @@ class PracticeQuestionAdmin(SuperuserOnly, admin.ModelAdmin):
         outcome = None
         form = ImportForm(request.POST or None, request.FILES or None)
         if request.method == "POST" and form.is_valid():
+            text = found = None
             try:
                 text = importing.read(form.cleaned_data["file"])
             except ValueError as exc:
                 form.add_error("file", str(exc))
-            else:
-                outcome = importing.import_csv(text)
+            if form.cleaned_data.get("pictures"):
+                try:
+                    found = pictures.read_zip(form.cleaned_data["pictures"])
+                except ValueError as exc:
+                    form.add_error("pictures", str(exc))
+            if not form.errors:
+                outcome = importing.import_csv(text, found, by=request.user)
                 if not outcome.errors:
                     self.message_user(
                         request,
                         f"Imported {outcome.created} question(s)"
+                        + (f" with {outcome.pictures} picture(s)" if outcome.pictures else "")
                         + (f", and skipped {outcome.skipped} already in the bank." if outcome.skipped else "."),
                         messages.SUCCESS,
                     )
@@ -139,6 +199,9 @@ class PracticeQuestionAdmin(SuperuserOnly, admin.ModelAdmin):
                 "form": form,
                 "outcome": outcome,
                 "columns": importing.COLUMNS,
+                "picture_columns": importing.PICTURE_COLUMNS,
+                "max_picture_kb": pictures.MAX_PICTURE_BYTES // 1024,
+                "max_zip_mb": pictures.MAX_ZIP_BYTES // (1024 * 1024),
             },
         )
 

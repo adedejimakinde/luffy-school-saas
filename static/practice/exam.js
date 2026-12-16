@@ -8,6 +8,9 @@
  * - **The timer counts down to the deadline set at Start**; at 00:00 the test submits
  *   itself, with no question asked.
  * - **Nothing is sent** but the count of a finished test (`ctx.count`).
+ * - **A picture that could not be fetched** (`pictureFailed`, offline before its question
+ *   was ever shown) is said by its description in its place; it is asked for again when
+ *   the network is back. Answering, the clock and the submit never wait on a picture.
  *
  * `run()` takes everything it touches from `ctx`, so `tests/js/practice.test.js` drives it
  * with no browser.
@@ -31,6 +34,7 @@ export function run(root, attempt, ctx) {
   let ticker = null;
   let spoken = "";
   let shownQuestion = null;
+  let missing = [];
 
   const leftMs = () => attempt.deadline - now();
   const keep = () => store.save(attempt);
@@ -51,6 +55,7 @@ export function run(root, attempt, ctx) {
       asking: state.asking,
       closed: state.closed,
       timeUp: state.timeUp,
+      missing,
     };
   }
 
@@ -60,7 +65,7 @@ export function run(root, attempt, ctx) {
       ? { action: active.dataset.action, index: active.dataset.index, option: active.dataset.option }
       : null;
     root.innerHTML = state.step === "results"
-      ? states.results({ attempt, cta: ctx.cta, ctaHref: ctx.ctaHref, onlyWrong: state.onlyWrong, copied: state.copied })
+      ? states.results({ attempt, cta: ctx.cta, ctaHref: ctx.ctaHref, onlyWrong: state.onlyWrong, copied: state.copied, missing })
       : states.exam(view());
     if (doc && doc.body && doc.body.classList) doc.body.classList.toggle("practice-sitting", state.step === "exam");
     if (!root.querySelector) return;
@@ -259,8 +264,18 @@ export function run(root, attempt, ctx) {
   }
 
   function setOnline(online) {
-    if (state.step !== "exam" || online === state.online) return;
-    state.online = online;
+    // Back online, the pictures that could not be fetched are asked for again.
+    const retry = online && missing.length > 0;
+    if (retry) missing = [];
+    const changed = state.step === "exam" && online !== state.online;
+    if (changed) state.online = online;
+    if (retry || changed) draw();
+  }
+
+  /** A picture could not be fetched: say it by its description, and never ask again while offline. */
+  function pictureFailed(src) {
+    if (!src || missing.includes(src)) return;
+    missing = [...missing, src];
     draw();
   }
 
@@ -279,5 +294,5 @@ export function run(root, attempt, ctx) {
     tick();
   }
 
-  return { handle, onKey, setOnline, tick, finish, choose, go, flag, copy, stop, state: () => state };
+  return { handle, onKey, setOnline, pictureFailed, tick, finish, choose, go, flag, copy, stop, state: () => state, missing: () => missing };
 }

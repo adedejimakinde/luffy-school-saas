@@ -13,7 +13,8 @@ The numbers are the owner's (docs/school-sites.md §9, decided 31 October
   kept. A portrait's master is 1200 px on its long side, which is about four
   times what a report card prints; a website photo's is 2400 px, for print.
 - **Crests, logos, signatures and stamps** are trimmed lossless PNG. SVG is
-  refused everywhere: it can carry script, and a PNG does the job.
+  refused everywhere: it can carry script, and a PNG does the job. (The practice's
+  question import draws an SVG diagram as a PNG before it gets here, `files.svg`.)
 - **PDFs** are optimised losslessly; scanned pages are brought down to 200 dpi.
 - **Video** is a short muted hero loop only, at most about ten seconds and
   3 MB once encoded. Anything longer is a YouTube or Vimeo link.
@@ -56,7 +57,9 @@ class Kind(models.TextChoices):
     ID_CARDS = "id_cards", "ID cards for a class"
     #: A picture in a CBT question (`cbt.images`). Private, and never sent on the
     #: generic `/files/` route: `cbt`'s own route asks who may read the bank or the
-    #: test that names it.
+    #: test that names it. The free CBT practice's question pictures are this kind too,
+    #: on the platform's schema (`practice.pictures`), sent by the practice's own route
+    #: only while a live question names them.
     QUESTION_IMAGE = "question_image", "Question picture"
 
 
