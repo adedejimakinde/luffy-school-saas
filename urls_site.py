@@ -41,6 +41,11 @@ urlpatterns = [
     path("tools/cbt-practice/mock/", practice.mock, name="site-cbt-practice-mock"),
     path("tools/cbt-practice/paper/", practice.paper, name="site-cbt-practice-paper"),
     path("tools/cbt-practice/count/", practice.count, name="site-cbt-practice-count"),
+    re_path(r"^tools/cbt-practice/pictures/(?P<key>[0-9a-f]{32})\.webp$", practice.picture, name="site-cbt-practice-picture"),
+    re_path(
+        r"^tools/cbt-practice/pictures/(?P<key>[0-9a-f]{32})-small\.webp$", practice.picture_small,
+        name="site-cbt-practice-picture-small",
+    ),
     *(path(s.path.lstrip("/"), practice.subject_page, name=s.route) for s in PRACTICE_SUBJECTS),
     # The solution pages (`website.landing`): one view and one template, a
     # page for each thing a school searches for. The pricing page above is one.

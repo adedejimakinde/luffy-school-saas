@@ -106,3 +106,10 @@ nh3>=0.2.17
 # card. Pure Python with no dependencies of its own, and it draws the code as
 # vector paths that WeasyPrint prints crisply at any size.
 segno>=1.6
+
+# The free CBT practice's pictures (`practice/pictures.py`): an SVG diagram in the
+# question import is drawn once as a PNG (`files/svg.py`), after its scripts, links and
+# outside references are taken out, and then kept as any other question picture is. No
+# SVG is ever kept or served. resvg is Rust, and the wheel carries all of it, so there
+# is nothing to `apt install` beside it.
+resvg-py>=0.5

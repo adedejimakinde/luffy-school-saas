@@ -4,8 +4,9 @@
  * A subject test on a 320px phone with text at 130%: Start, answering, flag for review, the question
  * strip, the calculator, the network cut mid-test (answering, moving and submitting go on), a reload
  * that carries on where it was, the submit question, the result, Copy result and the review, and a page
- * that never scrolls sideways. Then the clock running out, the full mock with its subject tabs, and the
- * two-column screen on a computer.
+ * that never scrolls sideways. Then the clock running out, the full mock with its subject tabs, the
+ * two-column screen on a computer, and questions with pictures (a wide diagram under the stem, a picture
+ * for an option with no words) at 320px with text at 130% and at 200%, fetched only when shown.
  *
  * The paper and the count are answered here (`page.route`): the demo has no live practice question,
  * and the server's side of both is `practice/tests/`. So the test reads the public site and writes
@@ -61,7 +62,7 @@ before(async () => {
 after(async () => { await browser?.close(); });
 
 /** A phone `width` wide with text at `size` percent; the paper and the count answered here. */
-async function phone(width = 320, size = 130, { clock = false } = {}) {
+async function phone(width = 320, size = 130, { clock = false, paper = paperFor } = {}) {
   const context = await browser.newContext({ viewport: { width, height: 720 }, deviceScaleFactor: 2, reducedMotion: "reduce" });
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);
@@ -71,7 +72,7 @@ async function phone(width = 320, size = 130, { clock = false } = {}) {
   page.on("request", (r) => { if (r.method() !== "GET") seen.posts.push({ url: r.url(), body: r.postData() }); });
   await page.route("**/tools/cbt-practice/paper/**", (route) => {
     seen.papers += 1;
-    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(paperFor(route.request().url())) });
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(paper(route.request().url())) });
   });
   await page.route("**/tools/cbt-practice/count/", (route) => {
     // A routed request is answered here even with the context offline, so the cut is ours to make.
@@ -286,4 +287,109 @@ describe("on a computer", () => {
       await context.close();
     }
   });
+});
+
+/** A drawing `width` by `height` to stand in for a picture: the real ones are WebP from `practice/pictures.py`. */
+const drawing = (width, height, fill) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="${fill}"/><circle cx="50%" cy="50%" r="30%" fill="#fff"/></svg>`;
+
+const PICTURES = {
+  stem: { width: 960, height: 480, fill: "#2a7" },
+  option: { width: 400, height: 300, fill: "#c33" },
+  second: { width: 640, height: 640, fill: "#36c" },
+};
+
+const pictured = (name, alt) => ({
+  src: `/tools/cbt-practice/pictures/${name}.webp`, small: `/tools/cbt-practice/pictures/${name}-small.webp`,
+  alt, width: PICTURES[name].width, height: PICTURES[name].height, small_width: PICTURES[name].width / 2,
+});
+
+/** The first question has a wide diagram under its stem and its own B is a picture with no words; the second, a picture. */
+function picturedPaper(url) {
+  const paper = paperFor(url);
+  const [first, second] = paper.sections[0].items;
+  first.picture = pictured("stem", "A plant cell with its wall, membrane, nucleus and vacuole labelled");
+  const b = first.options.find((o) => o.index === 1);
+  b.text = "";
+  b.picture = pictured("option", "A thin line just inside the cell wall");
+  second.picture = pictured("second", "A square diagram");
+  return paper;
+}
+
+describe("questions with pictures", () => {
+  for (const size of [130, 200]) {
+    test(`a picture under the stem and in an option fits a 320px phone with text at ${size}%, and comes when its question does`, async () => {
+      const { context, page, seen } = await phone(320, size, { paper: picturedPaper });
+      const asked = [];
+      await page.route("**/tools/cbt-practice/pictures/**", (route) => {
+        const name = route.request().url().match(/pictures\/(\w+?)(-small)?\.webp$/)[1];
+        asked.push(name);
+        const p = PICTURES[name];
+        return route.fulfill({ status: 200, contentType: "image/svg+xml", body: drawing(p.width, p.height, p.fill) });
+      });
+      try {
+        await page.goto(`${SITE}/tools/cbt-practice/biology/`);
+        assert.deepEqual(asked, [], "no picture with the page");
+        await page.getByRole("button", { name: "Start the test" }).click();
+        await page.waitForSelector('[data-state="exam"]');
+        const stem = page.locator(".sit-question .sit-picture");
+        await stem.evaluate((img) => img.decode());
+        assert.equal(await stem.getAttribute("alt"), "A plant cell with its wall, membrane, nucleus and vacuole labelled");
+        assert.equal(await stem.getAttribute("loading"), "lazy");
+        const option = page.locator('.sit-option[data-option="1"] img.sit-option-picture');
+        await option.scrollIntoViewIfNeeded();
+        await option.evaluate((img) => img.decode());
+        assert.equal(await option.getAttribute("alt"), "A thin line just inside the cell wall");
+        assert.ok(!asked.includes("second"), "the second question's picture waits for its question");
+        // Each picture is inside its card and its button, and scaled to fit, its shape kept.
+        const fit = await page.evaluate(() => {
+          const box = (el) => el.getBoundingClientRect();
+          const img = document.querySelector(".sit-question .sit-picture");
+          const card = document.querySelector(".sit-question");
+          const opt = document.querySelector('.sit-option[data-option="1"]');
+          const pic = opt.querySelector("img");
+          return {
+            stem: [box(img).left >= box(card).left, box(img).right <= box(card).right + 0.5, Math.abs(box(img).width / box(img).height - 2) < 0.02],
+            option: [box(pic).left >= box(opt).left, box(pic).right <= box(opt).right + 0.5, Math.abs(box(pic).width / box(pic).height - 4 / 3) < 0.02],
+            width: document.documentElement.clientWidth,
+            stemWidth: box(img).width,
+          };
+        });
+        assert.deepEqual(fit.stem, [true, true, true], JSON.stringify(fit));
+        assert.deepEqual(fit.option, [true, true, true], JSON.stringify(fit));
+        assert.ok(fit.stemWidth > fit.width * 0.6, `the diagram is drawn as wide as the card allows ${JSON.stringify(fit)}`);
+        await noSideways(page, "the exam with pictures");
+        await everyButtonFits(page, ".sit-bar .btn, .sit-option", "the exam with pictures");
+        await page.screenshot({ path: join(OUT, `pictures-exam-320-${size}.png`), fullPage: true });
+
+        // The picture option is chosen by tapping its picture, and kept like any other.
+        await option.click();
+        assert.equal((await kept(page, "cbt-practice:subject:biology")).answers["1000"], 1);
+        await page.locator(".sit-bar").getByRole("button", { name: /Next/ }).click();
+        await page.waitForSelector("text=Question 2 of 40");
+        await page.locator(".sit-question .sit-picture").evaluate((img) => img.decode());
+        assert.ok(asked.includes("second"));
+
+        await page.getByRole("button", { name: "Submit test" }).click();
+        await page.getByRole("alertdialog").getByRole("button", { name: "Submit", exact: true }).click();
+        await page.waitForSelector('[data-state="results"]');
+        const review = page.locator(".practice-review-item").first();
+        assert.equal(await review.locator(".sit-picture").getAttribute("alt"), "A plant cell with its wall, membrane, nucleus and vacuole labelled");
+        assert.equal(await review.locator(".sit-option-picture").getAttribute("alt"), "A thin line just inside the cell wall");
+        assert.match(await review.textContent(), /\(correct answer\)/);
+        await review.locator(".sit-option-picture").scrollIntoViewIfNeeded();
+        const inside = await review.evaluate((item) => [...item.querySelectorAll("img")].map((img) => {
+          const [a, b] = [img.getBoundingClientRect(), item.getBoundingClientRect()];
+          return a.left >= b.left && a.right <= b.right + 0.5 && a.width > 0;
+        }));
+        assert.deepEqual(inside, [true, true], "the review's pictures fit their card");
+        // At 200% the score table above is wider than the phone, with or without pictures; 130% is the standard (#368).
+        if (size === 130) await noSideways(page, "the result with pictures");
+        await page.screenshot({ path: join(OUT, `pictures-result-320-${size}.png`) });
+        assert.deepEqual(seen.errors, []);
+      } finally {
+        await context.close();
+      }
+    });
+  }
 });

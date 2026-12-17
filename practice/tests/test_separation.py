@@ -135,6 +135,35 @@ class APracticeRequestTouchesNoTenantSchemaTests(SchoolSetUp):
         self.assertIn("practice_practicequestion", used)
 
 
+class APictureIsThePlatformsTooTests(SchoolSetUp):
+    """A question's picture is a stored file in the public schema, looked up there and only there."""
+
+    def test_the_paper_and_the_picture_read_public_files_and_nothing_of_a_schools(self):
+        from practice import pictures
+        from practice.tests.test_pictures import png
+
+        key = pictures.store(pictures.Picture("cell.png", png()), by=None)
+        q = bank("biology", live=1)["live"][0]
+        q.stem_image, q.stem_image_alt = key, "A cell"
+        q.save()
+        tables = tenant_tables()
+        with CaptureQueriesContext(connection) as queries:
+            paper = self.client.get("/tools/cbt-practice/paper/?mode=subject&subjects=biology", HTTP_HOST=SITE)
+            sent = self.client.get(pictures.url(key), HTTP_HOST=SITE)
+        self.assertEqual((paper.status_code, sent.status_code), (200, 200))
+        self.assertEqual(connection.schema_name, "public")
+        used = {t for q in queries.captured_queries for t in re.findall(r'(?:FROM|JOIN|INTO|UPDATE)\s+"([a-z0-9_]+)"', q["sql"])}
+        self.assertLessEqual(
+            used, {"schools_domain", "schools_school", "practice_practicequestion", "files_storedfile"}, used
+        )
+        self.assertIn("files_storedfile", used)
+        for query in queries.captured_queries:
+            self.assertNotIn(self.school.schema_name, query["sql"])
+            self.assertFalse(set(re.findall(r'"([a-z0-9_]+)"', query["sql"])) & tables, query["sql"])
+            if "files_storedfile" in query["sql"]:
+                self.assertIn("\"schema_name\" = 'public'", query["sql"], "a file is looked up in public only")
+
+
 class NoSchoolAndNoLoginTests(SiteSetUp):
     """A platform with no school at all: the practice works the same, and asks nobody to sign in."""
 

@@ -1,6 +1,7 @@
 {% extends "admin/base_site.html" %}
 {% comment %}
-Import practice questions from a CSV file (`practice.importing`): all saved or none.
+Import practice questions from a CSV file (`practice.importing`), with a zip of the
+pictures it names (`practice.pictures`): all saved or none.
 {% endcomment %}
 {% block breadcrumbs %}
 <div class="breadcrumbs">
@@ -14,7 +15,9 @@ Import practice questions from a CSV file (`practice.importing`): all saved or n
 <p>One question a row, with a header row naming the columns:</p>
 <p><code>{{ columns|join:", " }}</code></p>
 <p>The subject is the page's name or address (Biology, or biology). The answer is A, B, C or D. The review date is 2026-12-02 or 02/12/2026. A blank status is draft. A live question needs a reviewer and a review date. A row whose subject and question are already in the bank is skipped.</p>
-<p>Every row is checked first. If any row is wrong, nothing is saved and each problem is listed below.</p>
+<p><strong>Pictures (optional).</strong> The file may also have these columns, in any order: <code>{{ picture_columns|join:", " }}</code>. Each picture column is blank or names a file in the zip, by its file name alone (diagram-1.png). Each picture needs its <code>_alt</code> column filled in: what it shows, for a candidate who cannot see it. An option with a picture may have no words; every option needs words, a picture, or both.</p>
+<p>The zip holds the pictures themselves, with no folders: PNG, JPG, WebP or SVG, at most {{ max_picture_kb }} KB each and {{ max_zip_mb }} MB in all. An SVG is drawn as a PNG on import, with any script or link taken out. Every picture is kept small for phones.</p>
+<p>Every row and every picture is checked first. If anything is wrong, nothing is saved and each problem is listed below.</p>
 {% if outcome.errors %}
 <ul class="errorlist">
 {% for error in outcome.errors %}<li>{{ error }}</li>
