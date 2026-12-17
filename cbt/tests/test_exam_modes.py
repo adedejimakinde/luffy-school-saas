@@ -247,7 +247,7 @@ class SettingTheModeTests(test_marking.test_sitting.test_banks_and_tests.BanksSe
 
     def test_another_schools_test_of_the_same_id_is_not_reached(self):
         self.fill(self.grace_teacher, 4, host=THEIR_HOST, subject_id=self.grace_maths_id)
-        body = self.test_body(classes=[self.grace_group_id], subject_id=self.grace_maths_id)
+        body = self.paper_body(classes=[self.grace_group_id], subject_id=self.grace_maths_id)
         grace_id = self.post(self.grace_teacher, "tests/", body, host=THEIR_HOST).json()["id"]
         self.assertEqual(grace_id, self.test_id)
         self.assertEqual(self.mode(self.test_id, kind=WASSCE).status_code, 200)

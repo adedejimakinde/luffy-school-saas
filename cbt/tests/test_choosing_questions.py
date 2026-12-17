@@ -182,7 +182,7 @@ class ByHandTests(ChoosingSetUp):
         # Saved before the test was made smaller, it is refused when it is sent.
         test_id = self.set_test(count=3)
         self.choose(test_id, selection="hand", picked=self.picked(*ids[:3]))
-        self.assertEqual(self.post(self.teacher, f"tests/{test_id}/", self.test_body(count=2)).status_code, 200)
+        self.assertEqual(self.post(self.teacher, f"tests/{test_id}/", self.paper_body(count=2)).status_code, 200)
         refused = self.submit(test_id)
         self.assertEqual(refused.json()["detail"], "You ticked 3 questions, and this test has 2.")
         self.assertEqual(self.paper(test_id), [])
@@ -289,7 +289,7 @@ class SendingBackKeepsTheChoiceTests(ChoosingSetUp):
             maths = list(Question.objects.filter(bank__subject_id=self.maths_id).values_list("pk", flat=True))
         self.choose(test_id, self.head, selection="hand", picked=self.picked(maths[0]))
 
-        moved = self.post(self.head, f"tests/{test_id}/", self.test_body(subject_id=self.english_id, count=2))
+        moved = self.post(self.head, f"tests/{test_id}/", self.paper_body(subject_id=self.english_id, count=2))
         self.assertEqual(moved.status_code, 200, moved.content)
         self.assertEqual(moved.json()["choice"]["selection"], "random")
         with connected_to(self.stmarys):
@@ -376,7 +376,7 @@ class NeverAnotherBankOrSchoolTests(ChoosingSetUp):
         mine = self.fill(count=6)
         test_id = self.set_test(count=3)
         theirs = self.fill(self.grace_teacher, 3, host=THEIR_HOST, subject_id=self.grace_maths_id)
-        body = self.test_body(classes=[self.grace_group_id], subject_id=self.grace_maths_id, title="Grace's own", count=2)
+        body = self.paper_body(classes=[self.grace_group_id], subject_id=self.grace_maths_id, title="Grace's own", count=2)
         their_test = self.post(self.grace_teacher, "tests/", body, host=THEIR_HOST).json()["id"]
         self.assertEqual((test_id, theirs), (their_test, mine[:3]))
 

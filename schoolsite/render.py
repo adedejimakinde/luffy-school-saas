@@ -46,6 +46,7 @@ from xml.sax.saxutils import escape
 from django.template.loader import render_to_string
 from django.utils.safestring import mark_safe
 
+from cbt.door_link import cbt_is_on
 from results import look
 from typography import keep_together
 
@@ -621,6 +622,8 @@ def draw_snapshot(school, snapshot, key, host, *, slug=None, preview=False, albu
         "stylesheet": themes.THEMES[theme].stylesheet,
         "apply_href": within(apply) if apply else "",
         "classnode": CLASSNODE,
+        # "Take a test", beside Sign in, when the school has used CBT this term (`cbt.door_link`).
+        "take_a_test": cbt_is_on(),
         "footer": _footer(snapshot.get("footer") or {}),
         "structured_data": structured_data(school, root, snapshot) if key == PageKey.HOME and not preview else "",
     }

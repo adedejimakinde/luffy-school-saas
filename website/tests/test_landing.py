@@ -140,6 +140,24 @@ class TheWordsTests(SchoolSetUp):
                 for word in BANNED:
                     self.assertNotRegex(text.lower(), rf"(?<![a-z]){re.escape(word)}(?![a-z])", word)
 
+    def test_the_cbt_page_says_the_live_screen_and_not_the_sitting_log(self):
+        """Since #396 the invigilator has a live screen (`docs/cbt.md`, "Live invigilation"):
+        who started, who is writing, who is offline, answers counted and time left, refreshed on
+        its own, with no answers shown, and any member of staff may be named for one test. The
+        page claims that and no more, and still says it does not lock the computer."""
+        page = self.get("/cbt-software-for-schools/").content.decode()
+        text = self.text("/cbt-software-for-schools/").lower()
+        self.assertNotIn("watches the sitting log", text)
+        for said in ("live screen", "who has started", "who is writing", "who is offline", "how many questions",
+                     "time is left", "refreshes on its own", "shows no answers",
+                     "name any member of staff as invigilator for one test"):
+            with self.subTest(said=said):
+                self.assertIn(said, text)
+        self.assertIn("classnode does not lock the computer", text)
+        # The structured data and the visible questions are the same words, and neither
+        # repeats the old claim.
+        self.assertNotIn("sitting log", page.lower())
+
     def test_no_coming_soon_and_nothing_that_is_not_built(self):
         for path in PATHS.values():
             with self.subTest(path=path):

@@ -62,6 +62,7 @@ are under "More".{% endcomment %}
         <ul>
           <li><a href="/sign-in/">Parent or guardian</a></li>
           <li><a href="/staff-sign-in/">Staff</a></li>
+          {% if take_a_test %}<li><a href="/sit/">Take a test</a></li>{% endif %}
         </ul>
       </details>
       {% if apply_href %}<a class="button accent apply" href="{{ apply_href }}">Apply now</a>{% endif %}
@@ -78,6 +79,7 @@ are under "More".{% endcomment %}
             <ul>
               <li><a class="button" href="/sign-in/">Parent or guardian</a></li>
               <li><a class="button" href="/staff-sign-in/">Staff</a></li>
+              {% if take_a_test %}<li><a class="button" href="/sit/">Take a test</a></li>{% endif %}
             </ul>
           </details>
           {% if apply_href %}<a class="button accent" href="{{ apply_href }}">Apply now</a>{% endif %}
