@@ -655,9 +655,9 @@ a.list-row:hover .list-row-end > .icon { color: var(--brand); transform: transla
   margin: 0 0 16px;
 }
 
-.door-foot { margin: 16px 0 0; color: var(--muted); font-size: var(--small); text-align: center; }
-.door-foot a { display: inline-flex; align-items: center; min-height: var(--control); color: var(--muted); }
-.door-foot a:hover { color: var(--brand); }
+.door-foot, .door-test { margin: 16px 0 0; color: var(--muted); font-size: var(--small); text-align: center; }
+.door-foot a, .door-test a { display: inline-flex; align-items: center; min-height: var(--control); color: var(--muted); }
+.door-foot a:hover, .door-test a:hover { color: var(--brand); }
 
 /* == The app shell: the staff desktop == */
 
