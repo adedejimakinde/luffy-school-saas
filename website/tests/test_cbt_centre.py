@@ -211,7 +211,8 @@ class TheSearchMarkupTests(CentreSetUp):
     def test_the_share_card_is_its_own_and_exists(self):
         text = self.page()
         (image,) = meta(text, "property", "og:image")
-        self.assertEqual(image, f"https://{SITE}/static/website/share/site-cbt-centre.png")
+        # Hashed in production (`site-cbt-centre.<hash>.png`), plain in development.
+        self.assertRegex(image, rf"^https://{re.escape(SITE)}/static/website/share/site-cbt-centre(\.[0-9a-f]+)?\.png$")
         self.assertEqual(meta(text, "property", "og:title"), [re.findall(r"<title>(.*?)</title>", text)[0]])
         self.assertEqual(meta(text, "name", "twitter:card"), ["summary_large_image"])
         self.assertTrue((ROOT / "static/website/share/site-cbt-centre.png").exists())
