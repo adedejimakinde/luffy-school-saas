@@ -62,7 +62,7 @@ const click = (selector) => async (page) => {
 const PAGES = [
   // Classnode's public site.
   ...["", "pricing/", "about/", "privacy/", "terms/", "faq/", "blog/",
-    "result-computation-software/", "cbt-software-for-schools/", "school-result-checker/",
+    "cbt-centre-setup/", "result-computation-software/", "cbt-software-for-schools/", "school-result-checker/",
     "school-fees-management-software/", "school-website-design/", "school-management-software-lagos/",
     "excel-vs-school-software/"].map((p) => [`site-${p.replace(/\/$/, "") || "home"}`, null, `${SITE}/${p}`]),
   ["portal-sign-in", null, `${PORTAL}/sign-in/`],

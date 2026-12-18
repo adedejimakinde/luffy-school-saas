@@ -1,0 +1,287 @@
+{% extends "website/base.html" %}{% load typography %}
+{% block main %}
+{% comment %}
+CBT centre setup (`website.cbt_centre`, `website.views.cbt_centre_setup`): one page, nine
+sections in order: the hero with the animated lab, the problem, the six parts, the three
+tiers, how it works, the yearly plan, the questions, the quote form and the closing band.
+Styles are `website/centre.css`, loaded on this page alone, over the site's own
+(`website.css`: the header band, the buttons, the `.reveal` fade and rise).
+
+Drawn by the server. The form is a plain post that works with no script. The lab picture
+is inline SVG, still and finished by default, and animated by CSS only inside
+`prefers-reduced-motion: no-preference`. There is no photo and no name of a school here: the
+service has no installs yet.
+{% endcomment %}
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="cc-i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
+  <symbol id="cc-i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="cc-i-network" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="2" y="16" width="6" height="5" rx="1"/><rect x="16" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M5 16v-4h14v4"/></symbol>
+  <symbol id="cc-i-check" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16l2 2 4-4"/></symbol>
+  <symbol id="cc-i-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 5.2a3 3 0 010 5.6M18 14.4c1.8.8 3 2.6 3 5.6"/></symbol>
+  <symbol id="cc-i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></symbol>
+  <symbol id="cc-i-tick" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="cc-i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4V5z"/></symbol>
+</svg>
+
+<div class="top-band">
+<section class="hero cc-hero" aria-labelledby="cc-title">
+  <div class="wrap hero-inner cc-hero-inner">
+    <div class="hero-text">
+      <h1 id="cc-title">{{ c.H1 }}</h1>
+      <p class="hero-lead">{{ c.LEAD|nobreak }}</p>
+      <p class="hero-actions">
+        <a class="btn btn-lg btn-primary" href="#quote">Request a quote</a>
+        <a class="btn btn-lg btn-outline" href="/cbt-software-for-schools/">See Classnode CBT</a>
+      </p>
+    </div>
+    <div class="cc-lab">
+      {% comment %}
+The lab, drawn: a solar panel feeds a battery, the battery feeds the exam server, network
+lines run from the server to six desks, and the six screens light one by one. No words in
+the drawing: it is read by its description. Colours are the site's tokens (`centre.css`).
+      {% endcomment %}
+      <svg class="cc-lab-svg" viewBox="0 0 640 420" role="img" aria-label="A drawing of a CBT lab: a solar panel charges a battery that powers an exam server, network lines run from the server to six desks, and the six computer screens switch on one by one.">
+        <g class="cc-net" fill="none">
+          <path class="cc-wire" pathLength="1" d="M410 150V196M410 196H130M410 196H510M130 196V232M320 196V232M510 196V232"/>
+          <path class="cc-wire" pathLength="1" d="M130 252V322M320 252V322M510 252V322"/>
+        </g>
+        <g class="cc-power" fill="none">
+          <path class="cc-flow" d="M150 82H236"/>
+          <path class="cc-flow" d="M300 82H372"/>
+        </g>
+        <g class="cc-sun" fill="none">
+          <circle cx="188" cy="30" r="9"/>
+          <path d="M188 12v-3M188 51v-3M170 30h-3M209 30h-3M175 17l-2-2M203 45l-2-2M203 15l-2 2M175 43l-2 2" class="cc-rays"/>
+        </g>
+        <g class="cc-panel">
+          <path d="M30 118L52 52H152L130 118Z"/>
+          <path d="M41 85H141M63 52L41 118M96 52L74 118M129 52L107 118" class="cc-grid"/>
+          <path d="M80 118V134M50 134H110" class="cc-stand"/>
+        </g>
+        <g class="cc-battery">
+          <rect x="236" y="56" width="64" height="52" rx="8"/>
+          <rect x="300" y="72" width="8" height="20" rx="2" class="cc-cap"/>
+          <rect x="246" y="66" width="12" height="32" rx="3" class="cc-cell cc-cell-1"/>
+          <rect x="263" y="66" width="12" height="32" rx="3" class="cc-cell cc-cell-2"/>
+          <rect x="280" y="66" width="12" height="32" rx="3" class="cc-cell cc-cell-3"/>
+        </g>
+        <g class="cc-server">
+          <rect x="372" y="34" width="76" height="116" rx="10"/>
+          <path d="M384 62H436M384 92H436M384 122H436" class="cc-slot"/>
+          <circle cx="426" cy="48" r="4" class="cc-led cc-led-1"/>
+          <circle cx="426" cy="78" r="4" class="cc-led cc-led-2"/>
+          <circle cx="426" cy="108" r="4" class="cc-led cc-led-3"/>
+        </g>
+        <g class="cc-desks">
+          <g class="cc-desk" style="--i:0"><rect class="cc-top" x="70" y="278" width="120" height="14" rx="5"/><path class="cc-leg" d="M82 292v22M178 292v22"/><rect class="cc-screen" x="95" y="232" width="70" height="44" rx="6"/><g class="cc-lines"><path d="M104 244h40M104 254h28M104 264h34"/></g></g>
+          <g class="cc-desk" style="--i:1"><rect class="cc-top" x="260" y="278" width="120" height="14" rx="5"/><path class="cc-leg" d="M272 292v22M368 292v22"/><rect class="cc-screen" x="285" y="232" width="70" height="44" rx="6"/><g class="cc-lines"><path d="M294 244h40M294 254h28M294 264h34"/></g></g>
+          <g class="cc-desk" style="--i:2"><rect class="cc-top" x="450" y="278" width="120" height="14" rx="5"/><path class="cc-leg" d="M462 292v22M558 292v22"/><rect class="cc-screen" x="475" y="232" width="70" height="44" rx="6"/><g class="cc-lines"><path d="M484 244h40M484 254h28M484 264h34"/></g></g>
+          <g class="cc-desk" style="--i:3"><rect class="cc-top" x="70" y="368" width="120" height="14" rx="5"/><path class="cc-leg" d="M82 382v22M178 382v22"/><rect class="cc-screen" x="95" y="322" width="70" height="44" rx="6"/><g class="cc-lines"><path d="M104 334h40M104 344h28M104 354h34"/></g></g>
+          <g class="cc-desk" style="--i:4"><rect class="cc-top" x="260" y="368" width="120" height="14" rx="5"/><path class="cc-leg" d="M272 382v22M368 382v22"/><rect class="cc-screen" x="285" y="322" width="70" height="44" rx="6"/><g class="cc-lines"><path d="M294 334h40M294 344h28M294 354h34"/></g></g>
+          <g class="cc-desk" style="--i:5"><rect class="cc-top" x="450" y="368" width="120" height="14" rx="5"/><path class="cc-leg" d="M462 382v22M558 382v22"/><rect class="cc-screen" x="475" y="322" width="70" height="44" rx="6"/><g class="cc-lines"><path d="M484 334h40M484 344h28M484 354h34"/></g></g>
+        </g>
+      </svg>
+    </div>
+  </div>
+</section>
+</div>
+
+<section id="problem" class="section cc-problem" aria-labelledby="problem-title">
+  <div class="wrap">
+    <div class="section-head section-head-start reveal">
+      <h2 id="problem-title">A CBT room is more than a row of computers.</h2>
+    </div>
+    <ul class="cc-problems stagger">
+      {% for heading, line in c.PROBLEM %}<li class="reveal">
+        <h3>{{ heading }}</h3>
+        <p>{{ line|nobreak }}</p>
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="cc-dated reveal">Last updated: <time datetime="{{ modified }}">{{ updated }}</time>. {{ c.PROBLEM_NOTE|nobreak }}
+      {% for name, href in c.WAEC_SOURCES %}<a href="{{ href }}" rel="noopener">{{ name }}</a>{% if not forloop.last %}; {% endif %}{% endfor %}.</p>
+  </div>
+</section>
+
+<section id="package" class="section tint cc-package" aria-labelledby="package-title">
+  <div class="wrap">
+    <div class="section-head section-head-start reveal">
+      <h2 id="package-title">What is in the package</h2>
+      <p class="cc-intro">{{ c.PACKAGE_INTRO|nobreak }}</p>
+    </div>
+    <ul class="cc-cards stagger">
+      {% for icon, heading, line in c.PACKAGE %}<li class="cc-card reveal">
+        <svg class="cc-icon" aria-hidden="true"><use href="#cc-i-{{ icon }}"/></svg>
+        <h3>{{ heading }}</h3>
+        <p>{{ line|nobreak }}</p>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>
+
+<section id="tiers" class="section cc-tiers" aria-labelledby="tiers-title">
+  <div class="wrap">
+    <div class="section-head section-head-start reveal">
+      <h2 id="tiers-title">Three sizes, by the number of seats</h2>
+    </div>
+    <div class="cc-tier-list stagger">
+      {% for tier in tiers %}<article class="cc-tier reveal" aria-labelledby="tier-{{ forloop.counter }}">
+        <h3 id="tier-{{ forloop.counter }}">{{ tier.name }}</h3>
+        <p class="cc-seats">{{ tier.seats }}</p>
+        <p class="cc-summary">{{ tier.summary|nobreak }}</p>
+        <ul class="cc-includes">
+          {% for item in tier.includes %}<li><svg class="cc-tick" aria-hidden="true"><use href="#cc-i-tick"/></svg><span>{{ item }}</span></li>
+          {% endfor %}
+        </ul>
+        <p class="cc-price">{{ tier.price }}</p>
+        <a class="btn btn-outline" href="#quote">Request a quote</a>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section id="how" class="section tint cc-how" aria-labelledby="how-title">
+  <div class="wrap">
+    <div class="section-head section-head-start reveal">
+      <h2 id="how-title">How it works</h2>
+    </div>
+    <ol class="cc-steps">
+      {% for heading, line in c.STEPS %}<li class="cc-step">
+        <h3>{{ heading }}</h3>
+        <p>{{ line|nobreak }}</p>
+      </li>
+      {% endfor %}
+    </ol>
+  </div>
+</section>
+
+<section id="maintenance" class="section cc-maintenance" aria-labelledby="maintenance-title">
+  <div class="wrap cc-maintenance-grid">
+    <div class="reveal">
+      <h2 id="maintenance-title">The yearly maintenance plan</h2>
+      <p class="cc-intro">{{ c.MAINTENANCE_INTRO|nobreak }}</p>
+    </div>
+    <ul class="cc-covers reveal">
+      {% for item in c.MAINTENANCE %}<li><svg class="cc-tick" aria-hidden="true"><use href="#cc-i-tick"/></svg><span>{{ item }}</span></li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>
+
+<section id="questions" class="section tint cc-faq" aria-labelledby="questions-title">
+  <div class="wrap">
+    <div class="section-head section-head-start reveal">
+      <h2 id="questions-title">Questions schools ask</h2>
+    </div>
+    <div class="cc-qa-list">
+      {% for question, answer in faq %}<div class="cc-qa reveal">
+        <h3>{{ question }}</h3>
+        <p>{{ answer|nobreak }}</p>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section id="quote" class="section cc-quote" aria-labelledby="quote-title">
+  <div class="wrap cc-quote-grid">
+    <div class="reveal">
+      <h2 id="quote-title">Request a quote</h2>
+      <p class="cc-intro">{{ c.FORM_INTRO|nobreak }}</p>
+      {% if whatsapp %}<p class="cc-wa"><a class="btn btn-lg btn-outline" href="{{ whatsapp }}" rel="noopener"><svg class="cc-btn-icon" aria-hidden="true"><use href="#cc-i-chat"/></svg>Chat on WhatsApp</a></p>{% endif %}
+    </div>
+    <div class="cc-form-card reveal">
+      {% if sent %}
+      <div class="cc-sent" role="status">
+        <h3>{{ c.SENT_HEADING }}</h3>
+        <p>{{ c.SENT_BODY }}</p>
+        <p><a href="{{ c.PATH }}#quote">Send another request</a></p>
+      </div>
+      {% else %}
+      <form class="cc-form" method="post" action="{{ c.PATH }}#quote" novalidate>
+        {% csrf_token %}
+        {% if refused == "invalid" %}<p class="refused cc-refused" role="alert">Something is missing or not right. Check the fields marked below and send it again.</p>
+        {% elif refused == "limited" %}<p class="refused cc-refused" role="alert">Too many requests from this connection. Try again in an hour.</p>{% endif %}
+        <div class="field">
+          <label for="q-school">School name</label>
+          <input id="q-school" name="school" type="text" autocomplete="organization" maxlength="200" required value="{{ form.school.value|default_if_none:'' }}"{% if form.school.errors %} aria-invalid="true" aria-describedby="q-school-err"{% endif %}>
+          {% if form.school.errors %}<p class="cc-err" id="q-school-err">{{ form.school.errors.0 }}</p>{% endif %}
+        </div>
+        <div class="cc-row">
+          <div class="field">
+            <label for="q-town">Town</label>
+            <input id="q-town" name="town" type="text" autocomplete="address-level2" maxlength="120" required value="{{ form.town.value|default_if_none:'' }}"{% if form.town.errors %} aria-invalid="true" aria-describedby="q-town-err"{% endif %}>
+            {% if form.town.errors %}<p class="cc-err" id="q-town-err">{{ form.town.errors.0 }}</p>{% endif %}
+          </div>
+          <div class="field">
+            <label for="q-state">State</label>
+            <select id="q-state" name="state" autocomplete="address-level1" required{% if form.state.errors %} aria-invalid="true" aria-describedby="q-state-err"{% endif %}>
+              <option value="">Choose a state</option>
+              <optgroup label="Where we install">
+                {% for state in states_served %}<option value="{{ state }}"{% if form.state.value == state %} selected{% endif %}>{{ state }}</option>{% endfor %}
+              </optgroup>
+              <optgroup label="Other states">
+                {% for state in states_other %}<option value="{{ state }}"{% if form.state.value == state %} selected{% endif %}>{{ state }}</option>{% endfor %}
+              </optgroup>
+            </select>
+            {% if form.state.errors %}<p class="cc-err" id="q-state-err">{{ form.state.errors.0 }}</p>{% endif %}
+          </div>
+        </div>
+        <div class="cc-row">
+          <div class="field">
+            <label for="q-seats">Seats wanted</label>
+            <input id="q-seats" name="seats" type="number" inputmode="numeric" min="1" max="1000" required value="{{ form.seats.value|default_if_none:'' }}"{% if form.seats.errors %} aria-invalid="true" aria-describedby="q-seats-err"{% endif %}>
+            {% if form.seats.errors %}<p class="cc-err" id="q-seats-err">{{ form.seats.errors.0 }}</p>{% endif %}
+          </div>
+          <div class="field">
+            <label for="q-power">Current power</label>
+            <select id="q-power" name="power" required{% if form.power.errors %} aria-invalid="true" aria-describedby="q-power-err"{% endif %}>
+              {% for value, label in form.fields.power.choices %}<option value="{{ value }}"{% if form.power.value == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+            {% if form.power.errors %}<p class="cc-err" id="q-power-err">{{ form.power.errors.0 }}</p>{% endif %}
+          </div>
+        </div>
+        <div class="cc-row">
+          <div class="field">
+            <label for="q-name">Contact name</label>
+            <input id="q-name" name="name" type="text" autocomplete="name" maxlength="120" required value="{{ form.name.value|default_if_none:'' }}"{% if form.name.errors %} aria-invalid="true" aria-describedby="q-name-err"{% endif %}>
+            {% if form.name.errors %}<p class="cc-err" id="q-name-err">{{ form.name.errors.0 }}</p>{% endif %}
+          </div>
+          <div class="field">
+            <label for="q-phone">Phone or WhatsApp</label>
+            <input id="q-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="32" required value="{{ form.phone.value|default_if_none:'' }}"{% if form.phone.errors %} aria-invalid="true" aria-describedby="q-phone-err"{% endif %}>
+            {% if form.phone.errors %}<p class="cc-err" id="q-phone-err">{{ form.phone.errors.0 }}</p>{% endif %}
+          </div>
+        </div>
+        <div class="field">
+          <label for="q-note">Note (optional)</label>
+          <textarea id="q-note" name="note" rows="3" maxlength="1000"{% if form.note.errors %} aria-invalid="true" aria-describedby="q-note-err"{% endif %}>{{ form.note.value|default_if_none:'' }}</textarea>
+          {% if form.note.errors %}<p class="cc-err" id="q-note-err">{{ form.note.errors.0 }}</p>{% endif %}
+        </div>
+        <div class="bait" aria-hidden="true"><input name="website" type="text" tabindex="-1" autocomplete="off"></div>
+        <button class="btn btn-lg btn-primary" type="submit">Request a quote</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+<section class="cc-close" aria-labelledby="close-title">
+  <div class="wrap cc-close-inner reveal">
+    <div>
+      <h2 id="close-title">{{ c.CLOSING_HEADING }}</h2>
+      <p>{{ c.CLOSING_BODY|nobreak }}</p>
+    </div>
+    <p class="cc-close-links">
+      {% for href, label in c.CLOSING_LINKS %}<a class="btn btn-lg {% if forloop.first %}btn-primary{% else %}btn-outline{% endif %}" href="{{ href }}">{{ label }}</a>
+      {% endfor %}
+    </p>
+  </div>
+</section>
+
+<div class="cc-sticky">
+  <a class="btn btn-lg btn-primary" href="#quote">Request a quote</a>
+</div>
+{% endblock %}

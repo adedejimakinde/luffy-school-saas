@@ -389,6 +389,51 @@ Four pages for schools in Ibadan and the rest of Oyo State, under one hub:
 - `/facts/` lists the areas served and links the four pages; `/llms.txt` has an
   "Ibadan and Oyo State" section. Tests: `website/tests/test_local.py`.
 
+## CBT centre setup
+
+`/cbt-centre-setup/`: Classnode sets up a complete CBT and ICT centre in a secondary school
+(computers, solar power and backup, a local network and exam server, Classnode CBT, staff
+training, a yearly maintenance plan). One page, nine sections in order: the hero with an animated
+SVG of a lab, the problem, the six parts, the three tiers, how it works, the yearly plan, the
+questions, the quote form and a closing band.
+
+- **One file holds the words**: `website/cbt_centre.py`. `TIERS` is the one dict to edit (Basic up to
+  20 seats, Standard 21 to 50, Premium 51 and above); every tier says "Priced after a free site
+  survey" and **no price is written anywhere**. `MODIFIED` is the page's "Last updated", its
+  WebPage `dateModified` and the sitemap's lastmod: change it when the words change.
+- **No invented proof.** The service has no installs yet: no testimonial, school, count or photo.
+  The problem section states no WAEC policy and no date; it links WAEC's own site
+  (`WAEC_SOURCES`). To cite a particular WAEC announcement, open it, read it, and add it there.
+- **The quote form** saves a `website.QuoteRequest` (public schema; the admin lists them read only,
+  on the portal) and emails the demo inbox (`DEMO_REQUEST_INBOX`, hello@classnode.co) and every
+  platform staff login with an address (`website.notify.quote_requested`), after the row commits.
+  Same rules as the demo form: CSRF; server side validation (`website.forms.QuoteRequestForm`);
+  the off screen `website` honeypot, answered like a success with nothing saved or sent; an hourly
+  limit per address (`QUOTE_REQUESTS_PER_HOUR`, 5), counted from the saved rows, answered with a
+  429. A saved request sends the reader back to the same page (`?sent=1#quote`) with the thank you
+  drawn in place of the form, so a reload never posts twice. The form asks for a phone or WhatsApp
+  number and no email, so the notice has no reply-to.
+- **WhatsApp** is a button only when `WHATSAPP_NUMBER` is set (digits, a leading + is fine); empty
+  hides it. The number is only the link: no page prints it.
+- **Search**: title and description under their limits, canonical, a share card of its own
+  (`static/website/share/site-cbt-centre.png`, drawn by `scripts/centre_share.mjs`), WebPage,
+  BreadcrumbList, FAQPage, Service (no `offers` price) and LocalBusiness (service area only: no
+  street address and no phone, as there is no public office). Linked from the footer's Solutions
+  group, from `/cbt-software-for-schools/` and from the sitemap.
+- **Design**: `static/website/centre.css`, loaded on this page alone, over the site's own. Light blue
+  grounds (white and the 5% and 9% washes of One Blue), the site's font and sizes, no pills, no label
+  tiles, no faded text. All motion (the lab's wires drawing in, power flowing, six screens lighting
+  one by one, the steps' line filling as the page scrolls, fade and rise) is inside
+  `prefers-reduced-motion: no-preference`; without it the drawing is finished and still. On a phone
+  a sticky "Request a quote" bar rests at the foot of `<main>`.
+- **Tests**: `website/tests/test_cbt_centre.py`; the page is also in `tests/ui/screens.test.js`
+  (every site width, and the thank you state) and `tests/ui/phone_width.test.js` (320px at 100%
+  and 130%).
+- **To confirm with the owner**: the tiers' contents beyond their seat ranges, what the yearly plan
+  covers, the answers on installation time (given as "fixed by the survey", no number) and on
+  internet on exam day (taken from what Classnode CBT does today), the nearby states named in the
+  towns answer (Ogun, Ondo and Kwara), and a specific WAEC source to cite.
+
 ## Checking the one address by hand
 
 Caddy answers these in production (`deploy/caddy/Caddyfile`); run them against the

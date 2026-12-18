@@ -74,6 +74,7 @@ PUBLIC_NAMES = [
     "site-school-website",
     "site-lagos",
     "site-excel-vs-software",
+    "site-cbt-centre",
     "site-ibadan",
     "site-ibadan-cbt",
     "site-ibadan-results",

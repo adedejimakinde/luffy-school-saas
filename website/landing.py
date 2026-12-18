@@ -482,6 +482,11 @@ LANDINGS = (
                     "A plan for a class bigger than the room: the teacher opens each class's sitting by "
                     "hand, so classes sit in turns.",
                 ),
+                after=(
+                    "If your school has no computer room yet, Classnode also sets it up: see "
+                    '<a href="/cbt-centre-setup/">CBT centre setup for secondary schools</a>, with computers, '
+                    "solar power, a local network, staff training and a yearly maintenance plan.",
+                ),
             ),
             Section(
                 "How to run a school CBT, step by step",

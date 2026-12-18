@@ -1,0 +1,186 @@
+/* CBT centre setup (`website/cbt_centre.html`, `website.cbt_centre`): loaded on that page alone.
+ *
+ * Over the site's own styles (`website.css`: the header band, the hero, the buttons, the
+ * `.reveal` fade and rise, `.section`, `.tint`) and the design's tokens. Light blue grounds
+ * only: white, the 5% wash of One Blue and a 9% wash for the closing band. One font family
+ * (Hanken Grotesk, 400 and 700), the site's sizes, and every word in the ink or in One Blue
+ * at full strength: no opacity on text anywhere.
+ *
+ * Mobile first. Every section fits 320px at 130% text: grids are one column until there is
+ * room, nothing has a fixed width, and long words wrap.
+ *
+ * **Motion** is all inside `prefers-reduced-motion: no-preference` at the end of the file.
+ * Without it, or in a browser with no scroll timelines, the lab is drawn finished (every
+ * screen lit, every line whole) and the steps' line is full.
+ */
+
+.cc-hero h1 { max-width: none; }
+.cc-intro { margin: 16px 0 0; max-width: 40em; color: var(--text); font-size: var(--copy-lg); line-height: 1.6; }
+.cc-hero-inner { gap: 40px; }
+@media (min-width: 900px) { .cc-hero-inner { grid-template-columns: 5fr 6fr; gap: 56px; } }
+.cc-hero .hero-lead { color: var(--text); }
+
+/* ---------------------------------------------------------------- the lab drawing */
+
+.cc-lab { min-width: 0; width: 100%; max-width: 640px; justify-self: center; }
+.cc-lab-svg {
+  display: block; width: 100%; height: auto; background: var(--card);
+  border: 1px solid var(--card); border-radius: 20px; box-shadow: var(--shadow-frame);
+}
+.cc-wire { stroke: var(--brand-soft); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.cc-flow { stroke: var(--brand); stroke-width: 3; stroke-linecap: round; }
+.cc-sun circle, .cc-rays { stroke: var(--brand); stroke-width: 2.5; stroke-linecap: round; }
+.cc-panel path:first-child { fill: var(--brand-tint); stroke: var(--brand); stroke-width: 3; stroke-linejoin: round; }
+.cc-grid { fill: none; stroke: var(--brand-soft); stroke-width: 1.5; }
+.cc-stand { fill: none; stroke: var(--brand); stroke-width: 3; stroke-linecap: round; }
+.cc-battery > rect:first-child { fill: var(--card); stroke: var(--brand); stroke-width: 3; }
+.cc-cap, .cc-cell, .cc-led { fill: var(--brand); }
+.cc-server > rect { fill: var(--card); stroke: var(--brand); stroke-width: 3; }
+.cc-slot { stroke: var(--brand-soft); stroke-width: 3; stroke-linecap: round; fill: none; }
+.cc-top { fill: var(--brand-soft); }
+.cc-leg { stroke: var(--brand-soft); stroke-width: 4; stroke-linecap: round; fill: none; }
+.cc-screen { fill: var(--brand); }
+.cc-lines path { stroke: var(--card); stroke-width: 3; stroke-linecap: round; fill: none; }
+
+/* ---------------------------------------------------------------- sections */
+
+.cc-problems, .cc-cards { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+@media (min-width: 760px) { .cc-problems { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; } }
+.cc-problems li { padding-top: 20px; border-top: 3px solid var(--brand); }
+.cc-problems h3, .cc-card h3, .cc-qa h3, .cc-step h3, .cc-tier h3 { margin: 0 0 8px; font-size: 1.25rem; line-height: 1.25; }
+.cc-problems p, .cc-card p, .cc-qa p, .cc-step p, .cc-tier p { margin: 0; color: var(--text); font-size: var(--copy-lg); line-height: 1.6; }
+.cc-dated { max-width: 52em; margin: 40px 0 0; color: var(--text); font-size: var(--copy-note); line-height: 1.6; }
+.cc-dated a { color: var(--brand); overflow-wrap: anywhere; }
+
+.cc-package .section-head { margin-bottom: 32px; }
+.cc-cards { gap: 16px; }
+@media (min-width: 640px) { .cc-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; } }
+@media (min-width: 1024px) { .cc-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; } }
+.cc-card { padding: var(--card-pad); background: var(--card); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow-soft); }
+.cc-icon { display: block; width: 32px; height: 32px; margin-bottom: 16px; color: var(--brand); fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+.cc-tier-list { display: grid; gap: 20px; }
+@media (min-width: 900px) { .cc-tier-list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; align-items: stretch; } }
+.cc-tier { display: flex; flex-direction: column; padding: var(--card-pad); background: var(--card); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow-soft); }
+.cc-tier h3 { font-size: 1.5rem; margin-bottom: 4px; }
+.cc-tier .cc-seats { margin: 0 0 12px; color: var(--brand); font-weight: 700; }
+.cc-tier .cc-summary { margin-bottom: 20px; }
+.cc-includes, .cc-covers { display: grid; gap: 12px; margin: 0 0 24px; padding: 0; list-style: none; }
+.cc-includes { flex: 1; }
+.cc-includes li, .cc-covers li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 12px; align-items: start; color: var(--text); font-size: var(--copy-lg); line-height: 1.5; }
+.cc-tick { width: 20px; height: 20px; margin-top: 2px; color: var(--brand); fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.cc-tier .cc-price { margin: 0 0 16px; padding-top: 16px; border-top: 1px solid var(--border); color: var(--text); font-weight: 700; }
+.cc-tier .btn { width: 100%; }
+
+/* How it works: a numbered line that fills as the page scrolls. Down the left on a phone,
+   across the top from 900px. */
+.cc-steps { counter-reset: step; position: relative; display: grid; gap: 28px; margin: 0; padding: 0; list-style: none; }
+.cc-steps::before, .cc-steps::after { content: ""; position: absolute; left: 17px; top: 18px; bottom: 18px; width: 2px; background: var(--brand-soft); }
+.cc-steps::after { background: var(--brand); transform-origin: top; }
+.cc-step { counter-increment: step; position: relative; padding-left: 56px; }
+.cc-step::before {
+  content: counter(step); position: absolute; left: 0; top: 0; z-index: 1; display: grid; place-items: center;
+  width: 36px; height: 36px; border-radius: 50%; background: var(--brand); color: var(--card); font-weight: 700; font-size: 1rem;
+}
+.cc-step h3 { padding-top: 4px; }
+@media (min-width: 900px) {
+  .cc-steps { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 24px; }
+  .cc-steps::before, .cc-steps::after { left: 18px; right: calc(20% - 18px + 12px); top: 17px; bottom: auto; width: auto; height: 2px; }
+  .cc-steps::after { transform-origin: left; }
+  .cc-step { padding: 56px 0 0; }
+}
+
+.cc-maintenance-grid { display: grid; gap: 32px; align-items: start; }
+@media (min-width: 900px) { .cc-maintenance-grid { grid-template-columns: 5fr 6fr; gap: 64px; } }
+.cc-covers { margin: 0; padding: var(--card-pad); background: var(--card); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow-soft); }
+
+.cc-qa-list { display: grid; gap: 16px; }
+@media (min-width: 900px) { .cc-qa-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; } }
+.cc-qa { padding: var(--card-pad); border: 1px solid var(--border); border-radius: 14px; background: var(--card); }
+
+/* The form. */
+.cc-quote-grid { display: grid; gap: 32px; align-items: start; }
+@media (min-width: 900px) { .cc-quote-grid { grid-template-columns: 4fr 6fr; gap: 64px; } }
+.cc-wa { margin: 24px 0 0; }
+.cc-btn-icon { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.cc-form-card { padding: var(--card-pad); background: var(--card); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow-float); }
+.cc-form { display: grid; gap: 16px; }
+.cc-row { display: grid; gap: 16px; }
+@media (min-width: 560px) { .cc-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.cc-form .field { min-width: 0; font-weight: 400; }
+.cc-form .field label { margin: 0; }
+.cc-form input, .cc-form select, .cc-form textarea { width: 100%; min-height: 48px; font-size: 1rem; border-radius: 8px; }
+.cc-form textarea { min-height: 96px; resize: vertical; }
+.cc-form [aria-invalid="true"] { border-color: var(--stop); border-width: 2px; }
+.cc-err { margin: 0; color: var(--stop); font-size: var(--copy-note); font-weight: 400; line-height: 1.4; }
+.cc-refused { margin: 0; padding: 12px 16px; color: var(--text); background: var(--stop-bg); border-left: 4px solid var(--stop); border-radius: 8px; font-size: var(--copy-note); }
+.cc-form button { width: 100%; margin-top: 4px; }
+.cc-sent h3 { margin: 0 0 8px; font-size: 1.5rem; }
+.cc-sent p { margin: 0 0 12px; color: var(--text); font-size: var(--copy-lg); }
+.cc-sent a { color: var(--brand); }
+
+.cc-close { padding: var(--section) 0; background: color-mix(in srgb, var(--brand) 9%, var(--card)); }
+.cc-close-inner { display: grid; gap: 24px; align-items: center; }
+@media (min-width: 900px) { .cc-close-inner { grid-template-columns: minmax(0, 1fr) auto; gap: 48px; } }
+.cc-close h2 { margin-bottom: 12px; }
+.cc-close p { margin: 0; max-width: 36em; color: var(--text); font-size: var(--copy-lg); line-height: 1.6; }
+.cc-close-links { display: flex; flex-wrap: wrap; gap: 12px; }
+.cc-close-links .btn { flex: 1 1 auto; text-align: center; }
+@media (min-width: 900px) { .cc-close-links .btn { flex: none; } }
+
+/* The phone's bar: sticky inside <main>, so it rests above the footer at the end. */
+.cc-sticky {
+  position: sticky; bottom: 0; z-index: 4; padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  background: var(--card); box-shadow: 0 -1px 0 var(--border), 0 -8px 24px -12px color-mix(in srgb, var(--text) 18%, transparent);
+}
+.cc-sticky .btn { width: 100%; }
+@media (min-width: 768px) { .cc-sticky { display: none; } }
+
+/* ---------------------------------------------------------------- motion */
+
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+
+  /* The lab: wires draw in once, power flows, six screens light one by one, then it repeats. */
+  .cc-wire { stroke-dasharray: 1; animation: cc-draw 1.8s ease-out 0.2s both; }
+  .cc-flow { stroke-dasharray: 6 10; animation: cc-flow 0.9s linear infinite; }
+  .cc-rays { animation: cc-pulse 3s ease-in-out infinite; }
+  .cc-cell { animation: cc-pulse 2.4s ease-in-out infinite; }
+  .cc-cell-2 { animation-delay: 0.4s; }
+  .cc-cell-3 { animation-delay: 0.8s; }
+  .cc-led { animation: cc-blink 2.8s steps(1, end) infinite; }
+  .cc-led-2 { animation-delay: 0.9s; }
+  .cc-led-3 { animation-delay: 1.7s; }
+  .cc-screen { animation: cc-screen 10s ease-in-out calc(var(--i) * 0.9s) infinite both; }
+  .cc-lines { animation: cc-lines 10s ease-in-out calc(var(--i) * 0.9s) infinite both; }
+
+  /* Hover lifts. */
+  .cc-tier, .cc-card, .cc-qa { transition: transform 150ms ease, box-shadow 150ms ease; }
+  .cc-tier:hover, .cc-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-float); }
+
+  /* The steps' line fills as the list scrolls through, and each number lights as it arrives. */
+  @supports (animation-timeline: view()) {
+    .cc-steps::after { animation: cc-fill-y linear both; animation-timeline: view(); animation-range: entry 30% cover 55%; }
+    @media (min-width: 900px) {
+      .cc-steps::after { animation-name: cc-fill-x; }
+    }
+    .cc-step::before { animation: cc-light linear both; animation-timeline: view(); animation-range: entry 40% entry 100%; }
+  }
+}
+@keyframes cc-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes cc-flow { to { stroke-dashoffset: -16; } }
+@keyframes cc-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+@keyframes cc-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
+@keyframes cc-screen {
+  0%, 4% { fill: var(--brand-tint); }
+  14%, 80% { fill: var(--brand); }
+  92%, 100% { fill: var(--brand-tint); }
+}
+@keyframes cc-lines {
+  0%, 6% { opacity: 0; }
+  16%, 78% { opacity: 1; }
+  90%, 100% { opacity: 0; }
+}
+@keyframes cc-fill-y { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes cc-fill-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes cc-light { from { background: var(--brand-soft); color: var(--text); } to { background: var(--brand); color: var(--card); } }

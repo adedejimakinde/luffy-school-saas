@@ -127,6 +127,7 @@ figures to it (`{% block script %}`). Nothing else on the site runs.
           <ul>
             {% for href, label in solutions %}<li><a href="{{ href }}">{{ label }}</a></li>
             {% endfor %}<li><a href="/ibadan/"{% if nav_ibadan %} aria-current="page"{% endif %}>Ibadan and Oyo</a></li>
+            <li><a href="/cbt-centre-setup/"{% if nav_cbt_centre %} aria-current="page"{% endif %}>CBT centre setup</a></li>
           </ul>
         </div>{% endif %}
         {% if portal_host %}<div class="foot-col">

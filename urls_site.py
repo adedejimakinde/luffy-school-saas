@@ -20,7 +20,7 @@ from schools.pwa import site_manifest
 from website import indexnow
 from website.llms import llms, llms_full
 from website.tools import class_position_calculator, exam_paper_shuffler, tools
-from website.views import about, faq, facts, homepage, landing, local_page, privacy, sitemap, sitemap_part, terms
+from website.views import about, cbt_centre_setup, faq, facts, homepage, landing, local_page, privacy, sitemap, sitemap_part, terms
 
 urlpatterns = [
     path("", homepage, name="site-home"),
@@ -56,6 +56,8 @@ urlpatterns = [
     path("school-website-design/", landing, name="site-school-website"),
     path("school-management-software-lagos/", landing, name="site-lagos"),
     path("excel-vs-school-software/", landing, name="site-excel-vs-software"),
+    # CBT centre setup (`website.cbt_centre`): the page and its quote form.
+    path("cbt-centre-setup/", cbt_centre_setup, name="site-cbt-centre"),
     # The Ibadan and Oyo State pages (`website.local`): a hub and three under it,
     # one view and one template.
     path("ibadan/", local_page, name="site-ibadan"),
