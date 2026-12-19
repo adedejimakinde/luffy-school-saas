@@ -31,6 +31,7 @@ from schools.hosts import portal_host
 
 from .contact import contact
 from .crawlers import NOINDEX, site_url
+from . import cbt_centre
 from . import landing as solutions
 from . import local
 from . import price
@@ -38,9 +39,9 @@ from . import schema
 from .features import FEATURES, feature, groups
 from practice import subjects as practice
 from .facts import sections as facts_sections
-from .forms import DemoRequestForm
-from .models import DemoRequest
-from .notify import demo_requested
+from .forms import STATES_OTHER, STATES_SERVED, DemoRequestForm, QuoteRequestForm
+from .models import DemoRequest, QuoteRequest
+from .notify import demo_requested, quote_requested
 from .related import posts_for as related_posts
 
 #: The pricing page's one script, the calculator: no imports, so it is its own entry point
@@ -110,6 +111,8 @@ _PAGES = {
     # The free CBT practice (`practice.subjects`): the choice, the mock and a page per subject.
     **practice.pages(),
     **solutions.pages(),
+    # The CBT centre setup page (`website.cbt_centre`).
+    "site-cbt-centre": (cbt_centre.TITLE, cbt_centre.DESCRIPTION),
     # The Ibadan and Oyo State pages (`website.local`): the hub and its three.
     **local.pages(),
 }
@@ -543,6 +546,75 @@ def local_page(request):
     )
 
 
+def too_many_quotes_from(address):
+    """Whether this address has left its hour's worth of quote requests already."""
+    since = timezone.now() - timedelta(hours=1)
+    return (
+        QuoteRequest.objects.filter(address=address, created_at__gte=since).count()
+        >= settings.QUOTE_REQUESTS_PER_HOUR
+    )
+
+
+@require_http_methods(["GET", "HEAD", "POST"])
+def cbt_centre_setup(request):
+    """The CBT centre setup page and its quote form (`website.cbt_centre`).
+
+    One page with a plain form post: CSRF checked, validated here (the page's own `required` is
+    a convenience), saved and then emailed after the row commits, and answered by sending the
+    reader back to the form on the same page with the thank-you drawn in place (`?sent=1`), so
+    a reload never posts twice. The honeypot is answered exactly like a success and saves
+    nothing; too many from one address is a 429; a form with errors is a 400 that shows each
+    one beside its field and keeps what was typed.
+    """
+    form = QuoteRequestForm()
+    status = 200
+    refused = ""
+    if request.method == "POST":
+        form = QuoteRequestForm(request.POST)
+        if form.is_bait_taken():
+            return redirect(cbt_centre.SENT_URL)
+        if not form.is_valid():
+            refused, status = "invalid", 400
+        else:
+            address = client_address(request)
+            if too_many_quotes_from(address):
+                refused, status = "limited", 429
+            else:
+                with transaction.atomic():
+                    quote = form.save(commit=False)
+                    quote.address = address
+                    quote.save()
+                    transaction.on_commit(lambda: quote_requested(quote.pk))
+                return redirect(cbt_centre.SENT_URL)
+    site = site_url()
+    faq = cbt_centre.FAQ
+    title, description = pages()["site-cbt-centre"]
+    return site_page(
+        request,
+        "website/cbt_centre.html",
+        {
+            "c": cbt_centre,
+            "form": form,
+            "refused": refused,
+            "states_served": STATES_SERVED,
+            "states_other": STATES_OTHER,
+            "sent": request.method == "GET" and request.GET.get("sent") == "1",
+            "tiers": cbt_centre.tiers(),
+            "faq": faq,
+            "whatsapp": cbt_centre.whatsapp_link(),
+            "updated": f"{date.fromisoformat(cbt_centre.MODIFIED):%B %Y}",
+            "modified": cbt_centre.MODIFIED,
+            "stylesheets": ["website/centre.css"],
+            "nav_cbt_centre": True,
+            "og_image": site + static("website/share/site-cbt-centre.png"),
+            "og_image_type": "image/png",
+            "og_image_alt": "CBT centre setup for secondary schools: a computer lab with solar power, a network and an exam server. Classnode.",
+            "nodes": cbt_centre.nodes(site, title=title, description=description, faq=faq),
+        },
+        status=status,
+    )
+
+
 @require_http_methods(["GET", "HEAD"])
 def faq(request):
     """Eleven plain questions and answers, also given to search engines as FAQPage structured data."""
@@ -605,12 +677,13 @@ LASTMOD = {
     **{subject.route: "2026-12-11" for subject in practice.SUBJECTS},
     "site-pricing": "2026-12-11",
     "site-result-computation": "2026-12-11",
-    "site-cbt": "2026-12-15",
+    "site-cbt": "2026-12-18",
     "site-school-result-checker": "2026-12-11",
     "site-fees": "2026-12-11",
     "site-school-website": "2026-12-11",
     "site-lagos": "2026-12-11",
     "site-excel-vs-software": "2026-12-11",
+    "site-cbt-centre": cbt_centre.MODIFIED,
     # The day each page's "Last updated" line and its WebPage's `dateModified` say.
     **{page.name: local.MODIFIED for page in local.PAGES},
 }

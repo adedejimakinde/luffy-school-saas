@@ -170,6 +170,15 @@ DEMO_REQUEST_INBOX = os.environ.get(
     "DEMO_REQUEST_INBOX", f"hello@{PLATFORM_DOMAIN}" if PLATFORM_DOMAIN else ""
 )
 
+#: How many CBT centre quote requests (`website.cbt_centre`, `/cbt-centre-setup/`) one
+#: network address may leave in an hour, counted from the saved requests as the demo
+#: requests are. They are emailed to the same inbox as demo requests.
+QUOTE_REQUESTS_PER_HOUR = int(os.environ.get("QUOTE_REQUESTS_PER_HOUR", 5))
+#: The WhatsApp number behind the "Chat on WhatsApp" button on `/cbt-centre-setup/`, with
+#: the country code (digits, and a leading + is fine). Empty hides the button. The number
+#: is only ever the button's link: no page prints it.
+WHATSAPP_NUMBER = os.environ.get("WHATSAPP_NUMBER", "").strip()
+
 #: Self sign-up (`docs/signup.md`). How many blank schools are kept migrated
 #: and ready, so a confirmed sign-up is handed one at once (`signup.pool`).
 SIGNUP_POOL_SIZE = int(os.environ.get("SIGNUP_POOL_SIZE", 3))

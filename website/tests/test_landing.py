@@ -301,9 +301,9 @@ class TheActionsAndLinksTests(SchoolSetUp):
             footer = self.get(path).content.decode().split('<footer class="site-foot', 1)[1]
             solutions = footer.split('class="foot-col foot-solutions"', 1)[1].split("</div>", 1)[0]
             with self.subTest(path=path):
-                # The eight, then the Ibadan and Oyo hub (`website.local`), last.
+                # The eight, then the Ibadan and Oyo hub (`website.local`), then CBT centre setup.
                 self.assertEqual(re.findall(r'<a href="([^"]+)"', solutions),
-                                 [PATHS[n] for n, _, _ in SOLUTIONS] + ["/ibadan/"])
+                                 [PATHS[n] for n, _, _ in SOLUTIONS] + ["/ibadan/", "/cbt-centre-setup/"])
 
 
 class TheScreensTests(SchoolSetUp):

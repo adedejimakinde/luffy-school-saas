@@ -296,7 +296,8 @@ class TheShareCardTests(SiteSetUp):
                 self.assertTrue(meta(page, "property", "og:image:alt")[0])
                 self.assertTrue(image.startswith(f"https://{SITE}{settings.STATIC_URL}"), image)
                 # The Ibadan and Oyo State pages each have their own card (`website.local`).
-                own = f"website/share/{name}.png" if name in local.BY_NAME else "website/share.png"
+                # So does the CBT centre setup page (`website.cbt_centre`).
+                own = f"website/share/{name}.png" if name in local.BY_NAME or name == "site-cbt-centre" else "website/share.png"
                 self.assertEqual(served_files()[image.removeprefix(f"https://{SITE}")], own)
 
     def test_the_share_image_is_1200_by_630_and_small(self):

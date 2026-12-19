@@ -36,6 +36,7 @@ const SIZES = [100, 130];
 const KEY_PAGES = [
   ["homepage", null, `${SITE}/`],
   ["pricing", null, `${SITE}/pricing/`],
+  ["cbt-centre-setup", null, `${SITE}/cbt-centre-setup/`],
   ["staff-sign-in", null, `${SUNRISE}/staff-sign-in/`],
   ["sign-in", null, `${SUNRISE}/sign-in/`],
   ["checker", null, `${SUNRISE}/check/`],
