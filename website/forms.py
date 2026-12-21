@@ -4,6 +4,7 @@ import re
 
 from django import forms
 
+from . import cbt_centre
 from .models import DemoRequest, QuoteRequest
 
 #: The honeypot's name. A person never sees the field (it is off screen and out
@@ -37,15 +38,17 @@ class DemoRequestForm(forms.ModelForm):
         return bool((self.data.get(HONEYPOT) or "").strip())
 
 
-#: The states the quote form offers: where Classnode works first, then the rest, so a
-#: school anywhere can ask. Names as a school writes them. `FCT` is the Federal Capital Territory.
-STATES_SERVED = ("Oyo", "Osun", "Ekiti")
-STATES_OTHER = (
+#: The states the quote form offers: where Classnode sets up centres first, in the page's own order
+#: (`website.cbt_centre.AREAS`: Lagos and Ogun at the top), then the rest, so a school anywhere can
+#: ask. Names as a school writes them. `FCT` is the Federal Capital Territory.
+STATES_SERVED = cbt_centre.STATES_SERVED
+_ALL_STATES = (
     "Abia", "Adamawa", "Akwa Ibom", "Anambra", "Bauchi", "Bayelsa", "Benue", "Borno", "Cross River",
-    "Delta", "Ebonyi", "Edo", "Enugu", "FCT", "Gombe", "Imo", "Jigawa", "Kaduna", "Kano", "Katsina",
-    "Kebbi", "Kogi", "Kwara", "Lagos", "Nasarawa", "Niger", "Ogun", "Ondo", "Plateau", "Rivers",
+    "Delta", "Ebonyi", "Edo", "Ekiti", "Enugu", "FCT", "Gombe", "Imo", "Jigawa", "Kaduna", "Kano", "Katsina",
+    "Kebbi", "Kogi", "Kwara", "Lagos", "Nasarawa", "Niger", "Ogun", "Ondo", "Osun", "Oyo", "Plateau", "Rivers",
     "Sokoto", "Taraba", "Yobe", "Zamfara",
 )
+STATES_OTHER = tuple(s for s in _ALL_STATES if s not in STATES_SERVED)
 STATES = STATES_SERVED + STATES_OTHER
 SEATS_MAX = 1000
 

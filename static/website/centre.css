@@ -1,186 +1,480 @@
-/* CBT centre setup (`website/cbt_centre.html`, `website.cbt_centre`): loaded on that page alone.
- *
- * Over the site's own styles (`website.css`: the header band, the hero, the buttons, the
- * `.reveal` fade and rise, `.section`, `.tint`) and the design's tokens. Light blue grounds
- * only: white, the 5% wash of One Blue and a 9% wash for the closing band. One font family
- * (Hanken Grotesk, 400 and 700), the site's sizes, and every word in the ink or in One Blue
- * at full strength: no opacity on text anywhere.
- *
- * Mobile first. Every section fits 320px at 130% text: grids are one column until there is
- * room, nothing has a fixed width, and long words wrap.
- *
- * **Motion** is all inside `prefers-reduced-motion: no-preference` at the end of the file.
- * Without it, or in a browser with no scroll timelines, the lab is drawn finished (every
- * screen lit, every line whole) and the steps' line is full.
+/* CBT centre setup (`website/cbt_centre.html`): loaded on that page alone, over `website.css` and
+ * `design.css`. One accent, One Blue, and its tints toward white; no opacity on any text. A 12-column
+ * grid from 1024px, one column below it; every section fits 320px at 130% text.
+ * Motion lives only in the `prefers-reduced-motion: no-preference` block at the end, under `.cc-motion`,
+ * which the page's script puts on <html>. Without it every section shows and every drawing is finished.
  */
 
-.cc-hero h1 { max-width: none; }
-.cc-intro { margin: 16px 0 0; max-width: 40em; color: var(--text); font-size: var(--copy-lg); line-height: 1.6; }
-.cc-hero-inner { gap: 40px; }
-@media (min-width: 900px) { .cc-hero-inner { grid-template-columns: 5fr 6fr; gap: 56px; } }
-.cc-hero .hero-lead { color: var(--text); }
-
-/* ---------------------------------------------------------------- the lab drawing */
-
-.cc-lab { min-width: 0; width: 100%; max-width: 640px; justify-self: center; }
-.cc-lab-svg {
-  display: block; width: 100%; height: auto; background: var(--card);
-  border: 1px solid var(--card); border-radius: 20px; box-shadow: var(--shadow-frame);
+:root {
+  --cc-f1: color-mix(in srgb, var(--brand) 5%, var(--card));
+  --cc-f2: color-mix(in srgb, var(--brand) 12%, var(--card));
+  --cc-f3: color-mix(in srgb, var(--brand) 24%, var(--card));
+  --cc-f4: color-mix(in srgb, var(--brand) 45%, var(--card));
+  --cc-f5: color-mix(in srgb, var(--brand) 72%, var(--card));
+  --cc-line: color-mix(in srgb, var(--brand) 88%, var(--text));
+  --cc-wash: color-mix(in srgb, var(--brand) 4%, var(--card));
+  --cc-rule: color-mix(in srgb, var(--brand) 14%, var(--card));
+  --cc-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --cc-body: clamp(1.0625rem, 1rem + 0.2vw, 1.125rem);
+  --cc-space: clamp(72px, 24px + 8vw, 152px);
+  --cc-gap: 32px;
 }
-.cc-wire { stroke: var(--brand-soft); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-.cc-flow { stroke: var(--brand); stroke-width: 3; stroke-linecap: round; }
-.cc-sun circle, .cc-rays { stroke: var(--brand); stroke-width: 2.5; stroke-linecap: round; }
-.cc-panel path:first-child { fill: var(--brand-tint); stroke: var(--brand); stroke-width: 3; stroke-linejoin: round; }
-.cc-grid { fill: none; stroke: var(--brand-soft); stroke-width: 1.5; }
-.cc-stand { fill: none; stroke: var(--brand); stroke-width: 3; stroke-linecap: round; }
-.cc-battery > rect:first-child { fill: var(--card); stroke: var(--brand); stroke-width: 3; }
-.cc-cap, .cc-cell, .cc-led { fill: var(--brand); }
-.cc-server > rect { fill: var(--card); stroke: var(--brand); stroke-width: 3; }
-.cc-slot { stroke: var(--brand-soft); stroke-width: 3; stroke-linecap: round; fill: none; }
-.cc-top { fill: var(--brand-soft); }
-.cc-leg { stroke: var(--brand-soft); stroke-width: 4; stroke-linecap: round; fill: none; }
-.cc-screen { fill: var(--brand); }
-.cc-lines path { stroke: var(--card); stroke-width: 3; stroke-linecap: round; fill: none; }
 
-/* ---------------------------------------------------------------- sections */
+/* type and grid */
 
-.cc-problems, .cc-cards { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
-@media (min-width: 760px) { .cc-problems { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; } }
-.cc-problems li { padding-top: 20px; border-top: 3px solid var(--brand); }
-.cc-problems h3, .cc-card h3, .cc-qa h3, .cc-step h3, .cc-tier h3 { margin: 0 0 8px; font-size: 1.25rem; line-height: 1.25; }
-.cc-problems p, .cc-card p, .cc-qa p, .cc-step p, .cc-tier p { margin: 0; color: var(--text); font-size: var(--copy-lg); line-height: 1.6; }
-.cc-dated { max-width: 52em; margin: 40px 0 0; color: var(--text); font-size: var(--copy-note); line-height: 1.6; }
-.cc-dated a { color: var(--brand); overflow-wrap: anywhere; }
+.cc-sec, .cc-hero, .cc-close { color: var(--text); }
+.cc-hero h1 {
+  margin: 0 0 24px; max-width: 12ch; color: var(--text);
+  font-size: clamp(2.25rem, 1.5rem + 3.4vw, 4.5rem); line-height: 1.04; letter-spacing: -0.035em; font-weight: 700;
+}
+.cc-sec h2, .cc-close h2 {
+  margin: 0; max-width: 21ch; font-size: clamp(2.125rem, 1.5rem + 2.2vw, 3.5rem); line-height: 1.08; letter-spacing: -0.03em;
+}
+.cc-sec h3, .cc-close h3 { margin: 0 0 8px; font-size: clamp(1.25rem, 1.15rem + 0.3vw, 1.375rem); line-height: 1.25; letter-spacing: -0.015em; }
+.cc-sec p, .cc-sec li, .cc-sec dd, .cc-sec dt, .cc-close p, .cc-hero li {
+  color: var(--text); font-size: var(--cc-body); line-height: 1.6;
+}
+.cc-sec p, .cc-close p { margin: 0; }
+.cc-sec a:not(.btn), .cc-close a:not(.btn) { color: var(--brand); text-decoration-thickness: 1px; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.cc-sec a:not(.btn):hover { text-decoration-thickness: 2px; }
+.cc-intro { max-width: 34em; }
 
-.cc-package .section-head { margin-bottom: 32px; }
-.cc-cards { gap: 16px; }
-@media (min-width: 640px) { .cc-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; } }
-@media (min-width: 1024px) { .cc-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; } }
-.cc-card { padding: var(--card-pad); background: var(--card); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow-soft); }
-.cc-icon { display: block; width: 32px; height: 32px; margin-bottom: 16px; color: var(--brand); fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.cc-sec { padding: var(--cc-space) 0; }
+.cc-wash { background: var(--cc-wash); }
+.cc-head { margin-bottom: clamp(40px, 16px + 4vw, 72px); }
+.cc-head .cc-intro { margin-top: 20px; }
+.cc-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; }
+@media (min-width: 1024px) {
+  .cc-grid { grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--cc-gap); }
+  .cc-head-split { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--cc-gap); align-items: end; }
+  .cc-head-split h2 { grid-column: 1 / span 7; max-width: none; }
+  .cc-head-split .cc-intro { grid-column: 8 / span 5; margin: 0; }
+}
 
+/* Lists with a tick: a short L in One Blue, drawn by a border. */
+.cc-includes li, .cc-covers li, .cc-points li, .cc-facts li { position: relative; padding-left: 30px; }
+.cc-includes li::before, .cc-covers li::before, .cc-points li::before, .cc-facts li::before {
+  content: ""; position: absolute; left: 3px; top: 0.42em; width: 12px; height: 7px;
+  border-left: 2px solid var(--brand); border-bottom: 2px solid var(--brand); transform: rotate(-45deg);
+}
+
+/* The art's line work. */
+.cc-art, .cc-hero-svg, .cc-room-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.cc-art { fill: none; stroke: var(--cc-line); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.cc-cells, .cc-glow, .cc-tick-fill, .cc-charge, .cc-blink, .cc-led2, .cc-mark-sq, .cc-person, .cc-scr-face { stroke: none; }
+.cc-thin { stroke: var(--cc-f4); stroke-width: 1.5; }
+.cc-fill1 { fill: var(--card); }
+.cc-fill2 { fill: var(--cc-f2); }
+.cc-person { fill: var(--cc-f5); }
+
+/* One stroke weight at every size. */
+.cc-art *, .ft, .fx, .fy, .cc-floor, .cc-tile, .cc-board, .cc-win, .cc-win-m, .cc-sun circle, .cc-sun-r, .cc-inv, .cc-inv-l, .cc-slot, .cc-pl, .cc-cab, .cc-flow, .cc-data, .cc-leg, .cc-panel, .cc-pgrid, .cc-glint, .cc-score, .cc-foot, .cc-guide, .cc-dim, .cc-glass, .cc-lock, .cc-cam, .cc-seat-more, .cc-map-land, .cc-map-state, .cc-timer { vector-effect: non-scaling-stroke; }
+
+/* hero */
+
+.cc-hero { padding: 24px 0 clamp(56px, 16px + 5vw, 96px); }
+.cc-hero-grid { align-items: center; row-gap: 48px; }
+.cc-lead { margin: 0 0 32px; max-width: 30em; color: var(--text); font-size: clamp(1.125rem, 1.05rem + 0.3vw, 1.3125rem); line-height: 1.55; }
+.cc-actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 32px; }
+/* A row of buttons: full width on a small phone, their own width from 480px. */
+.cc-actions .btn, .cc-cost-cta .btn, .cc-close-links .btn { flex: 1 1 auto; text-align: center; }
+@media (min-width: 480px) { .cc-actions .btn, .cc-cost-cta .btn, .cc-close-links .btn { flex: none; } }
+.cc-facts { display: grid; gap: 10px; margin: 0; padding: 24px 0 0; list-style: none; border-top: 1px solid var(--cc-rule); }
+.cc-facts li { font-size: 1rem; line-height: 1.5; }
+@media (min-width: 1024px) {
+  .cc-hero { padding-top: 48px; }
+  .cc-hero-text { grid-column: 1 / span 5; }
+  .cc-hero-art { grid-column: 6 / span 7; margin-right: -16px; }
+}
+.cc-hero-art { min-width: 0; }
+
+.cc-hero-svg path, .cc-room-svg path { stroke-linejoin: round; }
+.ft, .fx, .fy { stroke: var(--cc-line); stroke-width: 1; }
+/* The room's faces: top lightest, then the left face, then the right. A box sets its own with --ft, --fy, --fx. */
+.ft { fill: var(--ft, var(--card)); }
+.fy { fill: var(--fy, var(--cc-f1)); }
+.fx { fill: var(--fx, var(--cc-f2)); }
+.cc-ground { fill: var(--cc-f2); filter: blur(10px); }
+.cc-floor { fill: var(--cc-f1); stroke: var(--cc-line); stroke-width: 1; }
+.cc-tile { fill: none; stroke: var(--cc-f2); stroke-width: 1; }
+.cc-wall { --ft: var(--cc-f3); }
+.cc-wall-l { --fx: var(--card); --fy: var(--cc-f3); }
+.cc-wall-r { --fy: var(--card); --fx: var(--cc-f3); }
+.cc-board { fill: var(--card); stroke: var(--cc-f4); stroke-width: 1.5; }
+.cc-win { fill: var(--cc-f2); stroke: var(--cc-f4); stroke-width: 1.5; }
+.cc-win-m { fill: none; stroke: var(--cc-f4); stroke-width: 1.5; }
+.cc-sun circle { fill: var(--card); stroke: var(--brand); stroke-width: 1.75; }
+.cc-sun-r { fill: none; stroke: var(--brand); stroke-width: 1.75; stroke-linecap: round; }
+.cc-unit { --fy: var(--card); }
+.cc-cell { fill: var(--brand); }
+.cc-inv { fill: var(--cc-f2); stroke: var(--cc-f4); stroke-width: 1; }
+.cc-inv-l { fill: none; stroke: var(--brand); stroke-width: 1.5; }
+.cc-srv { --ft: var(--cc-f2); --fy: var(--card); --fx: var(--cc-f3); }
+.cc-slot { fill: var(--cc-f1); stroke: var(--cc-f4); stroke-width: 1; }
+.cc-led { fill: var(--brand); }
+.cc-mk { fill: var(--brand); }
+.cc-mk-l { fill: none; stroke: var(--card); stroke-width: 0.9; stroke-linejoin: round; }
+.cc-mk-d { fill: var(--card); }
+.cc-pl, .cc-cab { fill: none; stroke: var(--cc-f3); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.cc-pl { stroke: var(--cc-f4); }
+.cc-flow, .cc-data { fill: none; stroke: var(--brand); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 0 1; }
+.cc-shadow { fill: var(--cc-f2); }
+.cc-leg { fill: none; stroke: var(--cc-f5); stroke-width: 1.5; stroke-linecap: round; }
+.cc-desk { --fy: var(--cc-f2); --fx: var(--cc-f3); }
+.cc-mon { --ft: var(--cc-f4); --fy: var(--cc-f4); --fx: var(--cc-f5); }
+.cc-stand { --ft: var(--cc-f4); --fy: var(--cc-f4); --fx: var(--cc-f4); }
+.cc-stool { --ft: var(--cc-f3); --fy: var(--cc-f4); }
+.cc-pp { fill: var(--cc-f5); }
+.cc-scr-off { fill: var(--cc-f4); }
+.cc-scr-bg { fill: var(--card); }
+.cc-scr-q { fill: none; stroke: var(--cc-line); stroke-width: 1.1; stroke-linecap: round; }
+.cc-scr-o { fill: none; stroke: var(--cc-f4); stroke-width: 0.6; }
+.cc-scr-pick { fill: var(--brand); stroke: var(--brand); }
+.cc-scr-l { fill: none; stroke: var(--cc-f3); stroke-width: 0.9; stroke-linecap: round; }
+.cc-scr-t0 { fill: none; stroke: var(--cc-f2); stroke-width: 1.4; stroke-linecap: round; }
+.cc-scr-t { fill: none; stroke: var(--brand); stroke-width: 1.4; stroke-linecap: round; stroke-dasharray: 1 1; }
+.cc-roof { --ft: var(--cc-f1); --fy: var(--cc-f3); --fx: var(--cc-f3); }
+.cc-pshadow { fill: var(--cc-f3); }
+.cc-panel { fill: var(--brand); stroke: var(--cc-line); stroke-width: 1; }
+.cc-pgrid { fill: none; stroke: var(--cc-f4); stroke-width: 1; }
+.cc-glint { fill: none; stroke: var(--card); stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 0 1; }
+
+/* why */
+
+.cc-why { display: grid; gap: 48px; margin: 0; padding: 0; list-style: none; }
+@media (min-width: 768px) { .cc-why { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--cc-gap); } }
+.cc-why li { padding-top: 28px; border-top: 1px solid var(--cc-rule); }
+.cc-why .cc-art { max-width: 200px; margin-bottom: 24px; }
+.cc-sheet { fill: var(--card); }
+.cc-cut { stroke: var(--brand); }
+.cc-cells { fill: var(--brand); }
+.cc-lit { fill: var(--cc-f2); }
+.cc-pulse, .cc-join { stroke: var(--brand); }
+.cc-src { max-width: 46em; margin-top: 56px !important; font-size: 1rem !important; }
+
+/* the six parts */
+
+.cc-card, .cc-tier { box-shadow: 0 1px 2px color-mix(in srgb, var(--brand) 6%, transparent), 0 12px 32px -18px color-mix(in srgb, var(--brand) 30%, transparent); }
+
+.cc-cards { display: grid; gap: 20px; margin: 0; padding: 0; list-style: none; }
+@media (min-width: 640px) { .cc-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1024px) { .cc-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--cc-gap); } }
+.cc-card {
+  padding: 28px; background: var(--card); border: 1px solid var(--cc-rule); border-radius: 16px;
+}
+.cc-card-art { margin: -4px -4px 24px; padding: 16px 8px; background: var(--cc-wash); border-radius: 10px; }
+.cc-card-art .cc-art { max-width: 240px; margin: 0 auto; }
+.cc-glow { fill: var(--cc-f2); }
+.cc-tick-fill { fill: var(--brand); }
+.cc-rays { stroke: var(--brand); }
+.cc-flowline { stroke: var(--brand); }
+.cc-charge { fill: var(--brand); }
+.cc-cable { stroke: var(--cc-f3); }
+.cc-data2 { stroke: var(--brand); stroke-width: 2.5; stroke-dasharray: 0 1; }
+.cc-blink, .cc-led2 { fill: var(--brand); }
+.cc-mark-sq { fill: var(--brand); }
+.cc-check { stroke: var(--brand); stroke-width: 2; }
+.cc-score { fill: none; stroke: var(--brand); stroke-width: 3; stroke-linecap: round; }
+.cc-write { stroke: var(--cc-f5); }
+.cc-arm { stroke: var(--cc-f5); stroke-width: 3; }
+
+/* requirements */
+
+.cc-req { align-items: start; row-gap: 48px; }
+.cc-req-art { position: relative; margin: 0; min-width: 0; }
+.cc-req-art figcaption { margin-top: 16px; color: var(--text); font-size: 1rem; line-height: 1.5; }
+@media (min-width: 1024px) {
+  .cc-req-art { grid-column: 1 / span 7; }
+  .cc-req-list { grid-column: 8 / span 5; }
+}
+.cc-room-fig { position: relative; }
+.cc-plate { --ft: var(--cc-f1); --fy: var(--cc-f2); --fx: var(--cc-f3); }
+.cc-foot { fill: var(--card); stroke: var(--cc-f4); stroke-width: 1; }
+.cc-guide { fill: none; stroke: var(--cc-f3); stroke-width: 1; stroke-dasharray: 2 4; }
+.cc-dim { fill: none; stroke: var(--brand); stroke-width: 1.25; stroke-dasharray: 4 4; }
+.cc-glass { fill: color-mix(in srgb, var(--brand) 4%, transparent); stroke: var(--cc-f4); stroke-width: 1; stroke-dasharray: 3 3; }
+.cc-sw { --ft: var(--cc-f3); --fy: var(--cc-f4); --fx: var(--cc-f4); }
+.cc-sw-spare { --ft: var(--card); --fy: var(--cc-f2); --fx: var(--cc-f2); }
+.cc-door { --ft: var(--cc-f2); --fy: var(--cc-f2); --fx: var(--cc-f3); }
+.cc-lock, .cc-cam { fill: var(--card); stroke: var(--cc-line); stroke-width: 1.5; }
+.cc-pin {
+  position: absolute; display: grid; place-items: center; width: 30px; height: 30px; transform: translate(-50%, -50%);
+  color: var(--card); background: var(--brand); border: 3px solid var(--card); border-radius: 50%; box-sizing: content-box;
+  font-size: 0.9375rem; font-weight: 700; line-height: 1; pointer-events: none;
+}
+/* The number is the pin's own (`data-n`): the drawing is hidden from a screen reader, and the list says it. */
+.cc-pin::after { content: attr(data-n); }
+.cc-req-list { counter-reset: req; display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.cc-req-list li { counter-increment: req; position: relative; padding: 22px 0 22px 52px; border-top: 1px solid var(--cc-rule); }
+.cc-req-list li:last-child { border-bottom: 1px solid var(--cc-rule); }
+.cc-req-list li::before {
+  content: counter(req); position: absolute; left: 0; top: 22px; display: grid; place-items: center;
+  width: 32px; height: 32px; border: 1.5px solid var(--brand); border-radius: 50%; color: var(--brand); font-size: 0.9375rem; font-weight: 700;
+}
+.cc-req-list h3 { margin-bottom: 4px; }
+.cc-dated { margin-top: 48px !important; }
+
+/* packages */
+
+.cc-defs { position: absolute; }
+.cc-so { fill: none; stroke: var(--cc-f4); stroke-width: 1.5; }
+.cc-sf { fill: var(--brand); }
 .cc-tier-list { display: grid; gap: 20px; }
-@media (min-width: 900px) { .cc-tier-list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; align-items: stretch; } }
-.cc-tier { display: flex; flex-direction: column; padding: var(--card-pad); background: var(--card); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow-soft); }
-.cc-tier h3 { font-size: 1.5rem; margin-bottom: 4px; }
-.cc-tier .cc-seats { margin: 0 0 12px; color: var(--brand); font-weight: 700; }
+@media (min-width: 900px) { .cc-tier-list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--cc-gap); align-items: stretch; } }
+.cc-tier {
+  display: flex; flex-direction: column; padding: 32px 28px; background: var(--card); border: 1px solid var(--cc-rule); border-radius: 16px;
+}
+.cc-tier-featured { border: 2px solid var(--brand); padding: 31px 27px; }
+.cc-tier h3 { margin: 0 0 4px; font-size: 1.625rem; }
+.cc-tier .cc-seats { margin-bottom: 24px; color: var(--brand); font-weight: 700; }
+.cc-seatmap { display: block; width: 100%; max-width: 280px; height: 88px; margin-bottom: 24px; }
+.cc-seat-more { fill: none; stroke: var(--cc-f4); stroke-width: 1.5; stroke-dasharray: 4 4; }
 .cc-tier .cc-summary { margin-bottom: 20px; }
-.cc-includes, .cc-covers { display: grid; gap: 12px; margin: 0 0 24px; padding: 0; list-style: none; }
-.cc-includes { flex: 1; }
-.cc-includes li, .cc-covers li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 12px; align-items: start; color: var(--text); font-size: var(--copy-lg); line-height: 1.5; }
-.cc-tick { width: 20px; height: 20px; margin-top: 2px; color: var(--brand); fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.cc-tier .cc-price { margin: 0 0 16px; padding-top: 16px; border-top: 1px solid var(--border); color: var(--text); font-weight: 700; }
-.cc-tier .btn { width: 100%; }
+.cc-includes, .cc-covers, .cc-points { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.cc-includes { flex: 1; margin-bottom: 28px; }
+.cc-tier .cc-price { margin: 0 0 16px; padding-top: 20px; border-top: 1px solid var(--cc-rule); font-weight: 700; }
+.cc-tier .btn { width: 100%; text-align: center; }
 
-/* How it works: a numbered line that fills as the page scrolls. Down the left on a phone,
-   across the top from 900px. */
-.cc-steps { counter-reset: step; position: relative; display: grid; gap: 28px; margin: 0; padding: 0; list-style: none; }
-.cc-steps::before, .cc-steps::after { content: ""; position: absolute; left: 17px; top: 18px; bottom: 18px; width: 2px; background: var(--brand-soft); }
-.cc-steps::after { background: var(--brand); transform-origin: top; }
-.cc-step { counter-increment: step; position: relative; padding-left: 56px; }
-.cc-step::before {
-  content: counter(step); position: absolute; left: 0; top: 0; z-index: 1; display: grid; place-items: center;
-  width: 36px; height: 36px; border-radius: 50%; background: var(--brand); color: var(--card); font-weight: 700; font-size: 1rem;
+/* cost */
+
+.cc-costs { counter-reset: cost; display: grid; gap: 0 var(--cc-gap); margin: 0; padding: 0; list-style: none; }
+@media (min-width: 640px) { .cc-costs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1024px) { .cc-costs { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.cc-costs li { counter-increment: cost; padding: 28px 0 32px; border-top: 1px solid var(--cc-rule); }
+.cc-costs li::before { content: counter(cost, decimal-leading-zero); display: block; margin-bottom: 16px; color: var(--brand); font-size: 1rem; font-weight: 700; }
+.cc-cost-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; margin-top: 40px !important; }
+
+/* how it works */
+
+.cc-steps { position: relative; display: grid; gap: 40px; margin: 0; padding: 0; list-style: none; }
+.cc-steps::before, .cc-steps::after { content: ""; position: absolute; left: 27px; top: 28px; bottom: 28px; width: 2px; background: var(--cc-f3); }
+.cc-steps::after { background: var(--brand); transform-origin: top; transform: scaleY(var(--p, 1)); }
+.cc-step { position: relative; padding-left: 84px; }
+.cc-step-mark {
+  position: absolute; left: 0; top: 0; z-index: 1; display: grid; place-items: center; width: 56px; height: 56px;
+  background: var(--card); border: 2px solid var(--brand); border-radius: 50%;
 }
-.cc-step h3 { padding-top: 4px; }
-@media (min-width: 900px) {
-  .cc-steps { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 24px; }
-  .cc-steps::before, .cc-steps::after { left: 18px; right: calc(20% - 18px + 12px); top: 17px; bottom: auto; width: auto; height: 2px; }
-  .cc-steps::after { transform-origin: left; }
-  .cc-step { padding: 56px 0 0; }
+.cc-step-mark .cc-art { width: 32px; height: 32px; }
+.cc-step h3 { padding-top: 14px; }
+@media (min-width: 1024px) {
+  .cc-steps { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--cc-gap); }
+  .cc-steps::before, .cc-steps::after { left: 28px; right: calc((100% - 4 * var(--cc-gap)) / 5 - 28px); top: 27px; bottom: auto; width: auto; height: 2px; }
+  .cc-steps::after { transform-origin: left; transform: scaleX(var(--p, 1)); }
+  .cc-step { padding: 88px 0 0; }
+  .cc-step h3 { padding-top: 0; }
 }
 
-.cc-maintenance-grid { display: grid; gap: 32px; align-items: start; }
-@media (min-width: 900px) { .cc-maintenance-grid { grid-template-columns: 5fr 6fr; gap: 64px; } }
-.cc-covers { margin: 0; padding: var(--card-pad); background: var(--card); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow-soft); }
+/* maintenance */
 
-.cc-qa-list { display: grid; gap: 16px; }
-@media (min-width: 900px) { .cc-qa-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; } }
-.cc-qa { padding: var(--card-pad); border: 1px solid var(--border); border-radius: 14px; background: var(--card); }
+.cc-maint { align-items: start; row-gap: 48px; }
+.cc-maint-head .cc-intro { margin-top: 20px; }
+.cc-shield { width: 144px; margin-top: 48px; }
+.cc-spanner { transform-origin: 80px 78px; }
+.cc-covers { gap: 0 var(--cc-gap); }
+.cc-covers li { padding-top: 18px; padding-bottom: 18px; border-top: 1px solid var(--cc-rule); }
+.cc-covers li::before { top: calc(18px + 0.42em); }
+@media (min-width: 640px) { .cc-covers { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1024px) {
+  .cc-maint-head { grid-column: 1 / span 5; }
+  .cc-covers { grid-column: 6 / span 7; margin-top: 8px; }
+}
 
-/* The form. */
-.cc-quote-grid { display: grid; gap: 32px; align-items: start; }
-@media (min-width: 900px) { .cc-quote-grid { grid-template-columns: 4fr 6fr; gap: 64px; } }
-.cc-wa { margin: 24px 0 0; }
-.cc-btn-icon { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
-.cc-form-card { padding: var(--card-pad); background: var(--card); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow-float); }
-.cc-form { display: grid; gap: 16px; }
-.cc-row { display: grid; gap: 16px; }
+/* where */
+
+.cc-areas { align-items: center; row-gap: 48px; }
+.cc-places { display: grid; gap: 0 var(--cc-gap); margin: 0; }
+@media (min-width: 640px) { .cc-places { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.cc-places div { padding: 16px 0; border-top: 1px solid var(--cc-rule); }
+.cc-places dt { font-weight: 700; }
+.cc-places dd { margin: 2px 0 0; }
+.cc-areas .cc-src { margin-top: 32px !important; }
+.cc-map { min-width: 0; }
+.cc-map-svg { display: block; width: 100%; max-width: 560px; height: auto; margin: 0 auto; }
+.cc-map-land { fill: var(--card); stroke: var(--cc-f4); stroke-width: 1.5; stroke-linejoin: round; }
+.cc-map-home { fill: var(--brand); stroke: var(--card); stroke-width: 2.5; }
+.cc-map-state { fill: var(--brand); stroke: var(--card); stroke-width: 1.25; stroke-linejoin: round; }
+@media (min-width: 1024px) {
+  .cc-areas-text { grid-column: 1 / span 6; }
+  .cc-map { grid-column: 7 / span 6; }
+}
+
+/* questions */
+
+.cc-faq { align-items: start; }
+.cc-faq .cc-head { margin-bottom: 0; }
+.cc-qa-list { min-width: 0; }
+.cc-qa { padding: 28px 0; border-top: 1px solid var(--cc-rule); }
+.cc-qa:last-child { border-bottom: 1px solid var(--cc-rule); }
+.cc-qa p { max-width: 40em; }
+@media (min-width: 1024px) {
+  .cc-faq-head { grid-column: 1 / span 4; }
+  .cc-qa-list { grid-column: 5 / span 8; }
+  .cc-qa:first-child { padding-top: 0; border-top: 0; }
+}
+
+/* the form */
+
+.cc-quote-grid { align-items: start; row-gap: 40px; }
+.cc-quote-text .cc-intro { margin-top: 20px; }
+.cc-points { margin-top: 32px; }
+.cc-wa { margin-top: 32px !important; }
+@media (min-width: 1024px) {
+  .cc-quote-text { grid-column: 1 / span 5; }
+  .cc-req-art, .cc-faq-head, .cc-quote-text { position: sticky; top: calc(var(--head) + 32px); }
+  .cc-form-card { grid-column: 6 / span 7; }
+}
+.cc-form-card {
+  min-width: 0; padding: clamp(20px, 12px + 2.5vw, 40px); background: var(--card); border: 1px solid var(--cc-rule); border-radius: 20px;
+  box-shadow: 0 2px 4px color-mix(in srgb, var(--brand) 6%, transparent), 0 24px 56px -28px color-mix(in srgb, var(--brand) 40%, transparent);
+}
+.cc-form { display: grid; gap: 20px; }
+.cc-row { display: grid; gap: 20px; }
 @media (min-width: 560px) { .cc-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.cc-form .field { min-width: 0; font-weight: 400; }
-.cc-form .field label { margin: 0; }
-.cc-form input, .cc-form select, .cc-form textarea { width: 100%; min-height: 48px; font-size: 1rem; border-radius: 8px; }
-.cc-form textarea { min-height: 96px; resize: vertical; }
+.cc-form .field { display: grid; gap: 8px; min-width: 0; margin: 0; }
+.cc-form .field label { margin: 0; color: var(--text); font-size: 1rem; font-weight: 700; line-height: 1.4; }
+.cc-form input, .cc-form select, .cc-form textarea {
+  width: 100%; min-height: 56px; padding: 0 16px; color: var(--text); background: var(--card);
+  border: 1.5px solid var(--cc-f3); border-radius: 10px; font-size: 1.0625rem;
+}
+.cc-form textarea { min-height: 112px; padding: 14px 16px; line-height: 1.5; resize: vertical; }
+.cc-form input:hover, .cc-form select:hover, .cc-form textarea:hover { border-color: var(--cc-f4); }
+.cc-form input:focus, .cc-form select:focus, .cc-form textarea:focus { border-color: var(--brand); outline: 3px solid var(--cc-f2); outline-offset: 0; }
 .cc-form [aria-invalid="true"] { border-color: var(--stop); border-width: 2px; }
-.cc-err { margin: 0; color: var(--stop); font-size: var(--copy-note); font-weight: 400; line-height: 1.4; }
-.cc-refused { margin: 0; padding: 12px 16px; color: var(--text); background: var(--stop-bg); border-left: 4px solid var(--stop); border-radius: 8px; font-size: var(--copy-note); }
-.cc-form button { width: 100%; margin-top: 4px; }
-.cc-sent h3 { margin: 0 0 8px; font-size: 1.5rem; }
-.cc-sent p { margin: 0 0 12px; color: var(--text); font-size: var(--copy-lg); }
-.cc-sent a { color: var(--brand); }
+.cc-err { margin: 0; color: var(--stop); font-size: 1rem !important; line-height: 1.4 !important; }
+.cc-refused { margin: 0; padding: 14px 16px; color: var(--text); background: var(--stop-bg); border-left: 4px solid var(--stop); border-radius: 8px; font-size: 1rem !important; }
+.cc-form button { width: 100%; min-height: 56px; margin-top: 4px; font-size: 1.0625rem; }
+.cc-sent { padding: 24px 0; text-align: left; }
+.cc-sent-art { width: 64px; margin-bottom: 24px; }
+.cc-sent-tick { stroke: var(--brand); stroke-width: 2.5; }
+.cc-sent h3 { margin: 0 0 8px; font-size: clamp(1.5rem, 1.3rem + 0.8vw, 2rem); }
+.cc-sent p { margin: 0 0 16px; }
 
-.cc-close { padding: var(--section) 0; background: color-mix(in srgb, var(--brand) 9%, var(--card)); }
-.cc-close-inner { display: grid; gap: 24px; align-items: center; }
-@media (min-width: 900px) { .cc-close-inner { grid-template-columns: minmax(0, 1fr) auto; gap: 48px; } }
-.cc-close h2 { margin-bottom: 12px; }
-.cc-close p { margin: 0; max-width: 36em; color: var(--text); font-size: var(--copy-lg); line-height: 1.6; }
-.cc-close-links { display: flex; flex-wrap: wrap; gap: 12px; }
-.cc-close-links .btn { flex: 1 1 auto; text-align: center; }
-@media (min-width: 900px) { .cc-close-links .btn { flex: none; } }
+/* closing band */
+
+.cc-close { padding: var(--cc-space) 0; background: var(--cc-f2); }
+.cc-close-grid { align-items: center; row-gap: 48px; }
+.cc-close h2 { margin-bottom: 20px; }
+.cc-close p { max-width: 32em; }
+.cc-close-links { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px !important; }
+.cc-practice { max-width: 420px; justify-self: center; }
+@media (min-width: 1024px) {
+  .cc-close-text { grid-column: 1 / span 6; }
+  .cc-practice { grid-column: 8 / span 5; }
+}
+.cc-scr-face { fill: var(--cc-f1); }
+.cc-timer { fill: none; stroke: var(--brand); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 1 1; }
+.cc-opt { fill: var(--card); stroke: var(--cc-f3); }
+.cc-opt-pick { fill: var(--cc-f2); stroke: var(--brand); }
+.cc-pick-tick { stroke: var(--brand); stroke-width: 2; }
 
 /* The phone's bar: sticky inside <main>, so it rests above the footer at the end. */
 .cc-sticky {
   position: sticky; bottom: 0; z-index: 4; padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
-  background: var(--card); box-shadow: 0 -1px 0 var(--border), 0 -8px 24px -12px color-mix(in srgb, var(--text) 18%, transparent);
+  background: var(--card); box-shadow: 0 -1px 0 var(--cc-rule), 0 -8px 24px -12px color-mix(in srgb, var(--text) 18%, transparent);
 }
-.cc-sticky .btn { width: 100%; }
+.cc-sticky .btn { width: 100%; text-align: center; }
+.cc-sticky.is-away { visibility: hidden; transform: translateY(110%); }
 @media (min-width: 768px) { .cc-sticky { display: none; } }
 
-/* ---------------------------------------------------------------- motion */
+/* motion */
 
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
 
-  /* The lab: wires draw in once, power flows, six screens light one by one, then it repeats. */
-  .cc-wire { stroke-dasharray: 1; animation: cc-draw 1.8s ease-out 0.2s both; }
-  .cc-flow { stroke-dasharray: 6 10; animation: cc-flow 0.9s linear infinite; }
-  .cc-rays { animation: cc-pulse 3s ease-in-out infinite; }
-  .cc-cell { animation: cc-pulse 2.4s ease-in-out infinite; }
-  .cc-cell-2 { animation-delay: 0.4s; }
-  .cc-cell-3 { animation-delay: 0.8s; }
-  .cc-led { animation: cc-blink 2.8s steps(1, end) infinite; }
-  .cc-led-2 { animation-delay: 0.9s; }
-  .cc-led-3 { animation-delay: 1.7s; }
-  .cc-screen { animation: cc-screen 10s ease-in-out calc(var(--i) * 0.9s) infinite both; }
-  .cc-lines { animation: cc-lines 10s ease-in-out calc(var(--i) * 0.9s) infinite both; }
+  /* Reveal once: a fade and a rise, only below the fold. */
+  .cc-motion [data-in] { transition: opacity 800ms var(--cc-ease), transform 800ms var(--cc-ease); transition-delay: calc(var(--d, 0) * 90ms); }
+  .cc-motion [data-in]:not(.is-in) { opacity: 0; transform: translateY(20px); }
 
-  /* Hover lifts. */
-  .cc-tier, .cc-card, .cc-qa { transition: transform 150ms ease, box-shadow 150ms ease; }
-  .cc-tier:hover, .cc-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-float); }
+  /* The hero: drift on a desk, power and data along their lines, screens waking in turn. */
+  .cc-motion .cc-hero-svg { transform: translateY(calc(var(--py, 0) * -0.035px)); transition: transform 600ms var(--cc-ease); }
+  .cc-motion .cc-flow { stroke-dasharray: 0.08 0.12; animation: cc-flow 2.4s linear infinite; }
+  .cc-motion .cc-data { stroke-dasharray: 0.05 0.95; animation: cc-pulse 4.8s var(--cc-ease) calc(var(--i, 0) * 0.8s) infinite both; }
+  .cc-motion .cc-glint { stroke-dasharray: 0.12 0.88; animation: cc-pulse 7s ease-in-out 1s infinite both; }
+  .cc-motion .cc-led { animation: cc-blink 2.8s ease-in-out calc(var(--i, 0) * 0.7s) infinite; }
+  .cc-motion .cc-cell { animation: cc-charge 4.2s ease-in-out infinite; }
+  .cc-motion .cc-cell-2 { animation-delay: 0.6s; }
+  .cc-motion .cc-cell-3 { animation-delay: 1.2s; }
+  .cc-motion .cc-sun-r { animation: cc-blink 6s ease-in-out infinite; }
+  .cc-motion .cc-hero-svg .cc-scr-on { animation: cc-wake 14s var(--cc-ease) calc(0.4s + var(--i, 0) * 0.5s) infinite both; }
+  .cc-motion .cc-hero-svg .cc-scr-t { animation: cc-timer 14s linear calc(0.4s + var(--i, 0) * 0.5s) infinite both; }
 
-  /* The steps' line fills as the list scrolls through, and each number lights as it arrives. */
-  @supports (animation-timeline: view()) {
-    .cc-steps::after { animation: cc-fill-y linear both; animation-timeline: view(); animation-range: entry 30% cover 55%; }
-    @media (min-width: 900px) {
-      .cc-steps::after { animation-name: cc-fill-x; }
-    }
-    .cc-step::before { animation: cc-light linear both; animation-timeline: view(); animation-range: entry 40% entry 100%; }
-  }
+  /* The room taken apart: the plates part, then the pins arrive. */
+  .cc-motion .cc-ex { transition: transform 900ms var(--cc-ease); transition-delay: 200ms; }
+  .cc-motion .cc-req-art:not(.is-in) .cc-ex-1 { transform: translateY(-40px); }
+  .cc-motion .cc-req-art:not(.is-in) .cc-ex-3 { transform: translateY(40px); }
+  .cc-motion .cc-req-art:not(.is-in) .cc-ex-4 { transform: translateX(-30px); }
+  .cc-motion .cc-req-art:not(.is-in) .cc-ex-5 { transform: translateX(30px); }
+  .cc-motion .cc-req-art:not(.is-in) .cc-ex-6 { transform: translateX(-30px); }
+  .cc-motion .cc-pin { transition: opacity 600ms var(--cc-ease) 900ms; }
+  .cc-motion .cc-req-art:not(.is-in) .cc-pin { opacity: 0; }
+  .cc-motion .cc-room-svg .cc-data { animation-duration: 3.6s; }
+  .cc-motion .cc-room-svg .cc-scr-on { animation: cc-wake 12s var(--cc-ease) calc(1.2s + var(--i, 0) * 0.3s) infinite both; }
+
+  /* The small drawings, each doing its one thing. */
+  .cc-motion .cc-why-exams .cc-draw { stroke-dasharray: 1; animation: cc-draw 6s var(--cc-ease) infinite both; }
+  .cc-motion .cc-why-exams .cc-arrow { animation: cc-nudge 6s var(--cc-ease) infinite; }
+  .cc-motion .cc-why-power .cc-grid-line, .cc-motion .cc-why-power .cc-cut { animation: cc-fade 6s ease-in-out infinite; }
+  .cc-motion .cc-why-power .cc-pulse { stroke-dasharray: 0.12 0.88; animation: cc-pulse 3s var(--cc-ease) infinite both; }
+  .cc-motion .cc-why-pieces .cc-piece { animation: cc-gather 7s var(--cc-ease) infinite both; }
+  .cc-motion .cc-why-pieces .cc-piece-1 { --gx: -10px; --gy: 8px; }
+  .cc-motion .cc-why-pieces .cc-piece-2 { --gx: 0px; --gy: -12px; }
+  .cc-motion .cc-why-pieces .cc-piece-3 { --gx: 12px; --gy: 6px; }
+  .cc-motion .cc-why-pieces .cc-join { stroke-dasharray: 1; animation: cc-draw 7s var(--cc-ease) infinite both; }
+
+  .cc-motion .cc-p-screen .cc-glow { animation: cc-power 7s var(--cc-ease) infinite both; }
+  .cc-motion .cc-p-screen .cc-boot { animation: cc-boot 7s var(--cc-ease) infinite both; }
+  .cc-motion .cc-p-solar .cc-rays { animation: cc-blink 5s ease-in-out infinite; }
+  .cc-motion .cc-p-solar .cc-flowline { stroke-dasharray: 0.06 0.06; animation: cc-flow 2.8s linear infinite; }
+  .cc-motion .cc-p-solar .cc-charge { animation: cc-charge-step 6s var(--cc-ease) infinite both; }
+  .cc-motion .cc-p-solar .cc-charge-2 { animation-delay: 0.6s; }
+  .cc-motion .cc-p-solar .cc-charge-3 { animation-delay: 1.2s; }
+  .cc-motion .cc-p-network .cc-data2 { stroke-dasharray: 0.1 0.9; animation: cc-pulse 2.6s var(--cc-ease) infinite both; }
+  .cc-motion .cc-blink, .cc-motion .cc-led2 { animation: cc-blink 2.6s ease-in-out calc(var(--k, 0) * 0.5s) infinite; }
+  .cc-motion .cc-check { stroke-dasharray: 1; animation: cc-draw 6s var(--cc-ease) calc(var(--k, 0) * 0.6s) infinite both; }
+  .cc-motion .cc-score { stroke-dasharray: 1; animation: cc-draw 6s var(--cc-ease) 2s infinite both; }
+  .cc-motion .cc-write { stroke-dasharray: 1; animation: cc-draw 6.5s var(--cc-ease) calc(var(--k, 0) * 0.7s) infinite both; }
+  .cc-motion .cc-arm { transform-origin: 56px 52px; animation: cc-point 6.5s var(--cc-ease) infinite; }
+  .cc-motion .cc-tablet { animation: cc-nudge 6s var(--cc-ease) infinite; }
+
+  .cc-motion .cc-seat-in { clip-path: inset(0 0 0 0); transition: clip-path 1200ms steps(var(--rows, 5), jump-start) 300ms; }
+  .cc-motion .cc-tier:not(.is-in) .cc-seat-in { clip-path: inset(0 0 100% 0); }
+
+  .cc-motion .cc-steps::after { transition: transform 240ms linear; }
+  .cc-motion .cc-step-mark { transition: border-color 600ms var(--cc-ease), background-color 600ms var(--cc-ease); }
+  .cc-motion .cc-step:not(.is-on) .cc-step-mark { border-color: var(--cc-f3); }
+  .cc-motion .cc-step .cc-sd { stroke-dasharray: 1; transition: stroke-dashoffset 900ms var(--cc-ease) 150ms; }
+  .cc-motion .cc-step:not(.is-on) .cc-sd { stroke-dashoffset: 1; }
+  .cc-motion .cc-step.is-on .cc-step-mark { background: var(--cc-f1); }
+
+  .cc-motion .cc-spanner { transition: transform 900ms var(--cc-ease) 300ms; }
+  .cc-motion .cc-maint-head:not(.is-in) .cc-spanner { transform: rotate(-14deg); }
+
+  .cc-motion .cc-map-state { animation: cc-state 9s var(--cc-ease) calc(var(--i, 0) * 0.9s) infinite both; }
+
+  .cc-motion .cc-sent-tick { stroke-dasharray: 1; animation: cc-draw-once 900ms var(--cc-ease) 200ms both; }
+
+  .cc-motion .cc-practice .cc-timer { animation: cc-timer 10s linear infinite both; }
+  .cc-motion .cc-practice .cc-opt-pick { animation: cc-pick 10s var(--cc-ease) infinite both; }
+  .cc-motion .cc-practice .cc-pick-tick { stroke-dasharray: 1; animation: cc-draw 10s var(--cc-ease) infinite both; }
+
+  .cc-motion .cc-card, .cc-motion .cc-tier { transition: opacity 800ms var(--cc-ease), transform 800ms var(--cc-ease), box-shadow 300ms var(--cc-ease); transition-delay: calc(var(--d, 0) * 90ms), calc(var(--d, 0) * 90ms), 0ms; }
+  .cc-motion .cc-sticky { transition: transform 500ms var(--cc-ease), visibility 0s linear 0s; }
+  .cc-motion .cc-sticky.is-away { transition: transform 500ms var(--cc-ease), visibility 0s linear 500ms; }
 }
-@keyframes cc-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-@keyframes cc-flow { to { stroke-dashoffset: -16; } }
-@keyframes cc-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
-@keyframes cc-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
-@keyframes cc-screen {
-  0%, 4% { fill: var(--brand-tint); }
-  14%, 80% { fill: var(--brand); }
-  92%, 100% { fill: var(--brand-tint); }
-}
-@keyframes cc-lines {
-  0%, 6% { opacity: 0; }
-  16%, 78% { opacity: 1; }
-  90%, 100% { opacity: 0; }
-}
-@keyframes cc-fill-y { from { transform: scaleY(0); } to { transform: scaleY(1); } }
-@keyframes cc-fill-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-@keyframes cc-light { from { background: var(--brand-soft); color: var(--text); } to { background: var(--brand); color: var(--card); } }
+@keyframes cc-flow { from { stroke-dashoffset: 0.2; } to { stroke-dashoffset: 0; } }
+@keyframes cc-pulse { 0% { stroke-dashoffset: 1; } 70%, 100% { stroke-dashoffset: 0; } }
+@keyframes cc-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+@keyframes cc-charge { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+@keyframes cc-wake { 0%, 4% { opacity: 0; } 9%, 88% { opacity: 1; } 94%, 100% { opacity: 0; } }
+@keyframes cc-timer { 0%, 9% { stroke-dashoffset: 0; } 88% { stroke-dashoffset: 0.85; } 100% { stroke-dashoffset: 0.85; } }
+@keyframes cc-draw { 0%, 8% { stroke-dashoffset: 1; } 30%, 86% { stroke-dashoffset: 0; } 96%, 100% { stroke-dashoffset: 1; } }
+@keyframes cc-draw-once { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes cc-nudge { 0%, 100% { transform: translateX(0); } 40%, 60% { transform: translateX(4px); } }
+@keyframes cc-fade { 0%, 30% { opacity: 1; } 45%, 85% { opacity: 0.3; } 100% { opacity: 1; } }
+@keyframes cc-gather { 0%, 10% { transform: translate(var(--gx), var(--gy)); } 40%, 86% { transform: translate(0, 0); } 100% { transform: translate(var(--gx), var(--gy)); } }
+@keyframes cc-power { 0%, 6% { fill: var(--cc-f3); } 18%, 88% { fill: var(--cc-f1); } 100% { fill: var(--cc-f3); } }
+@keyframes cc-boot { 0%, 14% { opacity: 0; } 26%, 86% { opacity: 1; } 96%, 100% { opacity: 0; } }
+@keyframes cc-charge-step { 0%, 10% { opacity: 0.15; } 30%, 86% { opacity: 1; } 100% { opacity: 0.15; } }
+@keyframes cc-point { 0%, 100% { transform: rotate(0deg); } 45%, 60% { transform: rotate(-8deg); } }
+@keyframes cc-state { 0%, 100% { fill: var(--cc-f4); } 8%, 16% { fill: var(--brand); } 28% { fill: var(--cc-f4); } }
+@keyframes cc-pick { 0%, 30% { fill: var(--card); stroke: var(--cc-f3); } 40%, 90% { fill: var(--cc-f2); stroke: var(--brand); } 100% { fill: var(--card); stroke: var(--cc-f3); } }
