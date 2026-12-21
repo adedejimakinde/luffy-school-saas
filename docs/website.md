@@ -392,18 +392,25 @@ Four pages for schools in Ibadan and the rest of Oyo State, under one hub:
 ## CBT centre setup
 
 `/cbt-centre-setup/`: Classnode sets up a complete CBT and ICT centre in a secondary school
-(computers, solar power and backup, a local network and exam server, Classnode CBT, staff
-training, a yearly maintenance plan). One page, nine sections in order: the hero with an animated
-SVG of a lab, the problem, the six parts, the three tiers, how it works, the yearly plan, the
-questions, the quote form and a closing band.
+(computers, solar power and backup, a wired network and exam server, Classnode CBT, staff
+training, a yearly maintenance plan). One page, twelve sections in order: the hero with an
+isometric drawing of a CBT room, why schools are building them, the six parts, the requirements
+(an exploded drawing of the room with a numbered pin for each line), the three tiers, what the
+cost depends on, how installation works, the yearly plan, where we work (with an outline map),
+the questions, the quote form and a closing band.
 
 - **One file holds the words**: `website/cbt_centre.py`. `TIERS` is the one dict to edit (Basic up to
-  20 seats, Standard 21 to 50, Premium 51 and above); every tier says "Priced after a free site
-  survey" and **no price is written anywhere**. `MODIFIED` is the page's "Last updated", its
-  WebPage `dateModified` and the sitemap's lastmod: change it when the words change.
+  20 seats, Standard 21 to 50, Premium 51 and above; `FEATURED_TIER` gets the blue border); every
+  tier says "Priced for your school" and **no price is written anywhere**. `AREAS` is the
+  one list of states and towns (the quote form's first states, the Service and LocalBusiness
+  `areaServed` and the map follow it); a town is linked only when `TOWN_PAGES` names its page.
+  `MODIFIED` is the requirements' "Last updated", the WebPage `dateModified` and the sitemap's
+  lastmod: change it when the words change.
 - **No invented proof.** The service has no installs yet: no testimonial, school, count or photo.
-  The problem section states no WAEC policy and no date; it links WAEC's own site
-  (`WAEC_SOURCES`). To cite a particular WAEC announcement, open it, read it, and add it there.
+  The requirements are Classnode's own standard, said so on the page, and link WAEC's, NECO's and
+  JAMB's own sites (`OFFICIAL_SOURCES`) for their current rules; the why section points to WAEC's
+  site for CBT updates and states no policy or date. The JAMB answer says JAMB alone accredits a
+  centre and promises nothing. To cite a particular announcement, open it, read it, and add it.
 - **The quote form** saves a `website.QuoteRequest` (public schema; the admin lists them read only,
   on the portal) and emails the demo inbox (`DEMO_REQUEST_INBOX`, hello@classnode.co) and every
   platform staff login with an address (`website.notify.quote_requested`), after the row commits.
@@ -412,27 +419,41 @@ questions, the quote form and a closing band.
   limit per address (`QUOTE_REQUESTS_PER_HOUR`, 5), counted from the saved rows, answered with a
   429. A saved request sends the reader back to the same page (`?sent=1#quote`) with the thank you
   drawn in place of the form, so a reload never posts twice. The form asks for a phone or WhatsApp
-  number and no email, so the notice has no reply-to.
+  number and no email, so the notice has no reply-to. The state list starts with the six states of
+  `AREAS` (Lagos and Ogun first), then the rest.
 - **WhatsApp** is a button only when `WHATSAPP_NUMBER` is set (digits, a leading + is fine); empty
   hides it. The number is only the link: no page prints it.
 - **Search**: title and description under their limits, canonical, a share card of its own
-  (`static/website/share/site-cbt-centre.png`, drawn by `scripts/centre_share.mjs`), WebPage,
-  BreadcrumbList, FAQPage, Service (no `offers` price) and LocalBusiness (service area only: no
-  street address and no phone, as there is no public office). Linked from the footer's Solutions
-  group, from `/cbt-software-for-schools/` and from the sitemap.
-- **Design**: `static/website/centre.css`, loaded on this page alone, over the site's own. Light blue
-  grounds (white and the 5% and 9% washes of One Blue), the site's font and sizes, no pills, no label
-  tiles, no faded text. All motion (the lab's wires drawing in, power flowing, six screens lighting
-  one by one, the steps' line filling as the page scrolls, fade and rise) is inside
-  `prefers-reduced-motion: no-preference`; without it the drawing is finished and still. On a phone
-  a sticky "Request a quote" bar rests at the foot of `<main>`.
+  (`static/website/share/site-cbt-centre.png`, the hero drawing and the h1, drawn by
+  `scripts/centre_share.mjs`), WebPage, BreadcrumbList, FAQPage, Service (`serviceType` "CBT centre
+  setup", its alternate names, Nigeria and the six states; no `offers` price) and LocalBusiness
+  (service area only: no street address and no phone, as there is no public office). Linked from
+  the footer's Solutions group ("CBT centre setup in Nigeria"), from `/cbt-software-for-schools/`
+  ("CBT centre setup") and from the sitemap.
+- **Drawings**: inline SVG, classes only. The hero room and the exploded room are generated by
+  `scripts/centre_art.py` into `website/templates/website/parts/centre_hero.svg.html` and
+  `centre_room.svg.html`; the map by `scripts/centre_map.py` (from the npm package
+  `@svg-maps/nigeria`, based on MapSVG's map of Nigeria, CC BY 4.0, credited in the part) into
+  `centre_map.svg.html`. Run the script again after changing a shape; the small drawings are in the
+  template itself.
+- **Design**: `static/website/centre.css`, loaded on this page alone, over the site's own. One Blue
+  and its tints toward white, a 12-column grid from 1024px, the site's font, no pills, no label
+  tiles, no faded text. All motion (power along its lines, data to the desks, screens waking, the
+  exploded plates parting, seats filling, the steps' line drawing with the scroll, the states
+  lighting in turn, fade and rise) is inside `prefers-reduced-motion: no-preference` and under
+  `.cc-motion`, which the page's script adds to `<html>`; without it every section shows and every
+  drawing is finished. On a phone a sticky "Request a quote" bar rests at the foot of `<main>` and
+  steps aside while the hero's buttons or the form are on screen. The page fits the 200 KB budget
+  of `website.tests.test_nigeria_seo` with little to spare: keep new drawings small.
 - **Tests**: `website/tests/test_cbt_centre.py`; the page is also in `tests/ui/screens.test.js`
   (every site width, and the thank you state) and `tests/ui/phone_width.test.js` (320px at 100%
   and 130%).
 - **To confirm with the owner**: the tiers' contents beyond their seat ranges, what the yearly plan
-  covers, the answers on installation time (given as "fixed by the survey", no number) and on
-  internet on exam day (taken from what Classnode CBT does today), the nearby states named in the
-  towns answer (Ogun, Ondo and Kwara), and a specific WAEC source to cite.
+  covers, the requirements as Classnode's standard (no exam body page could be read when it was
+  written), the towns named for each state, the answers on installation time (given as "in your
+  written quote", no number) and on internet on exam day (taken from what Classnode CBT does today).
+- **No survey.** The page promises no site visit and never uses the word: a school sends the form
+  and gets a written quote (`test_the_page_never_says_survey`).
 
 ## Checking the one address by hand
 

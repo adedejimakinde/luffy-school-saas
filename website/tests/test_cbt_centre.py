@@ -1,11 +1,11 @@
 """`/cbt-centre-setup/` (`website.cbt_centre`): the page, its search markup, its writing rules and its quote form.
 
 The page answers 200 on the public site and 404 on a school's host and on the portal; has one
-h1, a title of 60 characters or fewer that starts with the main keyword, a description under 155,
+h1, a title under 60 characters that starts with the main keyword, a description under 155,
 a canonical address on `https://www.`, a share card of its own, a place in the sitemap and links
-from the footer and from `/cbt-software-for-schools/`. Its nine sections are in order, it names
-no price, no school, no number of installs and no phone number, and its JSON-LD carries WebPage,
-BreadcrumbList, FAQPage, Service and LocalBusiness. The quote form validates on the server,
+from the footer and from `/cbt-software-for-schools/`. Its twelve sections are in order, it names
+no price, no school, no number of installs and no phone number, every drawing is finished without
+its script, and its JSON-LD carries WebPage, BreadcrumbList, FAQPage, Service and LocalBusiness. The quote form validates on the server,
 stores each request, emails the inbox, answers a filled honeypot like a success and holds one
 address to an hourly limit.
 """
@@ -43,9 +43,24 @@ QUOTE = {
     "note": "We have one empty classroom.",
 }
 
-#: The nine sections, as the ids the template gives them, in the order the page draws them.
-SECTIONS = ["cc-title", "problem-title", "package-title", "tiers-title", "how-title",
-            "maintenance-title", "questions-title", "quote-title", "close-title"]
+#: The twelve sections, as the ids the template gives them, in the order the page draws them.
+SECTIONS = ["cc-title", "why-title", "package-title", "requirements-title", "tiers-title", "cost-title",
+            "how-title", "maintenance-title", "areas-title", "questions-title", "quote-title", "close-title"]
+#: The states the page names, in its order, and the six questions the SEO change added.
+STATES = ["Lagos", "Ogun", "Oyo", "Osun", "Ekiti", "Ondo"]
+NEW_QUESTIONS = [
+    "How much does it cost to set up a CBT centre in Nigeria?",
+    "What equipment is needed for a CBT centre?",
+    "How do you set up a CBT centre?",
+    "Is a CBT center the same as an ICT centre?",
+    "Can our school become a JAMB CBT centre?",
+    "Do you set up CBT centres outside the South West?",
+]
+
+
+def section(page, name):
+    """The HTML of one section, by the id of its <section>."""
+    return page.split(f'<section id="{name}"', 1)[1].split("</section>", 1)[0]
 
 
 def main(page):
@@ -79,9 +94,10 @@ class ThePageTests(CentreSetUp):
         self.assertEqual(reverse("site-cbt-centre", urlconf=settings.SITE_URLCONF), PATH)
         self.assertEqual(self.get(PATH).status_code, 200)
 
-    def test_it_has_one_h1_with_the_main_keyword_and_the_nine_sections_in_order(self):
+    def test_it_has_one_h1_with_the_main_keyword_and_the_twelve_sections_in_order(self):
         text = self.page()
-        self.assertEqual(re.findall(r"<h1\b[^>]*>(.*?)</h1>", text, flags=re.S), ["CBT centre setup for secondary schools"])
+        self.assertEqual(re.findall(r"<h1\b[^>]*>(.*?)</h1>", text, flags=re.S), ["CBT and ICT centre setup in Nigeria"])
+        self.assertEqual(cbt_centre.H1, "CBT and ICT centre setup in Nigeria")
         ids = re.findall(r'<h[12] id="([a-z-]+)"', main(text))
         self.assertEqual(ids, SECTIONS)
 
@@ -89,6 +105,9 @@ class ThePageTests(CentreSetUp):
         text = main(self.page())
         self.assertRegex(text, r'<a class="btn btn-lg btn-primary" href="#quote">Request a quote</a>')
         self.assertRegex(text, r'<a class="btn btn-lg btn-outline" href="/cbt-software-for-schools/">See Classnode CBT</a>')
+        self.assertIn(cbt_centre.LEAD, words(text))
+        self.assertEqual(cbt_centre.LEAD, "Complete CBT labs for secondary schools: computers, solar power, network, exam server, "
+                                          "Classnode CBT software and staff training.")
         close = text.split('aria-labelledby="close-title"')[1]
         self.assertIn('href="/tools/cbt-practice/"', close)
         self.assertIn('href="/cbt-software-for-schools/"', close)
@@ -97,22 +116,40 @@ class ThePageTests(CentreSetUp):
         text = main(self.page())
         self.assertRegex(text, r'<div class="cc-sticky">\s*<a class="btn btn-lg btn-primary" href="#quote">Request a quote</a>\s*</div>')
 
-    def test_the_lab_is_drawn_inline_and_described(self):
+    def test_the_room_is_drawn_inline_and_described(self):
         text = main(self.page())
-        (svg,) = re.findall(r'<svg class="cc-lab-svg"[^>]*>', text)
+        (svg,) = re.findall(r'<svg class="cc-hero-svg"[^>]*>', text)
         self.assertIn('role="img"', svg)
-        self.assertGreater(len(re.search(r'aria-label="([^"]*)"', svg).group(1)), 80)
-        self.assertEqual(text.count('class="cc-desk"'), 6)
+        self.assertEqual(re.search(r'aria-label="([^"]*)"', svg).group(1),
+                         "CBT centre setup in Nigeria: school computer lab with solar power, network and exam server")
+        # Nine desks, each with a screen and a student, from one drawing; the server carries the mark.
+        self.assertEqual(text.count('<use href="#cc-desk"'), 9)
+        self.assertEqual(text.count('<symbol id="cc-desk"'), 1)
+        self.assertIn('class="cc-mk"', section(self.page().replace('<div class="top-band cc-top">', '<section id="hero"'), "hero"))
         self.assertNotIn("<image", text)
         self.assertNotIn("<img", text)
 
+    def test_the_requirements_are_a_numbered_list_with_a_pin_for_each_on_the_drawing(self):
+        part = section(self.page(), "requirements")
+        names = re.findall(r"<li data-in><h3>(.*?)</h3>", part)
+        self.assertEqual(names, [name for name, _ in cbt_centre.REQUIREMENTS])
+        self.assertEqual(len(names), 7)
+        self.assertEqual(re.findall(r'<span class="cc-pin" data-n="(\d)"', part), [str(n) for n in range(1, 8)])
+        copy = words(part)
+        for needle in ("No wireless", "Gigabit switches", "spare switch", "Exam server", "Power backup", "Seating and spacing", "Security"):
+            self.assertIn(needle, copy)
+
     def test_the_six_parts_and_three_tiers_are_drawn(self):
         text = main(self.page())
-        self.assertEqual(text.count('<li class="cc-card reveal">'), 6)
-        self.assertEqual(len(re.findall(r'<svg class="cc-icon"', text)), 6)
-        tiers = re.findall(r'<article class="cc-tier reveal"[^>]*>\s*<h3 id="tier-\d">(.*?)</h3>\s*<p class="cc-seats">(.*?)</p>', text)
+        self.assertEqual(text.count('<li class="cc-card" data-in'), 6)
+        self.assertEqual(len(re.findall(r'<div class="cc-card-art"><svg class="cc-art cc-p-', text)), 6)
+        tiers = re.findall(r'<article class="cc-tier[^"]*"[^>]*><h3 id="tier-\d">(.*?)</h3><p class="cc-seats">(.*?)</p>', text)
         self.assertEqual(tiers, [("Basic", "Up to 20 seats"), ("Standard", "21 to 50 seats"), ("Premium", "51 seats and above")])
-        self.assertEqual(text.count("Priced after a free site survey"), 3)
+        self.assertEqual(text.count("Priced for your school"), 3)
+        self.assertEqual(text.count('<svg class="cc-seatmap"'), 3)
+        # Standard is the one marked, by its border, and with no badge.
+        self.assertEqual(re.findall(r'<article class="cc-tier cc-tier-featured"[^>]*><h3 id="tier-\d">(.*?)</h3>', text), ["Standard"])
+        self.assertNotRegex(section(text, "tiers").lower(), r"most popular|recommended|best value")
 
     def test_the_tiers_come_from_the_one_dict(self):
         self.assertEqual(list(cbt_centre.TIERS), ["Basic", "Standard", "Premium"])
@@ -120,36 +157,89 @@ class ThePageTests(CentreSetUp):
 
     def test_five_steps_and_an_open_list_of_questions(self):
         text = main(self.page())
-        self.assertEqual(re.findall(r'<li class="cc-step">\s*<h3>(.*?)</h3>', text),
-                         ["Site survey", "Quote", "Deposit", "Installation", "Training and handover"])
+        self.assertEqual(re.findall(r'<li class="cc-step"[^>]*><span class="cc-step-mark">.*?</span><h3>(.*?)</h3>', text, flags=re.S),
+                         ["Tell us about your school", "Quote", "Deposit", "Installation", "Training and handover"])
         self.assertNotIn("<details", text)
         self.assertNotIn("<summary", text)
-        questions = re.findall(r'<div class="cc-qa reveal">\s*<h3>(.*?)</h3>', text)
-        self.assertTrue(6 <= len(questions) <= 8, len(questions))
+        questions = re.findall(r'<div class="cc-qa"><h3>(.*?)</h3>', text)
+        self.assertEqual(len(questions), 13)
         self.assertTrue(all(q.endswith("?") for q in questions))
 
     def test_the_questions_cover_what_was_asked_for(self):
         questions = " ".join(q for q, _ in cbt_centre.FAQ).lower()
         for needle in ("how long", "nepa", "internal exams", "internet", "computer fails", "towns"):
             self.assertIn(needle, questions)
+        asked = [q for q, _ in cbt_centre.FAQ]
+        for question in NEW_QUESTIONS:
+            self.assertIn(question, asked)
 
-    def test_it_is_dated_and_cites_only_waec_sites(self):
+    def test_the_new_answers_say_what_was_asked_and_promise_nothing(self):
+        answers = {q: words(str(a)) for q, a in cbt_centre.FAQ}
+        ict = answers["Is a CBT center the same as an ICT centre?"]
+        self.assertEqual(ict.count("ICT center"), 1)
+        jamb = answers["Can our school become a JAMB CBT centre?"]
+        self.assertIn("JAMB alone decides", jamb)
+        self.assertIn("cannot promise", jamb)
+        self.assertIn('href="https://www.jamb.gov.ng/"', str(dict(cbt_centre.FAQ)["Can our school become a JAMB CBT centre?"]))
+        outside = answers["Do you set up CBT centres outside the South West?"]
+        self.assertEqual(outside, "Yes, on request. Tell us your town in the quote form.")
+        self.assertNotRegex(answers["How much does it cost to set up a CBT centre in Nigeria?"], r"\d")
+
+    def test_it_is_dated_and_cites_only_the_exam_bodies_own_sites(self):
         text = main(self.page())
-        self.assertIn("Last updated: <time", text)
-        self.assertIn("December 2026", words(text))
-        for _, href in cbt_centre.WAEC_SOURCES:
-            self.assertRegex(href, r"^https://(www\.)?waec[a-z]*\.org/")
-        dated = text.split('class="cc-dated')[1].split("</p>")[0]
-        self.assertEqual(len(re.findall(r'href="https://', dated)), len(cbt_centre.WAEC_SOURCES))
-        # No other year and no month in the problem section: it states no policy date.
-        problem = words(text.split('id="problem"')[1].split('id="package"')[0])
-        self.assertEqual(re.findall(r"\b(?:19|20)\d\d\b", problem), ["2026"])
-        self.assertEqual(re.findall(r"\b(?:January|February|March|April|May|June|July|August|September|October|November)\b", problem), [])
+        requirements = section(text, "requirements")
+        self.assertIn("Last updated: <time", requirements)
+        self.assertIn("Last updated: December 2026", words(requirements))
+        official = r"^https://(www\.waecnigeria\.org|neco\.gov\.ng|www\.jamb\.gov\.ng)/$"
+        for _, href in cbt_centre.OFFICIAL_SOURCES:
+            self.assertRegex(href, official)
+        dated = requirements.split('class="cc-src cc-dated')[1].split("</p>")[0]
+        self.assertEqual(re.findall(r'href="([^"]+)"', dated), [href for _, href in cbt_centre.OFFICIAL_SOURCES])
+        # Every link out of the page goes to one of those three sites, or to WhatsApp.
+        for href in re.findall(r'href="(https?://[^"]+)"', text):
+            self.assertRegex(href, official)
+        # The why section points to WAEC for its updates and states no policy date of its own.
+        why = section(text, "why")
+        self.assertIn("For the latest WAEC CBT updates, see WAEC Nigeria's official site.", words(why))
+        self.assertNotIn("states no WAEC dates", text)
+        self.assertEqual(re.findall(r"\b(?:19|20)\d\d\b", words(why)), [])
+        self.assertEqual(re.findall(r"\b(?:January|February|March|April|May|June|July|August|September|October|November|December)\b",
+                                    words(why)), [])
+
+    def test_the_places_come_from_the_one_list_and_only_real_pages_are_linked(self):
+        text = self.page()
+        part = section(text, "areas")
+        self.assertIn(cbt_centre.AREAS_LINE, words(part))
+        self.assertEqual(cbt_centre.AREAS_LINE, "We set up CBT and ICT centres for schools across Nigeria, led from Lagos.")
+        self.assertEqual(re.findall(r"<dt>(.*?)</dt>", part), [state for state, _ in cbt_centre.AREAS])
+        self.assertEqual([state for state, _ in cbt_centre.AREAS], STATES)
+        for _, towns in cbt_centre.AREAS:
+            for town in towns:
+                self.assertIn(town, words(part))
+        links = re.findall(r'<a href="(/[^"]*)">([^<]*)</a>', part)
+        self.assertEqual(sorted(links), sorted((href, town) for town, href in cbt_centre.TOWN_PAGES.items()))
+        for href, _ in links:
+            self.assertEqual(self.get(href).status_code, 200, href)
+        # The map marks the same six states.
+        self.assertEqual(re.findall(r'class="cc-map-state" data-state="([a-z]+)"', part), [s.lower() for s in STATES])
 
 
 class TheWordsTests(CentreSetUp):
     def text(self):
         return visible_text(self.page())
+
+    def test_the_page_never_says_survey(self):
+        """The page promises no site visit: a school sends the form and gets a written quote."""
+        pages = {"page": self.page(), "sent": self.page(SENT.split("#")[0])}
+        pages["refused"] = self.quote({**QUOTE, "phone": "call me"}).content.decode()
+        for name, page in pages.items():
+            with self.subTest(page=name):
+                self.assertNotRegex(page, re.compile("survey", re.I))
+        for text in (cbt_centre.DESCRIPTION, cbt_centre.FORM_INTRO, cbt_centre.SENT_BODY, cbt_centre.PRICE_LINE,
+                     *[str(a) for _, a in cbt_centre.FAQ], *[line for _, _, line in cbt_centre.STEPS]):
+            self.assertNotIn("survey", text.lower())
+        self.assertEqual(cbt_centre.FORM_INTRO, "Tell us about your school. We reply with next steps and your quote.")
+        self.assertIn("Request a quote and we price it for your school.", words(section(pages["page"], "cost")))
 
     def test_no_en_or_em_dash_exclamation_banned_word_or_emoji(self):
         page = self.page()
@@ -187,7 +277,7 @@ class TheWordsTests(CentreSetUp):
 
     def test_the_copy_sits_on_the_states_asked_for(self):
         text = self.text()
-        for place in ("Ibadan", "Oyo", "Osun", "Ekiti"):
+        for place in STATES + ["Ibadan", "Ikeja", "Abeokuta"]:
             self.assertIn(place, text)
         for part in ("Computers", "Solar power and backup", "Local network and exam server",
                      "Classnode CBT software", "Staff training", "Yearly maintenance plan"):
@@ -195,15 +285,32 @@ class TheWordsTests(CentreSetUp):
         for use in ("WAEC", "NECO", "mock", "BECE", "internal exam"):
             self.assertIn(use, text)
 
+    def test_each_keyword_is_used_and_none_is_stuffed(self):
+        text = visible_text(f"<body>{main(self.page())}")
+        self.assertEqual(text.count("computer lab setup for schools"), 1)
+        self.assertIn("computer lab setup for schools", cbt_centre.PACKAGE_INTRO)
+        self.assertEqual(text.count("ICT center"), 1)
+        self.assertLessEqual(text.lower().count("cbt centre setup"), 8)
+        for heading in ("Why schools in Nigeria are setting up CBT centres", "What a complete CBT centre setup includes",
+                        "CBT centre requirements and equipment", "CBT centre setup packages by number of seats",
+                        "Cost of setting up a CBT centre in Nigeria", "How CBT centre installation works",
+                        "CBT centre maintenance plan", "Where we set up CBT centres", "CBT centre setup questions",
+                        "Request a CBT centre setup quote", "Try it before you build it."):
+            self.assertIn(heading, text)
+
 
 class TheSearchMarkupTests(CentreSetUp):
     def test_the_title_description_and_canonical(self):
         text = self.page()
         (title,) = re.findall(r"<title>(.*?)</title>", text)
+        self.assertEqual(title, "CBT Centre Setup in Nigeria for Schools | Classnode")
         self.assertLess(len(title), 60)
         self.assertTrue(title.lower().startswith("cbt centre setup"))
         (description,) = meta(text, "name", "description")
-        self.assertLess(len(description), 155)
+        self.assertEqual(html.unescape(description),
+                         "CBT and ICT centre setup in Nigeria: computers, solar, network, exam server, CBT software and "
+                         "training for schools. Request a quote today.")
+        self.assertLess(len(html.unescape(description)), 155)
         (canonical,) = CANONICAL.findall(text)
         self.assertEqual(canonical, f"https://{SITE}{PATH}")
         self.assertEqual(meta(text, "name", "robots"), ["index, follow"])
@@ -226,12 +333,18 @@ class TheSearchMarkupTests(CentreSetUp):
         service = nodes["Service"][0]
         self.assertNotIn('"price"', json.dumps(nodes["Service"] + nodes["LocalBusiness"]))
         self.assertEqual(service["url"], f"https://{SITE}{PATH}")
+        self.assertEqual(service["serviceType"], "CBT centre setup")
+        self.assertEqual(service["alternateName"],
+                         ["ICT centre setup", "CBT center setup", "CBT lab installation", "Computer lab setup for schools"])
+        served = ["Nigeria"] + [f"{state} State" for state in STATES]
+        self.assertEqual([a["name"] for a in service["areaServed"]], served)
+        self.assertEqual(service["areaServed"][0]["@type"], "Country")
         areas = [a["name"] for a in nodes["LocalBusiness"][0]["areaServed"]]
-        self.assertEqual(areas, ["Ibadan", "Oyo State", "Osun State", "Ekiti State"])
+        self.assertEqual(areas, served)
         self.assertNotIn("telephone", nodes["LocalBusiness"][0])
         self.assertNotIn("streetAddress", json.dumps(nodes["LocalBusiness"]))
         trail = [item["name"] for item in nodes["BreadcrumbList"][0]["itemListElement"]]
-        self.assertEqual(trail, ["Home", "CBT centre setup"])
+        self.assertEqual(trail, ["Home", "CBT centre setup in Nigeria"])
 
     def test_the_faq_schema_is_the_visible_questions_word_for_word(self):
         text = self.page()
@@ -239,10 +352,11 @@ class TheSearchMarkupTests(CentreSetUp):
         schema = [(q["name"], q["acceptedAnswer"]["text"]) for q in faq["mainEntity"]]
         shown = [
             (re.sub(r"\s+", " ", q).strip(), words(a))
-            for q, a in re.findall(r'<div class="cc-qa reveal">\s*<h3>(.*?)</h3>\s*<p>(.*?)</p>', text, flags=re.S)
+            for q, a in re.findall(r'<div class="cc-qa"><h3>(.*?)</h3><p>(.*?)</p>', text, flags=re.S)
         ]
         self.assertEqual(schema, [(q, words(a)) for q, a in shown])
         self.assertEqual([q for q, _ in schema], [q for q, _ in cbt_centre.FAQ])
+        self.assertEqual(len(schema), 13)
 
     def test_the_sitemap_lists_it_once_with_its_date(self):
         sitemap = sitemap_xml(self.get)
@@ -259,9 +373,10 @@ class TheSearchMarkupTests(CentreSetUp):
     def test_the_footer_links_it_on_every_page_and_the_cbt_page_links_it_in_its_words(self):
         for path in ("/", "/pricing/", "/faq/", PATH):
             with self.subTest(path=path):
-                self.assertIn(f'<a href="{PATH}"', self.page(path).split('<footer class="site-foot">')[1])
+                foot = self.page(path).split('<footer class="site-foot">')[1]
+                self.assertRegex(foot, rf'<a href="{PATH}"( aria-current="page")?>CBT centre setup in Nigeria</a>')
         cbt = self.page("/cbt-software-for-schools/")
-        self.assertIn(f'<a href="{PATH}">CBT centre setup for secondary schools</a>', main(cbt))
+        self.assertIn(f'<a href="{PATH}">CBT centre setup</a>', main(cbt))
 
     def test_it_is_not_served_on_a_school_host_or_the_portal(self):
         for host in (PORTAL, f"sunrise.{SITE.removeprefix('www.')}"):
@@ -295,6 +410,10 @@ class TheQuoteFormTests(CentreSetUp):
         self.assertIn('<div class="bait" aria-hidden="true"><input name="website" type="text" tabindex="-1" autocomplete="off"></div>', text)
         self.assertIn('method="post" action="/cbt-centre-setup/#quote"', text)
         self.assertIn("Note (optional)", text)
+        # The six states the page names come first, Lagos and Ogun at the top.
+        (served,) = re.findall(r'<optgroup label="Where we set up centres">(.*?)</optgroup>', text, flags=re.S)
+        self.assertEqual(re.findall(r'<option value="([^"]+)"', served), STATES)
+        self.assertEqual(len(re.findall(r'<option value="[A-Z][^"]*"', text)), 37)
         self.assertEqual(text.count("csrfmiddlewaretoken"), 1)
 
     def test_a_valid_request_is_stored_emailed_and_shown_as_a_success_on_the_page(self):
@@ -437,6 +556,21 @@ class TheStylesTests(CentreSetUp):
         # What follows the block's own close may only be keyframes.
         block_end = after.index("\n}\n") + 3
         self.assertEqual(re.sub(r"@keyframes [a-z-]+ \{.*?\}\n(?=@|$)", "", after[block_end:], flags=re.S).strip(), "")
+
+    def test_nothing_is_hidden_unless_the_script_has_turned_motion_on(self):
+        css = re.sub(r"/\*.*?\*/", "", self.sheet(), flags=re.S)
+        css = re.sub(r"^@keyframes .*$", "", css, flags=re.M)
+        for rule in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+            selector, body = rule
+            if re.search(r"opacity:\s*0(?:\.0+)?\s*;|visibility:\s*hidden|clip-path: inset\(0 0 100%", body):
+                for one in selector.split(","):
+                    if ".cc-sticky.is-away" in one:
+                        continue
+                    self.assertTrue(one.strip().startswith(".cc-motion "), one.strip())
+        page = self.page()
+        self.assertIn('matchMedia("(prefers-reduced-motion: no-preference)").matches', page)
+        self.assertIn('root.classList.add("cc-motion")', page)
+        self.assertNotIn("cc-motion", page.split("<script")[0])
 
     def test_the_sheet_uses_tokens_only_and_no_gold_navy_or_faded_text(self):
         css = re.sub(r"/\*.*?\*/", "", self.sheet(), flags=re.S)

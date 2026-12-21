@@ -483,9 +483,9 @@ LANDINGS = (
                     "hand, so classes sit in turns.",
                 ),
                 after=(
-                    "If your school has no computer room yet, Classnode also sets it up: see "
-                    '<a href="/cbt-centre-setup/">CBT centre setup for secondary schools</a>, with computers, '
-                    "solar power, a local network, staff training and a yearly maintenance plan.",
+                    "If your school has no computer room yet, Classnode also builds one: see "
+                    '<a href="/cbt-centre-setup/">CBT centre setup</a>, with computers, solar power, a local '
+                    "network, an exam server, staff training and a yearly maintenance plan.",
                 ),
             ),
             Section(

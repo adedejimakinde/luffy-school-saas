@@ -148,7 +148,7 @@ export const SCREENS = [
     "school-fees-management-software", "school-website-design", "school-management-software-lagos",
     "excel-vs-school-software",
   ].map((slug) => ({ name: `solution-${slug}`, as: null, url: `${SITE}/${slug}/`, widths: [320, 390], site: true })),
-  // CBT centre setup (`website.cbt_centre`): the nine sections, the lab drawing and the quote form,
+  // CBT centre setup (`website.cbt_centre`): the twelve sections, the room drawings, the map and the quote form,
   // at the site's widths (320, 375, 390, 414, 1024, 1920 and the defaults), under reduced motion.
   { name: "cbt-centre-setup", as: null, url: `${SITE}/cbt-centre-setup/`, widths: SITE_WIDTHS, site: true },
   // The same page after a request is sent: the thank you drawn in place of the form.
