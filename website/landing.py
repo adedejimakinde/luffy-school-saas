@@ -180,6 +180,20 @@ class Section:
 
 
 @dataclass(frozen=True)
+class Note:
+    """A plain heading and words under the hero, and a link to a blog post.
+
+    The link is drawn only while the post is published (`website.views.landing`),
+    so the page never points at an address that answers 404.
+    """
+
+    heading: str
+    text: str
+    link: str
+    slug: str
+
+
+@dataclass(frozen=True)
 class Landing:
     name: str
     path: str
@@ -197,6 +211,8 @@ class Landing:
     #: The pricing page also draws the price card and everything in the price.
     pricing: bool = False
     nav: str = ""
+    #: A short block under the hero for a reader who is not the school: `Note`, or None.
+    note: object = None
 
 
 def fill(text):
@@ -597,6 +613,13 @@ LANDINGS = (
         h1="An online result checker for schools, on your school's own address",
         lead="After you release results, parents check their child's report card online with the "
              "admission number and a result PIN printed on a paper slip. No account and no app.",
+        note=Note(
+            "Checking your own or your child's result?",
+            "Use the web address and PIN slip your school gave you. Classnode cannot look up a result "
+            "or a PIN for you, only your school can.",
+            "How to check school results online",
+            "how-to-check-secondary-school-results-online-nigeria",
+        ),
         sections=(
             Section(
                 "Parents check results online without an account",

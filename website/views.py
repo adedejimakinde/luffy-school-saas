@@ -453,11 +453,18 @@ def landing(request):
     fill = solutions.fill
     faq = solutions.faq(page)
     titles = pages()
+    note_link = ""
+    if page.note:
+        from blog.models import Post
+
+        if Post.objects.published().filter(slug=page.note.slug).exists():
+            note_link = reverse("blog-post", args=[page.note.slug])
     return site_page(
         request,
         "website/landing.html",
         {
             "page": page,
+            "note_link": note_link,
             "h1": fill(page.h1),
             "lead": fill(page.lead),
             "sections": [solutions.drawn(section, index) for index, section in enumerate(page.sections)],
@@ -679,7 +686,7 @@ LASTMOD = {
     "site-pricing": "2026-12-11",
     "site-result-computation": "2026-12-11",
     "site-cbt": "2026-12-18",
-    "site-school-result-checker": "2026-12-11",
+    "site-school-result-checker": "2026-12-22",
     "site-fees": "2026-12-11",
     "site-school-website": "2026-12-11",
     "site-lagos": "2026-12-11",

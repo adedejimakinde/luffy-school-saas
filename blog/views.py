@@ -32,19 +32,37 @@ STYLESHEETS = ("blog/blog.css",)
 #: Posts that are about something one of the free tools does, by slug: the tool
 #: is offered under the post. The post's words live in the database and are
 #: written on the portal, so the link is drawn here rather than typed into each
-#: post (`website.tools`, `docs/website-tools.md`).
+#: post (`website.tools`, `docs/website-tools.md`). The tool is offered after the
+#: opening paragraph, with a short answer to the post's question under it.
 FREE_TOOLS = {
     "calculate-class-positions-nigerian-report-card": {
         "href": "/tools/class-position-calculator/",
         "name": "Class position and grade calculator",
         "line": "Free. Upload or paste your scores and get totals, grades and positions. "
                 "It runs in your browser, so your scores stay private.",
+        "button": "Open the free calculator",
+        "answer": "To calculate class position, add each student's subject scores, divide by the number "
+                  "of subjects to get the average, then rank the class from the highest average to the "
+                  "lowest. Students with the same average share a position.",
     },
 }
 
 #: The columns a list or a card needs. A post's body, its HTML and its
 #: pictures' bytes stay in the database.
 _CARD = ("cover__data", "cover__small", "body", "html")
+
+
+def split_after_opening(html):
+    """A post's HTML as (the opening, the rest): cut after its first paragraph.
+
+    A post that starts with a heading, or has no paragraph before its first
+    heading, is cut at that heading, so what goes between is always above it.
+    """
+    heading = html.find("<h2")
+    heading = len(html) if heading < 0 else heading
+    end = html.find("</p>", 0, heading)
+    cut = heading if end < 0 else end + len("</p>")
+    return html[:cut], html[cut:]
 
 
 def published():
@@ -106,6 +124,8 @@ def post(request, slug):
     # A post with no cover is shared and described with the site's own card.
     article_image = image_url or site + static("website/share.png")
     more = list(published().exclude(pk=found.pk)[:3])
+    tool = FREE_TOOLS.get(found.slug)
+    opening, rest = split_after_opening(found.html) if tool else (found.html, "")
     return site_page(
         request,
         "blog/post.html",
@@ -113,7 +133,9 @@ def post(request, slug):
             "post": found,
             # The month and year the post says it was last updated, and its Article's `dateModified`.
             "modified": max(found.updated_at, found.published_at),
-            "free_tool": FREE_TOOLS.get(found.slug),
+            "free_tool": tool,
+            "opening": opening,
+            "rest": rest,
             "more": more,
             "title": found.page_title,
             "description": found.page_description,
