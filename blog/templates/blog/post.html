@@ -10,6 +10,32 @@ ever drawn here.
 <meta property="article:modified_time" content="{{ post.updated_at|date:'c' }}">{% endblock %}
 {% block main %}
 {% with html=opening|safe after=rest|safe %}{% include "blog/parts/article.html" %}{% endwith %}
+{% if proprietor %}{% include "website/parts/proprietor.html" %}{% endif %}
+{% if shots %}<section class="post-shots" aria-labelledby="shots-title"><div class="wrap">
+  <h2 id="shots-title">See it in Classnode</h2>
+  {% for shot in shots %}<figure class="land-shot">
+    <div class="browser">
+      <div class="browser-bar" aria-hidden="true"><span class="dots"><i></i><i></i><i></i></span></div>
+      <img src="{{ shot.src }}" srcset="{{ shot.srcset }}" sizes="(min-width: 720px) 640px, calc(100vw - 32px)" width="{{ shot.width }}" height="{{ shot.height }}" loading="lazy" decoding="async" alt="{{ shot.alt }}">
+    </div>
+  </figure>
+  {% endfor %}
+</div></section>{% endif %}
+{% if faq %}<section class="section faq tint land-faq" aria-labelledby="faq-title">
+  <div class="wrap faq-inner">
+    <div class="section-head section-head-start">
+      <h2 id="faq-title">Questions schools ask.</h2>
+    </div>
+    <div class="faq-list">
+      {% for question, answer in faq %}
+      <details>
+        <summary>{{ question }}</summary>
+        <p>{{ answer }}</p>
+      </details>
+      {% endfor %}
+    </div>
+  </div>
+</section>{% endif %}
 <section class="land-related post-related" aria-labelledby="related-title"><div class="wrap">
   <h2 id="related-title">Related on Classnode</h2>
   <ul>

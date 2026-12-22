@@ -150,8 +150,9 @@ class TheWordsTests(SchoolSetUp):
         ):
             self.assertIn(phrase, text)
 
-    def test_the_closing_band_and_the_promo_link_to_the_homepage(self):
-        self.assertRegex(main(self.page), r'(?s)<section class="cta".*?<a class="btn btn-lg btn-light" href="/">')
+    def test_the_closing_band_links_to_the_buyer_pages_and_the_promo_to_the_homepage(self):
+        self.assertRegex(main(self.page), r'(?s)<section class="cta".*?<a class="btn btn-lg btn-light" href="/result-computation-software/">')
+        self.assertRegex(main(self.page), r'(?s)<section class="cta".*?<a href="/pricing/">See pricing</a>')
         self.assertRegex(self.page, r'id="cp-promo">[^<]*<a href="/">See how Classnode works</a>')
         promo = self.page.index('id="cp-promo"')
         self.assertLess(self.page.index('id="cp-table-body"'), promo)
