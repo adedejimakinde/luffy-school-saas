@@ -1,7 +1,8 @@
 /** What an editor sees round the week: the lesson form, the draft's bar, fill, publish, versions. */
 
 import { dayFirst, esc } from "../web/html.js";
-import { count, field, list, select } from "./states.js";
+import { field, select } from "./select.js";
+import { count, list } from "./states.js";
 
 const tick = (name, label, on, hint = "") =>
   `<label class="tick"><input type="checkbox" name="${name}"${on ? " checked" : ""}> <span>${label}` +

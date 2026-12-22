@@ -11,21 +11,6 @@ export const DAY_NAMES = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Fri
 /** "1 lesson", "4 lessons". */
 export const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-export function select(id, attributes, options, chosen) {
-  const rows = options.map(
-    ([value, label]) =>
-      `<option value="${esc(value)}"${String(value) === String(chosen) ? " selected" : ""}>${esc(label)}</option>`,
-  );
-  return `<select id="${id}" ${attributes}>${rows.join("")}</select>`;
-}
-
-export const field = (id, label, control) => `<div class="field"><label for="${id}">${label}</label>${control}</div>`;
-
-export const termField = (index) =>
-  field("term", "Term", select(
-    "term", "data-term", index.terms.map((t) => [t.term_id, `${t.term}${t.is_current ? " (current)" : ""}`]), index.term_id,
-  ));
-
 /** What the last action did, and what refused it. */
 export const said = (note, problem) =>
   (note ? `<p class="msg" role="status">${esc(note)}</p>` : "") +

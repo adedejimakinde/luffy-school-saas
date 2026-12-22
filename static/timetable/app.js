@@ -10,6 +10,7 @@ import { esc, keepTogether } from "../web/html.js";
 import { REFUSAL, read, remove, send, url } from "./api.js";
 import * as editor from "./editor.js";
 import { firstDay, grid, watchDays } from "./grid.js";
+import { field, select, termField } from "./select.js";
 import * as states from "./states.js";
 
 const WHO = "The timetable is read by the school's staff. Parents see their own child's class from Report cards.";
@@ -55,9 +56,9 @@ function weekPage(state) {
   }
   return [
     '<section class="state state-week" data-state="week"><h1>Timetable</h1>',
-    '<div class="chooser">', states.termField(index),
-    states.field("by", "Show by", states.select("by", "data-by", VIEWS, by)),
-    keys.length ? states.field("key", VIEWS.find(([v]) => v === by)[1], states.select("key", "data-key", keys, key)) : "",
+    '<div class="chooser">', termField(index),
+    field("by", "Show by", select("by", "data-by", VIEWS, by)),
+    keys.length ? field("key", VIEWS.find(([v]) => v === by)[1], select("key", "data-key", keys, key)) : "",
     "</div>",
     states.said(state.note, state.problem),
     index.may_edit ? editor.bar(state) : "",

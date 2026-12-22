@@ -10,6 +10,7 @@ from datetime import date
 
 from django.db import IntegrityError, connection, connections, transaction
 from django.test import TransactionTestCase
+from psycopg.errors import DeadlockDetected
 
 from academics.models import ClassGroup, Term, TermName
 from accounts.models import Role, User
@@ -111,8 +112,13 @@ class RacesTests(TransactionTestCase):
                     raised = self.together(*((here["school"], write(*one)) for one in both))
                     failed = [e for e in raised if e]
                     self.assertEqual(len(failed), 1, raised)
-                    self.assertIsInstance(failed[0], IntegrityError)
-                    self.assertEqual(services.constraint_of(failed[0]), f"a_{name}_has_one_lesson_at_a_time")
+                    # Each may be waiting for the other's row when the constraint is checked:
+                    # then Postgres ends one of them as a deadlock, which refuses it too.
+                    if not isinstance(failed[0].__cause__, DeadlockDetected):
+                        self.assertIsInstance(failed[0], IntegrityError)
+                        self.assertEqual(services.constraint_of(failed[0]), f"a_{name}_has_one_lesson_at_a_time")
+                    with connected_to(here["school"]):
+                        self.assertEqual(Lesson.objects.filter(weekday=day).count(), 1)
 
     def test_a_save_and_a_shorter_day_cannot_both_win_unseen(self):
         """Either the lesson is in and the bell asks about it, or the period has gone."""

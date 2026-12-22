@@ -14,12 +14,12 @@ from schools.hosts import sign_in_host
 #: Every module each page loads, entry point last. `pages.import_map()` says why.
 _SHARED = ("web/html.js", "web/http.js")
 TIMETABLE_MODULES = (
-    *_SHARED, "web/picker.js", "timetable/api.js", "timetable/grid.js", "timetable/states.js",
-    "timetable/editor.js", "timetable/app.js",
+    *_SHARED, "web/picker.js", "timetable/api.js", "timetable/grid.js", "timetable/select.js",
+    "timetable/states.js", "timetable/editor.js", "timetable/app.js",
 )
 SETUP_MODULES = (
-    *_SHARED, "web/picker.js", "timetable/api.js", "timetable/states.js", "timetable-setup/states.js",
-    "timetable-setup/app.js",
+    *_SHARED, "web/picker.js", "timetable/api.js", "timetable/select.js", "timetable/states.js",
+    "timetable-setup/states.js", "timetable-setup/app.js",
 )
 MINE_MODULES = (*_SHARED, "timetable/api.js", "timetable/grid.js", "timetable/states.js", "timetable-mine/app.js")
 FAMILY_MODULES = (

@@ -1,7 +1,8 @@
 /** The timetable's setup: the bell schedule, periods a week, rooms and the daily maximum. */
 
 import { esc } from "../web/html.js";
-import { DAY_NAMES, count, field, list, said, select, termField } from "../timetable/states.js";
+import { field, select, termField } from "../timetable/select.js";
+import { DAY_NAMES, count, list, said } from "../timetable/states.js";
 
 export const KINDS = [
   ["period", "Period"], ["assembly", "Assembly"], ["short_break", "Short break"], ["long_break", "Long break"],
