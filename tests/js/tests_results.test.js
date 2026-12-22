@@ -163,6 +163,20 @@ test("screen 8b: the confirm asks again for a mark typed by hand", () => {
   assert.doesNotMatch(states.caView({ ...PREVIEW, existing: "keep", replaces_by_hand: 0 }, { confirming: "send" }), /confirm_replace/);
 });
 
+test("an Oyo State part asks to confirm every replace, old and new shown, typed by hand or not", () => {
+  const oyo = {
+    ...PREVIEW, assessment: { id: 5, name: "School test", max_score: 10 },
+    columns: [{ id: 5, name: "School test", max_score: 10 }],
+    replaces_by_hand: 0, oyo_part: true, replaces: 1,
+    lines: PREVIEW.lines.map((l) => (l.will === "replace" ? { ...l, by_hand: false } : l)),
+  };
+  const html = states.caView(oyo, { confirming: "send" });
+  assert.match(html, /name="confirm_replace" required/);
+  assert.match(html, /Replace the 1 mark already in School test, old and new shown above/);
+  assert.match(html, /Replaces 5/);
+  assert.doesNotMatch(states.caView({ ...oyo, existing: "keep" }, { confirming: "send" }), /confirm_replace/);
+});
+
 test("no column, no form", () => {
   assert.match(states.caView({ test_id: 9, columns: [], lines: [], assessment: null }), /no CA column this term/);
 });
