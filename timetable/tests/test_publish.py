@@ -4,8 +4,8 @@ from datetime import date
 from unittest import mock
 
 from academics.models import ClassGroup, ClassPlacement, Term
-from accounts.models import Guardianship, Membership, MembershipStatus, Role
-from accounts.services import grant_membership
+from accounts.models import Guardianship, Membership, MembershipStatus, Role, User
+from accounts.services import enroll_student, grant_membership
 from gradebook.models import Subject
 from schools.tests.tenants import connected_to
 from timetable import bell, publish, services
@@ -19,8 +19,11 @@ class PublishSetUp(t.TimetableSetUp):
     def setUpTestData(cls):
         super().setUpTestData()
         Guardianship.objects.create(guardian=cls.parent.user, student=cls.student)
+        # Another family's child, in the class beside.
+        other = enroll_student(User.objects.create_user("uche", None, full_name="Uche Eze"), cls.stmarys)
         with connected_to(cls.stmarys):
             ClassPlacement.objects.create(class_group=cls.a, term=cls.first, student_membership_id=cls.student.pk)
+            ClassPlacement.objects.create(class_group=cls.b, term=cls.first, student_membership_id=other.pk)
 
     def publish(self, member=None):
         with connected_to(self.stmarys):
