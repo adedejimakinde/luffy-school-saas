@@ -219,6 +219,81 @@ def split(cells) -> Split:
     return Split(parts=parts, ca_60=ca_60, ca_30=ca_30, exam=exam, total=total)
 
 
+# -- the third term ---------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class ThirdTerm:
+    """A class's year on the Oyo third term sheet, read once per release.
+
+    `subjects` is `(student, subject) -> cumulative.SubjectCumulative`; `overall` the
+    exact overall cumulative average of every child who has one; `positions` the
+    class position on it.
+    """
+
+    subjects: dict
+    overall: dict
+    positions: dict
+
+
+def third_term_figures(term, results) -> Optional[ThirdTerm]:
+    """The cumulative figures for every child in `results`, or None before the third term.
+
+    A term's total is the subject's percentage on the card that went home for it
+    (`cards.cards_for()`: the first release, its latest version), on a subject line
+    that is whole. Out of 100 under every scheme, so a school that chose the Oyo
+    sheet in the third term averages its earlier Standard or Ogun totals too. The
+    third term's total is the one being released.
+
+    **Ranked on the overall cumulative average**, among the children the term ranks
+    (`results.positions`: whole in every subject this term), with the tie rule every
+    position follows (`cumulative.rank()`).
+    """
+    from academics.models import TermName
+
+    from . import cards, cumulative
+    from .models import ReleasedSubjectResult
+
+    if term.name != TermName.THIRD:
+        return None
+    ids = list(results.student_ids)
+    totals = {}
+    for other in Term.objects.filter(
+        session=term.session, name__in=[TermName.FIRST, TermName.SECOND]
+    ):
+        held = cards.cards_for(ids, other)
+        for row in ReleasedSubjectResult.objects.filter(
+            card__in=list(held.values()), is_complete=True, percentage__isnull=False
+        ).values("card__student_membership_id", "subject_id", "percentage"):
+            totals[(row["card__student_membership_id"], row["subject_id"], other.name)] = row["percentage"]
+
+    subjects, overall = {}, {}
+    for student_id in ids:
+        year = []
+        for subject_id in results.subject_ids:
+            third = (
+                results.percentage(student_id, subject_id)
+                if results.is_whole(student_id, subject_id)
+                else None
+            )
+            line = cumulative.subject_cumulative(
+                {
+                    TermName.FIRST.value: totals.get((student_id, subject_id, TermName.FIRST.value)),
+                    TermName.SECOND.value: totals.get((student_id, subject_id, TermName.SECOND.value)),
+                    TermName.THIRD.value: third,
+                }
+            )
+            subjects[(student_id, subject_id)] = line
+            year.append(line)
+        value = cumulative.overall_cumulative(year)
+        if value is not None:
+            overall[student_id] = value
+    positions = cumulative.rank(
+        {student_id: value for student_id, value in overall.items() if student_id in results.positions}
+    )
+    return ThirdTerm(subjects=subjects, overall=overall, positions=positions)
+
+
 def text(value) -> str:
     """How an Oyo figure prints: "-" for none, 25.5 and 75 as they are, never 75.0."""
     if value is None:
@@ -242,6 +317,7 @@ __all__ = [
     "SETTING_NOTE",
     "SHORT",
     "Split",
+    "ThirdTerm",
     "after_term_opened",
     "apply_assessments",
     "is_oyo",
@@ -251,5 +327,6 @@ __all__ = [
     "school_template",
     "split",
     "text",
+    "third_term_figures",
     "two_places",
 ]
