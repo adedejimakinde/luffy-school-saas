@@ -1,124 +1,193 @@
 # The timetable
 
-Who teaches which subject to which class, and when. T1, decided 2026-09-24.
+Who teaches which subject to which class, where, and when: the bell schedule, the
+lessons, the clash rules, the auto-fill, the draft and what was published, and the
+printed sheets. T1 (24 September 2026) built one bell schedule per school and one
+subject per slot. This is T2 (December 2026), which replaces both.
 
-The API is at `/api/timetable/` (`timetable/api.py`), the page is at
-`/timetable/`, and the rules are in `timetable/services.py`, so an import and a
-management command meet the same rules as the screen.
+The API is `/api/timetable/` (`timetable/api.py`). The rules are in
+`timetable/services.py`, `timetable/bell.py`, `timetable/fill.py` and
+`timetable/publish.py`, so an import and a management command meet the same rules as
+the screen.
 
-## What was decided, and where each decision holds
+## What was there already (Step 0)
 
-| decision | where it holds |
+- **T1 was on main and no pull request was open.** T1's `Period` (one school-wide list
+  of times) and `TimetableSlot` (class, weekday, period, subject, teacher) could not say
+  a shorter Friday, a break, a room, a double, an elective split, a draft or a published
+  version. T2 keeps the app, the page address, the copy-last-term idea, the wording of
+  its refusals and its rule that the database decides a clash.
+- **Class arms** are `academics.ClassGroup`; `level` orders them. **Terms** are
+  `academics.Term`. **Subjects** are `gradebook.Subject`, and `Subject.code` ("MTH") is
+  the school's own short name, which the printed sheets use when a name will not fit.
+- **Who teaches what** is `gradebook.SubjectTeacher`: term, class, subject, teacher, many
+  to many (`docs/subject-teachers.md`). The principal alone changes it.
+- **Academic settings** are kept by `academics.services.SETUP_ROLES`: the principal and
+  the administrator. T1's timetable was edited by the administrator and the vice
+  principal (academic). See "Who".
+- **PDFs** are Django templates drawn by WeasyPrint. The school's name is `School.name`,
+  its logo is the crest (`results.look.crest_png()`), and the motto is the one on its
+  published website, as the Oyo State sheet reads it. A school with no motto there
+  prints none.
+
+## The models
+
+All are in the school's own schema. A teacher is a bare membership id, as every tenant
+table's reference into `accounts` is (`docs/tenancy.md`).
+
+| model | what one row is |
 | --- | --- |
-| **One bell schedule per school.** The same periods every weekday, for every class and every term. A break is the gap between two periods, not a row | `Period`; `periods_do_not_overlap`, an exclusion constraint on `[starts_at, ends_at)` |
-| **A subject and a teacher per slot.** A double period is two slots; a free period is no slot at all | `TimetableSlot`; `one_lesson_per_class_per_slot` |
-| **A clash is refused unless it is the same subject.** A teacher may take two classes at once only when both are having the same lesson, a combined class | `a_teacher_teaches_one_subject_at_a_time`, an exclusion constraint with `subject WITH <>` |
-| **A timetable per term, with copy-last-term** | `TimetableSlot.term`; `services.copy_last_term()` |
-| **Every teacher reads it; the administrator and the vice principal (academic) edit it** | `services.may_read()` / `may_edit()`, asked by every route |
+| `BellSlot` | one stretch of one weekday in one term: a teaching period (numbered from 1) or an assembly, short break, long break, lunch or other slot (no number) |
+| `Room` | a room the school names, for labs and the ICT room |
+| `TimetableSettings` | one row: the school's daily maximum for a teacher (6) |
+| `TimetableDraft` | one row per term: the row every write locks, and its revision number |
+| `PeriodTarget` | how many periods a week one class should have of one subject |
+| `Lesson` | term, weekday, first period, last period, subject, teacher, optional room, whether it is part of an elective split, and the auto-fill that placed it, if one did |
+| `LessonClass` | one class arm taking a lesson. A combined lesson has several |
+| `AutoFill` | one confirmed "Fill the rest": who, when, how many, and when it was undone |
+| `Publication` | one published version: number, who, when, the bell schedule and classes as they stood |
+| `PublishedLesson` | one lesson of a published version, with every name copied |
 
-T2, limiting marks entry to the timetabled teacher, is
-[issue #142](https://github.com/adedejimakinde/luffy-school-saas/issues/142).
+A **double period** is one lesson whose last period is the one after its first. The two
+have to be next to each other: a double does not run across a break.
 
-## The clash rule is in the database
+A **combined lesson** is one `Lesson` with several `LessonClass` rows, so it is one
+booking for the teacher and for the room.
 
-Two rows conflict when they share the term, the weekday, the period and the
-teacher **and differ in subject**. The `<>` is the whole of the combined-lesson
-rule: without it the constraint would say "a teacher is in one room at a
-time", and a school that teaches JSS 1A and JSS 1B mathematics together in the
-hall could not record it. Both halves have a test that writes rows straight
-into the table, past the service.
+`Period` and `TimetableSlot` are T1's tables. Migration `0003` copies them and nothing
+reads them afterwards. They stay for one release because a deploy migrates while the old
+code is still serving (`docs/deployment.md`, "Migration order"); a later change drops
+them. "Start again" clears them with the rest.
 
-The service catches the refusal and turns it into a sentence that names the
-other lesson ("That teacher is teaching Mathematics to JSS 1B in that
-period"). The sentence is a second read after the refusal, so if the other row
-has gone in between, the refusal still stands and the sentence is vaguer.
+## The hard rules, and where each holds
 
-The clash is keyed on the **period**, not on clock times. That is correct only
-because there is one bell schedule per school and periods cannot overlap, so
-one period is one stretch of time. A second bell schedule (a shorter Friday,
-say) would break that equivalence, and the constraint would need to compare
-times instead.
+Refused by the database, whoever writes. The service turns the refusal into a sentence
+naming the other lesson.
 
-`<>` on an integer needs `btree_gist`. Migration 0001 installs it into
-`public` by name, and its docstring says why that matters: the migration runs
-once per school, and a bare `CREATE EXTENSION` would put it in the first
-school's schema, where no other school can see it.
+| rule | the constraint |
+| --- | --- |
+| A teacher is in one place at a time | `a_teacher_has_one_lesson_at_a_time`, an exclusion on `Lesson` over the term, weekday, teacher and the span of periods |
+| A room holds one lesson at a time | `a_room_has_one_lesson_at_a_time`, the same over the room. A lesson with no room never conflicts |
+| A class arm has one lesson at a time, unless both are marked as an elective split | `a_class_has_one_lesson_at_a_time`, an exclusion on `LessonClass` |
+| A lesson is in periods the day really has | `a_lesson_starts_in_a_period_of_the_day` and `a_lesson_ends_in_a_period_of_the_day`, foreign keys on (term, weekday, number), checked at commit |
+| A lesson is one period or two | `a_lesson_is_one_period_or_two` |
+| Two slots of one day do not overlap | `bell_slots_do_not_overlap` |
 
-## Periods
+`LessonClass` repeats its lesson's term, day, periods and split mark, because an exclusion
+constraint reads one table. They cannot drift: `a_class_booking_matches_its_lesson` is a
+foreign key over all of them with `ON UPDATE CASCADE`, so moving a lesson moves its
+bookings and asks the exclusion again.
 
-A period has a start, an end and an optional name ("Period 1", "Assembly").
-The periods are ordered by when they start. There is no stored number, because
-a number would be a second answer to "which comes first" that could disagree
-with the clock.
+**How the split is written.** Each booking carries a range: everything, for an ordinary
+lesson, and just its own lesson id for one marked as a split. Two ranges overlap unless
+both are splits, which is the rule.
 
-Ranges are half-open, `[)`, so 08:00–08:40 and 08:40–09:20 share an instant
-and no time. A closed range would refuse every school's back-to-back periods.
+Every write also locks the term's `TimetableDraft` row first. The constraints are what
+stop a clash; the lock is what makes the second of two people saving together wait and
+then read a sentence, and what keeps a save and a change to the bell schedule apart.
 
-Changing a period's times moves it for every term, past ones included. The
-timetable is a working record: last term's lessons were in "Period 3" whatever
-time the bell now rings for it. A period that has lessons in it cannot be
-removed; clear the lessons first, so nobody's timetable loses a row without
-somebody deciding it.
+## Warnings, which never block
 
-## Copying last term
+A teacher over the school's daily maximum; a subject placed twice on one day in one class
+(a double is once); a class over or under its periods-per-week target; a teacher placed in
+a subject and class not on "Who teaches what". If nobody has filled in "Who teaches what"
+for the term, that is said once rather than on every lesson.
 
-`copy_last_term()` fills an **empty** term from the term that started most
-recently before it. It never writes over a term that already has lessons
-(`TimetableNotEmpty`, a 409): a copy that wrote over lessons somebody had
-already set would destroy work nobody asked to lose. The target term's row is
-locked first, so two copies into one term cannot both see it empty.
+An elective split shows the note: "Elective groups are not tracked yet, so Classnode does
+not know which students take which subject." A split may hold more than two subjects, for
+a class arm divided three ways.
 
-It copies only what still exists. A lesson whose class or subject has been
-retired, or whose teacher no longer teaches at the school, is left behind and
-counted, and the page says how many and why. The teacher read is scoped to the
-schema being written, so a row naming another school's teacher is left behind
-too.
+## The bell schedule
+
+Per term, per weekday, Monday to Friday. The default is eight periods of 40 minutes from
+08:00 after a 20-minute assembly, a short break after period 3 and a long break after
+period 6. Period numbers follow the clock and are never typed.
+
+Saving replaces the week's schedule. A lesson keeps its period number, so moving a bell
+by ten minutes drops nothing. What does drop a lesson: its period no longer exists that
+day, or its double now has a break in the middle. The save is refused (409) with the list
+of those lessons, and nothing is changed, until it is sent again with that same list
+confirmed. If the list has changed in between, it is asked again.
+
+"Copy Monday to all days" fills the form; it is the save that is checked.
+
+## Auto-fill
+
+"Fill the rest" places what is missing from the targets. `timetable/fill.py` is plain
+Python over plain data: no query, no clock but its own time limit, and the same answer
+for the same input.
+
+- **Who teaches**: "Who teaches what". A pair with two teachers uses the one already
+  placed for it, else the one with the lighter load. A pair with no live teacher is
+  reported, not guessed.
+- **What it never does**: move, change or remove a lesson already in the draft; break a
+  hard rule; make a combined lesson, a double or a split. Those are placed by hand, and
+  count towards the target.
+- **What it tries to do**: a subject once a day, a teacher within the daily maximum, and
+  each teacher's load spread over the week. When it cannot do both it places the lesson,
+  and the preview shows the warning.
+- **What it could not place**, each with the reason, naming the days.
+- **Preview first.** `POST fill/preview/` saves nothing. Confirming sends the same lessons
+  back with the draft's revision; if anybody has changed the draft since, it is refused and
+  the preview is asked for again. Every lesson goes through the same constraints.
+- **Undo** removes what the last auto-fill placed, in one step. A lesson somebody has since
+  changed by hand is theirs, and stays.
+
+## Draft and publish
+
+Every edit is to the term's draft, which only editors see. "Publish" copies the draft, the
+bell schedule and every name into a new numbered version, with who and when. The newest
+version is the live one. Later edits stay in the draft until it is published again. A
+database trigger refuses any change to a published version; editors can open the older ones.
+
+**Lessons saved under T1** became the draft of their term and also version 1, **shown to
+staff only** (`Publication.staff_only`): teachers keep what they could read, and no family
+is shown a timetable the school never chose to publish to them. The first version the
+school publishes itself is the first a parent sees. Decided 22 December 2026.
 
 ## Who
 
-| | reads | edits |
+| | draft | published |
 | --- | --- | --- |
-| every teacher | yes | no, told so in a sentence (403) |
-| principal | yes | no, told so in a sentence (403) |
-| vice principal (academic) | yes | yes |
-| administrator | yes | yes |
-| anybody else | flat 404 before any lookup | flat 404 |
+| principal, vice principal (academic), administrator | edit, fill, publish, print | read, print |
+| teacher, bursar | never sees it: told so in a sentence (403) | read, print |
+| parent | flat 404 | their own children's classes, never a staff-only version |
+| anybody else | flat 404 | flat 404 |
 
-Access-scoped, like every authority question here: an invited or suspended
-teacher reads nothing. The landing page offers the link on the same predicate
-(`may_see_timetable`), so a bursar is not sent to a page that answers with a
-404.
+`services.EDITING_ROLES`, decided 22 December 2026: everybody who had it keeps it, and the
+principal gains it, because many schools have no vice principal (academic) and the
+principal builds the timetable. Reading is every staff role. Access-scoped, like every
+authority question here: an invited or suspended login reads nothing.
 
-**The teacher is looked up with `school=` in the query.** The teacher is a bare
-membership id into the shared table, so a lookup without the school would find
-another school's teacher. They are not found and not named; the answer is
-"Choose one of the school's teachers."
+A teacher is looked up with `school=` in the query, so another school's teacher is not
+found and not named.
 
-## The routes
+## The pages
 
-| route | who | what |
+| page | who | what |
 | --- | --- | --- |
-| `GET /?term_id=` | readers | the terms, classes, periods and days; for an editor, the subjects and teachers a lesson can be made of |
-| `GET classes/<id>/?term_id=` | readers | one class's week |
-| `PUT classes/<id>/lessons/` | editors | set a slot; 201 if it was free, 200 if a lesson was replaced, 409 on a clash |
-| `DELETE classes/<id>/lessons/?term_id=&weekday=&period_id=` | editors | make a slot a free period |
-| `POST terms/<id>/copy/` | editors | copy last term into this empty one |
-| `POST periods/`, `PUT periods/<id>/`, `DELETE periods/<id>/` | editors | the bell schedule |
+| `/timetable/` | staff | the week for a class, a teacher or a room; for an editor, the draft, with tap to add or change |
+| `/timetable/setup/` | editors | the bell schedule, periods per week, rooms, the daily maximum, copy last term |
+| `/timetable/mine/` | teachers | "Today" and "My week", published only |
+| `/timetable/family/` | parents | each child's class week, published only, linked from Report cards |
 
-## The page
+On a phone a week is one day at a time, with day buttons and a swipe; on a desk, periods
+down and days across.
 
-One class's week for one term: periods down, days across, the way a school
-pins one to a classroom wall. It prints on one sheet with the forms hidden. A
-double period is drawn as two cells that say the same thing, because that is
-what is stored. After every write the page fetches the week again rather than
-patching it, so what it shows is what the database holds, which matters most
-when a write was refused.
+## Printing
 
-## Not built
+`GET /api/timetable/print/`, A4 landscape, one page per class or teacher: the crest, name
+and motto, the class (or teacher) and term, then the grid with break rows across. Black on
+white, thin rules, no fills. "Print all classes" and "Print all teachers" are one PDF each.
+A sheet printed from the draft says "Draft, not published" at the top.
 
-- **No teacher's own week.** A teacher reads each class's timetable; there is
-  no "my week" view across classes yet.
-- **No rooms.** A combined lesson is recorded as two slots with one teacher
-  and one subject, and nothing says where it happens.
-- **No Saturday.** A Saturday lesson would be a sixth `Weekday` value and a
-  change to `a_weekday_is_a_school_day`, not a second table.
+## Out of scope
+
+- Which student is in which elective group.
+- Auto-fill of doubles, combined lessons, splits and rooms.
+- Saturday lessons, and a timetable that alternates between two weeks.
+- Exam timetables, and cover for an absent teacher.
+- Limiting marks entry to the timetabled teacher
+  ([issue #142](https://github.com/adedejimakinde/luffy-school-saas/issues/142)); "Who
+  teaches what" does that.
+- Telling teachers or parents by message that a new version is out.
