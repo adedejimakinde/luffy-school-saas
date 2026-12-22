@@ -200,6 +200,6 @@ A sheet printed from the draft says "Draft, not published" at the top.
 ## Samples
 
 `docs/samples/timetable-class-sample.pdf` (SS 1A), `timetable-teacher-sample.pdf` (the
-Biology teacher, whose practicals are combined) and `timetable-all-classes-sample.pdf`
-are Crestfield's, the demo school (`docs/demo-school.md`), printed from its published
+Biology teacher, whose practicals are combined), `timetable-all-classes-sample.pdf` and
+`timetable-all-teachers-sample.pdf` are Crestfield's, the demo school (`docs/demo-school.md`), printed from its published
 timetable.
