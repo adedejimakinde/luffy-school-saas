@@ -332,16 +332,16 @@ def send_as(actor, school, test_id, assessment_id, existing, shown, *, confirm_r
             shown[x.student_id].get("score") != x.test_score for x in sent
         ):
             raise Refused("The test's scores have changed since your preview. Look at the preview again, then send.")
-        if preview.replaces_by_hand and existing == CaTransfer.Existing.REPLACE and not confirm_replace:
-            raise Refused(
-                f"{preview.replaces_by_hand} mark{' was' if preview.replaces_by_hand == 1 else 's were'} typed on the "
-                "marking sheet. Confirm that the test marks replace them, or keep them."
-            )
         if preview.oyo_part and preview.replaces and existing == CaTransfer.Existing.REPLACE and not confirm_replace:
             raise Refused(
                 f"{preview.replaces} student{' has' if preview.replaces == 1 else 's have'} a mark in "
                 f"{assessment.name} already. The preview shows the old and the new mark: confirm "
                 "that the test marks replace them, or keep them."
+            )
+        if preview.replaces_by_hand and existing == CaTransfer.Existing.REPLACE and not confirm_replace:
+            raise Refused(
+                f"{preview.replaces_by_hand} mark{' was' if preview.replaces_by_hand == 1 else 's were'} typed on the "
+                "marking sheet. Confirm that the test marks replace them, or keep them."
             )
         number = (CaTransfer.objects.filter(test=test).aggregate(n=Max("number"))["n"] or 0) + 1
         transfer = CaTransfer.objects.create(

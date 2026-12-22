@@ -59,3 +59,24 @@ class TheSheetTests(oyo_sheet.OyoSetUp):
         html = self.html_of(self.ada)
         self.assertIn("25.5", html)
         self.assertEqual(pages(html), 1)
+
+    def test_a_blank_state_or_lga_of_origin_prints_as_a_blank_line_never_none(self):
+        with connected_to(self.stmarys):
+            StudentDetails.objects.create(
+                student_membership_id=self.bola.pk, state_of_origin="Oyo", lga_of_origin="Ibadan North"
+            )
+        self.marks(FIRST, self.ada, "maths", oyo_sheet.six(51), 49)
+        self.marks(FIRST, self.bola, "maths", oyo_sheet.six(40), 40)
+        self.release()
+        self.release(self.grace)
+
+        ada, bola = self.payload_of(self.ada)["oyo"], self.payload_of(self.bola)["oyo"]
+        html = self.html_of(self.ada)
+        text = re.sub(r"<[^>]+>", " ", re.sub(r"<style.*?</style>", " ", html, flags=re.S))
+
+        self.assertEqual((ada["state_of_origin"], ada["lga_of_origin"]), ("", ""))
+        self.assertEqual((bola["state_of_origin"], bola["lga_of_origin"]), ("Oyo", "Ibadan North"))
+        self.assertNotIn("None", text)
+        self.assertIn('class="fill"', html)
+        self.assertIn("Ibadan North", self.html_of(self.bola))
+        self.assertNotIn("None", self.html_of(self.ngozi, school=self.grace))
