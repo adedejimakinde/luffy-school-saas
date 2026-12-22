@@ -47,6 +47,16 @@ def words(page: str) -> str:
     return " ".join(re.sub(r"<[^>]+>", " ", page).split())
 
 
+def shown(body):
+    """A JSON body without its ids: a row's id is a database key, not a figure
+    anybody reads, and one can be 160 by chance."""
+    if isinstance(body, dict):
+        return {k: shown(v) for k, v in body.items() if k != "id" and not k.endswith("_id")}
+    if isinstance(body, list):
+        return [shown(v) for v in body]
+    return body
+
+
 def pages(html):
     from weasyprint import HTML
 
@@ -94,7 +104,7 @@ class NoFigureOutOf200Tests(oyo_sheet.OyoSetUp):
         self.assertEqual(family.status_code, 200, family.content)
         self.assertEqual(checked.status_code, 200, checked.content)
         self.assertEqual(checked.json(), family.json(), "the checker is the family page's payload")
-        self.assertNoFigureOutOf200(json.dumps(family.json()), "the family page")
+        self.assertNoFigureOutOf200(json.dumps(shown(family.json())), "the family page")
         self.assertNoFigureOutOf200(words(html), "the report sheet PDF")
         self.assertIn("25.5", words(html))
         # Grace's Standard card still says what it always has.
@@ -117,7 +127,7 @@ class NoFigureOutOf200Tests(oyo_sheet.OyoSetUp):
                     str(c.value) for row in book.active.iter_rows() for c in row if c.value is not None
                 )
                 self.assertEqual(screen["template"], "oyo")
-                self.assertNoFigureOutOf200(json.dumps(screen), "the broadsheet page")
+                self.assertNoFigureOutOf200(json.dumps(shown(screen)), "the broadsheet page")
                 self.assertNoFigureOutOf200(printed, "the broadsheet PDF")
                 self.assertNoFigureOutOf200(cells, "the broadsheet Excel file")
 
