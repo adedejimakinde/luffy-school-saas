@@ -35,7 +35,8 @@ SETUP_TIME = (
 NOT_AVAILABLE = [
     "Custom domains: a school's portal and website answer at a Classnode address such as school.classnode.co, "
     "and a school cannot use its own domain name today.",
-    "Third-term cumulative average: report cards do not show a cumulative average for the third term today.",
+    "Third-term cumulative average: the Standard report card does not show a cumulative average for the "
+    "third term today. The Ogun State and Oyo State templates do.",
     "SSS electives switch: Classnode has no switch for changing a student's electives on the move to SSS today.",
 ]
 

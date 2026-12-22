@@ -23,6 +23,12 @@ broadsheet make (`broadsheet._is_exam`). A class's subjects are the ones its
 children were marked in this term and the ones somebody is down to teach it
 (`gradebook.SubjectTeacher`).
 
+**On the Oyo State sheet** (`docs/oyo-template.md`) the CA total is **CA /30**, the
+six parts' sum divided by 2, exactly (25.5 stays 25.5), and the CA maximum is 30.
+The Open Day mark is copied to every subject, so on its own it never counts: it
+does not put a subject on a class's list, and a child whose only mark in a subject
+is Open Day has no CA in it.
+
 ## Only approved scores go in the file
 
 The approval chain decides per class and term (`ResultSheet`): a class whose
@@ -178,6 +184,8 @@ class _Term:
     #: class id -> [subject ids], in name order.
     subjects: dict
     out_of_range: list = field(default_factory=list)
+    #: subject id -> [its exam papers], for the Oyo sheet's Open Day rule.
+    exams: dict = field(default_factory=dict)
 
 
 def _read(term, classes) -> _Term:
@@ -215,11 +223,15 @@ def _read(term, classes) -> _Term:
     assessments = list(
         Assessment.objects.filter(term=term).select_related("subject").order_by("subject__name", "position", "id")
     )
-    papers = {}
+    papers, exams = {}, {}
     for a in assessments:
         if is_ca(a.name):
             papers.setdefault(a.subject_id, []).append(a)
+        else:
+            exams.setdefault(a.subject_id, []).append(a)
     subject_names = {a.subject_id: a.subject.name for a in assessments}
+
+    from gradebook.models import PaperPart
 
     scores, marked = {}, {}
     class_of = {s: c for c, s in placements}
@@ -228,7 +240,8 @@ def _read(term, classes) -> _Term:
     ):
         scores[(score.student_membership_id, score.assessment_id)] = score
         class_id = class_of.get(score.student_membership_id)
-        if class_id is not None:
+        # An Open Day mark is a copy in every subject, and on its own puts none on the list.
+        if class_id is not None and score.assessment.part != PaperPart.OPEN_DAY:
             marked.setdefault(class_id, set()).add(score.assessment.subject_id)
 
     teachers = {}
@@ -257,6 +270,7 @@ def _read(term, classes) -> _Term:
         term=term, classes=list(classes), rosters=rosters, names=names, references=references,
         ids=details, sheets=sheets, papers=papers, subject_names=subject_names, scores=scores,
         teachers=teachers, teacher_names=teacher_names, subjects=subjects, out_of_range=out_of_range,
+        exams=exams,
     )
 
 
@@ -444,7 +458,15 @@ def _children(n, singular="has", plural="have") -> str:
 
 
 def _ca_total(read, student_id, subject_id):
-    """`(total or None, maximum, last entered or None, [mark or None per paper])`."""
+    """`(total or None, maximum, last entered or None, [mark or None per paper])`.
+
+    On the Oyo State sheet the total is CA /30, exact, out of 30, and a child whose
+    only mark in the subject is the Open Day copy has no CA marks in it at all.
+    """
+    from gradebook.models import PaperPart
+
+    from . import oyo
+
     papers = read.papers.get(subject_id, [])
     marks, last = [], None
     for paper in papers:
@@ -452,6 +474,17 @@ def _ca_total(read, student_id, subject_id):
         marks.append(score.value if score else None)
         if score is not None and (last is None or score.updated_at > last):
             last = score.updated_at
+    if papers and all(p.part for p in papers):
+        own = any(
+            m is not None for p, m in zip(papers, marks) if p.part != PaperPart.OPEN_DAY
+        ) or any(
+            (student_id, a.pk) in read.scores
+            for a in read.exams.get(subject_id, [])
+        )
+        if not own:
+            return None, 30, None, [None] * len(papers)
+        figures = oyo.split(oyo.Cell(p.part, m) for p, m in zip(papers, marks))
+        return figures.ca_30, 30, last, marks
     maximum = sum(p.max_score for p in papers)
     whole = bool(papers) and all(m is not None for m in marks)
     return (sum(marks) if whole else None), maximum, last, marks

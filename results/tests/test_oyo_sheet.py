@@ -235,14 +235,17 @@ class ThirdTermTests(OyoSetUp):
         from results import cumulative, grades
 
         # 74.5 + 75 + 75.49 = 224.99 over 3 = 74.99666..., shown 75.00, graded B2.
+        # (`cumulative.grade()` is what the card and the sheet grade with.)
         line = cumulative.subject_cumulative(
             {FIRST: Decimal("74.50"), SECOND: Decimal("75.00"), THIRD: Decimal("75.49")}
         )
         with connected_to(self.stmarys):
-            band = grades.grade_for(line.average)
+            band = cumulative.grade(line.average)
+            overall = cumulative.grade(cumulative.overall_cumulative([line, Decimal("74.99")]))
         self.assertEqual(cumulative.shown(line.average), Decimal("75.00"))
         self.assertLess(line.average, Decimal("75"))
         self.assertEqual(band.letter, "B2")
+        self.assertEqual(overall.letter, "B2")
         # Half up at the second place: 70.125 shows 70.13.
         self.assertEqual(cumulative.shown(Decimal("70.125")), Decimal("70.13"))
         with connected_to(self.grace):

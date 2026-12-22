@@ -620,7 +620,7 @@ def _add_oyo_figures(line, assessments, scores, student_id, year, bands):
     totals, the exact cumulative average, how many terms it is of, and its grade,
     taken from the exact value.
     """
-    from . import oyo
+    from . import cumulative, oyo
 
     figures = oyo.split(
         oyo.Cell(paper.part, scores.get((student_id, paper.pk)))
@@ -638,7 +638,7 @@ def _add_oyo_figures(line, assessments, scores, student_id, year, bands):
     line.second_term_total = held.terms.get("second")
     line.cumulative_average = held.average
     line.cumulative_terms = held.count if held.average is not None else None
-    band = grades.grade_for(held.average, bands=bands)
+    band = cumulative.grade(held.average, bands=bands)
     line.cumulative_letter = band.letter if band else ""
     line.cumulative_remark = band.remark if band else ""
 

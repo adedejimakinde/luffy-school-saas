@@ -203,7 +203,6 @@ def sheet_for(card: ReleasedCard, payload, school) -> Optional[dict]:
         "ca_30": oyo.text(_sum(line.ca_out_of_30 for _, line in whole)) if whole else "-",
         "exam": oyo.text(_sum(Decimal(f.exam) for f, _ in whole)) if whole else "-",
         "total": oyo.text(_sum(line.total_out_of_100 for _, line in whole)) if whole else "-",
-        "out_of": 100 * len(whole),
     }
 
     traits = []
@@ -218,7 +217,7 @@ def sheet_for(card: ReleasedCard, payload, school) -> Optional[dict]:
     term = Term.objects.filter(pk=card.term_id).first()
     place = payload.place_in_class
     overall = card.cumulative_average if third else None
-    overall_band = grades.grade_for(overall) if overall is not None else None
+    overall_band = cumulative.grade(overall)
     notes = []
     for count in (2, 1):
         names = [name for terms, name in short if terms == count]

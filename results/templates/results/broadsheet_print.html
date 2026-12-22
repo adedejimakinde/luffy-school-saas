@@ -95,6 +95,7 @@ content, so a viewer cannot hide it. The words in the heading are a courtesy.
       {% for name, span in subject_spans %}<th class="first" colspan="{{ span }}">{{ name }}</th>{% endfor %}
       <th rowspan="2" class="first">Total</th>
       <th rowspan="2">Average</th>
+      {% if sheet.cumulative %}<th rowspan="2">Cumulative average</th>{% endif %}
       {% if sheet.show_position %}<th rowspan="2">Position</th>{% endif %}
       {% if sheet.letters %}<th class="first" colspan="{{ sheet.letters|length }}">Grades</th>{% endif %}
       <th rowspan="2" class="first">Promotion</th>
@@ -111,6 +112,7 @@ content, so a viewer cannot hide it. The words in the heading are a courtesy.
       {% for value, first in row.values %}<td{% if first %} class="first"{% endif %}>{{ value }}</td>{% endfor %}
       <td class="first">{{ row.total }}</td>
       <td>{{ row.average }}</td>
+      {% if sheet.cumulative %}<td>{{ row.cumulative }}</td>{% endif %}
       {% if sheet.show_position %}<td>{{ row.position }}</td>{% endif %}
       {% for count, first in row.grades %}<td{% if first %} class="first"{% endif %}>{{ count }}</td>{% endfor %}
       <td class="promo first">{{ row.promotion }}</td>

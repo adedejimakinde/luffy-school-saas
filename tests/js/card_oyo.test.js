@@ -24,7 +24,7 @@ const OYO = {
   days_opened: 60, days_present: 57, days_absent: 3, open_day_attended: "Yes",
   open_day_date: "14/11/2025", term_ended: "12/12/2025", next_term_begins: "12/01/2026",
   third_term: false, subjects: [subject("Mathematics")],
-  totals: { parts: ["9", "9", "8", "9", "8", "8"], ca_60: "51", ca_30: "25.5", exam: "49", total: "74.5", out_of: 100 },
+  totals: { parts: ["9", "9", "8", "9", "8", "8"], ca_60: "51", ca_30: "25.5", exam: "49", total: "74.5" },
   subject_count: 1, average: "74.50", cumulative_average: "-", cumulative_grade: "", cumulative_notes: [],
   promotion: null, traits: [], key: [], grade_key: ["A1 75 to 100", "B2 70 to 74"],
   column_key: ["Att = Attendance"], ca_note: "CA /30 is the CA /60 divided by 2, as directed by the Oyo State Ministry of Education, Science and Technology.",

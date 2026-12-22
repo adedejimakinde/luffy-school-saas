@@ -607,7 +607,6 @@ class OyoTotalsOut(Schema):
     ca_30: str
     exam: str
     total: str
-    out_of: int
 
 
 class OyoTraitOut(Schema):

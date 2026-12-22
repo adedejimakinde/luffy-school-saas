@@ -186,6 +186,7 @@ def _em_width(sheet) -> float:
     for column in sheet.columns:
         width += 3.7 if column.key == "pct" else 3.1
     width += 3.6 + 3.9  # total, average
+    width += 3.9 if sheet.cumulative else 0
     width += 3.4 if sheet.show_position else 0
     width += 2.4 * len(sheet.letters)
     width += 11.0  # promotion
@@ -222,6 +223,7 @@ def html_for(sheet, paper) -> str:
                 "values": cells(row.values),
                 "total": broadsheet.text(row.total),
                 "average": broadsheet.text(row.average),
+                "cumulative": broadsheet.text(row.cumulative),
                 "position": broadsheet.text(row.position),
                 "grades": [
                     (broadsheet.text(row.grades.get(letter, 0) if row.graded else None), i == 0)
@@ -240,7 +242,7 @@ def html_for(sheet, paper) -> str:
             "header_columns": columns,
             "printed_rows": rows,
             "printed_footer": [(label, cells(values)) for label, values in sheet.footer],
-            "trailing": 2 + (1 if sheet.show_position else 0) + len(sheet.letters) + 1,
+            "trailing": 2 + (1 if sheet.cumulative else 0) + (1 if sheet.show_position else 0) + len(sheet.letters) + 1,
             "look": look.for_card(sheet.school),
             "fonts": pdf.FONTS.as_uri(),
         },
@@ -269,6 +271,8 @@ def header_labels(sheet) -> list:
     for column in sheet.columns:
         labels.append(f"{column.label} ({column.out_of})" if column.out_of and column.key != "pct" else column.label)
     labels += ["Total", "Average"]
+    if sheet.cumulative:
+        labels.append("Cumulative average")
     if sheet.show_position:
         labels.append("Position")
     labels += list(sheet.letters)
@@ -301,6 +305,10 @@ def write_xlsx(sheet, out_path, *, title) -> None:
         if isinstance(value, str):
             cell.value = value
             cell.data_type = "s"
+        elif isinstance(value, broadsheet.Exact):
+            # An Oyo figure, exact: 25.5 and 75, as the sheet prints them.
+            cell.value = float(value)
+            cell.number_format = "General"
         elif isinstance(value, Decimal):
             cell.value = float(value)
             cell.number_format = "0.00"
@@ -338,6 +346,8 @@ def write_xlsx(sheet, out_path, *, title) -> None:
 
     def tail(row):
         values = [figure(row.total), figure(row.average)]
+        if sheet.cumulative:
+            values.append(figure(row.cumulative))
         if sheet.show_position:
             values.append(figure(row.position))
         values += [figure(row.grades.get(letter, 0) if row.graded else None) for letter in sheet.letters]

@@ -94,7 +94,8 @@ export function sheet({ sheet: body = {}, job = null, paper = "A4" } = {}) {
     return head.concat(['<p class="blank">Nobody in this class has a result this term.</p>', "</section>"]).join("");
   }
   const spans = subjectSpans(columns);
-  const tail = 2 + (showPosition ? 1 : 0) + letters.length + 1;
+  const cumulative = body.cumulative === true;
+  const tail = 2 + (cumulative ? 1 : 0) + (showPosition ? 1 : 0) + letters.length + 1;
   return head
     .concat([
       showPosition && body.ranked != null
@@ -109,6 +110,7 @@ export function sheet({ sheet: body = {}, job = null, paper = "A4" } = {}) {
       '<th class="name">Name</th>',
       spans.map((s) => `<th class="group" colspan="${esc(s.span)}">${esc(s.subject)}</th>`).join(""),
       '<th class="group" rowspan="2">Total</th><th rowspan="2">Average</th>',
+      cumulative ? '<th rowspan="2">Cumulative average</th>' : "",
       showPosition ? '<th rowspan="2">Position</th>' : "",
       letters.length ? `<th class="group" colspan="${letters.length}">Grades</th>` : "",
       '<th class="group" rowspan="2">Promotion</th>',
@@ -130,6 +132,7 @@ export function sheet({ sheet: body = {}, job = null, paper = "A4" } = {}) {
             r.cells.map((v, i) => `<td class="num${starts[i] ? " group" : ""}">${figure(v)}</td>`).join("") +
             `<td class="num group">${figure(r.total)}</td>` +
             `<td class="num">${figure(r.average)}</td>` +
+            (cumulative ? `<td class="num">${figure(r.cumulative)}</td>` : "") +
             (showPosition ? `<td class="num rank">${figure(r.position)}</td>` : "") +
             letters
               .map((l, i) => `<td class="num${i === 0 ? " group" : ""}">${figure(r.grades ? r.grades[l] : null)}</td>`)

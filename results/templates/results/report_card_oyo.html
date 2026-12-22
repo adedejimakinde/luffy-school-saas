@@ -145,7 +145,7 @@ third term's extra columns fit without shrinking anything.
   </tbody>
 </table>
 <div class="below">
-  <p>No. of subjects: {{ o.subject_count }}. Total: {{ o.totals.total }} out of {{ o.totals.out_of }}. Average: {{ o.average }}.{% if o.third_term %} Cumulative average: {{ o.cumulative_average }}{% if o.cumulative_grade %} ({{ o.cumulative_grade }}){% endif %}.{% endif %}</p>
+  <p>No. of subjects: {{ o.subject_count }}. Total: {{ o.totals.total }}. Average: {{ o.average }}.{% if o.third_term %} Cumulative average: {{ o.cumulative_average }}{% if o.cumulative_grade %} ({{ o.cumulative_grade }}){% endif %}.{% endif %}</p>
   {% for note in o.cumulative_notes %}<p>{{ note }}</p>{% endfor %}
   <p>Key: {{ o.column_key|join:"; " }}.</p>
   <p>{{ o.ca_note }}</p>

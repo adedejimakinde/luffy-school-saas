@@ -106,7 +106,7 @@ function grid(o) {
 function below(o) {
   return [
     '<section class="oyo-below">',
-    `<p>No. of subjects: ${esc(o.subject_count)}. Total: ${dash(o.totals.total)} out of ${esc(o.totals.out_of)}. Average: ${dash(o.average)}.` +
+    `<p>No. of subjects: ${esc(o.subject_count)}. Total: ${dash(o.totals.total)}. Average: ${dash(o.average)}.` +
       (o.third_term
         ? ` Cumulative average: ${dash(o.cumulative_average)}${o.cumulative_grade ? ` (${esc(o.cumulative_grade)})` : ""}.`
         : "") +

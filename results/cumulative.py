@@ -104,6 +104,16 @@ def shown(value: Optional[Decimal]) -> Optional[Decimal]:
     return None if value is None else round_percentage(value)
 
 
+def grade(value: Optional[Decimal], *, bands=None):
+    """The grade band of a cumulative average, from the exact value and never the shown one.
+
+    74.9966... shows as 75.00 and is still a B2 on the default scale. None for none.
+    """
+    from . import grades
+
+    return None if value is None else grades.grade_for(value, bands=bands)
+
+
 def rank(overall: Mapping[int, Decimal]) -> dict:
     """Class position on the overall cumulative average, with the school's tie rule.
 
