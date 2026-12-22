@@ -35,8 +35,8 @@ GROUPS = [
         ),
         Feature(
             "report-cards", "Report cards",
-            "Standard and Ogun State report cards, with a whole class printed as one PDF.",
-            "A preview stamp shows on every card until the results are released. The master "
+            "Standard, Ogun State and Oyo State report cards, with a whole class printed as one PDF.",
+            "A preview stamp shows on every card until release. The master "
             "broadsheet opens on screen, as a PDF and in Excel.",
         ),
     ]),

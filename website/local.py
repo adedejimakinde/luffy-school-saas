@@ -35,11 +35,15 @@ from django.utils.safestring import mark_safe
 
 from .landing import SHOTS as LANDING_SHOTS, Shot, fill
 
-#: The day each page was first published, and the day its words last changed. The
-#: page prints `MODIFIED` as "Last updated", the WebPage gives both, and the
+#: The day each page was first published, and the day its words last changed. A
+#: page prints its `modified` as "Last updated", the WebPage gives both, and the
 #: sitemap's `<lastmod>` is the same day (`website.views.LASTMOD`, which reads it).
+#: `MODIFIED` is the day of a page that has not changed since; a page that has
+#: changed gives its own.
 PUBLISHED = "2026-12-06"
 MODIFIED = "2026-12-15"
+#: The day the hub and the result computation page gained the Oyo State report sheet.
+OYO_SHEET_ADDED = "2026-12-22"
 
 #: The places the pages name. Text only: there is no office in any of them.
 CITIES = ("Ibadan", "Ogbomoso", "Oyo", "Iseyin", "Saki")
@@ -97,6 +101,8 @@ class Part:
     sources: tuple = ()
     after: tuple = ()
     id: str = ""
+    #: A blog post to read next: (slug, link words), linked only while it is published.
+    post: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -121,10 +127,28 @@ class LocalPage:
     #: The Service the page offers (child pages only).
     service_type: str = ""
     eyebrow: str = "Ibadan and Oyo State"
+    modified: str = MODIFIED
 
 
 # The hub's three child pages, by route name, in the order the hub's cards draw them.
 CHILDREN = ("site-ibadan-cbt", "site-ibadan-results", "site-ibadan-website")
+
+#: The Oyo State report sheet (`docs/oyo-template.md`), on the hub and the results page.
+OYO_SHEET = Part(
+    "Oyo State report sheet",
+    body=(
+        "Classnode prints the Oyo State report sheet. A school chooses it in setup, and CA is six scores of 10 "
+        "each: attendance, notebooks, Open Day, textbooks, school test and teacher test.",
+        "The CA out of 60 is halved to 30, with half marks kept exactly, so 51 out of 60 is 25.5. The exam is "
+        "out of 70.",
+        "The class teacher enters the Open Day mark once for each student. A school can also choose to fill the "
+        "attendance mark from the register.",
+        "On the third term, the sheet shows the cumulative average and the promotion status, which the "
+        "principal sets.",
+    ),
+    post=("oyo-state-continuous-assessment-ca-60-to-30", "How the Oyo State CA of 60 becomes 30"),
+    id="oyo-state-report-sheet",
+)
 
 PAGES = (
     LocalPage(
@@ -142,6 +166,7 @@ PAGES = (
                "sending its student list, with staff trained in person. The first term is free, then "
                "{figure} per student, per term, with no setup fee.",
         hero=("home",),
+        modified=OYO_SHEET_ADDED,
         parts=(
             Part(
                 "What Classnode does for a secondary school in Ibadan",
@@ -195,6 +220,7 @@ PAGES = (
                     Callout(76, 75, "Released results are locked, and parents can check them with a PIN slip."),
                 ),
             ),
+            OYO_SHEET,
             Part(
                 "How an Ibadan school starts on Classnode",
                 steps=(
@@ -404,6 +430,7 @@ PAGES = (
                "positions and the broadsheet, then prints every report card. It is made by Classnode Edtech "
                "Limited. The first term is free, then {figure} per student, per term, with no setup fee.",
         hero=("report",),
+        modified=OYO_SHEET_ADDED,
         twin="site-result-computation",
         sibling="site-ibadan-cbt",
         service_type="Result computation and report card software for secondary schools",
@@ -446,6 +473,7 @@ PAGES = (
                      "with the result checker and a PIN slip."),
                 ),
             ),
+            OYO_SHEET,
             Part(
                 "Reading a Classnode broadsheet",
                 body=("The broadsheet for JSS 2A at Crestfield Demo College, a demo school. The students and "
@@ -480,12 +508,12 @@ PAGES = (
                         ("Report cards", "Typed or written one by one", "One PDF for the whole class"),
                         ("After release", "A new copy of the file", "Locked once released"),
                         ("Where Excel wins", "Any layout you can draw, offline, with no fee",
-                         "Two report card layouts, and a price per student"),
+                         "Three report card layouts, and a price per student"),
                     ),
                 ),
                 after=(
                     "Classnode prints the Standard report card, with your crest, grading scale and the two "
-                    "remarks, and the Ogun State report sheet. It does not have an Oyo State Ministry template.",
+                    "remarks, the Ogun State report sheet and the Oyo State report sheet.",
                     "For the full feature list, read about "
                     '<a href="/result-computation-software/">result computation software for Nigerian '
                     'schools</a>. Schools that also want CA tests on a computer can read about '
@@ -504,8 +532,8 @@ PAGES = (
              "Yes. Classnode works out each student's position in the class and in every subject. Students on "
              "the same average share a position, and the next position is not skipped."),
             ("Can Classnode print an Oyo State report card?",
-             "Classnode prints the Standard report card, with your crest, grading scale and the two remarks, and "
-             "the Ogun State report sheet. Classnode does not have an Oyo State Ministry template."),
+             "Yes. Classnode prints the Oyo State report sheet, as well as the Standard report card, with your "
+             "crest, grading scale and the two remarks, and the Ogun State report sheet."),
             ("Can we still get the broadsheet in Excel?",
              "Yes. The Classnode master broadsheet opens on screen and downloads as an Excel file, or as an A3 "
              "or A4 PDF."),
@@ -708,13 +736,13 @@ def case_study():
     }
 
 
-def updated():
-    """`MODIFIED` as the page prints it: "6 December 2026"."""
-    day = date.fromisoformat(MODIFIED)
+def updated(page):
+    """The page's `modified` as it prints it: "6 December 2026"."""
+    day = date.fromisoformat(page.modified)
     return f"{day.day} {day:%B %Y}"
 
 
 __all__ = [
-    "BY_NAME", "BY_PATH", "CHILDREN", "CITIES", "MODIFIED", "PAGES", "PUBLISHED", "REGION", "SHOTS",
+    "BY_NAME", "BY_PATH", "CHILDREN", "CITIES", "MODIFIED", "OYO_SHEET", "PAGES", "PUBLISHED", "REGION", "SHOTS",
     "answer", "case_study", "drawn", "faq", "hero", "pages", "updated",
 ]

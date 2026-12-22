@@ -305,8 +305,8 @@ LANDINGS = (
             Section(
                 "Report cards printed for the whole class",
                 body=(
-                    "Classnode prints the Standard report card or the Ogun State report sheet, with your "
-                    "crest, the class teacher's comment and the principal's remark. A whole class prints as "
+                    "Classnode prints the Standard report card, the Ogun State report sheet or the Oyo State "
+                    "report sheet, with your crest, the class teacher's comment and the principal's remark. A whole class prints as "
                     "one PDF. A preview stamp shows on every card until the results are released.",
                     "After release, parents see their own child's report card online, or use the "
                     '<a href="/school-result-checker/">online result checker</a> with the PIN on a paper '
@@ -1144,7 +1144,8 @@ LANDINGS = (
                     "they cannot disagree. Each class goes from the class teacher to the vice principal to "
                     "the principal, and is locked when it is released.",
                     "You do lose some freedom. You cannot add a new column the night before, and the report "
-                    "card is the Standard report card or the Ogun State report sheet. If your school depends on a custom "
+                    "card is the Standard report card, the Ogun State report sheet or the Oyo State report sheet. If your "
+                    "school depends on a custom "
                     "sheet nobody else prints, Excel may still suit you better.",
                 ),
                 shot="broadsheet",
@@ -1178,7 +1179,7 @@ LANDINGS = (
              "Yes. The master broadsheet downloads as an Excel file, as well as an A3 or A4 PDF."),
             ("When should a school stay with Excel?",
              "When it depends on a custom report sheet nobody else prints, or has one class teacher who "
-             "does every result. Classnode prints the Standard and the Ogun State report cards."),
+             "does every result. Classnode prints the Standard, Ogun State and Oyo State report cards."),
         ),
         related=("site-result-computation", "site-pricing", "site-school-result-checker"),
     ),
