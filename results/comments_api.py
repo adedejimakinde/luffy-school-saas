@@ -123,6 +123,24 @@ class ScalePointOut(Schema):
     label: str
 
 
+class OpenDayOut(Schema):
+    """The child's Open Day mark on the Oyo State sheet (`gradebook.open_day`).
+
+    Entered once by the class teacher and copied to every subject. `may_edit` is
+    for the screen; `open_day.set_as()` asks again.
+    """
+
+    value: Optional[int] = None
+    may_edit: bool
+    #: The term's Open Day date, ISO, or None when the school has not set one.
+    date: Optional[str] = None
+
+
+class OpenDayIn(Schema):
+    #: 0 to 10, or null to take the mark back.
+    value: Optional[int] = None
+
+
 class ChildOut(Schema):
     """Everything one child's comment screen needs, in one trip.
 
@@ -148,6 +166,8 @@ class ChildOut(Schema):
     may_rate: bool
     sections: List[SectionOut]
     scale: List[ScalePointOut]
+    #: On an Oyo State term, the Open Day mark; None on every other term.
+    open_day: Optional[OpenDayOut] = None
 
 
 class BodyIn(Schema):
@@ -384,6 +404,17 @@ def child(request, student_membership_id: int):
     ]
 
     locked_reason = _locked_reason(group, term)
+    from gradebook import open_day as open_day_service
+
+    from . import oyo
+
+    open_day = None
+    if oyo.is_oyo_term(term):
+        open_day = OpenDayOut(
+            value=open_day_service.mark_of(membership, term),
+            may_edit=theirs,
+            date=term.open_day.isoformat() if term.open_day else None,
+        )
     return ChildOut(
         student_membership_id=membership.pk,
         student=membership.display_name or membership.user.full_name or "",
@@ -398,6 +429,7 @@ def child(request, student_membership_id: int):
         may_rate=theirs,
         sections=sections,
         scale=[ScalePointOut(value=p.value, label=p.label) for p in ratings_service.scale()],
+        open_day=open_day,
     )
 
 
@@ -553,3 +585,36 @@ def rate(request, student_membership_id: int, trait_id: int, payload: ScoreIn):
         return 200, MessageOut(detail="Saved.")
 
     return go()
+
+
+@router.put("/open-day/{int:student_membership_id}/", response=_WRITE_RESPONSES)
+def set_open_day(request, student_membership_id: int, payload: OpenDayIn):
+    """The class teacher enters the child's Open Day mark, copied to every subject.
+
+    `docs/oyo-template.md`. Refused to anybody but the class teacher of the child's
+    class (403), on a sheet that has left draft or a card that went home (423), and
+    for a mark that is not a whole number from 0 to 10 (422).
+    """
+    from gradebook import open_day as open_day_service
+    from gradebook import services as gradebook
+
+    school = _school_of(request)
+    roles = set(request.user.roles_at(school))
+    refused = _refuse_outsiders(request, school, roles)
+    if refused is not None:
+        return refused
+    term = _current_term()
+    if term is None:
+        return 422, MessageOut(detail="No term is open.")
+    membership = _student_here(school, student_membership_id)
+    try:
+        written = open_day_service.set_as(request.user, membership, term, payload.value)
+    except gradebook.NotAllowedToMark as exc:
+        return 403, MessageOut(detail=str(exc))
+    except gradebook.MarksLocked as exc:
+        return 423, MessageOut(detail=str(exc))
+    except gradebook.GradebookError as exc:
+        return 422, MessageOut(detail=str(exc))
+    if payload.value is None:
+        return 200, MessageOut(detail="Open Day mark taken back in every subject.")
+    return 200, MessageOut(detail=f"Saved, in all {written} subjects.")

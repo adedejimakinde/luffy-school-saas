@@ -23,6 +23,8 @@ export const COLUMNS = [
   ["learner_id", "Learner ID"],
   ["sex", "Sex"],
   ["date_of_birth", "Date of birth"],
+  ["state_of_origin", "State of origin"],
+  ["lga_of_origin", "LGA of origin"],
 ];
 
 /** What each value is called on a phone's card, in the office's words. */
@@ -36,6 +38,8 @@ const CARD_LABEL = {
   learner_id: "Learner ID",
   sex: "Sex",
   date_of_birth: "Date of birth",
+  state_of_origin: "State of origin",
+  lga_of_origin: "LGA of origin",
 };
 
 const HEADING = Object.fromEntries(COLUMNS);

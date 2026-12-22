@@ -145,6 +145,8 @@ OPTIONAL_COLUMNS = (
     "learner_id",
     "sex",
     "date_of_birth",
+    "state_of_origin",
+    "lga_of_origin",
 )
 
 #: The columns in the order the template lays them out, and the heading each
@@ -160,6 +162,8 @@ TEMPLATE_COLUMNS = (
     ("learner_id", "Learner ID"),
     ("sex", "Sex"),
     ("date_of_birth", "Date of birth"),
+    ("state_of_origin", "State of origin"),
+    ("lga_of_origin", "LGA of origin"),
 )
 
 #: The largest file looked at, in bytes. A school's whole roll as a workbook
@@ -203,6 +207,8 @@ class PlannedChild:
     learner_id: str = ""
     sex: str = ""
     date_of_birth: object = None
+    state_of_origin: str = ""
+    lga_of_origin: str = ""
     #: `NEW`, `UPDATED` or `SKIPPED`: what the import does with this row (G-15).
     outcome: str = "new"
     #: The child already on the roll this row is, for `UPDATED` and `SKIPPED`.
@@ -221,7 +227,10 @@ class PlannedChild:
 
     @property
     def has_details(self) -> bool:
-        return bool(self.learner_id or self.sex or self.date_of_birth)
+        return bool(
+            self.learner_id or self.sex or self.date_of_birth
+            or self.state_of_origin or self.lga_of_origin
+        )
 
 
 @dataclass
@@ -837,6 +846,19 @@ def check(school, source, term=None) -> Report:
             date_of_birth = details.read_date_of_birth(row.get("date_of_birth", ""))
         except details.DetailsRefused as exc:
             report.problems.append(RowProblem(line, "date_of_birth", str(exc)))
+        state_of_origin = lga_of_origin = ""
+        try:
+            state_of_origin = details.read_origin(
+                row.get("state_of_origin", ""), "state of origin", details.MAX_STATE
+            )
+        except details.DetailsRefused as exc:
+            report.problems.append(RowProblem(line, "state_of_origin", str(exc)))
+        try:
+            lga_of_origin = details.read_origin(
+                row.get("lga_of_origin", ""), "LGA of origin", details.MAX_LGA
+            )
+        except details.DetailsRefused as exc:
+            report.problems.append(RowProblem(line, "lga_of_origin", str(exc)))
 
         if len(report.problems) == problems_before:
             report.planned.append(
@@ -853,6 +875,8 @@ def check(school, source, term=None) -> Report:
                     learner_id=learner_id,
                     sex=sex,
                     date_of_birth=date_of_birth,
+                    state_of_origin=state_of_origin,
+                    lga_of_origin=lga_of_origin,
                     existing=existing,
                     matched_by=matched_by,
                 )
@@ -1023,6 +1047,8 @@ def _decide_what_matched_rows_do(report, roll, school, *, username_by_line):
             ("learner_id", "learner's ID", planned.learner_id),
             ("sex", "sex", planned.sex),
             ("date_of_birth", "date of birth", planned.date_of_birth),
+            ("state_of_origin", "state of origin", planned.state_of_origin),
+            ("lga_of_origin", "LGA of origin", planned.lga_of_origin),
         ):
             if not value:
                 continue
@@ -1130,6 +1156,8 @@ def admit(actor, school, term, source) -> Report:
                     learner_id=planned.learner_id,
                     sex=planned.sex,
                     date_of_birth=planned.date_of_birth,
+                    state_of_origin=planned.state_of_origin,
+                    lga_of_origin=planned.lga_of_origin,
                     by=actor,
                 )
             _link_and_report(actor, school, membership, planned, report)
@@ -1155,6 +1183,9 @@ def _fill(actor, school, term, planned, report):
             date_of_birth=planned.details_to_fill.get(
                 "date_of_birth", getattr(row, "date_of_birth", None) if row else None
             ),
+            # `None` leaves an origin the roll already has as it is.
+            state_of_origin=planned.details_to_fill.get("state_of_origin"),
+            lga_of_origin=planned.details_to_fill.get("lga_of_origin"),
             by=actor,
         )
     if planned.link_guardian:

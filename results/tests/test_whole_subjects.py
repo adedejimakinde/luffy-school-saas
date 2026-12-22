@@ -398,11 +398,12 @@ class _OldRulesResults:
 def _old_card_for(
     sheet, term, school_name, names, results, student_id, released_by_id,
     version=1, attendance=None, *, position_printed=False, rating_scale=None, layout="",
+    year=None, promotion=None,
 ):
     """`results.cards._card_for` at f0b89d8 (before #283), verbatim.
 
-    It takes `layout` only so the freeze can call it: a card from before layouts
-    were frozen has none, and this writes none.
+    It takes `layout`, `year` and `promotion` only so the freeze can call it: a card
+    from before layouts were frozen has none of them, and this writes none.
     """
     results = _OldRulesResults(results)
     scored = available = 0

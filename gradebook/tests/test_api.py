@@ -173,12 +173,12 @@ class MarkingSheetTests(GradebookApiSetUp):
         self.save(self.ada.pk, 70, assessment_id=exam_id)
 
         ada = self.row_for(self.sheet().json(), self.ada)
-        self.assertEqual(ada["total"], {"scored": 85, "available": 120, "marked": 2})
+        self.assertEqual(ada["total"], {"scored": 85, "available": 120, "marked": 2, "oyo": None})
 
     def test_an_unmarked_student_totals_to_zero_rather_than_null(self):
         self.client.force_login(self.teacher.user)
         emeka = self.row_for(self.sheet().json(), self.emeka)
-        self.assertEqual(emeka["total"], {"scored": 0, "available": 0, "marked": 0})
+        self.assertEqual(emeka["total"], {"scored": 0, "available": 0, "marked": 0, "oyo": None})
 
     def test_a_parent_at_this_school_cannot_read_the_class_sheet(self):
         """Belonging to the school is what the middleware checked. Not enough.
@@ -246,7 +246,7 @@ class SavingOneMarkTests(GradebookApiSetUp):
         body = response.json()
         self.assertEqual(body["value"], 15)
         self.assertEqual(body["version"], 1)
-        self.assertEqual(body["total"], {"scored": 15, "available": 20, "marked": 1})
+        self.assertEqual(body["total"], {"scored": 15, "available": 20, "marked": 1, "oyo": None})
 
     def test_no_row_is_written_until_a_mark_is_entered(self):
         self.client.force_login(self.teacher.user)
@@ -519,7 +519,7 @@ class ClearingAMarkTests(GradebookApiSetUp):
         body = self.clear(self.ada.pk, expected_version=1).json()
         self.assertIsNone(body["value"])
         self.assertIsNone(body["version"])
-        self.assertEqual(body["total"], {"scored": 0, "available": 0, "marked": 0})
+        self.assertEqual(body["total"], {"scored": 0, "available": 0, "marked": 0, "oyo": None})
 
     def test_the_pages_clear_then_retype_then_resend_leaves_one_right_mark(self):
         """What the marking page does when a teacher empties a box, types again, and a phone resends.

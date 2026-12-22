@@ -360,6 +360,11 @@ class CardTemplate(models.TextChoices):
 
     STANDARD = "standard", "Standard"
     OGUN = "ogun", "Ogun State"
+    #: The Oyo State Ministry's sheet (`docs/oyo-template.md`): six CA parts of
+    #: 10, halved to a CA out of 30, and an exam out of 70. Its arithmetic lives
+    #: on the papers (`gradebook.Assessment.weight`), so a term keeps the scheme
+    #: its marks were entered under (`TermScheme`).
+    OYO = "oyo", "Oyo State"
 
 
 class ReportCardSettings(models.Model):
@@ -474,6 +479,17 @@ class ReportCardSettings(models.Model):
     #: under the ministry's name turns it on. The Standard card never prints it.
     show_ministry = models.BooleanField(default=False)
 
+    #: Oyo State template: does the Attendance part come from the register?
+    #: **Off by default.** When on, a subject teacher can fill a class's
+    #: Attendance marks with days present / days opened x 10, rounded half up to
+    #: a whole mark (`gradebook.attendance_fill`); each mark stays editable until
+    #: the class is approved.
+    fill_attendance_from_register = models.BooleanField(default=False, db_default=False)
+
+    #: The school's Ministry approval number, printed in the head of the Oyo
+    #: State sheet. Optional; blank prints nothing.
+    ministry_approval_no = models.CharField(max_length=40, blank=True, default="", db_default="")
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -512,7 +528,7 @@ class ReportCardSettings(models.Model):
                 name="a_card_colour_is_six_hex_digits",
             ),
             models.CheckConstraint(
-                condition=Q(template__in=["standard", "ogun"]),
+                condition=Q(template__in=["standard", "ogun", "oyo"]),
                 name="a_card_template_is_one_this_prints",
             ),
         ]
@@ -531,6 +547,44 @@ class ReportCardSettings(models.Model):
         if field is None:  # pragma: no cover - unreachable while FIELD_FOR is total
             raise KeyError(f"No settings column for trait group {group!r}.")
         return getattr(self, field)
+
+
+class TermScheme(models.Model):
+    """The report card scheme a term's marks were entered under. One row per term at most.
+
+    `docs/oyo-template.md`. A school chooses its template for itself
+    (`ReportCardSettings.template`), and **the choice reaches only terms with no
+    marks in them yet**: a term that already has marks keeps the scheme they were
+    entered under, because the Oyo scheme halves the CA and the others do not, and a
+    total entered under one cannot be read under the other.
+
+    Written by `results.oyo.pin_terms()`, from `results.ogun.set_template_as()`,
+    when a choice involves the Oyo sheet: every term with marks and no row is pinned to the scheme it had, and
+    every term without marks follows the new choice. A term with no row follows
+    the school's template, which is every term at every school that has never
+    chosen the Oyo sheet, so the Standard and Ogun cards are unchanged.
+
+    **The database holds it.** A trigger (`results/0043`) refuses an UPDATE that
+    moves the scheme, and a DELETE, while the term has a mark.
+    """
+
+    term = models.OneToOneField(
+        "academics.Term", related_name="scheme", on_delete=models.PROTECT
+    )
+    scheme = models.CharField(max_length=16, choices=CardTemplate)
+    set_by_id = models.PositiveBigIntegerField(null=True, blank=True)
+    set_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(scheme__in=["standard", "ogun", "oyo"]),
+                name="a_term_scheme_is_one_this_prints",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.term_id}: {self.scheme}"
 
 
 class TraitQuerySet(models.QuerySet):
@@ -1767,6 +1821,14 @@ class PromotionDecision(models.Model):
     #: what it saw that the arithmetic did not.
     note = models.TextField(blank=True)
 
+    #: Oyo State sheet (`docs/oyo-template.md`): the promotion status frozen on the
+    #: child's released third term sheet, where this decision differs from it.
+    #: `PromotionStatus`, or "not_stated" for a sheet that went home with none; blank
+    #: when there is no such sheet or the decision agrees with it. A decision that
+    #: differs needs a reason (`sessions.decide_many_as()`), and the released sheet
+    #: never changes: this row is the record that the two disagree.
+    released_status = models.CharField(max_length=16, blank=True, default="", db_default="")
+
     # A bare id, and nullable, for `TraitRating.rated_by_id`'s reasons: a
     # decision can arrive from an import of last year's records with nobody
     # behind it, and naming a fictional principal is worse than naming none.
@@ -2456,6 +2518,29 @@ class ReleasedCard(models.Model):
     days_absent = models.PositiveSmallIntegerField(null=True, blank=True)
     days_open = models.PositiveSmallIntegerField(null=True, blank=True)
 
+    # -- the Oyo State sheet (`docs/oyo-template.md`) ---------------------------
+
+    #: The principal's promotion decision as it stood at release, on an Oyo third
+    #: term card: `PromotionStatus`, or blank for none ("Not stated"). Frozen so the
+    #: sheet never changes after it goes home; a later decision is recorded, with a
+    #: reason where it differs from this (`sessions.decide_many_as()`), and moves
+    #: children up, but it does not reach this card. Blank on every other card.
+    promotion_status = models.CharField(
+        max_length=16, choices=PromotionStatus, blank=True, default="", db_default=""
+    )
+    #: Whether `promotion_status` was frozen (an Oyo third term card), so a blank
+    #: there reads "Not stated" and not "no such line".
+    promotion_frozen = models.BooleanField(default=False, db_default=False)
+
+    #: The overall cumulative average, Oyo third term only: the mean of the
+    #: subjects' cumulative averages (`results.cumulative`). **Exact**: twenty
+    #: decimal places, which the docstring of `results.cumulative` shows is more
+    #: than any comparison with a two place boundary can need. Printed to two
+    #: places, half up; graded and ranked from this. Null with none.
+    cumulative_average = models.DecimalField(
+        max_digits=23, decimal_places=20, null=True, blank=True
+    )
+
     # -- the release itself ---------------------------------------------------
 
     #: A `User` id, not a `Membership` id — `services.release()` stamps the
@@ -2628,6 +2713,29 @@ class ReleasedSubjectResult(models.Model):
     #: **Staff-only**, like `ReleasedCard.position`. Null where unmarked.
     subject_position = models.PositiveSmallIntegerField(null=True, blank=True)
 
+    # -- the Oyo State sheet (`docs/oyo-template.md`), null on every other card --
+
+    #: The six CA parts' sum halved, exactly (x.5 allowed). Null unless all six
+    #: parts are marked.
+    ca_out_of_30 = models.DecimalField(max_digits=3, decimal_places=1, null=True, blank=True)
+    #: CA /30 + Exam, exactly. Null unless the subject is whole.
+    total_out_of_100 = models.DecimalField(max_digits=4, decimal_places=1, null=True, blank=True)
+    #: Third term: the subject's 1st and 2nd term totals out of 100, off the
+    #: child's released cards for those terms when this card was frozen. Null for
+    #: a term with none.
+    first_term_total = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    second_term_total = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    #: Third term: the average of the terms above and this one that have a total,
+    #: exact (see `ReleasedCard.cumulative_average`), and how many terms it is of.
+    cumulative_average = models.DecimalField(
+        max_digits=23, decimal_places=20, null=True, blank=True
+    )
+    cumulative_terms = models.PositiveSmallIntegerField(null=True, blank=True)
+    #: The grade of the exact cumulative average, copied at release like the
+    #: term's own grade.
+    cumulative_letter = models.CharField(max_length=4, blank=True, default="", db_default="")
+    cumulative_remark = models.CharField(max_length=32, blank=True, default="", db_default="")
+
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -2757,6 +2865,11 @@ class ReleasedAssessmentScore(models.Model):
     #: Null where the child has no score for this assessment. The cell printed
     #: blank. Not zero.
     score = models.PositiveSmallIntegerField(null=True, blank=True)
+
+    #: Copied off the paper (`gradebook.Assessment.part` and `weight`), so an Oyo
+    #: card reads its CA parts by what they are and not by their names.
+    part = models.CharField(max_length=16, blank=True, default="", db_default="")
+    weight = models.PositiveSmallIntegerField(default=1, db_default=1)
 
     created_at = models.DateTimeField(auto_now_add=True)
 

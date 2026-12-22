@@ -246,6 +246,36 @@ export async function saveLga({ lga, school_code = "", fetchImpl = fetch }) {
   return classify(answer, 200);
 }
 
+export function openDayUrl(termId) {
+  return `/api/academics/terms/${encodeURIComponent(termId)}/open-day/`;
+}
+
+/** The day of a term's Open Day (the Oyo State sheet). Blank clears it. */
+export async function saveOpenDay({ termId, openDay, fetchImpl = fetch }) {
+  let answer;
+  try {
+    answer = await putJson(openDayUrl(termId), { open_day: openDay || null }, { fetchImpl });
+  } catch (error) {
+    return { ok: false, refusal: REFUSAL.BROKEN, body: { detail: String(error) } };
+  }
+  return classify(answer, 200);
+}
+
+export function oyoUrl() {
+  return "/api/academics/card/oyo/";
+}
+
+/** The Oyo State sheet's register fill and Ministry approval number. */
+export async function saveOyoSettings({ fill_attendance_from_register, ministry_approval_no, fetchImpl = fetch }) {
+  let answer;
+  try {
+    answer = await putJson(oyoUrl(), { fill_attendance_from_register, ministry_approval_no }, { fetchImpl });
+  } catch (error) {
+    return { ok: false, refusal: REFUSAL.BROKEN, body: { detail: String(error) } };
+  }
+  return classify(answer, 200);
+}
+
 /** Whether the Ogun State card opens with the ministry's heading. */
 export async function saveShowMinistry({ show_ministry, fetchImpl = fetch }) {
   let answer;

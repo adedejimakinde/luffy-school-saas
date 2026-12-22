@@ -31,6 +31,7 @@
 
 import { esc, numberOrBlank } from "../web/html.js";
 import { ogunCard } from "./ogun.js";
+import { oyoCard } from "./oyo.js";
 
 /**
  * The whole page body for one card payload.
@@ -43,6 +44,8 @@ import { ogunCard } from "./ogun.js";
  */
 export function card(payload, { pdfUrl = null, health = null } = {}) {
   // The Ogun State sheet, for a school that prints it (`docs/ogun-template.md`).
+  // The Oyo State sheet (`docs/oyo-template.md`): its figures, and no others.
+  if (payload.oyo) return oyoCard(payload, { pdfUrl });
   if (payload.ogun) return ogunCard(payload, { pdfUrl, health });
   return [
     masthead(payload, pdfUrl),

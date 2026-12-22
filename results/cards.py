@@ -66,6 +66,7 @@ from django.db.models import Prefetch
 
 from . import grades
 from .models import (
+    CardTemplate,
     ReleasedAssessmentScore,
     ReleasedCard,
     ReleasedSubjectResult,
@@ -305,6 +306,14 @@ def freeze_a_revision(
         # layouts were frozen has none to carry, and the revision, a new card,
         # freezes the school's template as it now stands.
         layout=supersedes.template if supersedes is not None and supersedes.template else _LIVE_LAYOUT,
+        # The promotion status an Oyo third term card went home with stays on it:
+        # it is locked at release, and a later decision never reaches the sheet
+        # (`docs/oyo-template.md`). A card that froze none reads it as release does.
+        promotion=(
+            {student_id: supersedes.promotion_status}
+            if supersedes is not None and supersedes.promotion_frozen
+            else _LIVE_PROMOTION
+        ),
     )
 
 
@@ -392,12 +401,15 @@ def _carried_forward(supersedes, student_id) -> dict:
 
 #: `_freeze()`'s default for the rating key: read the school's scale as it is now.
 _LIVE_SCALE = object()
-#: And for the layout: the school's template as it is now.
+#: And for the layout: the scheme the term's marks were entered under.
 _LIVE_LAYOUT = object()
+#: And for an Oyo third term card's promotion status: the latest decisions now.
+_LIVE_PROMOTION = object()
 
 
 def _freeze(
-    sheet, results, whose, *, versions, attendance=None, by, rating_scale=_LIVE_SCALE, layout=_LIVE_LAYOUT
+    sheet, results, whose, *, versions, attendance=None, by, rating_scale=_LIVE_SCALE,
+    layout=_LIVE_LAYOUT, promotion=_LIVE_PROMOTION,
 ) -> dict[int, ReleasedCard]:
     """The card rows and their two content tables, for `whose`.
 
@@ -425,8 +437,31 @@ def _freeze(
     # The layout, read once for the same reason: one class's cards print in one
     # template. A revision hands in its predecessor's, so reissuing a card never
     # redraws it in a template the school has chosen since.
+    #
+    # The scheme the term's marks were entered under (`TermScheme`), which is the
+    # school's template for every term of a school that has never chosen the Oyo
+    # sheet: `oyo.scheme_of()` reads a pin only where one was written.
     if layout is _LIVE_LAYOUT:
-        layout = card_settings().template
+        from . import oyo
+
+        layout = oyo.scheme_of(term)
+    # The Oyo sheet's own figures, read once per release for the whole class:
+    # the third term's cumulative average ranks the class, so it is about the
+    # other children too (`oyo.third_term_figures()`).
+    year = None
+    if layout == CardTemplate.OYO:
+        from . import oyo
+
+        year = oyo.third_term_figures(term, results)
+        if year is not None and promotion is _LIVE_PROMOTION:
+            from .sessions import decisions_for
+
+            promotion = {
+                student_id: decision.status
+                for student_id, decision in decisions_for(whose, term.session).items()
+            }
+    if promotion is _LIVE_PROMOTION:
+        promotion = None
     # The key to the rating scale, read once for the reason the bands are: one
     # class's cards agree about what a 4 is called. A revision hands in the
     # predecessor's own key instead, so reissuing a card never rewords it.
@@ -448,6 +483,8 @@ def _freeze(
             position_printed=position_printed,
             rating_scale=rating_scale,
             layout=layout,
+            year=year,
+            promotion=promotion,
         )
         for student_id in whose
     ]
@@ -457,9 +494,10 @@ def _freeze(
     for card in cards:
         student_id = card.student_membership_id
         for position, subject in enumerate(subjects, start=1):
-            lines.append(
-                _subject_line(card, subject, position, results, student_id, bands)
-            )
+            line = _subject_line(card, subject, position, results, student_id, bands)
+            if layout == CardTemplate.OYO:
+                _add_oyo_figures(line, assessments, scores, student_id, year, bands)
+            lines.append(line)
         for position, assessment in enumerate(assessments, start=1):
             cells.append(_score_cell(card, assessment, position, scores, student_id))
 
@@ -510,6 +548,8 @@ def _card_for(
     position_printed=False,
     rating_scale=None,
     layout="",
+    year=None,
+    promotion=None,
 ) -> ReleasedCard:
     """One child's card row. **Never conditional** — see the module docstring.
 
@@ -525,6 +565,21 @@ def _card_for(
     # (`positions`, "A subject with a paper unmarked"). The staff's figures for
     # that subject are kept on its line, marked incomplete.
     scored, available = results.card_total(student_id)
+
+    position = results.positions.get(student_id)
+    roster_size = len(results.positions)
+    oyo_third = {}
+    if year is not None:
+        # The Oyo third term sheet ranks the class on the overall cumulative
+        # average (`oyo.third_term_figures()`), and freezes the principal's
+        # promotion decision as it stands now: "Not stated" with none.
+        position = year.positions.get(student_id)
+        roster_size = len(year.positions)
+        oyo_third = {
+            "cumulative_average": year.overall.get(student_id),
+            "promotion_status": (promotion or {}).get(student_id, ""),
+            "promotion_frozen": True,
+        }
 
     return ReleasedCard(
         sheet=sheet,
@@ -542,17 +597,50 @@ def _card_for(
         total_scored=scored,
         total_available=available,
         own_average=results.card_averages.get(student_id),
-        position=results.positions.get(student_id),
+        position=position,
         # Out of the children ranked, not the roster: "4th of 30" is a statement
         # about thirty children who were compared with each other.
-        roster_size=len(results.positions),
+        roster_size=roster_size,
         position_printed=position_printed,
         rating_scale=rating_scale,
         days_present=attendance.present if attendance else None,
         days_absent=attendance.absent if attendance else None,
         days_open=attendance.open if attendance else None,
         released_by_id=released_by_id,
+        **oyo_third,
     )
+
+
+def _add_oyo_figures(line, assessments, scores, student_id, year, bands):
+    """The Oyo State sheet's figures on one subject line, from the exact marks.
+
+    CA /30 is CA /60 divided by 2 and the total CA /30 + Exam, both exact
+    (`oyo.split()`); the total is written only on a whole line, where it is the
+    line's percentage. On the third term, the subject's year: the two earlier
+    totals, the exact cumulative average, how many terms it is of, and its grade,
+    taken from the exact value.
+    """
+    from . import cumulative, oyo
+
+    figures = oyo.split(
+        oyo.Cell(paper.part, scores.get((student_id, paper.pk)))
+        for paper in assessments
+        if paper.subject_id == line.subject_id
+    )
+    line.ca_out_of_30 = figures.ca_30
+    line.total_out_of_100 = figures.total if line.is_complete else None
+    if year is None:
+        return
+    held = year.subjects.get((student_id, line.subject_id))
+    if held is None:
+        return
+    line.first_term_total = held.terms.get("first")
+    line.second_term_total = held.terms.get("second")
+    line.cumulative_average = held.average
+    line.cumulative_terms = held.count if held.average is not None else None
+    band = cumulative.grade(held.average, bands=bands)
+    line.cumulative_letter = band.letter if band else ""
+    line.cumulative_remark = band.remark if band else ""
 
 
 def _subject_line(card, subject, position, results, student_id, bands):
@@ -588,6 +676,8 @@ def _score_cell(card, assessment, position, scores, student_id):
         max_score=assessment.max_score,
         position=position,
         score=scores.get((student_id, assessment.pk)),
+        part=assessment.part,
+        weight=assessment.weight,
     )
 
 

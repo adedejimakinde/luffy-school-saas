@@ -358,9 +358,11 @@ export function caView(p, { detail = "", confirming = null, sent = null } = {}) 
     parts.push(
       '<form data-form="ca-send" class="confirm">',
       `<p>Send ${plural(n, "mark", "marks")} to ${esc(chosen.name)}? They go onto the marking sheet like any mark you type, and reach report cards only through the class&#39;s results.</p>`,
-      p.replaces_by_hand && p.existing === "replace"
-        ? `<label class="choice"><input type="checkbox" name="confirm_replace" required> <span>Replace the ${plural(p.replaces_by_hand, "mark", "marks")} typed on the marking sheet, shown above</span></label>`
-        : "",
+      p.oyo_part && p.replaces && p.existing === "replace"
+        ? `<label class="choice"><input type="checkbox" name="confirm_replace" required> <span>Replace the ${plural(p.replaces, "mark", "marks")} already in ${esc(chosen.name)}, old and new shown above</span></label>`
+        : p.replaces_by_hand && p.existing === "replace"
+          ? `<label class="choice"><input type="checkbox" name="confirm_replace" required> <span>Replace the ${plural(p.replaces_by_hand, "mark", "marks")} typed on the marking sheet, shown above</span></label>`
+          : "",
       `<button type="submit" class="submit">Send ${plural(n, "mark", "marks")}</button><button type="button" class="again" data-action="keep">Go back</button>`,
       "</form>",
     );

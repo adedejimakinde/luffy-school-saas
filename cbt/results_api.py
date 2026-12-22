@@ -156,6 +156,8 @@ def preview_out(p: ca.Preview) -> dict:
         "counts": p.counts,
         "locked_classes": p.locked_classes,
         "replaces_by_hand": p.replaces_by_hand,
+        "oyo_part": p.oyo_part,
+        "replaces": p.replaces,
         "section": {"id": p.section.pk, "subject": p.section.bank.subject.name} if p.section else None,
     }
 

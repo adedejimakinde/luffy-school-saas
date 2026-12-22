@@ -27,6 +27,12 @@ Per subject, in the order the cards print them:
 | --- | --- |
 | Standard | **CA**, **Exam**, **%** |
 | Ogun State | each continuous-assessment paper (1st Test, 2nd Test, Assignment...), then **CA**, **Exam**, **%** |
+| Oyo State | the six CA parts (**Att**, **NB**, **OD**, **TB**, **ST**, **TT**), **CA /60**, **CA /30**, **Exam**, **Total** (out of 100) and **Grade**; on the third term also **T1**, **T2** and **Cum.**, and a **Cumulative average** per child |
+
+**The Oyo State sheet's figures are its own** (`docs/oyo-template.md`): CA /30 and the
+total out of 100 come exactly from the parts, never from the sums the card is ranked
+on, which count the exam twice. Its **Total** is the subjects' totals out of 100 added
+up, and no figure out of 200 is on any Oyo broadsheet.
 
 CA is the sum of every paper but the one named Exam, and Exam is that paper
 (`ogun_card._split`, the Ogun sheet's own rule). **%** is the subject's
@@ -73,7 +79,7 @@ from typing import Optional
 
 from django.db.models import prefetch_related_objects
 
-from . import class_print, grades, ogun_card, positions
+from . import class_print, grades, ogun_card, oyo, positions
 
 #: Who may see a class's broadsheet: who may print its cards.
 may_see = class_print.may_print
@@ -88,6 +94,12 @@ MAY_NOT_SEE = (
 FOOTER = ("Highest", "Lowest", "Class average")
 
 PAPER, CA, EXAM, PERCENT = "paper", "ca", "exam", "pct"
+#: The Oyo State sheet's own columns.
+CA_60, CA_30, TOTAL, GRADE, T1, T2, CUMULATIVE = "ca60", "ca30", "total", "grade", "t1", "t2", "cum"
+
+
+class Exact(Decimal):
+    """An Oyo figure that prints exactly as it is: 25.5 and 75, never 25.50 or 75.00."""
 
 
 @dataclass(frozen=True)
@@ -119,6 +131,9 @@ class Row:
     #: and not a row of zeros that reads as "no A, no B, no C".
     graded: int
     promotion: Optional[str]
+    #: The Oyo State third term: the child's overall cumulative average, shown to
+    #: two places. None everywhere else.
+    cumulative: Optional[Decimal] = None
 
 
 @dataclass
@@ -140,6 +155,14 @@ class Sheet:
     footer: list = field(default_factory=list)
     #: How many children are ranked, when the school prints positions.
     ranked: int = 0
+    #: The Oyo State sheet's columns (`docs/oyo-template.md`).
+    oyo: bool = False
+    #: An Oyo third term: each row has a cumulative average.
+    cumulative: bool = False
+
+    @property
+    def template(self) -> str:
+        return "oyo" if self.oyo else "ogun" if self.ogun else "standard"
 
     def subjects(self):
         """`[(subject name, how many columns it spans)]`, in column order."""
@@ -156,9 +179,58 @@ def text(value) -> str:
     """How a figure prints: "-" for none, whole numbers as they are, else two places."""
     if value is None:
         return "-"
+    if isinstance(value, Exact):
+        return oyo.text(Decimal(value))
     if isinstance(value, Decimal):
         return f"{value:.2f}"
     return str(value)
+
+
+def _exact(value):
+    return None if value is None else Exact(value)
+
+
+def _oyo_columns(subject, third):
+    """One subject's columns on an Oyo State broadsheet."""
+    from gradebook.models import CA_PARTS
+
+    sid, name = subject
+    cols = [Column(sid, name, PAPER, oyo.SHORT[part.value], 10) for part in CA_PARTS]
+    cols += [
+        Column(sid, name, CA_60, "CA /60", 60),
+        Column(sid, name, CA_30, "CA /30", 30),
+        Column(sid, name, EXAM, "Exam", 70),
+        Column(sid, name, TOTAL, "Total", 100),
+        Column(sid, name, GRADE, "Grade", None),
+    ]
+    if third:
+        cols += [
+            Column(sid, name, T1, "T1", 100),
+            Column(sid, name, T2, "T2", 100),
+            Column(sid, name, CUMULATIVE, "Cum.", 100),
+        ]
+    return cols
+
+
+def _oyo_values(marks, total, grade, third=None):
+    """One child's values in one subject, aligned to `_oyo_columns()`.
+
+    `marks` is `{part: mark or None}`; `total` the exact total out of 100 on a whole
+    subject, else None; `third` is `(first, second, cumulative)` on a third term.
+    """
+    from gradebook.models import CA_PARTS, PaperPart
+
+    if not any(v is not None for part, v in marks.items() if part != PaperPart.OPEN_DAY):
+        # Only the Open Day copy: a subject the child does not take, which shows
+        # nothing and counts for nothing.
+        marks = {}
+    figures = oyo.split(oyo.Cell(part, score) for part, score in marks.items())
+    values = [figures.parts[part.value] for part in CA_PARTS]
+    values += [figures.ca_60, _exact(figures.ca_30), figures.exam, _exact(total), grade or None]
+    if third is not None:
+        first, second, cumulative_average = third
+        values += [_exact(first), _exact(second), cumulative_average]
+    return values
 
 
 # -- building ------------------------------------------------------------------
@@ -215,7 +287,7 @@ def _subject_values(ogun, papers, scores, percentage, whole_only):
     return values
 
 
-def _finish(class_group, term, rows, columns, letters, preview, ogun, show_position):
+def _finish(class_group, term, rows, columns, letters, preview, ogun, show_position, *, is_oyo=False, cumulative=False):
     """Order the rows, work out the footer, and wrap it all up."""
     if show_position:
         rows.sort(
@@ -241,6 +313,8 @@ def _finish(class_group, term, rows, columns, letters, preview, ogun, show_posit
         rows=rows,
         footer=_footer(columns, rows),
         ranked=sum(1 for r in rows if r.position is not None) if show_position else 0,
+        oyo=is_oyo,
+        cumulative=cumulative,
     )
 
 
@@ -252,7 +326,8 @@ def _footer(columns, rows):
     """
     out = [[] for _ in FOOTER]
     for index, _ in enumerate(columns):
-        shown = [r.values[index] for r in rows if r.values[index] is not None]
+        # A grade is a letter: it has no highest, lowest or average.
+        shown = [r.values[index] for r in rows if r.values[index] is not None and not isinstance(r.values[index], str)]
         if shown:
             out[0].append(max(shown))
             out[1].append(min(shown))
@@ -288,6 +363,8 @@ def _from_the_marks(class_group, term, show_position):
     assessments = cards._assessments_for(term, results.subject_ids)
     scores = cards._scores_for(assessments, ids)
     bands = grades.scale()
+    if oyo.is_oyo_term(term):
+        return _oyo_from_the_marks(class_group, term, show_position, results, names, subjects, assessments, scores, bands)
     ogun = ogun_card.is_ogun()
 
     papers_of = {}
@@ -345,6 +422,8 @@ def _from_the_cards(class_group, term, sheet, show_position):
     """A released class: each figure is the one on the card that went home."""
     chosen = class_print.released_cards(sheet)
     prefetch_related_objects(chosen, "subject_results", "assessment_scores")
+    if chosen and chosen[0].template == "oyo":
+        return _oyo_from_the_cards(class_group, term, chosen, show_position)
     ogun = bool(chosen) and ogun_card.prints_ogun(chosen[0])
 
     # The columns, in the order the cards froze them. A subject retired since
@@ -400,7 +479,142 @@ def _from_the_cards(class_group, term, sheet, show_position):
     return _finish(class_group, term, rows, columns, _letters(grades.scale(), used), False, ogun, show_position)
 
 
+def _oyo_promotion_live(term, student_id, decisions):
+    from academics.models import TermName
+
+    from .oyo_card import promotion_words
+
+    if term.name != TermName.THIRD:
+        return None
+    decision = decisions.get(student_id)
+    return promotion_words(decision.status if decision else "")
+
+
+def _oyo_from_the_marks(class_group, term, show_position, results, names, subjects, assessments, scores, bands):
+    """An unreleased Oyo class: the sheet's figures from the live marks.
+
+    The position is the one a release would freeze: on the third term, on the overall
+    cumulative average (`oyo.third_term_figures()`).
+    """
+    from . import cumulative, sessions
+
+    year = oyo.third_term_figures(term, results)
+    third = year is not None
+    decisions = sessions.decisions_for(results.student_ids, term.session) if third else {}
+    papers_of = {}
+    for assessment in assessments:
+        papers_of.setdefault(assessment.subject_id, []).append(assessment)
+    columns = []
+    for subject in subjects:
+        columns += _oyo_columns((subject.pk, subject.name), third)
+
+    used, rows = set(), []
+    for student_id in results.student_ids:
+        values, graded, counts, total = [], 0, {}, None
+        for subject in subjects:
+            whole = results.is_whole(student_id, subject.pk)
+            exact = results.percentage(student_id, subject.pk) if whole else None
+            band = grades.grade_for(exact, bands=bands) if whole else None
+            marks = {a.part: scores.get((student_id, a.pk)) for a in papers_of.get(subject.pk, []) if a.part}
+            extra = None
+            if third:
+                held = year.subjects.get((student_id, subject.pk))
+                extra = (
+                    held.terms.get("first") if held else None,
+                    held.terms.get("second") if held else None,
+                    cumulative.shown(held.average) if held else None,
+                )
+            values += _oyo_values(marks, exact, band.letter if band else None, extra)
+            if band is not None:
+                counts[band.letter] = counts.get(band.letter, 0) + 1
+                graded += 1
+                used.add(band.letter)
+                total = (total or Decimal(0)) + exact
+        rows.append(
+            Row(
+                student_id=student_id,
+                name=names.get(student_id, ""),
+                values=values,
+                total=_exact(total),
+                average=results.card_averages.get(student_id),
+                position=year.positions.get(student_id) if third else results.positions.get(student_id),
+                grades=counts,
+                graded=graded,
+                promotion=_oyo_promotion_live(term, student_id, decisions),
+                cumulative=cumulative.shown(year.overall.get(student_id)) if third else None,
+            )
+        )
+    return _finish(
+        class_group, term, rows, columns, _letters(bands, used), True, False, show_position,
+        is_oyo=True, cumulative=third,
+    )
+
+
+def _oyo_from_the_cards(class_group, term, chosen, show_position):
+    """A released Oyo class: each figure is the one frozen on the card that went home."""
+    from academics.models import TermName
+
+    from . import cumulative
+    from .oyo_card import promotion_words
+
+    third = chosen[0].term_name == TermName.THIRD
+    order = {}
+    for card in chosen:
+        for line in card.subject_results.all():
+            order.setdefault(line.subject_id, (line.position, line.subject_name))
+    ordered = sorted(order.items(), key=lambda item: (item[1][0], item[1][1]))
+    columns = []
+    for subject_id, (_, name) in ordered:
+        columns += _oyo_columns((subject_id, name), third)
+
+    used = {line.grade_letter for card in chosen for line in card.subject_results.all() if line.grade_letter}
+    rows = []
+    for card in chosen:
+        lines = {line.subject_id: line for line in card.subject_results.all()}
+        marks_of = {}
+        for cell in card.assessment_scores.all():
+            if cell.part:
+                marks_of.setdefault(cell.subject_id, {})[cell.part] = cell.score
+        values, graded, counts, total = [], 0, {}, None
+        for subject_id, _ in ordered:
+            line = lines.get(subject_id)
+            whole = line is not None and line.is_complete
+            exact = line.total_out_of_100 if whole else None
+            extra = None
+            if third:
+                extra = (
+                    line.first_term_total if line else None,
+                    line.second_term_total if line else None,
+                    cumulative.shown(line.cumulative_average) if line else None,
+                )
+            values += _oyo_values(marks_of.get(subject_id, {}), exact, line.grade_letter if whole else None, extra)
+            if whole and line.grade_letter:
+                counts[line.grade_letter] = counts.get(line.grade_letter, 0) + 1
+                graded += 1
+            if whole and exact is not None:
+                total = (total or Decimal(0)) + exact
+        rows.append(
+            Row(
+                student_id=card.student_membership_id,
+                name=card.student_name,
+                values=values,
+                total=_exact(total),
+                average=card.own_average,
+                position=card.position,
+                grades=counts,
+                graded=graded,
+                promotion=promotion_words(card.promotion_status) if card.promotion_frozen else None,
+                cumulative=cumulative.shown(card.cumulative_average) if third else None,
+            )
+        )
+    return _finish(
+        class_group, term, rows, columns, _letters(grades.scale(), used), False, False, show_position,
+        is_oyo=True, cumulative=third,
+    )
+
+
 __all__ = [
+    "Exact",
     "FOOTER",
     "MAY_NOT_SEE",
     "Column",

@@ -128,6 +128,15 @@ class Term(models.Model):
         ),
     )
 
+    # The day of the term's Open Day, when the school holds one: the day families
+    # come in. Printed beside "Open Day attended" on the Oyo State sheet
+    # (`docs/oyo-template.md`). Blank until the school says.
+    open_day = models.DateField(
+        null=True,
+        blank=True,
+        help_text="The day of this term's Open Day, if the school holds one.",
+    )
+
     # Which term the school is currently teaching. At most one, enforced below.
     is_current = models.BooleanField(default=False)
 
@@ -185,6 +194,14 @@ class Term(models.Model):
                 violation_error_message=(
                     "The day the card's attendance is counted to has to be a day "
                     "of the term, from its first day to its last."
+                ),
+            ),
+            models.CheckConstraint(
+                condition=Q(open_day__isnull=True)
+                | (Q(open_day__gte=F("starts_on")) & Q(open_day__lte=F("ends_on"))),
+                name="the_open_day_is_a_day_of_the_term",
+                violation_error_message=(
+                    "The Open Day has to be a day of the term, from its first day to its last."
                 ),
             ),
         ]
@@ -557,6 +574,12 @@ class StudentDetails(models.Model):
     #: trimmed, and unique at this school ignoring case. Not `learner_id`,
     #: which is the state's own number (Ogun's LIN) and stays its own field.
     nlin = models.CharField(max_length=64, blank=True, default="")
+
+    #: The child's state of origin and local government area of origin, as the
+    #: office types them (the Oyo State sheet prints both). Optional, kept as
+    #: typed, trimmed; a blank prints as a blank line.
+    state_of_origin = models.CharField(max_length=40, blank=True, default="", db_default="")
+    lga_of_origin = models.CharField(max_length=60, blank=True, default="", db_default="")
 
     #: The passport photograph as the card prints it: a JPEG, cropped to a
     #: passport frame and re-encoded by `academics.details.redraw_photo()` from

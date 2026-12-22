@@ -129,6 +129,9 @@ class Applied:
     traits_renamed: list = field(default_factory=list)
     #: Lines the sheet does not print, taken off it. Their ratings are kept.
     traits_hidden: list = field(default_factory=list)
+    #: Terms that keep another scheme because they already have marks
+    #: (`results.TermScheme`, the Oyo State template), as "First term 2026/2027".
+    terms_kept: list = field(default_factory=list)
 
 
 def _row() -> ReportCardSettings:
@@ -235,8 +238,14 @@ def apply_scale():
 def apply_presets() -> Applied:
     """Everything the sheet sets up, in one transaction. No authority asked."""
     _row()  # Two presses at once take turns here.
+    from . import oyo
+
     applied = Applied()
     for term in terms_from_now():
+        # A term pinned to another scheme by its marks (`results.TermScheme`) keeps
+        # its papers; at a school that never chose the Oyo sheet there are none.
+        if oyo.scheme_of(term) != CardTemplate.OGUN:
+            continue
         apply_assessments(term, applied)
     apply_traits(applied)
     apply_scale()
@@ -266,9 +275,11 @@ def set_template_as(actor, school, template: str):
     the class: nothing is changed, and the choice is made after they are
     released or sent back.
     """
+    from . import oyo
+
     _require_authority(actor, school)
     if template not in CardTemplate.values:
-        raise TemplateRefused("Choose the Standard card or the Ogun State card.")
+        raise TemplateRefused("Choose the Standard card, the Ogun State card or the Oyo State card.")
     # Audit finding G-09. Choosing the Ogun card switches both conduct
     # sections on, hides, adds and renames traits, rewords the scale and turns
     # the class position on; choosing either changes the layout the cards are
@@ -278,16 +289,33 @@ def set_template_as(actor, school, template: str):
     except ratings.ClassesAwaitingRelease as exc:
         raise TemplateRefused(str(exc)) from None
     row = _row()
+    # A term that already has marks keeps the scheme they were entered under, when
+    # the choice is to or from the Oyo sheet (`results.oyo.pin_terms()`). Before
+    # the row changes, so a term with no pin is pinned to the scheme it had.
+    kept = oyo.pin_terms(row.template, template, by=actor)
     row.template = template
     fields = ["template", "updated_at"]
-    if template == CardTemplate.OGUN:
-        # The sheet prints a class position. Turned on with it, and left as
+    if template in (CardTemplate.OGUN, CardTemplate.OYO):
+        # Both sheets print a class position. Turned on with them, and left as
         # the school set it when the school goes back to Standard.
         row.show_position = True
         fields.append("show_position")
     row.save(update_fields=fields)
-    applied = apply_presets() if template == CardTemplate.OGUN else None
+    if template == CardTemplate.OGUN:
+        applied = apply_presets()
+    elif template == CardTemplate.OYO:
+        applied = _apply_oyo_presets()
+    else:
+        applied = Applied() if kept else None
     if applied is not None:
+        applied.terms_kept = [str(term) for term in kept]
+    if template == CardTemplate.OYO:
+        ratings.record_change(
+            actor,
+            ConductSettingChange.Kind.TEMPLATE_APPLIED,
+            "Chose the Oyo State template: affective and psychomotor sections switched on",
+        )
+    elif template == CardTemplate.OGUN:
         # One entry for the whole set-up, so the settings log accounts for the
         # traits and the scale it changed without a line for each.
         ratings.record_change(
@@ -299,8 +327,31 @@ def set_template_as(actor, school, template: str):
     return row, applied
 
 
+@transaction.atomic
+def _apply_oyo_presets() -> Applied:
+    """The Oyo sheet's papers, for every term from now on that is on its scheme.
+
+    Its affective and psychomotor sections are switched on, with the school's own
+    lines; the sheet names no list of its own.
+    """
+    from . import oyo
+
+    _row()
+    applied = Applied()
+    for term in terms_from_now():
+        if oyo.scheme_of(term) != CardTemplate.OYO:
+            continue
+        oyo.apply_assessments(term, applied)
+    for group in TRAITS:
+        ratings.set_group_enabled(group, True)
+    return applied
+
+
 def after_term_opened(term):
     """An Ogun school's new term gets the sheet's papers as it is opened."""
+    from . import oyo
+
+    oyo.after_term_opened(term)
     if is_ogun():
         with transaction.atomic():
             apply_assessments(term, Applied())

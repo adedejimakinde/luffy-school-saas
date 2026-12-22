@@ -125,7 +125,7 @@ test("opening details fetches that child's and closes the guardians panel", asyn
   assert.doesNotMatch(root.innerHTML, /Guardians of Ada Obi/);
 });
 
-test("saving sends the three values and reads the roll again", async () => {
+test("saving sends the values, the state and LGA of origin too, and reads the roll again", async () => {
   forgetToken();
   const sent = [];
   let rollReads = 0;
@@ -154,9 +154,13 @@ test("saving sends the three values and reads the roll again", async () => {
     learner_id: "OG/2",
     sex: "female",
     date_of_birth: "",
+    state_of_origin: "Oyo",
+    lga_of_origin: "",
   });
 
-  assert.deepEqual(sent, [{ learner_id: "OG/2", sex: "female", date_of_birth: null }]);
+  assert.deepEqual(sent, [
+    { learner_id: "OG/2", sex: "female", date_of_birth: null, state_of_origin: "Oyo", lga_of_origin: "" },
+  ]);
   assert.equal(rollReads, 2);
   assert.match(root.innerHTML, /value="OG\/2"/);
 });

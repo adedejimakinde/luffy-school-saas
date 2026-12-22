@@ -32,6 +32,8 @@ import {
   saveContactEmail,
   saveDepartment,
   saveLga,
+  saveOpenDay,
+  saveOyoSettings,
   saveShowMinistry,
   saveShowPosition,
   saveTemplate,
@@ -262,6 +264,23 @@ export async function mount(root, { fetchImpl = fetch } = {}) {
     if (which === "cutoff") {
       const termId = Number(form.dataset.term);
       await after(`cutoff_${termId}`, await saveCutoff({ termId, cutoff: form.cutoff.value, fetchImpl }));
+      return;
+    }
+    if (which === "open-day") {
+      const termId = Number(form.dataset.term);
+      await after(`open_day_${termId}`, await saveOpenDay({ termId, openDay: form.open_day.value, fetchImpl }));
+      return;
+    }
+    if (which === "oyo") {
+      const box = form.fill_attendance_from_register;
+      await after(
+        "oyo",
+        await saveOyoSettings({
+          fill_attendance_from_register: Boolean(box && box.checked),
+          ministry_approval_no: form.ministry_approval_no ? form.ministry_approval_no.value : "",
+          fetchImpl,
+        }),
+      );
       return;
     }
     if (which === "ministry") {

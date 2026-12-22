@@ -53,6 +53,14 @@ class TermOut(Schema):
     #: The last day whose registers count on the report card: the cut-off, or
     #: the term's last day.
     attendance_through: str = ""
+    #: The term's Open Day, or null (the Oyo State sheet prints it).
+    open_day: Optional[str] = None
+
+
+class OpenDayIn(Schema):
+    """The day of the term's Open Day. Null clears it."""
+
+    open_day: Optional[date] = None
 
 
 class CutoffIn(Schema):
@@ -128,7 +136,33 @@ def _term_out(term) -> TermOut:
         school_days=term.school_days,
         attendance_cutoff=term.attendance_cutoff.isoformat() if term.attendance_cutoff else None,
         attendance_through=term.attendance_through.isoformat(),
+        open_day=term.open_day.isoformat() if term.open_day else None,
     )
+
+
+@router.put(
+    "/terms/{int:term_id}/open-day/",
+    response={200: TermOut, 403: MessageOut, 422: MessageOut},
+)
+def set_open_day(request, term_id: int, payload: OpenDayIn):
+    """The day of this term's Open Day. Authority before the lookup, as above."""
+    school = _school_of(request)
+    if not services.can_set_school_days(request.user, school):
+        return 403, MessageOut(detail=_MAY_NOT_SET_OPEN_DAY)
+
+    term = get_object_or_404(Term, pk=term_id)
+    from django.core.exceptions import ValidationError
+
+    try:
+        term = services.set_open_day_as(request.user, term, payload.open_day, school=school)
+    except services.NotAllowedToSetTermLength:
+        return 403, MessageOut(detail=_MAY_NOT_SET_OPEN_DAY)
+    except ValidationError as exc:
+        return 422, MessageOut(detail=_first_message(exc))
+    return _term_out(term)
+
+
+_MAY_NOT_SET_OPEN_DAY = "A term's Open Day is set by a principal or an administrator of the school."
 
 
 @router.put(
@@ -219,6 +253,8 @@ class TermRowOut(Schema):
     attendance_cutoff: Optional[str] = None
     #: The last day whose registers count on the report card.
     attendance_through: str = ""
+    #: The term's Open Day, or null (the Oyo State sheet prints it).
+    open_day: Optional[str] = None
     is_current: bool
 
 
@@ -251,6 +287,10 @@ class CardLookOut(Schema):
     show_position: bool = False
     #: Whether the Ogun State card opens with the ministry's heading.
     show_ministry: bool = False
+    #: Oyo State sheet: fill the Attendance part from the register.
+    fill_attendance_from_register: bool = False
+    #: Oyo State sheet: the Ministry approval number in its head.
+    ministry_approval_no: str = ""
 
 
 class SetUpOut(Schema):
@@ -314,6 +354,7 @@ def _term_row(term) -> TermRowOut:
         school_days=term.school_days,
         attendance_cutoff=term.attendance_cutoff.isoformat() if term.attendance_cutoff else None,
         attendance_through=term.attendance_through.isoformat(),
+        open_day=term.open_day.isoformat() if term.open_day else None,
         is_current=term.is_current,
     )
 
@@ -639,6 +680,8 @@ def _card_look(school) -> CardLookOut:
         template=row.template,
         show_position=row.show_position,
         show_ministry=row.show_ministry,
+        fill_attendance_from_register=row.fill_attendance_from_register,
+        ministry_approval_no=row.ministry_approval_no,
     )
 
 
@@ -699,6 +742,32 @@ def set_card_ministry(request, payload: ShowMinistryIn):
         look.set_show_ministry_as(request.user, school, payload.show_ministry)
     except look.NotAllowedToSetTheLook:
         return 403, MessageOut(detail=_MAY_NOT_SET_THE_LOOK)
+    return 200, _card_look(school)
+
+
+class OyoSettingsIn(Schema):
+    fill_attendance_from_register: Optional[bool] = None
+    ministry_approval_no: Optional[str] = None
+
+
+@router.put("/card/oyo/", response={200: CardLookOut, 403: MessageOut, 422: MessageOut})
+def set_card_oyo(request, payload: OyoSettingsIn):
+    """The Oyo State sheet's register fill (off by default) and Ministry approval number."""
+    school = _school_of(request)
+    refused = _refuse_look_outsiders(request, school)
+    if refused is not None:
+        return refused
+    try:
+        look.set_oyo_settings_as(
+            request.user,
+            school,
+            fill_attendance_from_register=payload.fill_attendance_from_register,
+            ministry_approval_no=payload.ministry_approval_no,
+        )
+    except look.NotAllowedToSetTheLook:
+        return 403, MessageOut(detail=_MAY_NOT_SET_THE_LOOK)
+    except look.LookRefused as exc:
+        return 422, MessageOut(detail=str(exc))
     return 200, _card_look(school)
 
 
@@ -895,6 +964,8 @@ class AppliedOut(Schema):
     traits_added: List[str]
     traits_renamed: List[str]
     traits_hidden: List[str]
+    #: Terms that keep the scheme their marks were entered under.
+    terms_kept: List[str] = []
 
 
 class TemplateOut(Schema):

@@ -112,6 +112,18 @@ def html_for(card, *, health=None) -> str:
     are checkable as text rather than by parsing a PDF.
     """
     payload = card_payload(card)
+    if payload.oyo is not None:
+        # The Oyo State sheet (`docs/oyo-template.md`): every figure is on
+        # `payload.oyo` already, as it prints.
+        return render_to_string(
+            "results/report_card_oyo.html",
+            {
+                "card": payload,
+                "look": look.for_card(payload.school_name),
+                "remarks": {c.author: c.body for c in payload.comments},
+                "fonts": FONTS.as_uri(),
+            },
+        )
     if payload.ogun is not None:
         # The Ogun State sheet (`docs/ogun-template.md` part 5). `health` is
         # passed only when rendering the copy for the four people who may

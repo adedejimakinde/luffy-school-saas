@@ -256,7 +256,8 @@ class TheDoorTests(LookSetUp):
             {"colour": "#143D8C", "default_colour": "#143D8C", "has_crest": False,
              "crest_version": None, "crest_processing": False, "crest_problem": "",
              "initials": "SM", "template": "standard",
-             "show_position": False, "show_ministry": False},
+             "show_position": False, "show_ministry": False,
+             "fill_attendance_from_register": False, "ministry_approval_no": ""},
         )
 
 

@@ -1,0 +1,187 @@
+{% comment %}
+One released card on the Oyo State report sheet (`docs/oyo-template.md`).
+Rendered by `results.pdf.render()` for a card released on the Oyo State sheet.
+
+**Everything comes off `card`, a `ReportCardOut`, and `card.oyo`, its
+`OyoSheetOut`**, the same objects the family's page draws, and never off a model
+row. Every figure arrives as a string; this template does no arithmetic.
+
+A4 portrait, one page for up to 17 subjects. **One font, one size**: every piece
+of text on the sheet is the same size, black on white, with thin black rules and
+no coloured fills. The table's labels are short, with a key under it, so the
+third term's extra columns fit without shrinking anything.
+{% endcomment %}
+<meta charset="utf-8">
+<title>{{ card.student_name }}: {{ card.term_label }} {{ card.academic_session }}</title>
+<style>
+  @font-face { font-family: "Hanken Grotesk"; font-weight: 400; src: url("{{ fonts }}/hanken-grotesk-400.woff2") format("woff2"); }
+  @font-face { font-family: "Hanken Grotesk"; font-weight: 700; src: url("{{ fonts }}/hanken-grotesk-700.woff2") format("woff2"); }
+
+  @page {
+    size: A4 portrait;
+    margin: 8mm 8mm 10mm 8mm;
+    @bottom-center { content: "www.classnode.co"; font: 7.5pt "Hanken Grotesk", "DejaVu Sans", sans-serif; color: #000; }
+  }
+  * { font-size: 7.5pt; line-height: 1.25; }
+  body { font-family: "Hanken Grotesk", "DejaVu Sans", sans-serif; color: #000; background: #fff; margin: 0; }
+  h1, h2, h3, p { margin: 0; font-weight: 700; }
+  p { font-weight: 400; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { border: .5px solid #000; padding: 1px 2px; vertical-align: middle; color: #000; background: #fff; }
+  th { font-weight: 700; }
+  .n { text-align: center; }
+  .plain td { border: none; padding: .5px 2px; }
+
+  .head { display: table; width: 100%; margin-bottom: 1.5mm; }
+  .head > div { display: table-cell; vertical-align: middle; }
+  .head .crest { width: 22mm; }
+  .head .crest img { width: 20mm; height: 20mm; display: block; }
+  .head .words { text-align: center; }
+  .head .photo { width: 24mm; text-align: right; }
+  .head .photo img, .head .photo .none { width: 21mm; height: 26mm; border: .5px solid #000; display: inline-block; }
+  .head .photo .none { line-height: 26mm; text-align: center; }
+
+  .who { margin-bottom: 1.5mm; }
+  .who td.label { font-weight: 700; width: 15%; }
+  .who td.value { width: 18%; }
+  .fill { display: inline-block; min-width: 25mm; border-bottom: .5px solid #000; }
+
+  .grid { table-layout: fixed; }
+  .grid th.subject, .grid td.subject { width: 30mm; text-align: left; }
+  .grid td, .grid th { text-align: center; }
+  .grid td.subject { text-align: left; }
+  .grid td.remark { text-align: left; }
+  .grid tr.totals td { font-weight: 700; }
+
+  .below { margin-top: 1mm; }
+  .below p { margin-top: .5mm; }
+
+  .pair { display: table; width: 100%; margin-top: 1.5mm; }
+  .pair > div { display: table-cell; vertical-align: top; width: 50%; }
+  .pair > div:first-child { padding-right: 1.5mm; }
+  .pair > div:last-child { padding-left: 1.5mm; }
+  .traits td.mark { width: 6mm; text-align: center; }
+
+  .remarks { margin-top: 1.5mm; }
+  .remarks td { height: 9mm; vertical-align: top; }
+  .remarks td.label { width: 22%; font-weight: 700; }
+  .sign { display: table; width: 100%; margin-top: 2mm; }
+  .sign > div { display: table-cell; width: 33%; vertical-align: bottom; padding-right: 3mm; }
+  .sign .line { border-top: .5px solid #000; padding-top: .5mm; margin-top: 9mm; }
+  .sign .stamp { border: .5px solid #000; height: 16mm; text-align: center; vertical-align: middle; }
+</style>
+{% with o=card.oyo %}
+<div class="head">
+  <div class="crest">{% if look.crest %}<img src="{{ look.crest }}" alt="">{% endif %}</div>
+  <div class="words">
+    <h1>{{ o.school_name }}</h1>
+    {% if o.address %}<p>{{ o.address }}</p>{% endif %}
+    {% if o.motto %}<p>Motto: {{ o.motto }}</p>{% endif %}
+    {% if o.approval_no %}<p>Ministry approval no.: {{ o.approval_no }}</p>{% endif %}
+    <h2>Report sheet: {{ card.term_label }}, {{ card.academic_session }} session</h2>
+  </div>
+  <div class="photo">{% if o.photo %}<img src="{{ o.photo }}" alt="">{% else %}<span class="none">Photo</span>{% endif %}</div>
+</div>
+
+<table class="who">
+  <tr>
+    <td class="label">Name</td><td class="value" colspan="3">{{ o.student_name }}</td>
+    <td class="label">Admission no.</td><td class="value">{{ o.admission_number|default:"" }}</td>
+  </tr>
+  <tr>
+    <td class="label">Class</td><td class="value">{{ o.class_name }}</td>
+    <td class="label">Sex</td><td class="value">{{ o.sex }}</td>
+    <td class="label">Date of birth</td><td class="value">{{ o.date_of_birth }}</td>
+  </tr>
+  <tr>
+    <td class="label">State of origin</td><td class="value">{% if o.state_of_origin %}{{ o.state_of_origin }}{% else %}<span class="fill"></span>{% endif %}</td>
+    <td class="label">LGA of origin</td><td class="value">{% if o.lga_of_origin %}{{ o.lga_of_origin }}{% else %}<span class="fill"></span>{% endif %}</td>
+    <td class="label">No. in class</td><td class="value">{{ o.class_size }}</td>
+  </tr>
+  <tr>
+    <td class="label">Days opened</td><td class="value">{{ o.days_opened|default_if_none:"" }}</td>
+    <td class="label">Days present</td><td class="value">{{ o.days_present|default_if_none:"" }}</td>
+    <td class="label">Days absent</td><td class="value">{{ o.days_absent|default_if_none:"" }}</td>
+  </tr>
+  <tr>
+    <td class="label">Open Day attended</td><td class="value">{{ o.open_day_attended }}{% if o.open_day_date %} ({{ o.open_day_date }}){% endif %}</td>
+    <td class="label">Term ended</td><td class="value">{{ o.term_ended }}</td>
+    <td class="label">Next term begins</td><td class="value">{{ o.next_term_begins }}</td>
+  </tr>
+  {% if o.position or o.third_term %}
+  <tr>
+    {% if o.position %}<td class="label">Position</td><td class="value">{{ o.position }}{% if o.third_term %} (on the cumulative average){% endif %}</td>{% else %}<td class="label"></td><td class="value"></td>{% endif %}
+    {% if o.third_term %}<td class="label">Promotion status</td><td class="value" colspan="3">{{ o.promotion }}</td>{% else %}<td colspan="4"></td>{% endif %}
+  </tr>
+  {% endif %}
+</table>
+
+<table class="grid">
+  <thead>
+    <tr>
+      <th class="subject">Subject</th>
+      <th>Att</th><th>NB</th><th>OD</th><th>TB</th><th>ST</th><th>TT</th>
+      <th>CA /60</th><th>CA /30</th><th>Exam /70</th><th>Total /100</th><th>Grade</th>
+      <th style="width: {% if o.third_term %}14mm{% else %}20mm{% endif %}">Remark</th>
+      {% if o.third_term %}<th>T1</th><th>T2</th><th>T3</th><th>Cum.</th><th>C.Gr</th>{% endif %}
+    </tr>
+  </thead>
+  <tbody>
+    {% for s in o.subjects %}
+    <tr>
+      <td class="subject">{{ s.name }}</td>
+      {% for part in s.parts %}<td>{{ part }}</td>{% endfor %}
+      <td>{{ s.ca_60 }}</td><td>{{ s.ca_30 }}</td><td>{{ s.exam }}</td><td>{{ s.total }}</td><td>{{ s.grade }}</td>
+      <td class="remark">{{ s.remark }}</td>
+      {% if o.third_term %}<td>{{ s.first }}</td><td>{{ s.second }}</td><td>{{ s.third }}</td><td>{{ s.cumulative }}</td><td>{{ s.cumulative_grade }}</td>{% endif %}
+    </tr>
+    {% endfor %}
+    <tr class="totals">
+      <td class="subject">Total</td>
+      {% for part in o.totals.parts %}<td>{{ part }}</td>{% endfor %}
+      <td>{{ o.totals.ca_60 }}</td><td>{{ o.totals.ca_30 }}</td><td>{{ o.totals.exam }}</td><td>{{ o.totals.total }}</td><td></td><td></td>
+      {% if o.third_term %}<td></td><td></td><td></td><td>{{ o.cumulative_average }}</td><td>{{ o.cumulative_grade }}</td>{% endif %}
+    </tr>
+  </tbody>
+</table>
+<div class="below">
+  <p>No. of subjects: {{ o.subject_count }}. Total: {{ o.totals.total }}. Average: {{ o.average }}.{% if o.third_term %} Cumulative average: {{ o.cumulative_average }}{% if o.cumulative_grade %} ({{ o.cumulative_grade }}){% endif %}.{% endif %}</p>
+  {% for note in o.cumulative_notes %}<p>{{ note }}</p>{% endfor %}
+  <p>Key: {{ o.column_key|join:"; " }}.</p>
+  <p>{{ o.ca_note }}</p>
+  <p>Grading: {{ o.grade_key|join:"; " }}.</p>
+</div>
+
+{% if o.traits %}
+<div class="pair">
+  {% for group in o.traits %}
+  <div>
+    <table class="traits">
+      <tr><th style="text-align: left">{{ group.label }}</th><th>5</th><th>4</th><th>3</th><th>2</th><th>1</th></tr>
+      {% for t in group.traits %}
+      <tr>
+        <td>{{ t.name }}</td>
+        <td class="mark">{% if t.score == 5 %}X{% endif %}</td>
+        <td class="mark">{% if t.score == 4 %}X{% endif %}</td>
+        <td class="mark">{% if t.score == 3 %}X{% endif %}</td>
+        <td class="mark">{% if t.score == 2 %}X{% endif %}</td>
+        <td class="mark">{% if t.score == 1 %}X{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% endfor %}
+</div>
+{% if o.key %}<p class="below">Rating: {% for k in o.key %}{{ k.value }} {{ k.label }}{% if not forloop.last %}; {% endif %}{% endfor %}.</p>{% endif %}
+{% endif %}
+
+<table class="remarks">
+  <tr><td class="label">Class teacher's comment</td><td>{{ remarks.class_teacher|default:"" }}</td></tr>
+  <tr><td class="label">Principal's comment</td><td>{{ remarks.principal|default:"" }}</td></tr>
+</table>
+<div class="sign">
+  <div><p class="line">Class teacher's signature</p></div>
+  <div><p class="line">Principal's signature and date</p></div>
+  <div><p class="stamp">School stamp</p></div>
+</div>
+{% endwith %}

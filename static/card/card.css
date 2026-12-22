@@ -226,3 +226,25 @@ table.ogun-traits td.n, table.ogun-traits th.n { text-align: center; width: 2.2r
 table.ogun-traits tr.total th, table.ogun-traits tr.total td { font-weight: 700; }
 .ogun-key { margin: 8px 0 0; }
 .ogun-remark p { margin: 0 0 12px; }
+
+/* The Oyo State sheet (`card/oyo.js`). Black on white, thin rules, one size. */
+.oyo-head { position: relative; }
+.oyo-head h1 { font-size: 1.25rem; margin: 6px 0 0; }
+.oyo-head p { margin: 2px 0 0; }
+.oyo-crest { display: block; width: 64px; height: 64px; margin: 0 0 6px; }
+.oyo-photo { float: right; width: 84px; height: 104px; object-fit: cover; border: 1px solid var(--text); margin: 0 0 8px 12px; }
+.oyo-facts { margin: 16px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); gap: 4px 16px; }
+.oyo-facts > div { display: flex; justify-content: space-between; gap: 12px; }
+.oyo-facts dt { color: var(--text); }
+.oyo-facts dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.oyo-fill { display: inline-block; min-width: 6rem; border-bottom: 1px solid var(--text); }
+.oyo-grid, .oyo-below, .oyo-pair, .oyo-remarks { margin: 20px 0 0; }
+.oyo-grid table, table.oyo-traits { border-collapse: collapse; min-width: 100%; }
+.oyo-grid th, .oyo-grid td, table.oyo-traits th, table.oyo-traits td { border: 1px solid var(--text); padding: 4px 6px; text-align: left; }
+.oyo-grid td.n, .oyo-grid th.n, table.oyo-traits td.n, table.oyo-traits th.n { text-align: center; }
+.oyo-grid tr.total th, .oyo-grid tr.total td { font-weight: 700; }
+.oyo-below p { margin: 0 0 4px; }
+.oyo-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr)); gap: 16px; }
+.oyo-pair .scroll { margin: 0; }
+.oyo-key { margin: 8px 0 0; }
+.oyo-remark p { margin: 0 0 12px; }

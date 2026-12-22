@@ -786,6 +786,26 @@ def _require_marking_authority(actor, school):
         )
 
 
+class OpenDayIsTheClassTeachers(NotAllowedToMark):
+    """An Open Day paper is written by the class teacher, once, for every subject.
+
+    `docs/oyo-template.md`. The Open Day part of the Oyo State sheet is entered on
+    the class teacher's screen (`gradebook.open_day.set_as()`) and copied to every
+    subject; in a subject teacher's grid it is read-only, and this is the server
+    saying so, whoever asks and however.
+    """
+
+
+def _require_not_open_day(assessment):
+    from .models import PaperPart
+
+    if assessment.part == PaperPart.OPEN_DAY:
+        raise OpenDayIsTheClassTeachers(
+            "The Open Day mark is entered once by the class teacher and copied to "
+            "every subject, so it cannot be changed here."
+        )
+
+
 class NotAssignedToMark(NotAllowedToMark):
     """The term's marking is restricted, and this pair is not one of the actor's.
 
@@ -832,6 +852,7 @@ def set_score_as(
     and repeating them at every call site is how they eventually disagree.
     """
     _require_marking_authority(actor, membership.school)
+    _require_not_open_day(assessment)
     _require_assigned(actor, assessment, membership)
     return set_score(
         assessment,
@@ -845,6 +866,7 @@ def set_score_as(
 def clear_score_as(actor, assessment, membership, *, expected_version, by=None):
     """`clear_score()` for a caller with a request behind it."""
     _require_marking_authority(actor, membership.school)
+    _require_not_open_day(assessment)
     _require_assigned(actor, assessment, membership)
     return clear_score(
         assessment,
@@ -863,6 +885,7 @@ __all__ = [
     "NotAllowedToMark",
     "NotAssignedToMark",
     "NotThisSchoolsStudent",
+    "OpenDayIsTheClassTeachers",
     "ScoreChangedMeanwhile",
     "can_enter_marks",
     "clear_score",
