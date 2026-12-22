@@ -47,6 +47,13 @@ STATIC = Path(settings.BASE_DIR) / "static"
 #: support) is what the extra 20 KB buys, on the pages that have a date field.
 BUDGET = 170 * 1024
 
+#: The pages allowed more than `BUDGET`, and what the extra space is for. Every
+#: other page keeps 170 KB. 180 KB each:
+#: - `/setup/` carries the Oyo State template's setup: its section with the
+#:   register fill setting, the Ministry approval no. and each term's Open Day.
+#: - `/roll/` carries the student's optional State of origin and LGA of origin.
+PAGE_BUDGETS = {"/setup/": 180 * 1024, "/roll/": 180 * 1024}
+
 PORTAL = "testserver"
 SCHOOLS = (("St Mary's", "st-marys", "st_marys"), ("Grace Academy", "grace", "grace"))
 
@@ -305,8 +312,15 @@ class EveryPageIsUnderBudgetTests(SpeedBudgetSetUp):
                 if response.status_code in (200, 404):
                     self.assertIn("web/design.css", assets)
                 self.assertLess(
-                    weight, BUDGET, f"{path} weighs {weight} bytes: {', '.join(assets)}"
+                    weight,
+                    PAGE_BUDGETS.get(path, BUDGET),
+                    f"{path} weighs {weight} bytes: {', '.join(assets)}",
                 )
+
+    def test_only_the_named_pages_are_allowed_more(self):
+        """The extra space is per page: 170 KB stays the limit everywhere else."""
+        self.assertEqual(BUDGET, 170 * 1024)
+        self.assertEqual(PAGE_BUDGETS, {"/setup/": 180 * 1024, "/roll/": 180 * 1024})
 
     def test_the_picker_comes_whole_or_not_at_all(self):
         """`web/picker.js` draws with `web/picker.css`'s rules, and that stylesheet

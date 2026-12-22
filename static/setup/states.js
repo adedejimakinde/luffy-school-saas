@@ -34,14 +34,7 @@ export function shape({
     card([
       '<h2 id="terms">Terms</h2>',
       terms.length
-        ? `<ul class="terms">${terms
-            .map((t) =>
-              termRow(t, notes[`cutoff_${t.term_id}`], {
-                oyo: Boolean(card_ && card_.template === "oyo"),
-                openDayNote: notes[`open_day_${t.term_id}`],
-              }),
-            )
-            .join("")}</ul>`
+        ? `<ul class="terms">${terms.map((t) => termRow(t, notes[`cutoff_${t.term_id}`])).join("")}</ul>`
         : '<p class="blank">No terms yet. The first one opens the school\'s calendar.</p>',
       notes.term_changed ? `<p class="done" role="status">${esc(notes.term_changed.detail)}</p>` : "",
       changing ? termChange(changing) : "",
@@ -63,6 +56,7 @@ export function shape({
     ]),
 
     card(card_ ? cardLook(card_, notes) : ""),
+    card(card_ && card_.template === "oyo" ? oyoSetup(card_, terms, notes) : ""),
 
     card(conduct ? conductSettings(conduct, notes) : ""),
 
@@ -182,7 +176,7 @@ function publicPage({ about, address, phone, short_name = "", short_name_default
  * declared yet is a different one. Truthiness cannot tell them apart, which is
  * the same care the card page takes with attendance.
  */
-function termRow(t, note = null, { oyo = false, openDayNote = null } = {}) {
+function termRow(t, note = null) {
   return [
     `<li class="term${t.is_current ? " current" : ""}">`,
     `<span class="name">${esc(t.session)} &middot; ${esc(t.name_label)}</span>`,
@@ -193,7 +187,6 @@ function termRow(t, note = null, { oyo = false, openDayNote = null } = {}) {
       : `<button type="button" data-action="make-current" ` +
         `data-term="${esc(t.term_id)}">Make current</button>`,
     cutoffForm(t, note),
-    oyo ? openDayForm(t, openDayNote) : "",
     "</li>",
   ].join("");
 }
@@ -219,14 +212,28 @@ function cutoffForm(t, note) {
 }
 
 /**
- * The day of the term's Open Day, printed beside "Open Day attended" on the Oyo
- * State sheet. Offered only while the school prints that sheet.
+ * The Oyo State template's own setup, in one section drawn only while the
+ * school prints that sheet: the register fill, the Ministry approval no., and
+ * the day of each term's Open Day.
  */
+function oyoSetup(card, terms, notes) {
+  return [
+    '<h2 id="oyo-template">Oyo State template</h2>',
+    oyoForm(card, notes.oyo),
+    terms.length
+      ? `<ul class="open-days">${terms
+          .map((t) => `<li>${openDayForm(t, notes[`open_day_${t.term_id}`])}</li>`)
+          .join("")}</ul>`
+      : "",
+  ].join("");
+}
+
+/** The day of a term's Open Day, printed beside "Open Day attended" on the sheet. */
 function openDayForm(t, note) {
   const id = `open_day_${esc(t.term_id)}`;
   return [
     `<form class="open-day-form${note ? ` ${esc(note.kind)}` : ""}" data-form="open-day" data-term="${esc(t.term_id)}">`,
-    `<label for="${id}">Open Day</label>`,
+    `<label for="${id}">Open Day, ${esc(t.session)} ${esc(t.name_label)}</label>`,
     `<input id="${id}" name="open_day" type="date" min="${esc(t.starts_on)}" max="${esc(t.ends_on)}" ` +
       `value="${esc(t.open_day || "")}">`,
     '<span class="hint">Printed on the Oyo State sheet beside &quot;Open Day attended&quot;. Blank if none.</span>',
@@ -388,7 +395,6 @@ function cardLook(card, notes) {
     templateForm(card.template || "standard", notes.template),
     positionForm(Boolean(card.show_position), notes.position),
     card.template === "ogun" ? ministryForm(Boolean(card.show_ministry), notes.ministry) : "",
-    card.template === "oyo" ? oyoForm(card, notes.oyo) : "",
     '<div class="look-preview">',
     '<div class="look-head">',
     `<span class="mark">${mark}</span>`,
