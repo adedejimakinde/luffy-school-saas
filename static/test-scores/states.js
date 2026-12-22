@@ -8,6 +8,7 @@
  */
 
 import { esc, keepTogether, waitInWords } from "../web/html.js";
+import { mathsHtml } from "../web/maths.js";
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
@@ -55,8 +56,8 @@ export function door({ number = "", note = "", wait = 0 } = {}) {
 
 /** An answer's words, and its picture said by its description: the review sends no picture. */
 function answerText(text, alt) {
-  if (!alt) return esc(text);
-  return text ? `${esc(text)} (picture: ${esc(alt)})` : `Picture: ${esc(alt)}`;
+  if (!alt) return mathsHtml(text);
+  return text ? `${mathsHtml(text)} (picture: ${esc(alt)})` : `Picture: ${esc(alt)}`;
 }
 
 /** "Your question 4", or "Mathematics, your question 4" in a sitting of several subjects. */
@@ -76,11 +77,11 @@ function correction(c) {
   return [
     '<li class="correction">',
     `<p class="q"><strong>${questionName(c)}</strong> <span class="label label-stop">Not right</span></p>`,
-    `<p class="stem">${esc(c.stem)}</p>`,
+    `<p class="stem">${mathsHtml(c.stem)}</p>`,
     c.image_alt ? `<p class="hint">Picture: ${esc(c.image_alt)}</p>` : "",
     `<p class="answer"><span class="letter">${c.chosen ? esc(c.chosen) : "-"}</span> Your answer: ${c.chosen ? answerText(c.chosen_text, c.chosen_image_alt) : "none"}</p>`,
     `<p class="answer right"><span class="letter">${esc(c.right_letter)}</span> Right answer: ${answerText(c.right_text, c.right_image_alt)}</p>`,
-    c.explanation ? `<p class="why"><strong>Why</strong> ${esc(c.explanation)}</p>` : "",
+    c.explanation ? `<p class="why"><strong>Why</strong> ${mathsHtml(c.explanation)}</p>` : "",
     "</li>",
   ].join("");
 }
@@ -120,7 +121,7 @@ function rightOne(c) {
   return [
     '<li class="correction">',
     `<p class="q"><strong>${questionName(c)}</strong> <span class="label label-ok">Right</span></p>`,
-    `<p class="stem">${esc(c.stem)}</p>`,
+    `<p class="stem">${mathsHtml(c.stem)}</p>`,
     `<p class="answer right"><span class="letter">${esc(c.right_letter)}</span> Your answer: ${answerText(c.right_text, c.right_image_alt)}</p>`,
     "</li>",
   ].join("");

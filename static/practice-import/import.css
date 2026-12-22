@@ -316,6 +316,15 @@
   min-width: 10rem;
 }
 
+.pqi-words {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pqi-table .pqi-stem .maths-display {
+  min-width: 12rem;
+}
+
 .pqi-thumb {
   display: inline-block;
   width: 80px;
@@ -487,6 +496,7 @@
 
   .pqi-button,
   .pqi a.pqi-button {
+    box-sizing: border-box;
     width: 100%;
     margin-right: 0;
   }

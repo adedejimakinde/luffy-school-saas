@@ -19,6 +19,7 @@
  */
 
 import { esc, keepTogether } from "../web/html.js";
+import { mathsHtml } from "../web/maths.js";
 import { WARN_MS } from "./clock.js";
 import { calculator, LETTERS, legend, submitQuestion, timer } from "./screen.js";
 import * as modes from "./modes.js";
@@ -27,7 +28,6 @@ export { calculator, LETTERS, legend, submitQuestion, timer };
 
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-const lines = (text) => esc(text).replace(/\n/g, "<br>");
 const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="#${name}"/></svg>`;
 
 /** The school's crest, or its initials in a tile of its colour. */
@@ -191,13 +191,13 @@ function question(view) {
     `<p class="sit-count">${esc(modes.countLine(view))}</p>`,
     `<button type="button" class="sit-flag${flagged ? " on" : ""}" data-action="flag" aria-pressed="${flagged ? "true" : "false"}">${flagged ? "Flagged for review" : "Flag for review"}</button>`,
     "</div>",
-    `<p class="sit-stem" id="stem-${esc(item.id)}">${lines(item.stem)}</p>`,
+    `<p class="sit-stem" id="stem-${esc(item.id)}">${mathsHtml(item.stem, { lines: true })}</p>`,
     picture(item.image, item.image_alt, "sit-picture", missing),
     `<div class="sit-options" role="radiogroup" aria-labelledby="stem-${esc(item.id)}">`,
     item.options
       .map((o, i) => {
         const on = chosen === o.index;
-        return `<button type="button" class="sit-option${on ? " chosen" : ""}" role="radio" aria-checked="${on ? "true" : "false"}" data-action="choose" data-option="${esc(o.index)}" data-key="${LETTERS[i]}"${view.closed ? " disabled" : ""}><span class="sit-letter" aria-hidden="true">${LETTERS[i]}</span><span class="sit-option-text"><span class="sr">Option ${LETTERS[i]}: </span>${esc(o.text)}${picture(o.image, o.image_alt, "sit-option-picture", missing)}</span></button>`;
+        return `<button type="button" class="sit-option${on ? " chosen" : ""}" role="radio" aria-checked="${on ? "true" : "false"}" data-action="choose" data-option="${esc(o.index)}" data-key="${LETTERS[i]}"${view.closed ? " disabled" : ""}><span class="sit-letter" aria-hidden="true">${LETTERS[i]}</span><span class="sit-option-text"><span class="sr">Option ${LETTERS[i]}: </span>${mathsHtml(o.text)}${picture(o.image, o.image_alt, "sit-option-picture", missing)}</span></button>`;
       })
       .join(""),
     "</div>",

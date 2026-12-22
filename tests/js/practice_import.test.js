@@ -5,15 +5,17 @@
  * kind and size before it is read, a zip's pictures are checked for size from the zip's
  * own directory, each piece is sent from the copy read into memory and retried three
  * times when the network or the server fails, a refusal is not retried, and Import is
- * off while the check lists a problem. In update mode each matched question is shown with
- * its picture now beside the new one.
+ * off while the check lists a problem, a formula that will not draw among them. In update
+ * mode each matched question is shown with each changed field now beside the new one.
  */
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { kindOf, retryable, sizeProblem, upload, uploadId, zipEntries, zipProblem } from "../../static/practice-import/api.js";
-import { blockedWords, checkHtml, doneHtml, historyHtml, localFileHtml } from "../../static/practice-import/app.js";
+import { blockedWords, checkHtml, doneHtml, historyHtml, localFileHtml, mathsCheck, problemsCsv, ROWS_SHOWN } from "../../static/practice-import/app.js";
+import { useDrawing } from "../../static/web/maths.js";
+import { drawing } from "./katex.js";
 
 const LIMITS = { csv: 2 * 1024 * 1024, zip: 20 * 1024 * 1024, picture: 500 * 1024 };
 const URLS = { picture: "/pic/", problems: "/problems.csv" };
@@ -232,10 +234,76 @@ test("an update's success screen and its history say what changed, and how undo 
   const done = doneHtml({ kind: "update", updated: 2, pictures: 1, files: ["p.zip"], link: "/admin/q/?id__in=1,2" });
   assert.match(done, /Updated 2 questions</);
   assert.match(done, /1 new picture saved/);
+  assert.doesNotMatch(doneHtml({ kind: "update", updated: 1, pictures: 0, files: ["q.csv"], link: "/" }), /picture/);
   const item = { id: 8, kind: "update", when: "22 Dec 2026, 10:00", by: "Ada", files: ["p.csv"], created: 0, updated: 2, skipped: 0,
     pictures: 1, left: 2, undone: false, can_undo: true, why_not: "" };
-  assert.match(historyHtml([item]), /Pictures updated on 2 questions, 1 new picture saved\./);
+  assert.match(historyHtml([item]), /Updated 2 questions, 1 new picture saved\./);
   const asking = historyHtml([item], { asking: 8 });
-  assert.match(asking, /This puts the old pictures and descriptions back on 2 questions\./);
+  assert.match(asking, /This puts back what it changed on 2 questions\./);
   assert.doesNotMatch(asking, /deletes/);
+});
+
+// -- maths (docs/maths.md) -------------------------------------------------------------
+
+const mathsRows = (maths, more = {}) => report({
+  peek: [{ row: 2, state: "new", subject: "Physics", topic: "Motion", stem: "Find \\(\\frac{1}{2}mv^2\\)", options: ["\\(x^2\\)", "$5", "c", "d"],
+    explanation: "\\[E = \\frac{1}{2}mv^2\\]", answer: "A", status: "draft", pictures: {}, thumbs: [] }],
+  maths, ...more,
+});
+
+test("the rows are drawn as they will show, and import waits for the maths to be checked", () => {
+  const maths = [{ row: 2, column: "stem", text: "Find \\(\\frac{1}{2}mv^2\\)" }];
+  useDrawing(null);
+  const waiting = checkHtml(mathsRows(maths), URLS);
+  assert.match(waiting, /data-confirm\s+disabled/);
+  assert.match(waiting, /Checking the maths\./);
+  assert.match(checkHtml(mathsRows(maths), URLS, { mathsFailed: true }), /The maths could not be checked/);
+  useDrawing(drawing());
+  const drawn = checkHtml(mathsRows(maths), URLS);
+  assert.doesNotMatch(drawn, /data-confirm\s+disabled/);
+  assert.match(drawn, /class="katex"/);
+  assert.match(drawn, /class="maths maths-display"/, "the explanation is shown");
+  assert.match(drawn, /<td>\$5<\/td>/, "a $ is a $");
+});
+
+test("a formula that will not draw is a problem by row and column, and Import stays off", () => {
+  useDrawing(drawing());
+  const maths = [
+    { row: 4, column: "option_b", text: "\\(\\frac{1}{\\)" },
+    { row: 3, column: "stem", text: "Cost \\(x^2" },
+  ];
+  const checked = mathsCheck(mathsRows(maths));
+  assert.deepEqual(checked.problems.map((p) => [p.row, p.column]), [[4, "option_b"], [3, "stem"]]);
+  assert.match(checked.problems[1].reason, /with no \\\) after it/);
+  const html = checkHtml(mathsRows(maths, { problems: [{ row: null, column: "", reason: "A zip problem.", fix: "" }], ready: false }), URLS);
+  assert.match(html, /data-confirm\s+disabled/);
+  assert.match(html, /<dt>Problems<\/dt><dd>3<\/dd>/);
+  assert.ok(html.indexOf("A zip problem.") < html.indexOf("Row 3, stem") && html.indexOf("Row 3, stem") < html.indexOf("Row 4, option_b"));
+  const csv = decodeURIComponent(problemsCsv(checked.problems).split(",").slice(1).join(","));
+  assert.match(csv, /"row","column","problem","how to fix it"/);
+  assert.match(csv, /"4","option_b",/);
+  assert.match(html, /href="data:text\/csv/, "the server's list has no maths problems, so the page makes it");
+});
+
+test("a long file's rows are drawn a screenful at a time", () => {
+  useDrawing(drawing());
+  const row = report().peek[0];
+  const many = report({ peek: Array.from({ length: ROWS_SHOWN + 5 }, (_, i) => ({ ...row, row: i + 2 })) });
+  const first = checkHtml(many, URLS);
+  assert.equal(first.match(/class="pqi-row-new"/g).length, ROWS_SHOWN);
+  assert.match(first, /5 more rows\. <button type="button" class="pqi-button" data-more>Show 5 more/);
+  assert.equal(checkHtml(many, URLS, { rows: ROWS_SHOWN * 2 }).match(/class="pqi-row-new"/g).length, ROWS_SHOWN + 5);
+});
+
+test("an update shows changed words now beside the new ones, drawn, the right answer marked", () => {
+  useDrawing(drawing());
+  const html = checkHtml(updating({ updates: [{ row: 2, id: 9, subject: "Physics", stem: "Old \\(x^2\\)", parts: [
+    { field: "stem", label: "Question", text: true, old: "Old \\(x^2\\)", new: "New \\(x^3\\) <i>", right: false },
+    { field: "option_b", label: "Option B", text: true, old: "4", new: "\\(\\sqrt{16}\\)", right: true },
+  ] }] }), UPDATE_URLS);
+  assert.match(html, /<h4>Question<\/h4>/);
+  assert.match(html, /<h4>Option B \(the right answer\)<\/h4>/);
+  assert.match(html, /<figcaption>Now<\/figcaption>\s*<div class="pqi-words">4<\/div>/);
+  assert.match(html, /class="katex"/);
+  assert.match(html, /&lt;i&gt;/);
 });

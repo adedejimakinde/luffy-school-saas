@@ -109,6 +109,31 @@ const inventory = (page) =>
     return { registrations: registrations.sort((a, b) => a.scope.localeCompare(b.scope)), held, controller: navigator.serviceWorker.controller && new URL(navigator.serviceWorker.controller.scriptURL).pathname };
   });
 
+/**
+ * Until both choices made offline are kept on this computer (`sit/outbox.js`'s queue), the
+ * second the one now shown as chosen. The screen shows a choice before it is written, so a
+ * reload at once can cut the write off.
+ */
+const choicesKept = (page) =>
+  page.evaluate(async () => {
+    const chosen = Number(document.querySelector(".sit-option.chosen").dataset.option);
+    const db = await new Promise((resolve) => {
+      const request = indexedDB.open("classnode-sit", 1);
+      request.onsuccess = () => resolve(request.result);
+    });
+    const queued = () =>
+      new Promise((resolve) => {
+        const request = db.transaction("kept").objectStore("kept").get("pending");
+        request.onsuccess = () => resolve(request.result || []);
+      });
+    const until = Date.now() + 10_000;
+    for (let list = await queued(); list.length < 2 || list.at(-1).chosen !== chosen; list = await queued()) {
+      if (Date.now() > until) throw new Error(`the choices were never kept: ${JSON.stringify(list)}`);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    db.close();
+  });
+
 const portalCaches = (held) => Object.keys(held).filter((n) => n.startsWith("luffy-"));
 const examCaches = (held) => Object.keys(held).filter((n) => n.startsWith("sit-"));
 
@@ -232,6 +257,7 @@ describe("the portal's worker and the exam's", () => {
       await page.click('.sit-option[data-key="D"]');
       await page.waitForSelector(".sit-banner-offline");
       assert.match(await page.textContent(".sit-banner-offline"), /You're offline\. Your answers are saved on this device and will send when you reconnect\./);
+      await choicesKept(page);
       await page.reload();
       await page.waitForSelector('[data-state="exam"]');
       assert.match(await page.textContent(".sit-count"), /Question 2 of 10/i);

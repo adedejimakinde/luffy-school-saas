@@ -14,7 +14,7 @@ admission number and exam PIN, and nothing is kept when the page closes.
 
 {% include "design/head.html" %}
 <link rel="stylesheet" href="{% static 'test-scores/test-scores.css' %}">
-<script type="importmap">{{ import_map|safe }}</script>
+{% include "design/maths.html" %}<script type="importmap">{{ import_map|safe }}</script>
 <script type="module" defer src="{% static 'test-scores/app.js' %}"></script>
 {% include "design/icons.html" %}
 <div class="brand-bar">{% brand_mark %}</div>

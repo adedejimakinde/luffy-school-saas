@@ -25,6 +25,7 @@ EXAM_SLIPS_MODULES = (
 #: The Tests page's modules, entry point last.
 TESTS_MODULES = (
     "web/html.js",
+    "web/maths.js",
     "web/http.js",
     "web/picker.js",
     "web/dates.js",
@@ -37,6 +38,7 @@ TESTS_MODULES = (
 #: A test's results page's modules (CBT step 5), entry point last.
 RESULTS_MODULES = (
     "web/html.js",
+    "web/maths.js",
     "web/http.js",
     "web/picker.js",
     "test-results/api.js",
@@ -70,6 +72,7 @@ LIVE_MODULES = (
 #: Choose the questions' modules, entry point last.
 CHOOSE_MODULES = (
     "web/html.js",
+    "web/maths.js",
     "web/http.js",
     "web/picker.js",
     "test-choose/api.js",

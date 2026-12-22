@@ -47,13 +47,14 @@ import pages
 from files import images, service
 from files.views import PRIVATE, send
 
-from . import importing, pictures, staging
+from . import exporting, importing, pictures, staging
 from .models import IMAGE_FIELDS, PracticeCount, PracticeQuestion, QuestionImport
+from .subjects import BY_SLUG, SUBJECTS
 
 #: The import page's modules, entry point last (`pages.import_map`, `tests/test_pages.py`).
-IMPORT_MODULES = ("web/html.js", "practice-import/api.js", "practice-import/app.js")
+IMPORT_MODULES = ("web/html.js", "web/maths.js", "practice-import/api.js", "practice-import/app.js")
 #: And a question's own page: what holds a chosen picture in memory.
-CHANGE_MODULES = ("practice-import/api.js", "practice-change/app.js")
+CHANGE_MODULES = ("web/html.js", "web/maths.js", "practice-import/api.js", "practice-change/app.js")
 
 
 def staff_superuser(request):
@@ -93,6 +94,14 @@ def import_route(page=False):
         return guarded
 
     return decorate
+
+
+def _csv_file(questions, name):
+    """`questions` as a CSV download (`practice.exporting`)."""
+    response = HttpResponse(exporting.as_csv(questions), content_type="text/csv; charset=utf-8")
+    response["Content-Disposition"] = f'attachment; filename="{name}"'
+    response["Cache-Control"] = "no-store"
+    return response
 
 
 class SuperuserOnly:
@@ -230,7 +239,7 @@ class PracticeQuestionAdmin(SuperuserOnly, admin.ModelAdmin):
     option_b_image_preview = _preview("option_b_image")
     option_c_image_preview = _preview("option_c_image")
     option_d_image_preview = _preview("option_d_image")
-    actions = ("make_live", "retire", "back_to_draft")
+    actions = ("make_live", "retire", "back_to_draft", "export_selected")
     change_list_template = "admin/practice/practicequestion/change_list.html"
 
     @admin.display(description="Question")
@@ -319,6 +328,24 @@ class PracticeQuestionAdmin(SuperuserOnly, admin.ModelAdmin):
         changed = queryset.update(status=PracticeQuestion.Status.DRAFT)
         self.message_user(request, f"{changed} question(s) are drafts. They are no longer served.", messages.SUCCESS)
 
+    @admin.action(description="Export selected as CSV")
+    def export_selected(self, request, queryset):
+        return _csv_file(queryset, "practice-questions.csv")
+
+    def export_view(self, request):
+        """Every question of one subject, `?subject=`, as CSV."""
+        if not staff_superuser(request):
+            return HttpResponse("Only staff superusers can export practice questions.", status=403,
+                                content_type="text/plain; charset=utf-8")
+        subject = BY_SLUG.get(request.GET.get("subject", ""))
+        if request.method != "GET" or subject is None:
+            self.message_user(request, "Choose a subject to export.", messages.WARNING)
+            return HttpResponseRedirect(reverse("admin:practice_practicequestion_changelist"))
+        return _csv_file(PracticeQuestion.objects.filter(subject=subject.slug), f"practice-{subject.slug}.csv")
+
+    def changelist_view(self, request, extra_context=None):
+        return super().changelist_view(request, {"subjects": SUBJECTS, **(extra_context or {})})
+
     def get_urls(self):
         def route(view):
             return never_cache(csrf_protect(view))
@@ -335,6 +362,7 @@ class PracticeQuestionAdmin(SuperuserOnly, admin.ModelAdmin):
             path("import/picture/", route(self.import_picture), name=f"{name}_picture"),
             path("import/problems.csv", route(self.import_problems), name=f"{name}_problems"),
             path("import/history/<int:import_id>/undo/", route(self.import_undo), name=f"{name}_undo"),
+            path("export/", self.admin_site.admin_view(self.export_view), name="practice_practicequestion_export"),
             path(
                 "picture/<str:key>/", self.admin_site.admin_view(self.picture_view),
                 name="practice_practicequestion_picture",
@@ -383,6 +411,7 @@ class PracticeQuestionAdmin(SuperuserOnly, admin.ModelAdmin):
                 "opts": self.model._meta,
                 "columns": importing.COLUMNS,
                 "picture_columns": importing.PICTURE_COLUMNS,
+                "update_columns": (*importing.TEXT_FIELDS, *importing.PICTURE_COLUMNS),
                 "modes": QuestionImport.Kind.choices,
                 "max_csv_mb": importing.MAX_BYTES // (1024 * 1024),
                 "max_picture_kb": pictures.MAX_PICTURE_BYTES // 1024,
@@ -475,7 +504,7 @@ class PracticeQuestionAdmin(SuperuserOnly, admin.ModelAdmin):
             return _refused(exc)
         listed = reverse("admin:practice_practicequestion_changelist")
         if record.kind == QuestionImport.Kind.UPDATE:
-            said = f"Updated the pictures of {record.updated} question(s)."
+            said = f"Updated {record.updated} question(s)."
             ids = [c["question"] for c in record.changes]
             # A very long list of ids is more than an address should carry.
             link = f"{listed}?id__in={','.join(map(str, ids))}" if len(ids) <= 100 else listed
