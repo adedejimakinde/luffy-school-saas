@@ -383,6 +383,7 @@ class StaffSuperusersOnlyTests(StagingSetUp):
     ROUTES = (
         ("get", IMPORT), ("get", STATE), ("post", UPLOAD), ("post", IMPORT + "files/1/remove/"), ("post", CLEAR),
         ("post", CONFIRM), ("get", PICTURE + "?name=cell.png"), ("get", PROBLEMS), ("post", IMPORT + "history/1/undo/"),
+        ("post", IMPORT + "mode/"),
     )
 
     def setUp(self):

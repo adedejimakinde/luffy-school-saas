@@ -1,7 +1,9 @@
 /**
  * The practice import page: add files, see the check, import, and undo (`practice/staging.py`).
  *
- * Three steps on one page, in the order a person takes them:
+ * Three steps on one page, in the order a person takes them, after one choice: add new
+ * questions, or update the pictures of questions already in the bank. The server keeps the
+ * choice with the waiting files and checks them by it.
  *
  * 1. **Add files.** One drop area and a Choose files button. Each file is checked for its
  *    kind and size here, read into memory at once, and sent (`api.upload`), with a bar of
@@ -125,15 +127,52 @@ function problemsHtml(report, urls) {
     ${more}<ol class="pqi-problem-list">${items}</ol></div>`;
 }
 
-/** Why Import is off, or "" when it is on. */
+/** One side of the comparison: a picture, or that there is none, with its description. */
+function side(title, src, alt) {
+  const picture = src
+    ? `<img class="pqi-side-picture" src="${esc(src)}" alt="${esc(alt)}" loading="lazy">`
+    : `<p class="pqi-none">No picture</p>`;
+  return `<figure class="pqi-side"><figcaption>${esc(title)}</figcaption>${picture}
+    ${alt ? `<p class="pqi-alt">${esc(alt)}</p>` : ""}</figure>`;
+}
+
+function partHtml(part, report, urls) {
+  const current = part.old ? urls.current.replace("KEY", encodeURIComponent(part.old)) : "";
+  let becomes = current;
+  if (part.new) becomes = part.thumb ? `${urls.picture}?name=${encodeURIComponent(part.new)}&v=${report.version}` : "";
+  const title = part.new ? `New: ${part.new}` : "New: same picture, new description";
+  return `<h4>${esc(part.label)}</h4>
+    <div class="pqi-compare">${side("Now", current, part.old_alt)}${side(title, becomes, part.new_alt)}</div>`;
+}
+
+/** Every matched question with what changes on it: now on the left, new on the right. */
+function updatesHtml(report, urls) {
+  if (!report.updates.length) return "";
+  const items = report.updates.map((u) => `<li class="pqi-update">
+    <p class="pqi-update-where"><strong>Row ${u.row}</strong>, ${esc(u.subject)}</p>
+    <p class="pqi-update-stem">${esc(u.stem)}</p>
+    ${u.parts.map((part) => partHtml(part, report, urls)).join("")}</li>`).join("");
+  return `<h3>What will change</h3><ol class="pqi-updates">${items}</ol>`;
+}
+
+/** Why Import (or Update) is off, or "" when it is on. */
 export function blockedWords(report) {
+  const updating = report.mode === "update";
   if (report.waiting_for_csv) return "Add the CSV file of questions to check it.";
-  if (report.problems.length) return "Import is off until every problem is fixed.";
+  if (report.problems.length) return `${updating ? "Update" : "Import"} is off until every problem is fixed.`;
+  if (updating) {
+    return report.updates.length ? "" : "There is nothing to update: no row changes a picture or a description.";
+  }
   if (!report.new) return "There is nothing new to import: every question in the file is already in the bank.";
   return "";
 }
 
-/** The check of the waiting files, and the Import button. */
+function countsHtml(counts) {
+  return `<dl class="pqi-counts">${counts
+    .map(([name, n]) => `<div><dt>${esc(name)}</dt><dd>${n.toLocaleString("en-GB")}</dd></div>`).join("")}</dl>`;
+}
+
+/** The check of the waiting files, and the Import or Update button. */
 export function checkHtml(report, urls, { busy = false, pending = 0 } = {}) {
   if (!report) return "";
   if (pending) {
@@ -141,31 +180,48 @@ export function checkHtml(report, urls, { busy = false, pending = 0 } = {}) {
       <p>Sending ${esc(plural(pending, "more file"))}. The check is shown when every file is in.</p>`;
   }
   const blocked = blockedWords(report);
-  const counts = report.waiting_for_csv ? `<p>${report.pictures_in_zip
-    ? `The zip is in, with ${esc(plural(report.pictures_in_zip, "picture"))}. Now add the CSV file of questions.`
-    : "Add the CSV file of questions."}</p>`
-    : `<dl class="pqi-counts">
-      <div><dt>New questions</dt><dd>${report.new.toLocaleString("en-GB")}</dd></div>
-      <div><dt>Skipped, already in the bank</dt><dd>${report.skipped.toLocaleString("en-GB")}</dd></div>
-      <div><dt>Pictures</dt><dd>${report.pictures.toLocaleString("en-GB")}</dd></div>
-      <div><dt>Rows in the file</dt><dd>${report.rows.toLocaleString("en-GB")}</dd></div>
-      <div><dt>Problems</dt><dd>${report.problems.length.toLocaleString("en-GB")}</dd></div></dl>`;
-  const label = busy ? "Importing" : `Import ${plural(report.new, "question")}`;
+  const updating = report.mode === "update";
+  let counts;
+  if (report.waiting_for_csv) {
+    counts = `<p>${report.pictures_in_zip
+      ? `The zip is in, with ${esc(plural(report.pictures_in_zip, "picture"))}. Now add the CSV file of questions.`
+      : "Add the CSV file of questions."}</p>`;
+  } else {
+    counts = countsHtml([
+      ...(updating
+        ? [["Questions to update", report.updates.length], ["Rows that change nothing", report.unchanged], ["New pictures", report.pictures]]
+        : [["New questions", report.new], ["Skipped, already in the bank", report.skipped], ["Pictures", report.pictures]]),
+      ["Rows in the file", report.rows], ["Problems", report.problems.length],
+    ]);
+  }
+  let label = busy ? "Importing" : `Import ${plural(report.new, "question")}`;
+  if (updating) label = busy ? "Updating" : `Update ${plural(report.updates.length, "question")}`;
+  const promise = updating ? "Every question is updated, or none is." : "Every row is saved, or none is.";
   return `<h2 id="pqi-check-title">2. Check</h2>${counts}
     ${problemsHtml(report, urls)}
-    ${topicsHtml(report)}${peekHtml(report, urls)}
+    ${updating ? updatesHtml(report, urls) : `${topicsHtml(report)}${peekHtml(report, urls)}`}
     <div class="pqi-confirm">
       <button type="button" class="pqi-button pqi-primary pqi-large" data-confirm
         ${report.ready && !busy ? "" : "disabled"} aria-describedby="pqi-blocked">${esc(label)}</button>
-      <p id="pqi-blocked" class="pqi-blocked">${esc(blocked || "Every row is saved, or none is.")}</p>
+      <p id="pqi-blocked" class="pqi-blocked">${esc(blocked || promise)}</p>
       <button type="button" class="pqi-button" data-clear>Start again</button>
     </div>
     <p>The files wait here until ${esc(report.expires_words)}, then they are removed.</p>`;
 }
 
-/** What one import made. */
+/** What one import made or changed. */
 export function doneHtml(imported) {
   if (!imported) return "";
+  if (imported.kind === "update") {
+    return `<h2 id="pqi-done-title" tabindex="-1">3. Updated ${esc(plural(imported.updated, "question"))}</h2>
+    <ul class="pqi-done-list">
+      <li>${esc(plural(imported.updated, "question"))} updated</li>
+      <li>${esc(plural(imported.pictures, "new picture"))} saved</li>
+      <li>From ${esc(imported.files.join(", "))}</li></ul>
+    <div class="pqi-actions">
+      <a class="pqi-button pqi-primary pqi-large" href="${esc(imported.link)}">See the updated questions</a>
+      <button type="button" class="pqi-button pqi-large" data-again>Import more</button></div>`;
+  }
   return `<h2 id="pqi-done-title" tabindex="-1">3. Imported ${esc(plural(imported.created, "question"))}</h2>
     <ul class="pqi-done-list">
       <li>${esc(plural(imported.created, "question"))} created</li>
@@ -181,14 +237,20 @@ export function doneHtml(imported) {
 export function historyHtml(history, { asking = null, busy = null } = {}) {
   if (!history.length) return "<p>No imports yet.</p>";
   return `<ol class="pqi-history">${history.map((h) => {
+    const updating = h.kind === "update";
+    const does = updating
+      ? `This puts the old pictures and descriptions back on ${plural(h.left, "question")}.`
+      : `This deletes the ${plural(h.left, "question")} it created that are still in the bank, and their pictures. It cannot be reversed.`;
+    const made = updating
+      ? `Pictures updated on ${plural(h.updated, "question")}, ${plural(h.pictures, "new picture")} saved.`
+      : `${plural(h.created, "question")} created, ${plural(h.skipped, "question")} skipped, ${plural(h.pictures, "picture")} saved.`;
     let action;
     if (h.undone || !h.can_undo) {
       action = `<p class="pqi-why">${esc(h.why_not)}</p>
         <button type="button" class="pqi-button" disabled>Undo this import</button>`;
     } else if (asking === h.id) {
       action = `<div class="pqi-ask" role="group" aria-labelledby="pqi-ask-${h.id}">
-        <p id="pqi-ask-${h.id}"><strong>Undo this import?</strong> This deletes the ${esc(plural(h.left, "question"))}
-        it created that are still in the bank, and their pictures. It cannot be reversed.</p>
+        <p id="pqi-ask-${h.id}"><strong>Undo this import?</strong> ${esc(does)}</p>
         <div class="pqi-actions">
           <button type="button" class="pqi-button pqi-danger" data-undo-yes="${h.id}" ${busy === h.id ? "disabled" : ""}>
             ${busy === h.id ? "Undoing" : "Yes, undo the import"}</button>
@@ -199,8 +261,7 @@ export function historyHtml(history, { asking = null, busy = null } = {}) {
     return `<li class="pqi-history-item">
       <p class="pqi-history-when"><strong>${esc(h.when)}</strong>, by ${esc(h.by)}</p>
       <p>${esc(h.files.join(", "))}</p>
-      <p>${esc(plural(h.created, "question"))} created, ${esc(plural(h.skipped, "question"))} skipped,
-        ${esc(plural(h.pictures, "picture"))} saved.</p>${action}</li>`;
+      <p>${esc(made)}</p>${action}</li>`;
   }).join("")}</ol>`;
 }
 
@@ -211,7 +272,9 @@ export function mount(root, { fetchImpl = fetch, doc = globalThis.document } = {
   const { urls, limits, chunk } = setup;
   const token = csrfToken(doc);
   const $ = (selector) => root.querySelector(selector);
-  const page = { locals: [], report: null, history: [], imported: null, asking: null, undoing: null, busy: false, sending: false };
+  const page = {
+    mode: "add", locals: [], report: null, history: [], imported: null, asking: null, undoing: null, busy: false, sending: false,
+  };
   let keys = 0;
 
   const announce = (words) => {
@@ -220,6 +283,10 @@ export function mount(root, { fetchImpl = fetch, doc = globalThis.document } = {
 
   function draw() {
     $("[data-files]").innerHTML = filesHtml(page.locals, page.report);
+    root.querySelectorAll("[data-mode]").forEach((radio) => {
+      radio.checked = radio.value === page.mode;
+      radio.disabled = page.busy;
+    });
     const check = $("[data-check]");
     check.hidden = !page.report || Boolean(page.imported);
     const pending = page.locals.filter((e) => ["reading", "waiting", "sending", "checking"].includes(e.status)).length;
@@ -228,11 +295,13 @@ export function mount(root, { fetchImpl = fetch, doc = globalThis.document } = {
     done.hidden = !page.imported;
     done.innerHTML = doneHtml(page.imported);
     $("[data-add]").hidden = Boolean(page.imported);
+    $("[data-modes]").hidden = Boolean(page.imported);
     $("[data-history]").innerHTML = historyHtml(page.history, { asking: page.asking, busy: page.undoing });
   }
 
   function take(body) {
     if (!body) return;
+    if ("mode" in body) page.mode = body.mode;
     if ("report" in body) page.report = body.report;
     if ("history" in body) page.history = body.history;
   }
@@ -322,6 +391,24 @@ export function mount(root, { fetchImpl = fetch, doc = globalThis.document } = {
     return call(url, { method: "POST", body: body === undefined ? {} : body, token, fetchImpl });
   }
 
+  root.addEventListener("change", async (event) => {
+    const radio = event.target.closest("[data-mode]");
+    if (!radio) return;
+    page.mode = radio.value;
+    page.imported = null;
+    // The check shown is of the other choice: it is put away until the new one is in.
+    page.report = null;
+    draw();
+    const { status, body } = await post(urls.mode, { mode: radio.value });
+    if (status === 200) {
+      take(body);
+      draw();
+    } else {
+      announce((body && body.detail) || "The choice could not be saved. Try again.");
+      await refresh();
+    }
+  });
+
   const input = $("[data-input]");
   input.addEventListener("change", () => {
     addAll(input.files);
@@ -380,11 +467,13 @@ export function mount(root, { fetchImpl = fetch, doc = globalThis.document } = {
         draw();
         const title = $("#pqi-done-title");
         if (title) title.focus();
-        announce(`Imported ${plural(body.imported.created, "question")}.`);
+        announce(body.imported.kind === "update"
+          ? `Updated ${plural(body.imported.updated, "question")}.`
+          : `Imported ${plural(body.imported.created, "question")}.`);
         return;
       }
       await refresh(true);
-      announce((body && body.detail) || "Nothing was imported. Try again.");
+      announce((body && body.detail) || "Nothing was saved. Try again.");
     } else if (data.again !== undefined) {
       page.imported = null;
       draw();
@@ -403,7 +492,9 @@ export function mount(root, { fetchImpl = fetch, doc = globalThis.document } = {
       page.asking = null;
       if (status === 200) {
         take(body);
-        announce(`The import is undone: ${plural(body.undone.removed, "question")} removed.`);
+        announce(body.undone.kind === "update"
+          ? `The update is undone: old pictures and descriptions put back on ${plural(body.undone.removed, "question")}.`
+          : `The import is undone: ${plural(body.undone.removed, "question")} removed.`);
       } else {
         announce((body && body.detail) || "The import could not be undone. Try again.");
         await refresh();
@@ -413,7 +504,8 @@ export function mount(root, { fetchImpl = fetch, doc = globalThis.document } = {
   });
 
   draw();
-  refresh();
+  // Checked again at each visit: the questions may have changed since the last one.
+  refresh(true);
   return page;
 }
 

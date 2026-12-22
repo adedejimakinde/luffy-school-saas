@@ -4,8 +4,9 @@
 Import practice questions in three steps on one page (`practice/staging.py`,
 `static/practice-import/app.js`): add the files, each sent the moment it is chosen; see the
 check, made by the import's own checks (`practice.importing`, `practice.pictures`); import,
-all saved or none. Under them, the last imports, each of which can be undone until one of
-its questions is put in a paper.
+all saved or none. Above them, the choice of what the import does: add new questions, or
+update the pictures of questions already in the bank. Under them, the last imports, each of
+which can be undone.
 {% endcomment %}
 {% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'practice-import/import.css' %}">{% endblock %}
 {% block extrahead %}{{ block.super }}
@@ -25,6 +26,14 @@ its questions is put in a paper.
 {% csrf_token %}
 <noscript><p class="pqi-notice">This page needs JavaScript. Turn it on, then reload the page.</p></noscript>
 <p class="pqi-notice" role="status" aria-live="polite" data-announce></p>
+
+<fieldset class="pqi-card pqi-modes" data-modes>
+  <legend>What should this import do?</legend>
+  {% for value, label in modes %}
+  <label class="pqi-mode"><input type="radio" name="pqi-mode" value="{{ value }}" data-mode{% if forloop.first %} checked{% endif %}>
+    <span>{{ label }}</span></label>
+  {% endfor %}
+</fieldset>
 
 <section class="pqi-card" data-add aria-labelledby="pqi-add-title">
   <h2 id="pqi-add-title">1. Add your files</h2>
@@ -50,11 +59,12 @@ its questions is put in a paper.
   <p><strong>Pictures (optional).</strong> The file may also have these columns, in any order: <code>{{ picture_columns|join:", " }}</code>. Each picture column is blank or names a file in the zip, by its file name alone (diagram-1.png). Each picture needs its <code>_alt</code> column filled in: what it shows, for a candidate who cannot see it, in at most 200 characters. An option with a picture may have no words; every option needs words, a picture, or both.</p>
   <p>The zip holds the pictures themselves, with no folders: PNG, JPG, WebP or SVG, at most {{ max_picture_kb }} KB each and {{ max_zip_mb }} MB in all. It may hold the CSV file too, beside the pictures. An SVG is drawn as a PNG on import, with any script or link taken out. Every picture is kept small for phones.</p>
   <p>Every row and every picture is checked before anything is saved. If anything is wrong, Import stays off and each problem is listed by row and column, with how to fix it.</p>
+  <p><strong>Updating pictures.</strong> Choose Update pictures of questions already in the bank. The file needs only <code>subject</code>, <code>stem</code> and any of the picture columns. Each row is matched to the question in that subject with exactly that stem, spaces before and after it aside. A row that matches no question, or more than one, is a problem. Only the picture and description columns you fill in are changed: a blank cell changes nothing, and other columns are ignored. A replaced picture keeps its description unless the row gives a new one. To remove a picture, use the question's own page.</p>
 </details>
 
 <section class="pqi-card" aria-labelledby="pqi-history-title">
   <h2 id="pqi-history-title">Recent imports</h2>
-  <p>The last 20. Undo deletes only the questions an import created, and their pictures. It is not offered once a question has been put in a practice paper, because candidates may have answered it.</p>
+  <p>The last 20. Undo deletes only the questions an import created, and their pictures. It is not offered once a question has been put in a practice paper, because candidates may have answered it. Undoing a picture update puts the old pictures and descriptions back.</p>
   <div data-history><p>Loading the imports.</p></div>
 </section>
 </div>
