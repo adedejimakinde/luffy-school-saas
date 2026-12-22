@@ -20,7 +20,7 @@ class PublishSetUp(t.TimetableSetUp):
         super().setUpTestData()
         Guardianship.objects.create(guardian=cls.parent.user, student=cls.student)
         # Another family's child, in the class beside.
-        other = enroll_student(User.objects.create_user("uche", None, full_name="Uche Eze"), cls.stmarys)
+        other = enroll_student(User.objects.create_user("emeka", None, full_name="Emeka Eze"), cls.stmarys)
         with connected_to(cls.stmarys):
             ClassPlacement.objects.create(class_group=cls.a, term=cls.first, student_membership_id=cls.student.pk)
             ClassPlacement.objects.create(class_group=cls.b, term=cls.first, student_membership_id=other.pk)
