@@ -16,9 +16,10 @@ nothing here checks a row. `report` runs them on the staged files and says what 
 would do; `confirm` runs them again, then saves through `practice.importing.save`, in one
 transaction with its record (`QuestionImport`): every row and every picture, or none.
 
-**Two things an import can do** (`StagedImport.mode`): add new questions, or update the
-pictures of questions already in the bank (`practice.importing.check_update`,
-`save_update`). An update's record keeps what each picture and description was.
+**Two things an import can do** (`StagedImport.mode`): add new questions, or update
+questions already in the bank (`practice.importing.check_update`, `save_update`): their
+words, pictures and descriptions, never their answers. An update's record keeps what each
+changed field was.
 
 **Undoing an update** puts those back, on the questions still in the bank. It is refused if
 any of them was changed again since, so that later work is never lost. A question served to
@@ -66,7 +67,8 @@ THUMB_PX = 240
 
 Role = StagedFile.Role
 Kind = QuestionImport.Kind
-#: What each picture field is called on the page.
+#: What each field an update can change is called on the page.
+WORDS = dict(zip(importing.TEXT_FIELDS, ("Topic", "Question", *(f"Option {x}" for x in LETTERS), "Explanation")))
 PARTS = dict(zip(IMAGE_FIELDS, ("Stem picture", *(f"Option {x} picture" for x in LETTERS))))
 
 
@@ -115,7 +117,7 @@ def mode_of(user):
 def set_mode(user, mode):
     """Choose what importing the waiting files does. The files stay; the check is made again."""
     if mode not in Kind.values:
-        raise Refused("Choose Add new questions, or Update pictures of questions already in the bank.")
+        raise Refused("Choose Add new questions, or Update questions already in the bank.")
     clear_expired()
     with transaction.atomic():
         staging = StagedImport.objects.select_for_update().filter(user=user).first()
@@ -317,9 +319,14 @@ def _thumbs(names, pictures):
 
 
 def _shown_update(update, thumbs):
-    """One matched question as the preview shows it: each picture now, and as it will be."""
+    """One matched question as the preview shows it: each changed field now, and as it will be."""
     question = update.question
     parts = []
+    for name in importing.TEXT_FIELDS:
+        if name in update.fields:
+            old, new = update.fields[name]
+            right = name == f"option_{question.answer.lower()}"
+            parts.append({"field": name, "label": WORDS[name], "text": True, "old": old, "new": new, "right": right})
     for name in IMAGE_FIELDS:
         alt_name = f"{name}_alt"
         if name not in update.fields and alt_name not in update.fields:
@@ -346,7 +353,7 @@ def _shown_update(update, thumbs):
 
 def _as_shown(updates):
     """What a preview said is there now, to tell whether the bank changed since."""
-    return [(u["id"], [(p["field"], p["old"], p["old_alt"]) for p in u["parts"]]) for u in updates]
+    return [(u["id"], [(p["field"], p["old"], p.get("old_alt")) for p in u["parts"]]) for u in updates]
 
 
 def _file_entry(file, used):
@@ -380,6 +387,7 @@ def _build(staging):
         "pictures_in_zip": len(pictures.found) if pictures is not None else 0,
         "topics": [],
         "peek": [],
+        "maths": [],
         "updates": [],
         "unchanged": 0,
         "problems": [],
@@ -397,11 +405,12 @@ def _build(staging):
             unchanged=checked.unchanged,
             pictures=len(checked.picture_names),
             updates=[_shown_update(u, thumbs) for u in checked.updates],
+            maths=checked.maths,
         )
     elif text is not None and not problems:
         checked = importing.check(text, pictures)
         problems = checked.problems
-        thumbs = _thumbs((n for row in checked.peek for n in row["pictures"].values()), pictures)
+        thumbs = _thumbs((n for row in checked.peek[:importing.PEEK_ROWS] for n in row["pictures"].values()), pictures)
         report.update(
             rows=checked.rows,
             new=len(checked.ready),
@@ -412,6 +421,7 @@ def _build(staging):
                 {**row, "thumbs": [n for n in row["pictures"].values() if n.casefold() in thumbs]}
                 for row in checked.peek
             ],
+            maths=checked.maths,
         )
     report["problems"] = [p.as_dict() for p in problems]
     anything = report["updates"] if staging.mode == Kind.UPDATE else report["new"]
@@ -528,7 +538,7 @@ def confirm(user, version):
 def _update(user, staging, checked, pictures, file_names):
     """Save an update's changes and its record, inside `confirm`'s transaction."""
     if not checked.updates:
-        raise Refused("Nothing was updated: no row changes a picture or a description.", 422)
+        raise Refused("Nothing was updated: no row changes anything.", 422)
     shown = staging.report if staging.report_version == staging.version else None
     if shown and _as_shown(shown["updates"]) != _as_shown([_shown_update(u, {}) for u in checked.updates]):
         raise Refused("The questions changed after they were checked. Look at the new check, then update.", 409)
@@ -574,12 +584,15 @@ def _update_blocker(record, questions):
         return "None of its questions is in the bank any more."
     moved = sum(
         1 for change in present
-        if any(getattr(questions[change["question"]], name) != new for name, (_, new) in change["fields"].items())
+        if any(
+            not importing.same_words(getattr(questions[change["question"]], name), new)
+            for name, (_, new) in change["fields"].items()
+        )
     )
     if moved:
         return (
-            f"This update cannot be undone: the pictures or descriptions of {moved} of its questions were changed "
-            "again since. Undo the later update first, or change them on their own pages."
+            f"This update cannot be undone: {moved} of its questions were changed again since. "
+            "Undo the later update first, or change them on their own pages."
         )
     for change in present:
         before = copy.copy(questions[change["question"]])
@@ -610,7 +623,7 @@ def history(limit=HISTORY):
         why_not = ""
         if record.undone_at:
             did = (
-                f"old pictures and descriptions put back on {record.removed} question(s)"
+                f"{record.removed} question(s) put back as they were"
                 if updating else f"{record.removed} question(s) removed"
             )
             why_not = f"Undone on {_when(record.undone_at)} by {_who(record.undone_by)}: {did}."

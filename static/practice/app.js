@@ -163,6 +163,7 @@ export function mount(
     if (answer.status !== 200 || !Array.isArray(body.sections)) {
       return failed(body.detail || "The questions could not load. Try again in a moment.");
     }
+    await module.prepare?.(body);
     const startedAt = now();
     const attempt = {
       mode: page.mode,
@@ -233,7 +234,9 @@ export function mount(
       return draw();
     }
     try {
-      return sit(await loadExam(), kept);
+      const module = await loadExam();
+      await module.prepare?.(kept.paper);
+      return sit(module, kept);
     } catch {
       state = { ...state, broken: true, detail: ready.TEXT.NO_EXAM };
       return draw();

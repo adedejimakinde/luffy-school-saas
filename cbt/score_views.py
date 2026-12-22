@@ -36,6 +36,7 @@ PATH = "/test-scores/"
 #: The page's modules, entry point last.
 SCORES_MODULES = (
     "web/html.js",
+    "web/maths.js",
     "web/http.js",
     "test-scores/api.js",
     "test-scores/states.js",

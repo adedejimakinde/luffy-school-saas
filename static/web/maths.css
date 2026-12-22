@@ -1,0 +1,23 @@
+/*
+ * Formulas in a question (`web/maths.js`, `docs/maths.md`). Fetched with KaTeX's own
+ * stylesheet, the first time a page draws one.
+ */
+
+/* A formula too wide for its line scrolls in its own box; the page never does. Inline
+   grid, not inline block: a scrolling inline block would drop off the line it is in. */
+.maths { position: relative; display: inline-grid; grid-template-columns: minmax(0, auto); max-width: 100%; vertical-align: baseline; }
+.maths > .katex { min-width: 0; overflow-x: auto; overflow-y: hidden; padding-block: 0.15em; font-size: 1.1em; text-align: left; }
+/* A grid, not a block: a block passes its formula's whole width up to every box around it. */
+.maths-display { display: grid; }
+.maths-display > .katex-display { margin: 0.5em 0; max-width: 100%; overflow-x: auto; overflow-y: hidden; padding-block: 0.25em; }
+.maths-display .katex { font-size: 1.1em; }
+
+/* A phone hides scrollbars: this thin one stays, and says there is more of the formula. */
+.maths > .katex::-webkit-scrollbar, .maths-display > .katex-display::-webkit-scrollbar { height: 4px; }
+.maths > .katex::-webkit-scrollbar-thumb, .maths-display > .katex-display::-webkit-scrollbar-thumb { background: var(--muted, currentColor); border-radius: 2px; }
+
+/* A flex child is as wide as its longest word unless told it may be narrower. */
+.sit-option-text, .practice-option-text, .option-bars .text { min-width: 0; }
+
+/* Drawn once before a test starts, so its fonts are in (`prepareMaths`). */
+.maths-unseen { position: absolute; top: 0; left: 0; width: 20rem; height: 0; overflow: hidden; visibility: hidden; }

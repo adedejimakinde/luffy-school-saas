@@ -15,7 +15,7 @@ question is in the frame: the page asks the API, which answers only who writes t
 <link rel="stylesheet" href="{% static 'setup/setup.css' %}">
 <link rel="stylesheet" href="{% static 'tests/tests.css' %}">
 <link rel="stylesheet" href="{% static 'test-choose/choose.css' %}">
-<script type="importmap">{{ import_map|safe }}</script>
+{% include "design/maths.html" %}<script type="importmap">{{ import_map|safe }}</script>
 <script type="module" defer src="{% static 'test-choose/app.js' %}"></script>
 
 {% shell_open "tests" %}

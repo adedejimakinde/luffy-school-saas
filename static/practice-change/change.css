@@ -19,6 +19,29 @@
   vertical-align: middle;
 }
 
+.change-form .pqc-preview {
+  flex-basis: 100%;
+  min-width: 0;
+  max-width: 42rem;
+  margin-top: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px dashed currentColor;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+
+.change-form .pqc-label {
+  margin: 0 0 0.25rem;
+  font-size: 0.75rem;
+  opacity: 0.8;
+}
+
+.change-form .pqc-problems {
+  margin: 0.5rem 0 0;
+  padding-left: 1rem;
+  list-style: disc;
+}
+
 @media (max-width: 767px) {
   .change-form .form-row input[type="file"] {
     width: 100%;

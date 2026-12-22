@@ -18,7 +18,7 @@ sends a student to this host, and the brand is the school's, never an exam body'
 
 {% include "design/head.html" %}
 <link rel="stylesheet" href="{% static 'sit/sit.css' %}">
-<script type="importmap">{{ import_map|safe }}</script>
+{% include "design/maths.html" %}<script type="importmap">{{ import_map|safe }}</script>
 <script type="module" defer src="{% static 'sit/app.js' %}"></script>
 {% include "design/icons.html" %}
 {% include "design/exam_icons.html" %}

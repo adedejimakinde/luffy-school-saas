@@ -22,12 +22,12 @@
  */
 
 import { esc } from "../web/html.js";
+import { mathsHtml } from "../web/maths.js";
 import { calculator, LETTERS, legend, submitQuestion, timer } from "../sit/screen.js";
 import { WARN_MS } from "../sit/clock.js";
 import { itemsOf, outcome, score, timeUsed } from "./paper.js";
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-const lines = (text) => esc(text).replace(/\n/g, "<br>");
 const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="#${name}"/></svg>`;
 
 /** How wide each kind of picture is drawn, for the browser to choose between its two sizes. */
@@ -125,13 +125,13 @@ function question(view) {
     `<p class="sit-count">${view.sections.length > 1 ? `${esc(section.name)}: ` : ""}Question ${item.number} of ${item.of}</p>`,
     `<button type="button" class="sit-flag${flagged ? " on" : ""}" data-action="flag" aria-pressed="${flagged ? "true" : "false"}">${flagged ? "Flagged for review" : "Flag for review"}</button>`,
     "</div>",
-    `<p class="sit-stem" id="stem-${esc(item.id)}">${lines(item.stem)}</p>`,
+    `<p class="sit-stem" id="stem-${esc(item.id)}">${mathsHtml(item.stem, { lines: true })}</p>`,
     picture(item.picture, "sit-picture", missing),
     `<div class="sit-options" role="radiogroup" aria-labelledby="stem-${esc(item.id)}">`,
     item.options
       .map((o, i) => {
         const on = chosen === o.index;
-        return `<button type="button" class="sit-option${on ? " chosen" : ""}" role="radio" aria-checked="${on ? "true" : "false"}" data-action="choose" data-option="${esc(o.index)}" data-key="${LETTERS[i]}"${view.closed ? " disabled" : ""}><span class="sit-letter" aria-hidden="true">${LETTERS[i]}</span><span class="sit-option-text"><span class="sr">Option ${LETTERS[i]}: </span>${esc(o.text)}${picture(o.picture, "sit-option-picture", missing)}</span></button>`;
+        return `<button type="button" class="sit-option${on ? " chosen" : ""}" role="radio" aria-checked="${on ? "true" : "false"}" data-action="choose" data-option="${esc(o.index)}" data-key="${LETTERS[i]}"${view.closed ? " disabled" : ""}><span class="sit-letter" aria-hidden="true">${LETTERS[i]}</span><span class="sit-option-text"><span class="sr">Option ${LETTERS[i]}: </span>${mathsHtml(o.text)}${picture(o.picture, "sit-option-picture", missing)}</span></button>`;
       })
       .join(""),
     "</div>",
@@ -206,7 +206,7 @@ function reviewItem(item, answers, missing = []) {
       const mine = chosen !== undefined && chosen !== null && Number(chosen) === o.index;
       const notes = [right ? "correct answer" : "", mine ? "your answer" : ""].filter(Boolean);
       const cls = ["practice-option", right ? "right" : "", mine && !right ? "wrong" : ""].filter(Boolean).join(" ");
-      return `<li class="${cls}"><span class="sit-letter" aria-hidden="true">${LETTERS[i]}</span><span class="practice-option-text"><span class="sr">Option ${LETTERS[i]}: </span>${esc(o.text)}${picture(o.picture, "sit-option-picture", missing)}${notes.length ? ` <strong class="practice-mark">(${notes.join(", ")})</strong>` : ""}</span></li>`;
+      return `<li class="${cls}"><span class="sit-letter" aria-hidden="true">${LETTERS[i]}</span><span class="practice-option-text"><span class="sr">Option ${LETTERS[i]}: </span>${mathsHtml(o.text)}${picture(o.picture, "sit-option-picture", missing)}${notes.length ? ` <strong class="practice-mark">(${notes.join(", ")})</strong>` : ""}</span></li>`;
     })
     .join("");
   const letter = LETTERS[item.options.findIndex((o) => o.index === Number(item.answer))];
@@ -214,10 +214,10 @@ function reviewItem(item, answers, missing = []) {
     `<li class="card practice-review-item" data-outcome="${result}">`,
     `<p class="practice-review-head"><span class="sit-count">Question ${item.number}</span><span class="practice-verdict practice-verdict-${result}">${WORDS[result]}</span></p>`,
     item.topic ? `<p class="sit-small">${esc(item.topic)}</p>` : "",
-    `<p class="practice-review-stem">${lines(item.stem)}</p>`,
+    `<p class="practice-review-stem">${mathsHtml(item.stem, { lines: true })}</p>`,
     picture(item.picture, "sit-picture", missing),
     `<ol class="practice-options">${options}</ol>`,
-    `<p><strong>Answer: ${letter}.</strong> ${lines(item.explanation)}</p>`,
+    `<p><strong>Answer: ${letter}.</strong> ${mathsHtml(item.explanation, { lines: true })}</p>`,
     "</li>",
   ].join("");
 }

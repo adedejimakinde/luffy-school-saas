@@ -1,0 +1,4 @@
+{% load static %}{% comment %}
+On every page that shows questions: where `web/maths.js` finds KaTeX when a question has a
+formula (`docs/maths.md`). Names only, so a page with no maths fetches none of it.
+{% endcomment %}<meta name="maths-assets" data-js="{% static 'katex/katex.min.mjs' %}" data-mhchem="{% static 'katex/mhchem.min.mjs' %}" data-draw="{% static 'web/maths-draw.mjs' %}" data-css="{% static 'katex/katex.min.css' %}" data-own-css="{% static 'web/maths.css' %}">

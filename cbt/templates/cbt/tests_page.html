@@ -14,7 +14,7 @@ the oracle reason `cbt/views.py` gives. No question is in the frame: the page as
 <link rel="stylesheet" href="{% static 'web/dates.css' %}">
 <link rel="stylesheet" href="{% static 'setup/setup.css' %}">
 <link rel="stylesheet" href="{% static 'tests/tests.css' %}">
-<script type="importmap">{{ import_map|safe }}</script>
+{% include "design/maths.html" %}<script type="importmap">{{ import_map|safe }}</script>
 <script type="module" defer src="{% static 'tests/app.js' %}"></script>
 
 {% shell_open "tests" %}

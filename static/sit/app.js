@@ -29,6 +29,7 @@ import { makeClock, spokenLeft, WARN_MS } from "./clock.js";
 import { idbStorage, makeOutbox } from "./outbox.js";
 import { firstOf } from "./modes.js";
 import * as states from "./states.js";
+import { anyMaths, prepareMaths } from "../web/maths.js";
 
 /** Every 20 seconds, as `docs/cbt.md` says the server listens for. */
 export const HEARTBEAT_MS = 20_000;
@@ -276,9 +277,18 @@ export function mount(
     if (payload.closed) return closedByTheSchool(payload, attempt);
     // Asked for before the first question is drawn, and not waited for.
     keepPictures(attempt.paper, { cachesImpl, fetchImpl });
+    await drawable(attempt.paper);
     begin(attempt);
     if (attempt.submitting) finish({ byClock: false });
     return null;
+  }
+
+  /**
+   * With maths in the paper, KaTeX and the fonts its formulas use are on the computer
+   * before the first question shows (`docs/maths.md`), for a few seconds at most.
+   */
+  async function drawable(paper) {
+    if (anyMaths(paper)) await prepareMaths(paper, { doc, wait: 4000 });
   }
 
   function begin(attempt) {
@@ -722,6 +732,7 @@ export function mount(
     if (answer.status === 0 && kept) {
       // No network: the kept copy, on the kept offset. The school decides when it hears.
       clock.fromKept(kept.offset);
+      await drawable(kept.paper);
       begin(kept);
       setOnline(false);
       return null;
