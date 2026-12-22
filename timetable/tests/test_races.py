@@ -10,7 +10,7 @@ from datetime import date
 
 from django.db import IntegrityError, connection, connections, transaction
 from django.test import TransactionTestCase
-from psycopg.errors import DeadlockDetected
+from psycopg2.errors import DeadlockDetected
 
 from academics.models import ClassGroup, Term, TermName
 from accounts.models import Role, User
