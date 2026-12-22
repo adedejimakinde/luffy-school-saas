@@ -61,6 +61,10 @@ const KEY_PAGES = [
   ["register", "sunrise.teacher", `${SUNRISE}/register/`, ['[data-action="open"]']],
   ["marking", "sunrise.teacher", `${SUNRISE}/marking/`],
   ["timetable", "sunrise.teacher", `${SUNRISE}/timetable/`],
+  ["timetable-draft", "sunrise.principal", `${SUNRISE}/timetable/`, ['.lesson[data-action="edit"]:visible']],
+  ["timetable-setup", "sunrise.principal", `${SUNRISE}/timetable/setup/`],
+  ["timetable-mine", "sunrise.teacher", `${SUNRISE}/timetable/mine/`],
+  ["timetable-family", "sunrise.parent", `${SUNRISE}/timetable/family/`],
   ["cards", "sunrise.parent", `${SUNRISE}/cards/`, [".child-switcher button:nth-of-type(2)", ".cards a:visible"]],
 ];
 

@@ -248,6 +248,13 @@ export const SCREENS = [
   // class 0 and draws its wrong-host state for everybody (issue in the PR).
   { name: "comments", as: "sunrise.teacher", url: `${SUNRISE}/comments/` },
   { name: "timetable", as: "sunrise.teacher", url: `${SUNRISE}/timetable/` },
+  { name: "timetable-mine", as: "sunrise.teacher", url: `${SUNRISE}/timetable/mine/` },
+  { name: "timetable-family", as: "sunrise.parent", url: `${SUNRISE}/timetable/family/` },
+  { name: "timetable-setup", as: "sunrise.principal", url: `${SUNRISE}/timetable/setup/` },
+  {
+    name: "timetable-draft", as: "sunrise.principal", url: `${SUNRISE}/timetable/`,
+    steps: [["timetable-lesson", '.lesson[data-action="edit"]:visible']],
+  },
 
   // The dashboard, as each role sees it. 1024 too: the tiles run four
   // across from there and are narrowest at that edge.
@@ -1083,6 +1090,7 @@ describe("a phone's 390px", () => {
     ["marking", "/marking/", [PICK_PAPER, PICK_CLASS]],
     ["remarks", "/comments/", []],
     ["timetable", "/timetable/", []],
+    ["my timetable", "/timetable/mine/", []],
   ];
   for (const [name, path, steps] of WITH_TAB_BAR) {
     for (const height of [844, 640]) {

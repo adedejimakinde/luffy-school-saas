@@ -57,7 +57,8 @@ booking for the teacher and for the room.
 `Period` and `TimetableSlot` are T1's tables. Migration `0003` copies them and nothing
 reads them afterwards. They stay for one release because a deploy migrates while the old
 code is still serving (`docs/deployment.md`, "Migration order"); a later change drops
-them. "Start again" clears them with the rest.
+them. "Start again" clears the draft and T1's tables with the rest of the setup; a term whose
+timetable the school published itself is kept, with that version.
 
 ## The hard rules, and where each holds
 
@@ -138,7 +139,10 @@ for the same input.
 Every edit is to the term's draft, which only editors see. "Publish" copies the draft, the
 bell schedule and every name into a new numbered version, with who and when. The newest
 version is the live one. Later edits stay in the draft until it is published again. A
-database trigger refuses any change to a published version; editors can open the older ones.
+database trigger refuses any change to a published version, and its removal; only the
+staff-only version below, which no school published, can be cleared. Editors can open the
+older ones. Changing a target does not count as changing the draft: nobody outside the
+editors sees one.
 
 **Lessons saved under T1** became the draft of their term and also version 1, **shown to
 staff only** (`Publication.staff_only`): teachers keep what they could read, and no family
@@ -184,6 +188,7 @@ A sheet printed from the draft says "Draft, not published" at the top.
 ## Out of scope
 
 - Which student is in which elective group.
+- A page for a student's own login: the brief names parents, and `/timetable/family/` is theirs.
 - Auto-fill of doubles, combined lessons, splits and rooms.
 - Saturday lessons, and a timetable that alternates between two weeks.
 - Exam timetables, and cover for an absent teacher.
@@ -191,3 +196,10 @@ A sheet printed from the draft says "Draft, not published" at the top.
   ([issue #142](https://github.com/adedejimakinde/luffy-school-saas/issues/142)); "Who
   teaches what" does that.
 - Telling teachers or parents by message that a new version is out.
+
+## Samples
+
+`docs/samples/timetable-class-sample.pdf` (SS 1A), `timetable-teacher-sample.pdf` (the
+Biology teacher, whose practicals are combined) and `timetable-all-classes-sample.pdf`
+are Crestfield's, the demo school (`docs/demo-school.md`), printed from its published
+timetable.

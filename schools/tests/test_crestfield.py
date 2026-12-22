@@ -263,6 +263,41 @@ class DemoSchoolTests(OwnFilesRoot, TestCase):
                     self.assertEqual(response.json()["student"]["class_name"], crestfield.SIT_DEMO_CLASS)
                     self.assertTrue(response.json()["test"]["calculator"])
 
+    def test_the_timetable_is_whole_published_and_shows_what_the_brochure_shows(self):
+        from django.db.models import F, Sum
+
+        from timetable import publish, services as timetable
+        from timetable.models import Lesson, LessonClass, Publication, Room
+
+        with schema_context(self.school.schema_name):
+            term = Term.objects.get()
+            live = Publication.objects.get(term=term)
+            self.assertFalse(live.staff_only)
+            self.assertFalse(timetable.has_unpublished_changes(term))
+            self.assertEqual(sorted(Room.objects.values_list("name", flat=True)), ["ICT Room", "Laboratory"])
+            for name, _ in crestfield.CLASSES:
+                booked = LessonClass.objects.filter(class_group__name=name).aggregate(
+                    n=Sum(F("last_period") - F("first_period") + 1)
+                )["n"]
+                self.assertEqual(booked, sum(crestfield.PERIODS[c] for c in crestfield.subjects_of(name)), name)
+            self.assertTrue(Lesson.objects.filter(first_period__lt=F("last_period")).exists(), "a double")
+            self.assertTrue(Lesson.objects.filter(is_split=True).exists(), "an elective split")
+            self.assertEqual(
+                {l.bookings.count() for l in Lesson.objects.filter(subject__code="BIO", first_period__lt=F("last_period"))},
+                {2}, "both arms at one practical",
+            )
+            names = " ".join(str(v) for v in Lesson.objects.values_list("subject__name", flat=True))
+            self.assertTrue(names.isascii())
+            self.assertIsNotNone(publish.live(term, for_family=True))
+        connection.set_schema_to_public()
+        self.client.force_login(User.objects.get(username="cfc.parent"))
+        family = self.client.get("/api/timetable/family/", HTTP_HOST=DEMO).json()
+        self.assertEqual(len(family["children"]), 2)
+        self.assertTrue(all(child["week"] for child in family["children"]))
+        self.client.force_login(User.objects.get(username="cfc.teacher"))
+        mine = self.client.get("/api/timetable/mine/", HTTP_HOST=DEMO)
+        self.assertEqual((mine.status_code, bool(mine.json()["week"])), (200, True))
+
     def test_the_parent_sees_two_released_cards(self):
         parent = User.objects.get(username="cfc.parent")
         children = Guardianship.objects.filter(guardian=parent).values_list("student__user__full_name", flat=True)

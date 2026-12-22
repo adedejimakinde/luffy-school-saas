@@ -36,7 +36,9 @@ from onboarding import again
 from results.models import ResultSheet
 from schools.models import Domain, School
 from schools.tests.tenants import connected_to, make_school
-from timetable.models import Period, TimetableSlot
+from timetable import bell, publish
+from timetable import services as timetable
+from timetable.models import BellSlot, Lesson, Publication
 
 PASSWORD = "a-long-password-1"
 HOST_A = "sunrise.testserver"
@@ -87,11 +89,12 @@ class StartAgainSetUp(TestCase):
                 )
                 schedule = FeeSchedule.objects.create(term=term, class_group=group)
                 FeeScheduleLine.objects.create(schedule=schedule, description="School fees", amount_kobo=4_500_000)
-                period = Period.objects.create(starts_at=time(8), ends_at=time(8, 40), label="1")
-                TimetableSlot.objects.create(
-                    term=term, class_group=group, weekday=1, period=period, subject=subject,
-                    teacher_membership_id=teacher.pk,
-                )
+                bell.change(term, {1: [bell.Slot("period", time(8), time(8, 40))]})
+                timetable.set_targets(term, group, {subject.pk: 1})
+                timetable.place_lesson(term, timetable.Wanted(
+                    weekday=1, first_period=1, class_groups=(group,), subject=subject, teacher=teacher,
+                    room=timetable.save_room("Laboratory"),
+                ), by=teacher.user)
                 StudentDetails.objects.create(student_membership_id=student.pk, learner_id=f"{prefix.upper()}1")
                 ResultSheet.objects.create(class_group=group, term=term)
             cls.made[school.pk] = dict(student=student, term=term, group=group, subject=subject, paper=paper)
@@ -131,7 +134,7 @@ class StartAgainSetUp(TestCase):
                 "subjects": Subject.objects.count(),
                 "papers": Assessment.objects.count(),
                 "fees": FeeScheduleLine.objects.count(),
-                "slots": TimetableSlot.objects.count(),
+                "slots": BellSlot.objects.count() + Lesson.objects.count(),
                 "placements": ClassPlacement.objects.count(),
                 "details": StudentDetails.objects.count(),
                 "log": Change.objects.count(),
@@ -143,7 +146,7 @@ class StartAgainSetUp(TestCase):
         ).count()
 
     FULL = {
-        "terms": 1, "classes": 1, "subjects": 1, "papers": 1, "fees": 1, "slots": 1,
+        "terms": 1, "classes": 1, "subjects": 1, "papers": 1, "fees": 1, "slots": 2,
         "placements": 1, "details": 1, "log": 0,
     }
 
@@ -230,6 +233,30 @@ class ThePrincipalStartsAgainTests(StartAgainSetUp):
         cleared = self.counts(self.a)
         self.assertEqual(cleared["terms"], 1)
         self.assertEqual(cleared["classes"], 0)
+
+
+    def test_a_timetable_the_school_published_keeps_its_term(self):
+        term = self.made[self.a.pk]["term"]
+        with connected_to(self.a):
+            publish.publish(term, self.a, timetable.revision_of(term), by=self.principal_a.user)
+
+        self.assertIn("a timetable was published for it", self.page(self.principal_a).content.decode())
+        self.post(self.principal_a, "Sunrise College")
+        cleared = self.counts(self.a)
+        self.assertEqual((cleared["terms"], cleared["classes"], cleared["slots"]), (1, 0, 0))
+        with connected_to(self.a):
+            self.assertEqual(Publication.objects.count(), 1)
+
+    def test_a_staff_only_version_nobody_published_goes_with_the_rest(self):
+        with connected_to(self.a):
+            Publication.objects.create(
+                term=self.made[self.a.pk]["term"], number=1, staff_only=True, bell=[], classes=[],
+                lesson_count=0, draft_revision=0,
+            )
+        self.post(self.principal_a, "Sunrise College")
+        self.assertEqual(self.counts(self.a)["terms"], 0)
+        with connected_to(self.a):
+            self.assertEqual(Publication.objects.count(), 0)
 
 
 class OnlyThePrincipalOfThisSchoolTests(StartAgainSetUp):

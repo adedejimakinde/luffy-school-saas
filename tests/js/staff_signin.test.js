@@ -445,9 +445,8 @@ test("the books are linked iff the login may read them there", () => {
 });
 
 test("the timetable is linked iff the login may read it there", () => {
-  // `may_see_timetable` is `timetable.services.may_read()`: every teacher, the
-  // principal, the vice principal (academic) and the administrator. A bursar
-  // is not sent to a page that would answer with a 404.
+  // `may_see_timetable` is `timetable.services.may_read()`: every member of the
+  // school's staff. Nobody else is sent to a page that would answer with a 404.
   const html = htmlFor(
     advance(initialState(), {
       status: 200,

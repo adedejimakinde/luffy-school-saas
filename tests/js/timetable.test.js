@@ -1,393 +1,309 @@
 /**
- * The timetable page.
+ * The timetable page: `timetable/api.py`'s index and week drawn, and the draft edited.
  *
- * What it walks is `timetable/api.py`: the index and one class's week — a 200,
- * a flat 404 that means "refused or no such thing" and nothing more, and a 401
- * that is two states — and the writes, whose 403, 409 and 422 are sentences
- * for a person.
- *
- * **The grid draws what the week holds and nothing it does not**: a double
- * period is two cells that say the same thing, and a free period is a cell
- * that says so.
+ * **The grid draws what the week holds and nothing it does not**, a refused save is a
+ * sentence in the cell it was meant for with the form as it was typed, and after every
+ * write the week is fetched again.
  */
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { htmlFor, mount } from "../../static/timetable/app.js";
-import { REFUSAL, indexUrl, refusalFor, slotUrl, weekUrl } from "../../static/timetable/api.js";
+import { mount } from "../../static/timetable/app.js";
+import { REFUSAL, refusalFor, url } from "../../static/timetable/api.js";
+import * as editor from "../../static/timetable/editor.js";
+import { firstDay, grid, stepOf } from "../../static/timetable/grid.js";
 import * as states from "../../static/timetable/states.js";
-import { forgetToken } from "../../static/web/http.js";
 import { fakeRoot } from "./fake_dom.js";
+import { EDITOR, INDEX, lesson, server, week } from "./timetable_fixtures.js";
 
-const DAYS = [
-  { weekday: 1, day: "Monday" },
-  { weekday: 2, day: "Tuesday" },
-  { weekday: 3, day: "Wednesday" },
-  { weekday: 4, day: "Thursday" },
-  { weekday: 5, day: "Friday" },
-];
+const ROOT = { portal: "app.example.test", onSchool: "yes" };
+const TARGETS = { rows: [{ subject_id: 21, subject: "Mathematics", target: 5, placed: 1, teachers: ["Mr Ade"] }] };
+const base = (index = INDEX, shown = week()) => ({
+  "GET /api/timetable/?": index, "GET /api/timetable/": index, "GET /api/timetable/week/": shown, "GET /api/timetable/targets/": TARGETS,
+});
 
-const INDEX = {
-  terms: [
-    { term_id: 8, term: "2025/2026 Second term", is_current: false },
-    { term_id: 7, term: "2025/2026 First term", is_current: true },
-  ],
-  term_id: 7,
-  classes: [
-    { class_group_id: 3, class_group: "JSS 1A" },
-    { class_group_id: 4, class_group: "JSS 1B" },
-  ],
-  periods: [
-    { period_id: 11, starts_at: "08:00", ends_at: "08:40", label: "Period 1" },
-    { period_id: 12, starts_at: "08:40", ends_at: "09:20", label: "" },
-  ],
-  days: DAYS,
-  may_edit: false,
-  subjects: [],
-  teachers: [],
-  term_is_empty: false,
-  has_earlier_term: false,
-};
-
-const EDITOR = {
-  ...INDEX,
-  may_edit: true,
-  subjects: [
-    { subject_id: 21, subject: "Mathematics", code: "MTH" },
-    { subject_id: 22, subject: "English", code: "ENG" },
-  ],
-  teachers: [
-    { teacher_membership_id: 31, teacher: "Kemi Maths" },
-    { teacher_membership_id: 32, teacher: "Tunde English" },
-  ],
-};
-
-const MATHS = { subject_id: 21, subject: "Mathematics", code: "MTH", teacher_membership_id: 31, teacher: "Kemi Maths" };
-
-const WEEK = {
-  class_group_id: 3,
-  class_group: "JSS 1A",
-  term_id: 7,
-  term: "2025/2026 First term",
-  lessons: [
-    { weekday: 1, period_id: 11, ...MATHS },
-    { weekday: 1, period_id: 12, ...MATHS },
-    { weekday: 5, period_id: 12, subject_id: 22, subject: "English", code: "ENG", teacher_membership_id: 32, teacher: "Tunde English" },
-  ],
-};
-
-function serve(routes) {
-  const asked = [];
-  const impl = async (url, init = {}) => {
-    asked.push(init.method ? `${init.method} ${url}` : url);
-    for (const [match, answer] of routes) {
-      const [method, part] = match.includes(" ") ? match.split(" ") : [null, match];
-      if (method && method !== (init.method || "GET")) continue;
-      if (url.includes(part)) {
-        const next = Array.isArray(answer) ? answer.shift() : answer;
-        return { status: next.status, json: async () => next.body };
-      }
-    }
-    throw new Error(`no stub for ${init.method || "GET"} ${url}`);
-  };
-  impl.asked = asked;
-  return impl;
+async function open(routes, search = "") {
+  const root = fakeRoot(ROOT);
+  const site = server(routes);
+  await mount(root, { fetchImpl: site.fetchImpl, search });
+  return { root, ...site };
 }
 
-const CSRF = ["/api/csrf/", { status: 200, body: { csrf_token: "t" } }];
+const form = (values = {}) => ({
+  weekday: "1", first_period: "2", subject_id: "21", teacher_membership_id: "31", room_id: "",
+  double: { checked: false }, split: { checked: false },
+  class_group_ids: [{ value: "3", checked: true }, { value: "4", checked: false }], ...values,
+});
+const LESSON_FORM = { lessonForm: "" };
 
-/** The cells of each row of the grid, as text, Monday first. */
-function cells(html) {
-  const body = html.split("<tbody>")[1].split("</tbody>")[0];
-  return body
-    .split("</tr>")
-    .filter((r) => r.includes("<td"))
-    .map((r) =>
-      r
-        .split("<td")
-        .slice(1)
-        .map((c) => c.replace(/^[^>]*>/, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()),
-    );
-}
+// -- the addresses and the refusals ----------------------------------------------
 
-// -- the grid -----------------------------------------------------------------
-
-test("each lesson lands in its weekday's column and its period's row", () => {
-  assert.deepEqual(cells(states.grid(INDEX, WEEK)), [
-    ["Mathematics Kemi Maths", "Free", "Free", "Free", "Free"],
-    ["Mathematics Kemi Maths", "Free", "Free", "Free", "English Tunde English"],
-  ]);
+test("a query leaves out what was not chosen", () => {
+  assert.equal(url("week/", { term_id: 7, by: "room", key: "ICT Room", draft: false, version: null }), "/api/timetable/week/?term_id=7&by=room&key=ICT%20Room");
+  assert.equal(url("bell/"), "/api/timetable/bell/");
 });
 
-test("a double period is two cells saying the same thing, not one merged cell", () => {
-  const html = states.grid(INDEX, WEEK);
-
-  assert.equal((html.match(/Kemi Maths/g) || []).length, 2);
-  assert.doesNotMatch(html, /rowspan/);
-});
-
-test("a period with no label is named by its times", () => {
-  const html = states.grid(INDEX, WEEK);
-
-  assert.match(html, /Period 1 <span class="times">08:00-08:40<\/span>/);
-  assert.match(html, /<th scope="row">08:40-09:20<\/th>/);
-});
-
-test("what a school typed is escaped", () => {
-  const week = { ...WEEK, lessons: [{ ...WEEK.lessons[0], subject: "<b>Maths</b>", teacher: "O'Neil & Co" }] };
-
-  const html = states.grid(INDEX, week);
-
-  assert.match(html, /&lt;b&gt;Maths&lt;\/b&gt;/);
-  assert.doesNotMatch(html, /<b>Maths/);
-});
-
-// -- who sees the controls ----------------------------------------------------
-
-test("a teacher reads the week and is offered nothing to change", () => {
-  const html = htmlFor({ step: "week", index: INDEX, week: WEEK, classId: 3 });
-
-  assert.match(html, /Mathematics/);
-  for (const control of [/data-lesson/, /data-bell/, /data-action="clear"/, /data-action="remove-period"/, /data-action="copy"/]) {
-    assert.doesNotMatch(html, control);
-  }
-});
-
-test("an editor gets the lesson form, the bell form and a Free button per lesson", () => {
-  const html = htmlFor({ step: "week", index: EDITOR, week: WEEK, classId: 3 });
-
-  assert.match(html, /data-lesson/);
-  assert.match(html, /data-bell/);
-  assert.equal((html.match(/data-action="clear"/g) || []).length, 3);
-  assert.equal((html.match(/data-action="remove-period"/g) || []).length, 2);
-  assert.match(html, /<option value="31">Kemi Maths<\/option>/);
-});
-
-test("copying last term is offered only into an empty term with one before it", () => {
-  const offered = (index) => /data-action="copy"/.test(htmlFor({ step: "week", index, week: { ...WEEK, lessons: [] }, classId: 3 }));
-
-  assert.ok(offered({ ...EDITOR, term_is_empty: true, has_earlier_term: true }));
-  assert.ok(!offered({ ...EDITOR, term_is_empty: false, has_earlier_term: true }));
-  assert.ok(!offered({ ...EDITOR, term_is_empty: true, has_earlier_term: false }));
-  assert.ok(!offered({ ...INDEX, term_is_empty: true, has_earlier_term: true }), "offered to a reader");
-});
-
-test("a day with no periods says so, and an editor is told where to add them", () => {
-  const reader = htmlFor({ step: "week", index: { ...INDEX, periods: [] }, week: null, classId: 3 });
-  const editor = htmlFor({ step: "week", index: { ...EDITOR, periods: [] }, week: null, classId: 3 });
-
-  assert.match(reader, /data-empty="no-periods"/);
-  assert.doesNotMatch(reader, /data-bell/);
-  assert.match(editor, /Add them below/);
-  assert.match(editor, /data-bell/);
-  assert.doesNotMatch(editor, /data-lesson/, "a lesson form with no period to choose");
-});
-
-test("what a copy left behind is said, and why", () => {
-  assert.equal(
-    states.copiedSentence({ from_term: "2025/2026 First term", copied: 1, skipped_class: 0, skipped_subject: 0, skipped_teacher: 0 }),
-    "Copied 1 lesson from 2025/2026 First term.",
-  );
-  assert.equal(
-    states.copiedSentence({ from_term: "2025/2026 First term", copied: 9, skipped_class: 0, skipped_subject: 2, skipped_teacher: 1 }),
-    "Copied 9 lessons from 2025/2026 First term. Left behind: 2 of a subject no longer taught; " +
-      "1 by a teacher who has left. Those slots are free.",
-  );
-});
-
-// -- refusals -----------------------------------------------------------------
-
-test("a 404 is one state: refused and missing read the same", () => {
-  assert.equal(refusalFor(404), REFUSAL.NOT_YOURS);
-  assert.match(htmlFor({ step: REFUSAL.NOT_YOURS }), /not a timetable you can open/);
+test("a 404 is one refusal and a 401 is two", () => {
+  assert.equal(refusalFor(404, {}), REFUSAL.NOT_YOURS);
   assert.equal(refusalFor(401, { code: "session_expired" }), REFUSAL.EXPIRED);
   assert.equal(refusalFor(401, {}), REFUSAL.SIGNED_OUT);
+  assert.equal(refusalFor(500, {}), REFUSAL.BROKEN);
 });
 
-test("a frame on a host that is not a school's asks for nothing", async () => {
-  forgetToken();
-  const fetchImpl = serve([]);
+test("each refusal is a page, and a parent is sent to the parents' door", () => {
+  for (const refusal of Object.values(REFUSAL)) assert.match(states.refused(refusal, { portal: "p.test", who: "Staff." }), /<h1>/, refusal);
+  assert.match(states.refused(REFUSAL.SIGNED_OUT, { portal: "p.test" }), /\/\/p\.test\/staff-sign-in\//);
+  assert.match(states.refused(REFUSAL.SIGNED_OUT, { portal: "p.test", family: true }), /\/\/p\.test\/sign-in\//);
+});
+
+test("off a school's host nothing is fetched", async () => {
   const root = fakeRoot({ onSchool: "" });
-
-  await mount(root, { fetchImpl });
-
-  assert.match(root.innerHTML, /your school's own web address/);
-  assert.deepEqual(fetchImpl.asked, []);
+  await mount(root, { fetchImpl: () => assert.fail("asked") });
+  assert.match(root.innerHTML, /data-state="wrong-host"/);
 });
 
-test("a reader the route refuses is told once, without a guess about why", async () => {
-  forgetToken();
-  const root = fakeRoot({ onSchool: "yes" });
+// -- the grid --------------------------------------------------------------------
 
-  await mount(root, { fetchImpl: serve([["/api/timetable/", { status: 404, body: { detail: "Not Found" } }]]) });
-
-  assert.match(root.innerHTML, /data-state="not-yours"/);
+test("a break is one row across, and a free period says so to a reader", () => {
+  const html = grid(week(), { day: 1 });
+  assert.match(html, /<td class="across" colspan="5">Short break<\/td>/);
+  assert.match(html, /Mathematics/);
+  assert.match(html, /Free/);
+  assert.doesNotMatch(html, /data-action="add"/);
 });
 
-// -- the flow -----------------------------------------------------------------
-
-test("the page opens the current term's first class unless told otherwise", async () => {
-  assert.equal(indexUrl(null), "/api/timetable/");
-  assert.equal(weekUrl(4, 7), "/api/timetable/classes/4/?term_id=7");
-
-  forgetToken();
-  let fetchImpl = serve([
-    ["/classes/", { status: 200, body: WEEK }],
-    ["/api/timetable/", { status: 200, body: INDEX }],
-  ]);
-  await mount(fakeRoot({ onSchool: "yes" }), { fetchImpl });
-  assert.deepEqual(fetchImpl.asked, ["/api/timetable/", "/api/timetable/classes/3/?term_id=7"]);
-
-  fetchImpl = serve([
-    ["/classes/", { status: 200, body: { ...WEEK, class_group_id: 4, class_group: "JSS 1B" } }],
-    ["/api/timetable/", { status: 200, body: { ...INDEX, term_id: 8 } }],
-  ]);
-  await mount(fakeRoot({ onSchool: "yes" }), { fetchImpl, search: "?term=8&class=4" });
-  assert.deepEqual(fetchImpl.asked, ["/api/timetable/?term_id=8", "/api/timetable/classes/4/?term_id=8"]);
+test("the grid opens on today, and on Monday at the weekend", () => {
+  assert.equal(firstDay(week(), new Date(2027, 0, 6)), 3);
+  assert.equal(firstDay(week(), new Date(2027, 0, 9)), 1);
+  assert.match(grid(week(), { day: 4 }), /class="week" data-day="4"/);
+  assert.match(grid(week(), { day: 4 }), /data-weekday="4" aria-pressed="true" aria-label="Thursday"/);
 });
 
-test("choosing a class fetches that class's week in the same term", async () => {
-  forgetToken();
-  const fetchImpl = serve([
-    ["/classes/", { status: 200, body: WEEK }],
-    ["/api/timetable/", { status: 200, body: INDEX }],
-  ]);
-  const root = fakeRoot({ onSchool: "yes" });
-  await mount(root, { fetchImpl });
-
-  await root.change({ "data-class": "" }, "4");
-
-  assert.equal(fetchImpl.asked.at(-1), "/api/timetable/classes/4/?term_id=7");
+test("a class's cell names the teacher, a teacher's the class, a room's both", () => {
+  const both = week({ 1: [lesson({ classes: ["SS 2A", "SS 2B"], room: "Laboratory", double: true })] });
+  const cls = grid(both, { by: "class", day: 1 });
+  assert.match(cls, /Mr Ade/);
+  assert.match(cls, /With SS 2A, SS 2B/);
+  assert.match(cls, /Laboratory/);
+  assert.match(cls, /Double/);
+  const teacher = grid(both, { by: "teacher", day: 1 });
+  assert.match(teacher, /SS 2A, SS 2B/);
+  assert.doesNotMatch(teacher, /Mr Ade/);
+  const room = grid(both, { by: "room", day: 1 });
+  assert.match(room, /SS 2A, SS 2B/);
+  assert.match(room, /Mr Ade/);
 });
 
-test("a saved lesson is followed by the week as the server now holds it", async () => {
-  forgetToken();
-  const after = { ...WEEK, lessons: [...WEEK.lessons, { weekday: 3, period_id: 11, ...MATHS }] };
-  const fetchImpl = serve([
-    CSRF,
-    ["PUT /lessons/", { status: 201, body: { weekday: 3, period_id: 11, ...MATHS } }],
-    ["/classes/", [{ status: 200, body: WEEK }, { status: 200, body: after }]],
-    ["/api/timetable/", { status: 200, body: EDITOR }],
-  ]);
-  const root = fakeRoot({ onSchool: "yes" });
-  await mount(root, { fetchImpl });
-
-  const prevented = await root.submit({ weekday: "3", period_id: "11", subject_id: "21", teacher_membership_id: "31" });
-
-  assert.ok(prevented, "the form submitted to the page itself");
-  assert.ok(fetchImpl.asked.includes("PUT /api/timetable/classes/3/lessons/"));
-  assert.equal(fetchImpl.asked.at(-1), "/api/timetable/classes/3/?term_id=7");
-  assert.equal((root.innerHTML.match(/Kemi Maths<\/span>/g) || []).length, 3);
-  assert.match(root.innerHTML, /Saved\./);
+test("what a school typed is text and never markup", () => {
+  const html = grid(week({ 1: [lesson({ subject: "<b>x</b>", teacher: '"><i>' })] }), { day: 1 });
+  assert.doesNotMatch(html, /<b>x|<i>/);
 });
 
-test("a clash keeps the week on screen and says what the teacher is already doing", async () => {
-  forgetToken();
-  const clash =
-    "That teacher is teaching Mathematics to JSS 1B in that period. A teacher can take two " +
-    "classes at once only for the same subject.";
-  const fetchImpl = serve([
-    CSRF,
-    ["PUT /lessons/", { status: 409, body: { detail: clash } }],
-    ["/classes/", { status: 200, body: WEEK }],
-    ["/api/timetable/", { status: 200, body: EDITOR }],
-  ]);
-  const root = fakeRoot({ onSchool: "yes" });
-  await mount(root, { fetchImpl });
+test("a swipe across changes the day, and a scroll or a tap does not", () => {
+  assert.equal(stepOf(-80, 10), 1);
+  assert.equal(stepOf(80, 10), -1);
+  assert.equal(stepOf(-20, 0), 0);
+  assert.equal(stepOf(-80, 90), 0);
+});
 
-  await root.submit({ weekday: "2", period_id: "11", subject_id: "22", teacher_membership_id: "31" });
+// -- reading ---------------------------------------------------------------------
 
+test("a teacher reads the published week and is offered no way to change it", async () => {
+  const { root, calls } = await open(base());
   assert.match(root.innerHTML, /data-state="week"/);
-  assert.match(root.innerHTML, /teaching Mathematics to JSS 1B in that period/);
-  assert.match(root.innerHTML, /Tunde English/, "the week was lost");
+  assert.doesNotMatch(root.innerHTML, /data-action="(add|edit|fill|publish)"/);
+  const asked = calls.find((c) => c.address.includes("/week/")).address;
+  assert.equal(asked, "/api/timetable/week/?term_id=7&by=class&key=3");
+  assert.ok(!calls.some((c) => c.address.includes("/targets/")));
 });
 
-test("the principal told they may not is a sentence, not a refusal screen", async () => {
-  forgetToken();
-  const fetchImpl = serve([
-    CSRF,
-    ["PUT /lessons/", { status: 403, body: { detail: "The timetable is set by an administrator or the vice principal (academic)." } }],
-    ["/classes/", { status: 200, body: WEEK }],
-    ["/api/timetable/", { status: 200, body: EDITOR }],
-  ]);
-  const root = fakeRoot({ onSchool: "yes" });
-  await mount(root, { fetchImpl });
-
-  await root.submit({ weekday: "2", period_id: "11", subject_id: "22", teacher_membership_id: "31" });
-
-  assert.match(root.innerHTML, /data-state="week"/);
-  assert.match(root.innerHTML, /set by an administrator or the vice principal/);
+test("nothing published is said, and the week is not asked for", async () => {
+  const { root, calls } = await open(base({ ...INDEX, published: null }));
+  assert.match(root.innerHTML, /No timetable has been published for this term yet/);
+  assert.ok(!calls.some((c) => c.address.includes("/week/")));
 });
 
-test("Free clears exactly the slot it sits in", async () => {
-  assert.equal(slotUrl(3, 7, 5, 12), "/api/timetable/classes/3/lessons/?term_id=7&weekday=5&period_id=12");
-
-  forgetToken();
-  const fetchImpl = serve([
-    CSRF,
-    ["DELETE /lessons/", { status: 204, body: null }],
-    ["/classes/", { status: 200, body: WEEK }],
-    ["/api/timetable/", { status: 200, body: EDITOR }],
-  ]);
-  const root = fakeRoot({ onSchool: "yes" });
-  await mount(root, { fetchImpl });
-
-  await root.click({ "data-action": "clear", "data-weekday": "5", "data-period": "12" });
-
-  assert.ok(fetchImpl.asked.includes("DELETE /api/timetable/classes/3/lessons/?term_id=7&weekday=5&period_id=12"));
-  assert.match(root.innerHTML, /That period is free now\./);
+test("no term, and a refusal, are states of their own", async () => {
+  assert.match((await open({ "GET /api/timetable/": { ...INDEX, term_id: null } })).root.innerHTML, /data-state="no-term"/);
+  assert.match((await open({})).root.innerHTML, /data-state="not-yours"/);
 });
 
-test("copying last term reports what it copied and what it left behind", async () => {
-  forgetToken();
-  const fetchImpl = serve([
-    CSRF,
-    [
-      "POST /copy/",
-      { status: 201, body: { from_term: "2025/2026 First term", copied: 2, skipped_class: 1, skipped_subject: 0, skipped_teacher: 0 } },
-    ],
-    ["/classes/", { status: 200, body: WEEK }],
-    ["/api/timetable/", { status: 200, body: { ...EDITOR, term_id: 8, term_is_empty: true, has_earlier_term: true } }],
-  ]);
-  const root = fakeRoot({ onSchool: "yes" });
-  await mount(root, { fetchImpl });
+test("the address opens a week, and the menus move between them", async () => {
+  const { root, calls } = await open(base(), "?term=8&by=teacher&key=31");
+  assert.ok(calls[0].address.endsWith("?term_id=8"));
+  assert.ok(calls.some((c) => c.address.includes("by=teacher&key=31")));
+  await root.change({ "data-by": "" }, "room");
+  assert.ok(calls.at(-1).address.includes("by=room&key=Laboratory"));
+  await root.change({ "data-term": "" }, "8");
+  assert.ok(calls.some((c) => c.address === "/api/timetable/?term_id=8"));
+});
 
+test("every sheet can be printed, and a room has none of its own", async () => {
+  const { root } = await open(base());
+  assert.match(root.innerHTML, /print\/\?term_id=7&amp;by=class&amp;key=3"/);
+  assert.match(root.innerHTML, /print\/\?term_id=7&amp;by=teacher"/);
+  await root.change({ "data-by": "" }, "room");
+  assert.doesNotMatch(root.innerHTML, />This room</);
+});
+
+test("a day tapped is the day shown", async () => {
+  const { root } = await open(base());
+  await root.click({ "data-action": "day", "data-weekday": "5" });
+  assert.match(root.innerHTML, /data-day="5"/);
+});
+
+// -- the draft -------------------------------------------------------------------
+
+test("an editor sees the draft, what is placed against target, and what is live", async () => {
+  const { root, calls } = await open(base(EDITOR));
+  assert.ok(calls.some((c) => c.address.includes("draft=true")));
+  assert.match(root.innerHTML, /Version 2 was published on .* by Mrs Bello\. The draft has changes since then/);
+  assert.match(root.innerHTML, /1 of 5/);
+  assert.match(root.innerHTML, /4 to place/);
+  assert.match(root.innerHTML, /data-action="publish"/);
+  await root.click({ "data-action": "source", "data-draft": "" });
+  assert.ok(!calls.at(-1).address.includes("draft"));
+  assert.doesNotMatch(root.innerHTML, /data-action="add"/);
+});
+
+test("a staff-only version says that parents see nothing yet", async () => {
+  const { root } = await open(base({ ...EDITOR, published: { ...EDITOR.published, staff_only: true, by: "" } }));
+  assert.match(root.innerHTML, /Parents see nothing until you publish/);
+});
+
+test("without a bell the editor is sent to set one", async () => {
+  const { root } = await open(base({ ...EDITOR, has_bell: false, published: null }));
+  assert.match(root.innerHTML, /href="\/timetable\/setup\/\?term=7"/);
+  assert.match(root.innerHTML, /data-empty="no-bell"/);
+});
+
+test("a lesson is added in the period tapped, and the week is read again", async () => {
+  const { root, calls, sent } = await open({ ...base(EDITOR), "POST /api/timetable/lessons/": { id: 1 } });
+  await root.click({ "data-action": "add", "data-weekday": "1", "data-period": "2" });
+  assert.match(root.innerHTML, /data-lesson-form/);
+  assert.match(root.innerHTML, /<option value="2" selected>Period 2/);
+  const before = calls.length;
+  await root.submit(form(), LESSON_FORM);
+  assert.deepEqual(sent("POST")[0].body, {
+    term_id: 7, weekday: 1, first_period: 2, double: false, split: false, subject_id: 21, teacher_membership_id: 31, room_id: null, class_group_ids: [3],
+  });
+  assert.ok(calls.slice(before + 1).some((c) => c.address.includes("/week/")), "the week was not read again");
+  assert.match(root.innerHTML, /Saved to the draft/);
+  assert.doesNotMatch(root.innerHTML, /data-lesson-form/);
+});
+
+test("a clash is said in the cell, and the form keeps what was typed", async () => {
+  const says = "Mr Ade is already teaching JSS 1B Mathematics in period 2 on Tuesday.";
+  const { root } = await open({ ...base(EDITOR), "POST /api/timetable/lessons/": [409, { detail: says }] });
+  await root.click({ "data-action": "add", "data-weekday": "1", "data-period": "2" });
+  await root.submit(form({ weekday: "2", double: { checked: true } }), LESSON_FORM);
+  assert.match(root.innerHTML, new RegExp(`<td class="day d2 is-open">.*?<p class="problem" role="alert">${says}`, "s"));
+  assert.match(root.innerHTML, /name="double" checked/);
+  assert.match(root.innerHTML, /data-day="2"/, "the phone shows the day the clash is on");
+});
+
+test("a form with something missing is said here and never sent", async () => {
+  const { root, sent } = await open(base(EDITOR));
+  await root.click({ "data-action": "add", "data-weekday": "1", "data-period": "2" });
+  await root.submit(form({ subject_id: "" }), LESSON_FORM);
+  assert.match(root.innerHTML, /Choose a subject\./);
+  await root.submit(form({ class_group_ids: [{ value: "3", checked: false }] }), LESSON_FORM);
+  assert.match(root.innerHTML, /Choose at least one class\./);
+  assert.equal(sent("POST").length, 0);
+});
+
+test("a lesson is changed, removed, and divided with another", async () => {
+  const { root, sent } = await open({
+    ...base(EDITOR), "PUT /api/timetable/lessons/91/": { id: 91 }, "DELETE /api/timetable/lessons/91/": {},
+  });
+  await root.click({ "data-action": "edit", "data-lesson": "91" });
+  assert.match(root.innerHTML, /Change this lesson/);
+  await root.submit(form({ room_id: "5" }), LESSON_FORM);
+  assert.equal(sent("PUT")[0].body.room_id, 5);
+  await root.click({ "data-action": "edit", "data-lesson": "91" });
+  await root.click({ "data-action": "beside" });
+  assert.match(root.innerHTML, /Add a lesson/);
+  assert.match(root.innerHTML, /name="split" checked/);
+  await root.click({ "data-action": "edit", "data-lesson": "91" });
+  await root.click({ "data-action": "remove" });
+  assert.equal(sent("DELETE")[0].address, "/api/timetable/lessons/91/?term_id=7");
+});
+
+test("choosing a subject fills in who teaches it, and never over a choice", async () => {
+  const { root } = await open(base(EDITOR, week({}, { assigned: [{ subject_id: 22, teacher_ids: [32] }] })));
+  await root.click({ "data-action": "add", "data-weekday": "1", "data-period": "2" });
+  const teacher = { value: "" };
+  await root.change({ "data-subject": "" }, "22", { form: { teacher_membership_id: teacher } });
+  assert.equal(teacher.value, "32");
+  teacher.value = "31";
+  await root.change({ "data-subject": "" }, "22", { form: { teacher_membership_id: teacher } });
+  assert.equal(teacher.value, "31");
+});
+
+// -- fill, publish and versions ----------------------------------------------------
+
+const PREVIEW = {
+  revision: 12, warnings: [], missed: [{ periods: 2, says: "Chemistry SS 2B: Mr Ade has no free period left on Tuesday or Thursday." }],
+  lessons: [{ weekday: 2, first_period: 1, class_group_id: 3, subject_id: 21, teacher_membership_id: 31, says: "JSS 1A Mathematics, Tuesday period 1" }],
+};
+
+test("the fill is shown first, and saving sends back what was shown", async () => {
+  const { root, sent } = await open({
+    ...base({ ...EDITOR, last_fill: { placed: 1 } }), "POST /api/timetable/terms/7/fill/preview/": PREVIEW,
+    "POST /api/timetable/terms/7/fill/confirm/": { count: 1 }, "POST /api/timetable/terms/7/fill/undo/": { count: 1 },
+  });
+  await root.click({ "data-action": "fill" });
+  assert.match(root.innerHTML, /Nothing has been saved yet/);
+  assert.match(root.innerHTML, /no free period left on Tuesday or Thursday/);
+  assert.match(root.innerHTML, /Could not place 2 periods/);
+  assert.equal(sent("POST").length, 1);
+  await root.click({ "data-action": "fill-now" });
+  const { says, ...placed } = PREVIEW.lessons[0];
+  assert.deepEqual(sent("POST")[1].body, { revision: 12, lessons: [placed] });
+  await root.click({ "data-action": "undo-fill" });
+  assert.match(root.innerHTML, /Undone: 1 lesson taken out of the draft/);
+});
+
+test("a preview closed places nothing", async () => {
+  const { root, sent } = await open({ ...base(EDITOR), "POST /api/timetable/terms/7/fill/preview/": PREVIEW });
+  await root.click({ "data-action": "fill" });
+  await root.click({ "data-action": "close-panel" });
+  assert.doesNotMatch(root.innerHTML, /data-panel="fill"/);
+  assert.equal(sent("POST").length, 1);
+});
+
+test("publishing is asked twice, and a draft that moved is said", async () => {
+  const routes = { ...base(EDITOR), "POST /api/timetable/terms/7/publish/": { number: 3 } };
+  const { root, sent } = await open(routes);
+  await root.click({ "data-action": "publish" });
+  assert.match(root.innerHTML, /parents will see their own child/);
+  assert.equal(sent("POST").length, 0);
+  await root.click({ "data-action": "publish-now" });
+  assert.deepEqual(sent("POST")[0].body, { revision: 12 });
+  assert.match(root.innerHTML, /Published as version 3/);
+  routes["POST /api/timetable/terms/7/publish/"] = [409, { detail: "Somebody changed the draft." }];
+  await root.click({ "data-action": "publish" });
+  await root.click({ "data-action": "publish-now" });
+  assert.match(root.innerHTML, /role="alert">Somebody changed the draft/);
+});
+
+test("an earlier version opens to read", async () => {
+  const { root, calls } = await open({
+    ...base(EDITOR), "GET /api/timetable/versions/": [{ number: 1, at: "2027-01-02T09:00:00Z", by: "Mrs Bello", lessons: 38, staff_only: false }],
+  });
+  await root.click({ "data-action": "versions" });
+  assert.match(root.innerHTML, /Version 1, .*Mrs Bello, 38 lessons/);
+  await root.click({ "data-action": "open-version", "data-version": "1" });
+  assert.ok(calls.at(-1).address.includes("version=1"));
+  assert.match(root.innerHTML, /You are looking at version 1/);
+  assert.doesNotMatch(root.innerHTML, /data-action="add"/);
+});
+
+test("a copy says what it left behind", async () => {
+  const done = { copied: 12, from_term: "2025/2026 Third term", skipped_class: 0, skipped_subject: 0, skipped_teacher: 2, skipped_period: 0 };
+  assert.equal(editor.copiedSentence(done), "Copied 12 lessons from 2025/2026 Third term. Left behind: 2 by a teacher who has left.");
+  const { root } = await open({ ...base({ ...EDITOR, can_copy_from: "2025/2026 Third term" }), "POST /api/timetable/terms/7/copy/": done });
   await root.click({ "data-action": "copy" });
-
-  assert.ok(fetchImpl.asked.includes("POST /api/timetable/terms/8/copy/"));
-  assert.match(root.innerHTML, /Copied 2 lessons from 2025\/2026 First term\. Left behind: 1 in a class no longer in use/);
-});
-
-test("a period that overlaps another is refused in a sentence", async () => {
-  forgetToken();
-  const fetchImpl = serve([
-    CSRF,
-    ["POST /periods/", { status: 422, body: { detail: "A period has to end after it starts, and cannot overlap another period." } }],
-    ["/classes/", { status: 200, body: WEEK }],
-    ["/api/timetable/", { status: 200, body: EDITOR }],
-  ]);
-  const root = fakeRoot({ onSchool: "yes" });
-  await mount(root, { fetchImpl });
-
-  await root.submit({ starts_at: "08:20", ends_at: "09:00", label: "" });
-
-  assert.ok(fetchImpl.asked.includes("POST /api/timetable/periods/"));
-  assert.match(root.innerHTML, /cannot overlap another period/);
-});
-
-test("a session that ended during a write shows the signed-out state", async () => {
-  forgetToken();
-  const fetchImpl = serve([
-    CSRF,
-    ["PUT /lessons/", { status: 401, body: { code: "session_expired" } }],
-    ["/classes/", { status: 200, body: WEEK }],
-    ["/api/timetable/", { status: 200, body: EDITOR }],
-  ]);
-  const root = fakeRoot({ onSchool: "yes" });
-  await mount(root, { fetchImpl });
-
-  await root.submit({ weekday: "2", period_id: "11", subject_id: "22", teacher_membership_id: "31" });
-
-  assert.match(root.innerHTML, /Your session has ended/);
+  assert.match(root.innerHTML, /Copied 12 lessons/);
 });

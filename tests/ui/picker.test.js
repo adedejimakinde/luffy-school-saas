@@ -779,12 +779,15 @@ const PAGES = [
     },
   },
   {
-    name: "timetable: the term and the class shown",
+    name: "timetable: the class, the view and the term shown",
     as: "teacher",
     path: "/timetable/",
     async run(page, sent) {
       let since = sent.length;
-      await askedFor(page, sent, since, await choose(page, page.locator("#class")));
+      await askedFor(page, sent, since, await choose(page, page.locator("#key")));
+      await settle(page);
+      since = sent.length;
+      await askedFor(page, sent, since, await choose(page, page.locator("#by")));
       await settle(page);
       since = sent.length;
       await askedFor(page, sent, since, await choose(page, page.locator("#term")));

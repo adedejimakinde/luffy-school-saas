@@ -80,3 +80,4 @@ class EachLineIsTrueTests(SimpleTestCase):
         self.assertEqual(CHECKING_ROLES, {VP})
         self.assertIn(VP, SENDING_BACK_ROLES)
         self.assertIn(VP, TIMETABLE_EDITING_ROLES)
+        self.assertIn(Role.PRINCIPAL, TIMETABLE_EDITING_ROLES)

@@ -50,6 +50,7 @@ from results.comments_api import VIEWING_ROLES as REMARK_ROLES
 from results.national_ca import USING_ROLES as NATIONAL_CA_ROLES
 from results.services import OPENING_ROLES as CHAIN_ROLES
 from schoolsite.access import READING_ROLES as WEBSITE_ROLES
+from timetable.services import MY_TIMETABLE_ROLES
 from timetable.services import READING_ROLES as TIMETABLE_ROLES
 
 
@@ -72,6 +73,8 @@ LINKS = (
     Link("marking", "/marking/", "i-marks", "Marks", MARK_ENTERING_ROLES, "Teaching"),
     Link("comments", "/comments/", "i-comments", "Remarks", REMARK_ROLES, "Teaching"),
     Link("timetable", "/timetable/", "i-calendar", "Timetable", TIMETABLE_ROLES, "Teaching"),
+    # A teacher's own week and today's list, from the published timetable (`timetable.api.mine`).
+    Link("my-timetable", "/timetable/mine/", "i-calendar", "My timetable", MY_TIMETABLE_ROLES, "Teaching"),
     # Question banks and tests: teachers, the vice principal and the principal; the
     # administrator for the list alone, with no question in it (`cbt.access`).
     Link("tests", "/tests/", "i-book", "Tests", TEST_ROLES, "Teaching"),
@@ -113,7 +116,7 @@ TABS = {
     Role.PRINCIPAL.value: ("home", "results", "fees", "absences"),
     Role.VICE_PRINCIPAL_ACADEMIC.value: ("home", "results", "broadsheet", "absences"),
     Role.ADMIN.value: ("home", "roll", "staff", "fees"),
-    Role.TEACHER.value: ("home", "register", "marking", "timetable"),
+    Role.TEACHER.value: ("home", "register", "marking", "my-timetable"),
     Role.BURSAR.value: ("home", "fees", "bank"),
 }
 

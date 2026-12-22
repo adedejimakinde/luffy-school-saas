@@ -899,6 +899,8 @@ class CardIndexOut(Schema):
     """
 
     children: List[ListedChildOut]
+    #: Their class timetable is published to families: the page links to it.
+    has_timetable: bool = False
     #: Within fourteen days of this login's first sign-in
     #: (`onboarding.first.in_first_days()`): the page opens with a short
     #: welcome that says what this family can see. Read off the user row the
@@ -1459,6 +1461,7 @@ def card_index(request):
     """
     from home.dashboard import first_name
     from onboarding.first import in_first_days
+    from timetable.publish import family_has_one
 
     school = _school_of(request)
     children = [
@@ -1472,6 +1475,7 @@ def card_index(request):
     welcome = bool(children) and in_first_days(request.user)
     return CardIndexOut(
         children=children,
+        has_timetable=bool(children) and family_has_one(request.user, school),
         first_days=welcome,
         first_name=first_name(request.user) if welcome else "",
     )
