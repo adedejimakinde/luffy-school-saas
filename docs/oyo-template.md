@@ -122,3 +122,10 @@ text on white, thin black rules, no coloured fills.
 Page, PDF and Excel. Per subject: the six CA parts, CA /60, CA /30, Exam, Total and
 Grade. The third term adds T1, T2, the subject's cumulative average, and a cumulative
 average per student. The row Total is the subjects' totals out of 100, added up.
+
+## Samples
+
+`docs/samples/oyo-first-term-sample.pdf` and `docs/samples/oyo-third-term-sample.pdf`
+are rendered from Crestfield's demo data (its name, address, crest, staff, JSS 1A
+roll, JSS subjects and remark bank) on the Oyo State template, with made-up marks for
+the three terms of 2025/2026. The approval number is a placeholder.
