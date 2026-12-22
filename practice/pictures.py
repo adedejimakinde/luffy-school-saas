@@ -134,8 +134,12 @@ def _kb(n: int) -> str:
     return f"{-(-n // 1024):,} KB"
 
 
-def read_zip(upload) -> Pictures:
-    """Every file in the zip, checked. A `ValueError` for a zip that cannot be read at all."""
+def read_zip(upload, leave_out=()) -> Pictures:
+    """Every file in the zip, checked. A `ValueError` for a zip that cannot be read at all.
+
+    `leave_out` names files in the zip that are not pictures and are read elsewhere: the
+    CSV of a zip that holds the CSV and its pictures together (`practice.staging`).
+    """
     size = getattr(upload, "size", None)
     if size is None:
         size = len(upload)
@@ -149,7 +153,7 @@ def read_zip(upload) -> Pictures:
     except (zipfile.BadZipFile, OSError, ValueError):
         raise ValueError("The pictures file is not a zip. Put the pictures in a .zip file and try again.") from None
     with archive:
-        entries = archive.infolist()
+        entries = [e for e in archive.infolist() if e.filename not in leave_out]
         if len(entries) > MAX_FILES:
             raise ValueError(f"The zip has {len(entries):,} files, and an import takes at most {MAX_FILES:,}.")
         if sum(e.file_size for e in entries) > MAX_ZIP_BYTES:

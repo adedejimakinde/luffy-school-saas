@@ -13,10 +13,20 @@ A question's stem and each option may carry a picture (`practice.pictures`): the
 `files.StoredFile` of kind `question_image` in the public schema, uploaded, drawn and kept
 as a school's CBT question picture is, with a description that is never blank. An option
 with a picture may have no words.
+
+**The import's own records** (`practice.staging`): what a staff superuser has uploaded and
+not yet imported (`StagedImport`, its `StagedFile`s and their `StagedChunk`s), kept for a
+day; and each import done (`QuestionImport`), with the questions it made, so it can be
+undone until a question of it has been put in a paper (`PracticeQuestion.first_served_on`).
+That date is all the server knows of a question's use: the answers stay in the browser.
 """
 
+from datetime import timedelta
+
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.utils import timezone
 
 from .subjects import CHOICES
 
@@ -89,6 +99,14 @@ class PracticeQuestion(models.Model):
     reviewer = models.CharField(max_length=120, blank=True)
     reviewed_on = models.DateField(null=True, blank=True)
     status = models.CharField(max_length=8, choices=Status.choices, default=Status.DRAFT)
+    #: The import that made it, or None: added by hand, or there before imports were recorded.
+    source_import = models.ForeignKey(
+        "QuestionImport", null=True, blank=True, editable=False, on_delete=models.SET_NULL,
+        related_name="questions", verbose_name="Imported in",
+    )
+    #: The day it was first put in a practice paper: from then on candidates may have
+    #: answered it, so its import can no longer be undone.
+    first_served_on = models.DateField("First put in a paper", null=True, blank=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -188,3 +206,101 @@ class PracticeCount(models.Model):
 
     def __str__(self):
         return f"{self.day} {self.subject} ({self.mode}): {self.started} started, {self.finished} finished"
+
+
+class QuestionImport(models.Model):
+    """One import of practice questions: who, when, which files, and what it made."""
+
+    by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    #: The names of the files it was made from, as they were uploaded.
+    file_names = models.JSONField(default=list)
+    created = models.PositiveIntegerField(default=0)
+    skipped = models.PositiveIntegerField(default=0)
+    pictures = models.PositiveIntegerField(default=0)
+    #: The key of each picture it kept, so an undo removes them too.
+    picture_keys = models.JSONField(default=list)
+    undone_at = models.DateTimeField(null=True, blank=True)
+    undone_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    #: How many questions the undo removed.
+    removed = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        when = timezone.localtime(self.created_at).strftime("%d %b %Y, %H:%M")
+        return f"Import {self.pk} of {when}: {', '.join(self.file_names)}"
+
+
+#: How long an upload waits to be imported before it is removed.
+KEEP_STAGED_FOR = timedelta(hours=24)
+
+
+def _staged_until():
+    return timezone.now() + KEEP_STAGED_FOR
+
+
+class StagedImport(models.Model):
+    """What one staff superuser has uploaded and not yet imported: one at a time each.
+
+    `version` goes up with every change to its files, so an import is of the files that
+    were checked and shown, and not of files changed since in another tab.
+    """
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    #: A day after the last file was added; then it is removed (`practice.staging.clear_expired`).
+    expires_at = models.DateTimeField(default=_staged_until)
+    version = models.PositiveIntegerField(default=1)
+    #: The check of the files at `report_version`, kept so the page is not checked twice.
+    report = models.JSONField(null=True, blank=True)
+    report_version = models.PositiveIntegerField(default=0)
+    #: A small WebP of each picture the check's first rows show, base64 by its name in
+    #: lower case: the preview's thumbnails, sent without reading the zip again.
+    thumbs = models.JSONField(default=dict, blank=True)
+
+    def __str__(self):
+        return f"Staged import of user {self.user_id}, version {self.version}"
+
+
+class StagedFile(models.Model):
+    """One file uploaded for an import, as it came: a CSV, a zip of pictures, or a zip of both."""
+
+    class Role(models.TextChoices):
+        CSV = "csv", "CSV of questions"
+        PICTURES = "pictures", "Zip of pictures"
+        BUNDLE = "bundle", "Zip with the CSV and the pictures"
+
+    staging = models.ForeignKey(StagedImport, on_delete=models.CASCADE, related_name="files")
+    #: Made by the page for this file, so a chunk sent twice is kept once.
+    upload_id = models.UUIDField(unique=True)
+    name = models.CharField(max_length=255)
+    size = models.PositiveIntegerField()
+    chunks = models.PositiveIntegerField()
+    role = models.CharField(max_length=8, choices=Role.choices, blank=True)
+    #: The CSV's name inside a zip of both, or blank.
+    csv_name = models.CharField(max_length=255, blank=True)
+    data = models.BinaryField(null=True, blank=True)
+    complete = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["completed_at", "id"]
+
+    def __str__(self):
+        return self.name
+
+
+class StagedChunk(models.Model):
+    """One piece of a file on its way up; joined into the file when the last arrives."""
+
+    file = models.ForeignKey(StagedFile, on_delete=models.CASCADE, related_name="pieces")
+    index = models.PositiveIntegerField()
+    data = models.BinaryField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["file", "index"], name="practice_staged_chunk_once")]

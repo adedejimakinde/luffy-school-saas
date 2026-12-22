@@ -1,0 +1,192 @@
+/**
+ * The practice import page (`static/practice-import/`, `practice/staging.py`).
+ *
+ * What is held here is the page's half of the staged import: a file is checked for its
+ * kind and size before it is read, a zip's pictures are checked for size from the zip's
+ * own directory, each piece is sent from the copy read into memory and retried three
+ * times when the network or the server fails, a refusal is not retried, and Import is
+ * off while the check lists a problem.
+ */
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+import { kindOf, retryable, sizeProblem, upload, uploadId, zipEntries, zipProblem } from "../../static/practice-import/api.js";
+import { blockedWords, checkHtml, doneHtml, historyHtml, localFileHtml } from "../../static/practice-import/app.js";
+
+const LIMITS = { csv: 2 * 1024 * 1024, zip: 20 * 1024 * 1024, picture: 500 * 1024 };
+const URLS = { picture: "/pic/", problems: "/problems.csv" };
+
+/** A zip's central directory and end record, enough for `zipEntries`: names and unpacked sizes. */
+function fakeZip(entries) {
+  const encoder = new TextEncoder();
+  const parts = [];
+  let directory = 0;
+  for (const { name, size } of entries) {
+    const bytes = encoder.encode(name);
+    const record = new DataView(new ArrayBuffer(46 + bytes.length));
+    record.setUint32(0, 0x02014b50, true);
+    record.setUint32(24, size, true);
+    record.setUint16(28, bytes.length, true);
+    new Uint8Array(record.buffer).set(bytes, 46);
+    parts.push(new Uint8Array(record.buffer));
+    directory += record.byteLength;
+  }
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true);
+  end.setUint16(10, entries.length, true);
+  end.setUint32(16, 0, true);
+  parts.push(new Uint8Array(end.buffer));
+  const out = new Uint8Array(directory + 22);
+  let at = 0;
+  for (const part of parts) {
+    out.set(part, at);
+    at += part.length;
+  }
+  return out.buffer;
+}
+
+function report(more = {}) {
+  return {
+    version: 3, files: [], waiting_for_csv: false, rows: 2, new: 2, skipped: 1, pictures: 1, pictures_in_zip: 1,
+    topics: [{ subject: "Biology", topic: "Cells", count: 2 }],
+    peek: [{ row: 2, state: "new", subject: "Biology", topic: "Cells", stem: "Which <b>part</b>?", options: ["a", "", "c", "d"],
+      answer: "B", status: "live", pictures: { stem_image: "cell.png" }, thumbs: ["cell.png"] }],
+    problems: [], ready: true, expires_words: "23 Dec 2026, 10:00", ...more,
+  };
+}
+
+test("a file is checked by its kind and size before it is read", () => {
+  assert.equal(kindOf("Questions.CSV"), "csv");
+  assert.equal(kindOf("pics.zip"), "zip");
+  assert.equal(kindOf("notes.txt"), "");
+  assert.match(sizeProblem("notes.txt", 10, LIMITS), /is not a CSV file or a zip/);
+  assert.match(sizeProblem("q.csv", LIMITS.csv + 1, LIMITS), /A CSV file may be at most 2 MB/);
+  assert.match(sizeProblem("p.zip", LIMITS.zip + 1, LIMITS), /A zip may be at most 20 MB/);
+  assert.equal(sizeProblem("empty.csv", 0, LIMITS), "empty.csv is empty.");
+  assert.equal(sizeProblem("q.csv", 1000, LIMITS), "");
+});
+
+test("a zip's pictures are checked for size from the zip's own directory", () => {
+  const zip = fakeZip([{ name: "cell.png", size: 1000 }, { name: "big.jpg", size: 600 * 1024 }, { name: "questions.csv", size: 900 * 1024 }]);
+  assert.deepEqual(zipEntries(zip).map((e) => e.name), ["cell.png", "big.jpg", "questions.csv"]);
+  const problem = zipProblem("pics.zip", zip, LIMITS);
+  assert.match(problem, /each picture may be at most 500 KB: big\.jpg \(600 KB\)/);
+  assert.doesNotMatch(problem, /questions\.csv/, "the CSV in a zip of both is not a picture");
+  assert.equal(zipProblem("pics.zip", fakeZip([{ name: "cell.png", size: 1000 }]), LIMITS), "");
+  assert.equal(zipEntries(new ArrayBuffer(10)), null, "not a zip: the server says why");
+});
+
+test("an upload id is made even where randomUUID is not offered", () => {
+  const id = uploadId({ getRandomValues: (bytes) => bytes.fill(7) });
+  assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+});
+
+function answering(statuses) {
+  const sent = [];
+  const fetchImpl = async (url, init) => {
+    sent.push({ index: Number(init.headers["X-Chunk-Index"]), bytes: init.body.byteLength, headers: init.headers });
+    const status = statuses.length ? statuses.shift() : 200;
+    if (status === "network") throw new TypeError("Failed to fetch");
+    return { status, json: async () => (status === 200 ? { finished: true, report: { version: 1 } } : { detail: `Refused ${status}` }) };
+  };
+  return { sent, fetchImpl };
+}
+
+test("each piece is sent from the copy in memory, and a failed piece is retried three times", async () => {
+  const buffer = new Uint8Array(25).buffer;
+  const { sent, fetchImpl } = answering([200, "network", 503, 200, 200]);
+  const progress = [];
+  const result = await upload({
+    buffer, name: "q s.csv", id: "id-1", url: "/up/", token: "t", chunk: 10, digest: "abc",
+    fetchImpl, sleep: async () => {}, onProgress: (f) => progress.push(f),
+  });
+  assert.equal(result.ok, true);
+  assert.deepEqual(sent.map((s) => s.index), [0, 1, 1, 1, 2]);
+  assert.deepEqual(sent.map((s) => s.bytes), [10, 10, 10, 10, 5]);
+  assert.equal(sent[0].headers["X-File-Name"], "q%20s.csv");
+  assert.equal(sent[0].headers["X-Chunk-Count"], "3");
+  assert.equal(sent[0].headers["X-File-Sha256"], undefined);
+  assert.equal(sent[4].headers["X-File-Sha256"], "abc", "the digest goes with the last piece");
+  assert.deepEqual(progress, [0.4, 0.8, 1]);
+});
+
+test("after three retries the upload stops where it was, to carry on from that piece", async () => {
+  const { sent, fetchImpl } = answering([200, 502, 502, 502, 502]);
+  const result = await upload({ buffer: new Uint8Array(25).buffer, name: "q.csv", id: "x", url: "/up/", token: "t", chunk: 10, fetchImpl, sleep: async () => {} });
+  assert.deepEqual(result, { ok: false, next: 1, status: 502, detail: "Refused 502", retry: true });
+  assert.equal(sent.length, 5, "the first piece, then the second four times");
+  const again = answering([]);
+  const resumed = await upload({ buffer: new Uint8Array(25).buffer, name: "q.csv", id: "x", url: "/up/", token: "t", chunk: 10, from: 1, fetchImpl: again.fetchImpl, sleep: async () => {} });
+  assert.equal(resumed.ok, true);
+  assert.deepEqual(again.sent.map((s) => s.index), [1, 2]);
+});
+
+test("a refusal is not retried", async () => {
+  const { sent, fetchImpl } = answering([413]);
+  const result = await upload({ buffer: new Uint8Array(5).buffer, name: "q.csv", id: "x", url: "/up/", token: "t", chunk: 10, fetchImpl, sleep: async () => {} });
+  assert.equal(result.retry, false);
+  assert.equal(sent.length, 1);
+  assert.equal(retryable(0), true);
+  assert.equal(retryable(429), true);
+  assert.equal(retryable(403), false);
+});
+
+test("the check shows the counts, the topics and the first rows, escaped, with thumbnails", () => {
+  const html = checkHtml(report(), URLS);
+  assert.match(html, /<dt>New questions<\/dt><dd>2<\/dd>/);
+  assert.match(html, /<dt>Skipped, already in the bank<\/dt><dd>1<\/dd>/);
+  assert.match(html, /Import 2 questions/);
+  assert.doesNotMatch(html, /data-confirm\s+disabled/);
+  assert.match(html, /Which &lt;b&gt;part&lt;\/b&gt;\?/);
+  assert.match(html, /src="\/pic\/\?name=cell\.png&amp;v=3"/);
+  assert.match(html, /<td>Biology<\/td><td>Cells<\/td><td class="pqi-number">2<\/td>/);
+});
+
+test("the check waits while a chosen file is still on its way", () => {
+  const html = checkHtml(report(), URLS, { pending: 1 });
+  assert.match(html, /Sending 1 more file\. The check is shown when every file is in\./);
+  assert.doesNotMatch(html, /data-confirm/);
+});
+
+test("import is off while a problem is listed, and each problem says where and how to fix it", () => {
+  const problems = [{ row: 24, column: "stem_image_alt", reason: "218 characters, the limit is 200", fix: "Shorten it to 200 characters or fewer.", text: "" }];
+  const html = checkHtml(report({ problems, ready: false }), URLS);
+  assert.match(html, /data-confirm\s+disabled/);
+  assert.match(html, /<strong>Row 24, stem_image_alt:<\/strong> 218 characters, the limit is 200/);
+  assert.match(html, /How to fix: Shorten it to 200 characters or fewer\./);
+  assert.match(html, /Download problem list \(CSV\)/);
+  assert.equal(blockedWords(report({ problems, ready: false })), "Import is off until every problem is fixed.");
+  assert.match(blockedWords(report({ new: 0, ready: false })), /already in the bank/);
+  assert.match(blockedWords(report({ waiting_for_csv: true, ready: false })), /Add the CSV file/);
+});
+
+test("a failed upload offers Retry, and a refused one only Close", () => {
+  const failed = localFileHtml({ key: "f1", name: "q.csv", size: 2048, status: "failed", progress: 0.5, detail: "The connection dropped.", tries: 4 });
+  assert.match(failed, /data-retry="f1"/);
+  assert.match(failed, /It was tried 4 times\./);
+  const refused = localFileHtml({ key: "f2", name: "big.zip", size: 1, status: "refused", progress: 0, detail: "Too big." });
+  assert.doesNotMatch(refused, /data-retry/);
+  assert.match(localFileHtml({ key: "f3", name: "q.csv", size: 1, status: "sending", progress: 0.45 }), /Sending, 45%/);
+});
+
+test("the success screen counts what was made and links to it", () => {
+  const html = doneHtml({ created: 1, skipped: 2, pictures: 3, files: ["a.csv"], link: "/admin/q/?source_import=4" });
+  assert.match(html, /Imported 1 question</);
+  assert.match(html, /2 questions skipped, already in the bank/);
+  assert.match(html, /3 pictures saved/);
+  assert.match(html, /href="\/admin\/q\/\?source_import=4"/);
+});
+
+test("undo is asked twice, and refused with its reason once a question was served", () => {
+  const item = { id: 7, when: "22 Dec 2026, 10:00", by: "Ada", files: ["a.csv"], created: 3, skipped: 0, pictures: 0, left: 3, undone: false, can_undo: true, why_not: "" };
+  assert.match(historyHtml([item]), /data-undo="7"/);
+  const asking = historyHtml([item], { asking: 7 });
+  assert.match(asking, /Undo this import\?/);
+  assert.match(asking, /data-undo-yes="7"/);
+  assert.match(asking, /data-undo-no="7"/);
+  const served = historyHtml([{ ...item, can_undo: false, why_not: "1 of its questions has been put in a practice paper." }]);
+  assert.match(served, /disabled>Undo this import/);
+  assert.match(served, /has been put in a practice paper/);
+  assert.equal(historyHtml([]), "<p>No imports yet.</p>");
+});

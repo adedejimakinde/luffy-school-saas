@@ -7,8 +7,9 @@ which lives there too. `practice/tests/test_separation.py` holds that: no query 
 practice request names a school's schema or table.
 
 **No person.** The paper is drawn and sent; the answers and the score never come back.
-The one write is `count`, which adds one to a number (`practice.paper.count`) and keeps
-nothing about who asked: no address, no cookie, no time but the day.
+The writes are `count`, which adds one to a number (`practice.paper.count`) and keeps
+nothing about who asked: no address, no cookie, no time but the day; and the paper's
+note of the day a question is first served (`first_served_on`), about the question alone.
 
 **A question's picture** is `picture`, sent only while a live question names it
 (`practice.pictures.sendable`), from the platform's own files, as a blog post's picture is.
