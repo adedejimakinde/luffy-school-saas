@@ -3,15 +3,19 @@
 import json
 import re
 from datetime import datetime, timezone as dt_timezone
+from importlib import import_module
 from pathlib import Path
 from unittest import mock
 
+from django.apps import apps
 from django.conf import settings
 from django.utils import timezone
 
 from blog import workflow
-from blog.models import Status
+from blog.models import Post, Status
+from blog.views import split_after_opening
 from website.tests.sitemaps import sitemap_xml
+from website.views import sitemap_entries
 
 from .fixtures import BlogSetUp, SITE
 
@@ -263,12 +267,67 @@ class FreeToolLinkTests(BlogSetUp):
 
     SLUG = "calculate-class-positions-nigerian-report-card"
 
-    def test_the_post_links_to_the_calculator(self):
-        self.published(slug=self.SLUG)
+    BODY = "The opening paragraph.\n\n## Step one\n\nMore words."
+    NOTE = "how-to-check-secondary-school-results-online-nigeria"
+
+    def page_of_it(self):
+        post = self.published(slug=self.SLUG)
+        workflow.save(self.editor, post, {"body": self.BODY})
+        response = self.site(f"/blog/{self.SLUG}/")
+        self.assertEqual(response.status_code, 200)
+        return response.content.decode()
+
+    def test_the_calculator_is_offered_once_between_the_opening_and_the_first_heading(self):
+        page = self.page_of_it()
+        self.assertEqual(page.count('class="post-tool"'), 1)
+        self.assertRegex(page, r'(?s)<aside class="post-tool"[^>]*>.*?<a class="btn btn-primary" '
+                               r'href="/tools/class-position-calculator/">Open the free calculator</a>')
+        order = [page.index(part) for part in (
+            "The opening paragraph.", 'class="post-tool"', "To calculate class position, add each student",
+            "<h2>Step one</h2>")]
+        self.assertEqual(order, sorted(order))
+        self.assertEqual(page.count("<h1"), 1)
+        self.assertIn(f'<link rel="canonical" href="https://{SITE}/blog/{self.SLUG}/">', page)
+        (data,) = re.findall(r'<script type="application/ld\+json">(.*?)</script>', page, re.S)
+        self.assertIn("Article", [node["@type"] for node in json.loads(data)["@graph"]])
+
+    def test_the_opening_is_cut_at_the_first_paragraph_or_the_first_heading(self):
+        self.assertEqual(split_after_opening("<p>a</p><p>b</p><h2>c</h2>"), ("<p>a</p>", "<p>b</p><h2>c</h2>"))
+        self.assertEqual(split_after_opening("<h2>c</h2><p>a</p>"), ("", "<h2>c</h2><p>a</p>"))
+        self.assertEqual(split_after_opening("<ul><li>a</li></ul>"), ("<ul><li>a</li></ul>", ""))
+
+    def test_the_migration_sets_the_search_title_once_and_moves_the_date_once(self):
+        migration = import_module("blog.migrations.0003_class_position_post_search_title")
+        post = self.published(slug=self.SLUG)
+        Post.objects.filter(pk=post.pk).update(updated_at=datetime(2026, 1, 1, tzinfo=dt_timezone.utc))
+        later = datetime(2026, 12, 23, 9, tzinfo=dt_timezone.utc)
+        with mock.patch("django.utils.timezone.now", return_value=later):
+            migration.retitle(apps, None)
+        with mock.patch("django.utils.timezone.now", return_value=later.replace(day=28)):
+            migration.retitle(apps, None)
+        found = self.reload(post)
+        self.assertEqual((found.title, found.slug, found.html), (post.title, post.slug, post.html))
+        self.assertEqual(found.updated_at, later)
         page = self.site(f"/blog/{self.SLUG}/").content.decode()
-        self.assertRegex(page, r'(?s)<aside class="wrap post-tool"[^>]*>.*?<a class="btn btn-primary" href="/tools/class-position-calculator/">')
-        self.assertIn("Class position and grade calculator", page)
-        self.assertLess(page.index('class="wrap post-tool"'), page.index("post-cta"))
+        title = "How to Calculate Class Position in Nigeria (Free Calculator)"
+        self.assertIn(f"<title>{title}</title>", page)
+        self.assertIn(f'<meta property="og:title" content="{title}">', page)
+        self.assertIn('<meta name="description" content="Work out totals, averages and class positions', page)
+        self.assertIn('"dateModified":"2026-12-23', page.replace('": "', '":"'))
+        self.assertIn((f"https://{SITE}/blog/{self.SLUG}/", "2026-12-23"), sitemap_entries())
+
+    def test_the_result_checker_links_to_the_post_only_while_it_is_live(self):
+        link = f'<a href="/blog/{self.NOTE}/">How to check school results online</a>'
+        page = self.site("/school-result-checker/").content.decode()
+        self.assertIn("Checking your own or your child&#x27;s result?", page)
+        self.assertIn("only your school can.", page)
+        self.assertNotIn(self.NOTE, page)
+        self.published(slug=self.NOTE)
+        page = self.site("/school-result-checker/").content.decode()
+        self.assertEqual(page.count(link), 1)
+        self.assertEqual(page.count("<h1"), 1)
+        self.assertIn(f'<link rel="canonical" href="https://{SITE}/school-result-checker/">', page)
+        self.assertNotIn('id="note-title"', self.site("/pricing/").content.decode())
 
     def test_every_other_post_has_no_such_link(self):
         self.published(slug="some-other-post")

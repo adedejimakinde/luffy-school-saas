@@ -28,6 +28,14 @@ questions are the page's FAQPage structured data, from the same list
 </section>
 </div>
 
+{% if page.note %}<section class="land-related land-note" aria-labelledby="note-title">
+  <div class="wrap">
+    <h2 id="note-title">{{ page.note.heading }}</h2>
+    <p>{{ page.note.text|nobreak }}</p>
+    {% if note_link %}<p><a href="{{ note_link }}">{{ page.note.link }}</a></p>{% endif %}
+  </div>
+</section>{% endif %}
+
 {% if groups %}
 <div class="wrap pricing-page land-price">
   <div class="price-card price-card-wide">

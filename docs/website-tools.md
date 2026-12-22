@@ -95,7 +95,9 @@ screen keep the name exactly. A sheet of more than eight columns turns landscape
   390 wide and at 130% text, and that nothing is sent.
 
 The blog post `/blog/calculate-class-positions-nigerian-report-card/` links here
-through `blog.views.FREE_TOOLS`, because a post's words live in the database.
+through `blog.views.FREE_TOOLS`, because a post's words live in the database. The block is drawn after the
+post's opening paragraph, with a short answer under it. The post's search title and description were set by
+`blog/migrations/0003`.
 
 ## Exam paper shuffler
 

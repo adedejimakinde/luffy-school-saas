@@ -135,7 +135,11 @@ class TheWordsTests(SchoolSetUp):
             with self.subTest(path=path):
                 self.assertNotRegex(page, DASHES, "an en or em dash anywhere in the page")
                 self.assertNotIn("!", text)
-                self.assertNotIn("?", visible_text(page, questions=False), "a question outside the questions")
+                outside = visible_text(page, questions=False)
+                # The one heading the owner wrote as a question, for a parent or a student who landed here.
+                note = landing.BY_NAME["site-school-result-checker"].note
+                outside = outside.replace(note.heading, "")
+                self.assertNotIn("?", outside, "a question outside the questions")
                 self.assertNotRegex(text, r"(^|[.:] )Imagine\b")
                 for word in BANNED:
                     self.assertNotRegex(text.lower(), rf"(?<![a-z]){re.escape(word)}(?![a-z])", word)
