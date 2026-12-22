@@ -601,11 +601,21 @@ jobs:
 
       - name: Push the candidates (main only)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        # ghcr.io now and then refuses a push with "unknown blob", so each image
+        # gets four tries, and the last one's failure fails the job.
         run: |
+          retry() {
+            for wait in 10 20 40; do
+              "$@" && return
+              echo "::warning::$* failed; trying again in ${wait}s."
+              sleep "$wait"
+            done
+            "$@"
+          }
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-          docker push "$APP_IMAGE"
-          docker push "$CADDY_IMAGE"
-          docker push "$POSTGRES_IMAGE"
+          retry docker push "$APP_IMAGE"
+          retry docker push "$CADDY_IMAGE"
+          retry docker push "$POSTGRES_IMAGE"
 
   # The candidates get the plain SHA name, on `main`, once `test` and `image`
   # have both passed on this commit — and not before, which is the point of
