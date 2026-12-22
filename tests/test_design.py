@@ -99,6 +99,7 @@ NOT_ON_THE_DESIGN = {
     # school's own crest and colour.
     "results/templates/results/report_card.html",
     "results/templates/results/report_card_ogun.html",
+    "results/templates/results/report_card_oyo.html",
     # The master broadsheet's paper (`results.broadsheet_files`): a WeasyPrint
     # document in the school's own colour, like the cards.
     "results/templates/results/broadsheet_print.html",
@@ -115,6 +116,7 @@ NOT_ON_THE_DESIGN = {
 WEASYPRINT_DOCUMENTS = {
     "results/templates/results/report_card.html",
     "results/templates/results/report_card_ogun.html",
+    "results/templates/results/report_card_oyo.html",
     "results/templates/results/checker_slips.html",
     "cbt/templates/cbt/exam_slips.html",
     "idcards/templates/idcards/sheet.html",
