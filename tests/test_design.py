@@ -79,6 +79,7 @@ GRADIENTS = {
 #: Screens that extend Django's own admin (`practice/admin.py`): the admin's look on the
 #: portal's `/admin/`, its doctype and language written by Django's `admin/base.html`.
 DJANGO_ADMIN = {
+    "practice/templates/admin/practice/practicequestion/change_form.html",
     "practice/templates/admin/practice/practicequestion/change_list.html",
     "practice/templates/admin/practice/practicequestion/import.html",
 }

@@ -20,6 +20,13 @@ by row (or by file, for a file in the zip no row reaches). Then the pictures the
 name are handed to the upload service, once each however many rows name them, and the
 rows saved, in one transaction.
 
+**Updating pictures** (`check_update()`, `save_update()`). The other thing a file can do:
+change the pictures of questions already in the bank. It needs `subject`, `stem` and any of
+the picture columns; a row is matched by its subject and exact stem, leading and trailing
+spaces aside. Only the picture and description columns filled in are changed, a blank cell
+changes nothing, and every other column is ignored. The pictures are checked exactly as
+above.
+
 **Two halves, one check.** `check()` reads the file and runs every check above, and says
 what it found: each problem by row and column, with the reason and how to fix it
 (`Problem`), the rows ready to save, the rows skipped, and a look at the first rows.
@@ -28,6 +35,7 @@ together, and the staged import in the admin (`practice.staging`) calls the same
 there is no second set of checks anywhere.
 """
 
+import copy
 import csv
 import hashlib
 import io
@@ -37,6 +45,7 @@ from datetime import datetime
 
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import DatabaseError, transaction
+from django.utils import timezone
 
 from . import pictures as pics
 from .models import IMAGE_FIELDS, LETTERS, MAX_IMAGE_ALT, PracticeQuestion
@@ -110,6 +119,9 @@ class Outcome:
     keys: list = field(default_factory=list)
     #: The questions saved.
     questions: list = field(default_factory=list)
+    #: An update: how many questions were changed, and what was changed on each.
+    updated: int = 0
+    changes: list = field(default_factory=list)
 
 
 @dataclass
@@ -180,6 +192,34 @@ def _placeholder(name):
     return hashlib.sha256(name.casefold().encode()).hexdigest()[:32]
 
 
+def _file_problem(column, value, pictures):
+    """What is wrong with the picture file one cell names, or None."""
+    wrong = pics.name_problem(value)
+    if wrong:
+        return Problem(f"{value!r} {wrong}", column=column,
+                       fix="Name the picture by its file name alone, the same in the CSV and in the zip.")
+    if not pics.type_of(value):
+        return Problem(f"{value!r} is not {pics.TYPE_WORDS}", column=column,
+                       fix="Use a PNG, JPG, WebP or SVG picture, and name it so in the CSV.")
+    if pictures is None:
+        return Problem(f"names {value!r}, but no zip of pictures was uploaded with the file", column=column,
+                       fix="Add the zip of pictures, or one zip with the CSV and the pictures together.")
+    if pictures.problem(value):
+        return Problem(f"{value!r} {pictures.problem(value)}", column=column,
+                       fix=f"Replace {value} in the zip, then add the zip again.")
+    if pictures.get(value) is None:
+        return Problem(f"{value!r} is not in the zip", column=column,
+                       fix=f"Put {value} in the zip, or correct the file name in the CSV.")
+    return None
+
+
+def _no_description(name):
+    return Problem(
+        "is blank: describe the picture for a candidate who cannot see it", column=f"{name}_alt",
+        fix=f"Write what the picture shows, in at most {MAX_IMAGE_ALT} characters.",
+    )
+
+
 def _picture_problems(row, pictures):
     """Each problem with the pictures one row names, and `{field: file name}` of those it names."""
     problems, named = [], {}
@@ -192,31 +232,13 @@ def _picture_problems(row, pictures):
                     fix=f"Name the picture's file in {name}, or clear {name}_alt.",
                 ))
             continue
-        wrong = pics.name_problem(value)
+        wrong = _file_problem(name, value, pictures)
         if wrong:
-            problems.append(Problem(f"{value!r} {wrong}", column=name,
-                                    fix="Name the picture by its file name alone, the same in the CSV and in the zip."))
-        elif not pics.type_of(value):
-            problems.append(Problem(f"{value!r} is not {pics.TYPE_WORDS}", column=name,
-                                    fix="Use a PNG, JPG, WebP or SVG picture, and name it so in the CSV."))
-        elif pictures is None:
-            problems.append(Problem(
-                f"names {value!r}, but no zip of pictures was uploaded with the file", column=name,
-                fix="Add the zip of pictures, or one zip with the CSV and the pictures together.",
-            ))
-        elif pictures.problem(value):
-            problems.append(Problem(f"{value!r} {pictures.problem(value)}", column=name,
-                                    fix=f"Replace {value} in the zip, then add the zip again."))
-        elif pictures.get(value) is None:
-            problems.append(Problem(f"{value!r} is not in the zip", column=name,
-                                    fix=f"Put {value} in the zip, or correct the file name in the CSV."))
+            problems.append(wrong)
         else:
             named[name] = value
         if not alt:
-            problems.append(Problem(
-                "is blank: describe the picture for a candidate who cannot see it", column=f"{name}_alt",
-                fix=f"Write what the picture shows, in at most {MAX_IMAGE_ALT} characters.",
-            ))
+            problems.append(_no_description(name))
     return problems, named
 
 
@@ -335,15 +357,19 @@ def check(text, pictures=None):
         seen.add(key)
         checked.ready.append((question, named, number))
         _peek(checked, number, row, subject, answer, status, "new")
-    if pictures is not None:
-        # A file in the zip that is not a picture is refused whether or not a row names it;
-        # the rows that name one have said so above, with their row.
-        checked.problems += [Problem(error, fix=_ZIP_FIX) for error in pictures.errors]
-        checked.problems += [
-            Problem(f"In the zip, {name!r} {problem}.", fix=_ZIP_FIX)
-            for key, (name, problem) in sorted(pictures.problems.items()) if key not in reached
-        ]
+    checked.problems += _zip_problems(pictures, reached)
     return checked
+
+
+def _zip_problems(pictures, reached):
+    """The zip's own problems. A file in it that is not a picture is refused whether or not a
+    row names it; the rows that name one have said so already, with their row."""
+    if pictures is None:
+        return []
+    return [Problem(error, fix=_ZIP_FIX) for error in pictures.errors] + [
+        Problem(f"In the zip, {name!r} {problem}.", fix=_ZIP_FIX)
+        for key, (name, problem) in sorted(pictures.problems.items()) if key not in reached
+    ]
 
 
 def save(checked, pictures=None, by=None, source_import=None):
@@ -377,6 +403,207 @@ def save(checked, pictures=None, by=None, source_import=None):
     outcome.pictures = len(kept)
     outcome.keys = list(kept.values())
     outcome.questions = ready
+    return outcome
+
+
+# -- updating the pictures of questions already in the bank ----------------------------------
+
+
+UPDATE_REQUIRED = ("subject", "stem")
+
+
+@dataclass
+class Update:
+    """What one row changes on the question it matched."""
+
+    row: int
+    question: PracticeQuestion
+    #: `{field: (was, becomes)}` of the picture and description fields that change. A new
+    #: picture "becomes" a stand-in until it is kept.
+    fields: dict
+    #: `{picture field: file name}` of the new pictures.
+    named: dict
+
+
+@dataclass
+class CheckedUpdate:
+    problems: list = field(default_factory=list)
+    updates: list = field(default_factory=list)
+    #: Rows that matched a question and change nothing on it.
+    unchanged: int = 0
+    rows: int = 0
+
+    @property
+    def picture_names(self):
+        return {value.casefold() for update in self.updates for value in update.named.values()}
+
+
+def _exact_stem(subject, stem):
+    """A stem as a row is matched by it: exactly, but for the spaces around it (and whether a
+    line ends as Windows or anything else writes it)."""
+    return subject, stem.replace("\r\n", "\n").strip()
+
+
+def _change(row, question, named):
+    """`({field: (was, becomes)}, problems)` of one row against the question it matched."""
+    fields, problems = {}, []
+    for name in IMAGE_FIELDS:
+        given = row.get(f"{name}_alt", "")
+        key, alt = getattr(question, name), getattr(question, f"{name}_alt")
+        value = named.get(name)
+        if value is None:
+            if not given or row.get(name):  # nothing given, or its picture has a problem already
+                continue
+            if not key:
+                problems.append(Problem(
+                    f"is filled but the question has no picture there, and {name} names none",
+                    column=f"{name}_alt", fix=f"Name the picture's file in {name}, or clear {name}_alt.",
+                ))
+                continue
+        else:
+            fields[name] = (key, _placeholder(value))
+            if not given and not alt:
+                problems.append(_no_description(name))
+        if given and given != alt:
+            fields[f"{name}_alt"] = (alt, given)
+    return fields, problems
+
+
+def check_update(text, pictures=None, lock=False):
+    """Every check of a file that updates pictures, with nothing saved.
+
+    `lock` holds the matched questions until the transaction ends, for the check made
+    just before saving.
+    """
+    checked = CheckedUpdate()
+    reader = csv.DictReader(io.StringIO(text))
+    headers = [h.strip().lower() for h in (reader.fieldnames or [])]
+    missing = [c for c in UPDATE_REQUIRED if c not in headers]
+    if missing or not set(PICTURE_COLUMNS) & set(headers):
+        checked.problems.append(Problem(
+            f"The header row is missing: {', '.join(missing)}." if missing else "The header row names no picture column.",
+            fix=f"Name the columns subject, stem, and any of: {', '.join(PICTURE_COLUMNS)}.",
+        ))
+        return checked
+    reader.fieldnames = headers
+    rows = [
+        (number, {k: (v or "").strip() for k, v in row.items() if k})
+        for number, row in enumerate(reader, start=2)
+    ]
+    rows = [(number, row) for number, row in rows if any(row.values())]
+    checked.rows = len(rows)
+
+    subjects = {_SUBJECT.get(row.get("subject", "").lower()) for _, row in rows}
+    in_bank = {}
+    for pk, subject, stem in PracticeQuestion.objects.filter(subject__in=subjects - {None}).values_list("pk", "subject", "stem"):
+        in_bank.setdefault(_exact_stem(subject, stem), []).append(pk)
+    wanted = [
+        pk for _, row in rows
+        for pk in in_bank.get(_exact_stem(_SUBJECT.get(row.get("subject", "").lower()), row.get("stem", "")), [])
+    ]
+    matched = PracticeQuestion.objects.filter(pk__in=wanted)
+    if lock:
+        matched = matched.select_for_update()
+    questions = {q.pk: q for q in matched}
+
+    reached, first_row = set(), {}
+    for number, row in rows:
+        reached.update(row[name].casefold() for name in IMAGE_FIELDS if row.get(name))
+        problems, named = [], {}
+        subject = _SUBJECT.get(row.get("subject", "").lower())
+        stem = row.get("stem", "")
+        if not subject:
+            problems.append(Problem(f"{row.get('subject')!r} is not one of the practice subjects", column="subject",
+                                    fix=f"Use one of: {_SUBJECT_NAMES}."))
+        if not stem:
+            problems.append(Problem("is blank", column="stem", fix="Copy the question's stem, as it is in the bank."))
+        for name in IMAGE_FIELDS:
+            if row.get(name):
+                wrong = _file_problem(name, row[name], pictures)
+                if wrong:
+                    problems.append(wrong)
+                else:
+                    named[name] = row[name]
+        question = None
+        if subject and stem:
+            found = [pk for pk in in_bank.get(_exact_stem(subject, stem), []) if pk in questions]
+            if not found:
+                problems.append(Problem(
+                    f"matches no question in {BY_SLUG[subject].name}", column="stem",
+                    fix="Copy the stem exactly as it is in the bank, capital letters and all, and check the subject.",
+                ))
+            elif len(found) > 1:
+                problems.append(Problem(
+                    f"matches {len(found)} questions in {BY_SLUG[subject].name}", column="stem",
+                    fix="Change these on their own pages in the admin, or make their stems differ first.",
+                ))
+            elif found[0] in first_row:
+                problems.append(Problem(
+                    f"is the same question as row {first_row[found[0]]}", column="stem",
+                    fix="Put all of a question's pictures on one row.",
+                ))
+            else:
+                question = questions[found[0]]
+                first_row[question.pk] = number
+        fields = {}
+        if question is not None:
+            fields, more = _change(row, question, named)
+            problems += more
+        if fields and not problems:
+            # The model's own checks, on the question as it would be.
+            candidate = copy.copy(question)
+            for name, (_, becomes) in fields.items():
+                setattr(candidate, name, becomes)
+            try:
+                candidate.full_clean()
+            except ValidationError as exc:
+                problems += list(_clean_problems(exc))
+        if problems:
+            for problem in problems:
+                problem.row = number
+            checked.problems += problems
+        elif fields:
+            checked.updates.append(Update(number, question, fields, named))
+        else:
+            checked.unchanged += 1
+    checked.problems += _zip_problems(pictures, reached)
+    return checked
+
+
+def save_update(checked, pictures=None, by=None):
+    """Make every change `check_update()` found, with the new pictures, in one transaction.
+
+    Only for a check made with `lock=True` inside the caller's transaction, with no
+    problems. Only the changed fields are written. The `Outcome`'s `changes` is what was
+    changed, for the record that undoes it; the replaced pictures are kept for that.
+    """
+    if checked.problems:
+        raise ValueError("A file with problems is not saved.")
+    outcome, changes, kept = Outcome(), [], {}
+    try:
+        with transaction.atomic():
+            for update in checked.updates:
+                question, fields = update.question, dict(update.fields)
+                for name, value in update.named.items():
+                    wanted = value.casefold()
+                    if wanted not in kept:
+                        kept[wanted] = pics.store(pictures.get(value), by=by)
+                    fields[name] = (fields[name][0], kept[wanted])
+                for name, (_, becomes) in fields.items():
+                    setattr(question, name, becomes)
+                question.updated_at = timezone.now()
+                question.save(update_fields=[*fields, "updated_at"])
+                changes.append({"question": question.pk, "fields": {n: list(pair) for n, pair in fields.items()}})
+    except ValueError as exc:
+        outcome.errors.append(f"Nothing was saved. A picture could not be kept: {exc}")
+        return outcome
+    except DatabaseError as exc:
+        outcome.errors.append(f"Nothing was saved. The database refused a row: {exc}")
+        return outcome
+    outcome.updated = len(changes)
+    outcome.changes = changes
+    outcome.pictures = len(kept)
+    outcome.keys = list(kept.values())
     return outcome
 
 

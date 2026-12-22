@@ -1,0 +1,11 @@
+{% extends "admin/change_form.html" %}
+{% load static %}
+{% comment %}
+A practice question's page: Django's own, with the script that holds a chosen picture in
+memory (`static/practice-change/app.js`) and the phone's layout for the picture fields.
+{% endcomment %}
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'practice-change/change.css' %}">{% endblock %}
+{% block extrahead %}{{ block.super }}
+<script type="importmap">{{ import_map|safe }}</script>
+<script type="module" src="{% static 'practice-change/app.js' %}"></script>
+{% endblock %}

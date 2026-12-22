@@ -15,6 +15,10 @@ JPG, WebP or SVG by the file's own bytes; at most `MAX_PICTURE_BYTES` each and
 `MAX_ZIP_BYTES` for the zip, packed or unpacked; a plain file name, with no folder and
 no `..`. A picture is found by its file name, ignoring case.
 
+**One picture uploaded on a question's page** (`from_upload()`) passes the same checks as
+one in a zip: its name, its size and `prepare()`. A picture no question names any more is
+removed (`drop_unnamed()`), unless an update import still needs it to be undone.
+
 **Sent only for a live question** (`sendable()`, `practice.views.picture`): a key that no
 live question names is a 404, whatever else names it, and a draft's picture is seen only
 in the admin (`practice.admin`).
@@ -30,7 +34,7 @@ from files import images, service, svg
 from files.kinds import Kind, profile_for
 from files.models import State
 
-from .models import IMAGE_FIELDS, PracticeQuestion
+from .models import IMAGE_FIELDS, PracticeQuestion, QuestionImport
 
 KIND = Kind.QUESTION_IMAGE
 #: One picture, as it is in the zip.
@@ -106,7 +110,7 @@ def prepare(name: str, raw: bytes) -> bytes:
     if not raw:
         raise images.Refused("is empty")
     if len(raw) > MAX_PICTURE_BYTES:
-        raise images.Refused(f"is {_kb(len(raw))}, and a picture may be at most {_kb(MAX_PICTURE_BYTES)}")
+        raise images.Refused(_too_big(len(raw)))
     if expected == "SVG":
         if not svg.looks_like_svg(raw):
             raise images.Refused("is named .svg but is not an SVG picture")
@@ -130,8 +134,22 @@ def prepare(name: str, raw: bytes) -> bytes:
     return raw
 
 
+def from_upload(upload) -> Picture:
+    """One picture uploaded by itself, checked as a picture in a zip is, or `images.Refused`."""
+    wrong = name_problem(upload.name)
+    if wrong:
+        raise images.Refused(wrong)
+    if upload.size > MAX_PICTURE_BYTES:  # said before it is read
+        raise images.Refused(_too_big(upload.size))
+    return Picture(name=upload.name, data=prepare(upload.name, upload.read()))
+
+
 def _kb(n: int) -> str:
     return f"{-(-n // 1024):,} KB"
+
+
+def _too_big(n: int) -> str:
+    return f"is {_kb(n)}, and a picture may be at most {_kb(MAX_PICTURE_BYTES)}"
 
 
 def read_zip(upload, leave_out=()) -> Pictures:
@@ -174,7 +192,7 @@ def read_zip(upload, leave_out=()) -> Pictures:
                 out.problems[key] = (name, "is locked with a password. Zip it again without one")
                 continue
             if entry.file_size > MAX_PICTURE_BYTES:
-                out.problems[key] = (name, f"is {_kb(entry.file_size)}, and a picture may be at most {_kb(MAX_PICTURE_BYTES)}")
+                out.problems[key] = (name, _too_big(entry.file_size))
                 continue
             if not type_of(name):
                 out.problems[key] = (name, f"is not {TYPE_WORDS}")
@@ -243,6 +261,31 @@ def naming(key: str):
     return PracticeQuestion.objects.filter(condition)
 
 
+def held_for_undo() -> set:
+    """The keys an update import replaced, on questions still in the bank, not yet undone."""
+    was = {}
+    records = QuestionImport.objects.filter(kind=QuestionImport.Kind.UPDATE, undone_at__isnull=True)
+    for changes in records.values_list("changes", flat=True):
+        for change in changes or []:
+            for name, (old, _) in change["fields"].items():
+                if name in IMAGE_FIELDS and old:
+                    was.setdefault(change["question"], set()).add(old)
+    there = PracticeQuestion.objects.filter(pk__in=list(was)).values_list("pk", flat=True)
+    return {key for pk in there for key in was[pk]}
+
+
+def drop_unnamed(keys):
+    """Remove each of these pictures that no question names and no undo would put back."""
+    keys = sorted(k for k in set(keys) if k)
+    held = held_for_undo() if keys else set()
+    for key in keys:
+        if key in held or naming(key).exists():
+            continue
+        stored = service.find(key)
+        if stored is not None and stored.kind == KIND:
+            service.discard(stored)
+
+
 def sendable(key: str):
     """The stored picture, if a live question names it and it is drawn; otherwise None."""
     if not naming(key).filter(status=PracticeQuestion.Status.LIVE).exists():
@@ -259,6 +302,9 @@ __all__ = [
     "MAX_ZIP_BYTES",
     "Picture",
     "Pictures",
+    "drop_unnamed",
+    "from_upload",
+    "held_for_undo",
     "name_problem",
     "naming",
     "prepare",

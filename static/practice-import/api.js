@@ -125,6 +125,27 @@ export function zipProblem(name, buffer, limits) {
   return `In ${name}, each picture may be at most ${kb(limits.picture)}: ${listed}${more}. Save them smaller, zip them again and add the zip.`;
 }
 
+/** Give a form's file field an in-memory copy of its file (`practice-change/app.js`). Resolves to false when the file cannot be read. */
+export async function hold(input, { Transfer = globalThis.DataTransfer, Copy = globalThis.File } = {}) {
+  const file = input.files && input.files[0];
+  if (!file) return true;
+  let buffer;
+  try {
+    buffer = await file.arrayBuffer();
+  } catch {
+    input.value = "";
+    return false;
+  }
+  try {
+    const transfer = new Transfer();
+    transfer.items.add(new Copy([buffer], file.name, { type: file.type }));
+    input.files = transfer.files;
+  } catch {
+    // No DataTransfer here: the field keeps the file as it was chosen.
+  }
+  return true;
+}
+
 /** Whether a failed request is worth sending again: the network, a busy or broken server. */
 export function retryable(status) {
   return status === 0 || status === 408 || status === 429 || status >= 500;

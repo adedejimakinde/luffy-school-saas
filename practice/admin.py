@@ -20,15 +20,23 @@ Pictures come in with the CSV, in a zip beside it or in one zip with it (`practi
 `practice.pictures`). The question's page shows a small preview of each, sent by this
 admin's own route (`picture_view`) to a staff superuser only, so a draft's picture is
 seen here and nowhere else. A picture's key is not edited by hand; its description is.
+
+**Replacing and removing** (`QuestionForm`): under each preview the question's page has
+Replace picture and, where there is one, Remove picture. A new file passes the import's own
+checks (`practice.pictures.from_upload`); a replaced picture keeps its description, and a
+removed one takes its description with it. `static/practice-change/` holds each chosen
+file in memory, so a phone cannot break the save.
 """
 
+import hashlib
 import json
 from functools import wraps
 from urllib.parse import unquote
 
+from django import forms
 from django.contrib import admin, messages
 from django.contrib.auth.views import redirect_to_login
-from django.http import Http404, HttpResponse, JsonResponse
+from django.http import Http404, HttpResponse, HttpResponseRedirect, JsonResponse
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils.html import format_html
@@ -36,14 +44,16 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
 
 import pages
-from files import service
+from files import images, service
 from files.views import PRIVATE, send
 
 from . import importing, pictures, staging
-from .models import IMAGE_FIELDS, PracticeCount, PracticeQuestion
+from .models import IMAGE_FIELDS, PracticeCount, PracticeQuestion, QuestionImport
 
 #: The import page's modules, entry point last (`pages.import_map`, `tests/test_pages.py`).
 IMPORT_MODULES = ("web/html.js", "practice-import/api.js", "practice-import/app.js")
+#: And a question's own page: what holds a chosen picture in memory.
+CHANGE_MODULES = ("practice-import/api.js", "practice-change/app.js")
 
 
 def staff_superuser(request):
@@ -110,13 +120,90 @@ def _preview(field):
             return "No picture"
         src = reverse("admin:practice_practicequestion_picture", args=[key])
         return format_html(
-            '<img src="{}" alt="{}" style="display:block;max-width:240px;max-height:160px;height:auto;'
+            '<img src="{}" alt="{}" style="display:block;max-width:min(240px,100%);max-height:160px;height:auto;'
             'border:1px solid #ccc;background:#fff">',
             src, getattr(obj, f"{field}_alt", ""),
         )
 
     show.__name__ = f"{field}_preview"
     return show
+
+
+#: What a phone's file chooser offers: the types `pictures.prepare` takes. Naming them also
+#: has an iPhone hand over a JPEG rather than its HEIC.
+ACCEPT = ".png,.jpg,.jpeg,.webp,.svg,image/png,image/jpeg,image/webp,image/svg+xml"
+
+
+class PictureNotKept(Exception):
+    """The upload service would not take a checked picture: nothing is saved."""
+
+
+def _replace_field():
+    return forms.FileField(
+        label="Replace picture", required=False, widget=forms.FileInput(attrs={"accept": ACCEPT}),
+        help_text=f"A PNG, JPG, WebP or SVG picture, at most {pictures.MAX_PICTURE_BYTES // 1024} KB.",
+    )
+
+
+def _remove_field():
+    return forms.BooleanField(
+        label="Remove picture", required=False, help_text="Also clears its description.",
+    )
+
+
+class QuestionForm(forms.ModelForm):
+    """A question, with a new file or a removal for each of its pictures."""
+
+    stem_image_upload = _replace_field()
+    option_a_image_upload = _replace_field()
+    option_b_image_upload = _replace_field()
+    option_c_image_upload = _replace_field()
+    option_d_image_upload = _replace_field()
+    stem_image_remove = _remove_field()
+    option_a_image_remove = _remove_field()
+    option_b_image_remove = _remove_field()
+    option_c_image_remove = _remove_field()
+    option_d_image_remove = _remove_field()
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk is None:  # pictures are uploaded on a question already saved
+            for name in IMAGE_FIELDS:
+                del self.fields[f"{name}_upload"], self.fields[f"{name}_remove"]
+
+    def clean(self):
+        cleaned = super().clean()
+        for name in IMAGE_FIELDS:
+            upload, remove = cleaned.get(f"{name}_upload"), cleaned.get(f"{name}_remove")
+            if upload and remove:
+                self.add_error(f"{name}_upload", "Choose a new picture or tick Remove picture, not both.")
+            elif upload:
+                try:
+                    picture = pictures.from_upload(upload)
+                except images.Refused as exc:
+                    self.add_error(f"{name}_upload", f"{upload.name} {str(exc).rstrip('.')}.")
+                    continue
+                self.new_pictures[name] = picture
+                # A stand-in key, so the model's own checks see a picture there.
+                setattr(self.instance, name, hashlib.sha256(picture.data).hexdigest()[:32])
+            elif remove:
+                self.removed_pictures.append(name)
+                setattr(self.instance, name, "")
+                cleaned[f"{name}_alt"] = ""
+        return cleaned
+
+    def full_clean(self):
+        self.new_pictures, self.removed_pictures = {}, []
+        keys = {name: getattr(self.instance, name) for name in IMAGE_FIELDS}
+        try:
+            super().full_clean()
+        finally:
+            # The page's previews read the instance: it keeps what it had until it is saved.
+            for name, key in keys.items():
+                setattr(self.instance, name, key)
+        # A page cannot give a file field its file back, and a phone's user would not know.
+        if self.errors and any(self.files.get(f"{name}_upload") for name in IMAGE_FIELDS):
+            self.add_error(None, "Nothing was saved. Choose the new picture again before you save.")
 
 
 @admin.register(PracticeQuestion)
@@ -127,6 +214,7 @@ class PracticeQuestionAdmin(SuperuserOnly, admin.ModelAdmin):
     readonly_fields = (
         "created_at", "updated_at", "source_import", "first_served_on", *(f"{f}_preview" for f in IMAGE_FIELDS)
     )
+    form = QuestionForm
     fieldsets = (
         (None, {"fields": ("subject", "topic", "stem", "stem_image_preview", "stem_image_alt")}),
         ("Options", {"fields": (
@@ -148,6 +236,51 @@ class PracticeQuestionAdmin(SuperuserOnly, admin.ModelAdmin):
     @admin.display(description="Question")
     def short_stem(self, obj):
         return obj.stem if len(obj.stem) <= 80 else obj.stem[:79] + "…"
+
+    def get_fieldsets(self, request, obj=None):
+        """On a question's own page, Replace and Remove go under each picture's preview."""
+        fieldsets = super().get_fieldsets(request, obj)
+        if obj is None:
+            return fieldsets
+        out = []
+        for title, options in fieldsets:
+            fields = []
+            for name in options["fields"]:
+                fields.append(name)
+                if name.endswith("_preview"):
+                    picture = name.removesuffix("_preview")
+                    fields.append(f"{picture}_upload")
+                    if getattr(obj, picture):
+                        fields.append(f"{picture}_remove")
+            out.append((title, {**options, "fields": tuple(fields)}))
+        return out
+
+    def render_change_form(self, request, context, *args, **kwargs):
+        context["import_map"] = pages.import_map(*CHANGE_MODULES)
+        return super().render_change_form(request, context, *args, **kwargs)
+
+    def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
+        try:
+            return super().changeform_view(request, object_id, form_url, extra_context)
+        except PictureNotKept as exc:  # the save's transaction is rolled back by now
+            self.message_user(request, f"Nothing was saved. A picture could not be kept: {exc}", messages.ERROR)
+            return HttpResponseRedirect(request.get_full_path())
+
+    def save_model(self, request, obj, form, change):
+        before = set(obj.picture_keys)
+        kept = {}
+        for name, picture in form.new_pictures.items():
+            if picture.data not in kept:
+                try:
+                    kept[picture.data] = pictures.store(picture, by=request.user)
+                except ValueError as exc:
+                    raise PictureNotKept(str(exc)) from None
+            setattr(obj, name, kept[picture.data])
+        for name in form.removed_pictures:
+            setattr(obj, name, "")
+            setattr(obj, f"{name}_alt", "")
+        super().save_model(request, obj, form, change)
+        pictures.drop_unnamed(before - set(obj.picture_keys))
 
     def has_delete_permission(self, request, obj=None):
         """A draft may go; a question that was live is retired instead, and kept."""
@@ -197,6 +330,7 @@ class PracticeQuestionAdmin(SuperuserOnly, admin.ModelAdmin):
             path("import/upload/", route(self.import_upload), name=f"{name}_upload"),
             path("import/files/<int:file_id>/remove/", route(self.import_remove), name=f"{name}_remove"),
             path("import/clear/", route(self.import_clear), name=f"{name}_clear"),
+            path("import/mode/", route(self.import_mode), name=f"{name}_mode"),
             path("import/confirm/", route(self.import_confirm), name=f"{name}_confirm"),
             path("import/picture/", route(self.import_picture), name=f"{name}_picture"),
             path("import/problems.csv", route(self.import_problems), name=f"{name}_problems"),
@@ -220,8 +354,10 @@ class PracticeQuestionAdmin(SuperuserOnly, admin.ModelAdmin):
     # -- the staged import (`practice.staging`) ------------------------------------------
 
     def _state(self, request, fresh=False):
+        report = staging.report(request.user, fresh=fresh)  # first: it removes an expired upload
         return {
-            "report": staging.report(request.user, fresh=fresh),
+            "mode": staging.mode_of(request.user),
+            "report": report,
             "history": staging.history(),
         }
 
@@ -231,8 +367,10 @@ class PracticeQuestionAdmin(SuperuserOnly, admin.ModelAdmin):
             return HttpResponse(status=405)
         name = "admin:practice_practicequestion_import"
         urls = {
-            key: reverse(f"{name}_{key}") for key in ("state", "upload", "clear", "confirm", "picture", "problems")
+            key: reverse(f"{name}_{key}")
+            for key in ("state", "upload", "clear", "mode", "confirm", "picture", "problems")
         }
+        urls["current"] = reverse("admin:practice_practicequestion_picture", args=["KEY"])
         urls["remove"] = reverse(f"{name}_remove", args=[0])
         urls["undo"] = reverse(f"{name}_undo", args=[0])
         urls["list"] = reverse("admin:practice_practicequestion_changelist")
@@ -245,6 +383,7 @@ class PracticeQuestionAdmin(SuperuserOnly, admin.ModelAdmin):
                 "opts": self.model._meta,
                 "columns": importing.COLUMNS,
                 "picture_columns": importing.PICTURE_COLUMNS,
+                "modes": QuestionImport.Kind.choices,
                 "max_csv_mb": importing.MAX_BYTES // (1024 * 1024),
                 "max_picture_kb": pictures.MAX_PICTURE_BYTES // 1024,
                 "max_zip_mb": pictures.MAX_ZIP_BYTES // (1024 * 1024),
@@ -311,6 +450,18 @@ class PracticeQuestionAdmin(SuperuserOnly, admin.ModelAdmin):
         return _json(self._state(request))
 
     @import_route()
+    def import_mode(self, request):
+        if request.method != "POST":
+            return _json({"detail": "Use POST."}, 405)
+        try:
+            staging.set_mode(request.user, str(json.loads(request.body or b"{}").get("mode")))
+        except (ValueError, AttributeError):
+            return _json({"detail": "Say what the import should do."}, 400)
+        except staging.Refused as exc:
+            return _refused(exc)
+        return _json(self._state(request))
+
+    @import_route()
     def import_confirm(self, request):
         if request.method != "POST":
             return _json({"detail": "Use POST."}, 405)
@@ -322,21 +473,30 @@ class PracticeQuestionAdmin(SuperuserOnly, admin.ModelAdmin):
             record = staging.confirm(request.user, version)
         except staging.Refused as exc:
             return _refused(exc)
-        self.message_user(
-            request,
-            f"Imported {record.created} question(s)"
-            + (f" with {record.pictures} picture(s)" if record.pictures else "")
-            + (f", and skipped {record.skipped} already in the bank." if record.skipped else "."),
-            messages.SUCCESS,
-        )
+        listed = reverse("admin:practice_practicequestion_changelist")
+        if record.kind == QuestionImport.Kind.UPDATE:
+            said = f"Updated the pictures of {record.updated} question(s)."
+            ids = [c["question"] for c in record.changes]
+            # A very long list of ids is more than an address should carry.
+            link = f"{listed}?id__in={','.join(map(str, ids))}" if len(ids) <= 100 else listed
+        else:
+            said = (
+                f"Imported {record.created} question(s)"
+                + (f" with {record.pictures} picture(s)" if record.pictures else "")
+                + (f", and skipped {record.skipped} already in the bank." if record.skipped else ".")
+            )
+            link = f"{listed}?source_import={record.pk}"
+        self.message_user(request, said, messages.SUCCESS)
         return _json({
             "imported": {
                 "id": record.pk,
+                "kind": record.kind,
                 "created": record.created,
+                "updated": record.updated,
                 "skipped": record.skipped,
                 "pictures": record.pictures,
                 "files": record.file_names,
-                "link": f"{reverse('admin:practice_practicequestion_changelist')}?source_import={record.pk}",
+                "link": link,
             },
             **self._state(request),
         })
@@ -373,7 +533,8 @@ class PracticeQuestionAdmin(SuperuserOnly, admin.ModelAdmin):
             record = staging.undo(request.user, import_id)
         except staging.Refused as exc:
             return _refused(exc)
-        return _json({"undone": {"id": record.pk, "removed": record.removed}, **self._state(request)})
+        undone = {"id": record.pk, "kind": record.kind, "removed": record.removed}
+        return _json({"undone": undone, **self._state(request)})
 
 
 @admin.register(PracticeCount)

@@ -51,8 +51,40 @@ every view), on the portal's `/admin/practice/practicequestion/`:
   may carry pictures, imported with a zip beside the CSV, or in one zip with it: see "Pictures".
   See "The staged import" below for how the page sends, checks and saves the files.
 - **Pictures in the admin**: the question's page shows a small preview of each picture,
-  sent by the admin's own route to staff superusers only. Its description is edited
-  there; the picture itself comes only through the import.
+  sent by the admin's own route to staff superusers only. Under each, **Replace picture**
+  and, where there is one, **Remove picture**; see "Changing pictures" below.
+
+### Changing pictures
+
+Two ways, both with the import's own checks (types, 500 KB, SVG drawn as a PNG, a
+description of at most 200 characters) and staff superusers only.
+
+**On the question's page.** A replaced picture keeps its description, which stays
+editable. A removed one takes its description with it. An option left with no words and
+no picture is refused. A new picture can be added the same way where there is none, with
+its description. `static/practice-change/` reads each chosen file into memory at once, as
+the import page does, so a phone cannot break the save.
+
+**By an import that updates.** On the import page choose "Update pictures of questions
+already in the bank" (the default is "Add new questions").
+
+- The CSV needs `subject`, `stem` and any of the picture columns. Other columns are
+  ignored.
+- Each row is matched by subject and exact stem, capital letters and all; spaces before
+  and after, and Windows line endings, are set aside. A row that matches no question, or
+  more than one, or the same question as an earlier row, is a problem listed by row
+  number, and Update stays off.
+- Only the cells filled in are changed. A blank cell changes nothing, so a replaced
+  picture keeps its description unless the row gives a new one. Removing is done on the
+  question's page.
+- The preview shows every matched question with each picture now beside the new one.
+  "Update N questions" saves them in one transaction, all or none, and is refused if a
+  question changed after it was checked.
+- The history records the update. "Undo this import" puts the old pictures and
+  descriptions back, served questions included. It is refused if one of those fields was
+  changed again since (undo the later update first), so later work is never lost.
+- The replaced pictures are kept for as long as the update can be undone. Any other
+  picture no question names is removed.
 
 ### The staged import
 
@@ -79,7 +111,7 @@ three steps on one page, built so a phone cannot break it:
    (`QuestionImport`) are saved in one transaction, or nothing is. The screen then says what
    was made and links to it (`?source_import=` on the list).
 
-**Undo.** The page lists the last 20 imports: who, when, the files, and what each made.
+**Undo** (of an import that added questions; an update's is above). The page lists the last 20 imports: who, when, the files, and what each made.
 Undo, asked twice, deletes only the questions that import created and the pictures no other
 question names. Each question links to its import (`source_import`, empty for those there
 before). Undo is refused, with the reason, once any of its questions has been put in a
@@ -112,7 +144,7 @@ option_d_image_alt`. A file with only the twelve columns imports exactly as befo
 - **An option with a picture may have no words.** Every option has words, a picture, or
   both, and the four must still differ. The model and the database hold both rules.
 
-**The zip** is uploaded beside the CSV on the import page (Pictures (zip)), and only
+**The zip** is uploaded on the import page beside the CSV (or holds it), and is only
 needed when the file names pictures.
 
 | limit | |
