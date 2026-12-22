@@ -369,6 +369,12 @@ describe("questions with pictures", () => {
         assert.equal((await kept(page, "cbt-practice:subject:biology")).answers["1000"], 1);
         await page.locator(".sit-bar").getByRole("button", { name: /Next/ }).click();
         await page.waitForSelector("text=Question 2 of 40");
+        // The picture is lazy, and `decode()` asked before its load has started is refused
+        // (`EncodingError` in Chromium 141), though it then loads: wait for the load first.
+        await page.waitForFunction(() => {
+          const img = document.querySelector(".sit-question .sit-picture");
+          return img.complete && img.naturalWidth > 0;
+        });
         await page.locator(".sit-question .sit-picture").evaluate((img) => img.decode());
         assert.ok(asked.includes("second"));
 
