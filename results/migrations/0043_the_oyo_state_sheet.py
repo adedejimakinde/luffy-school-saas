@@ -52,6 +52,11 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
+        migrations.AddField(
+            model_name="promotiondecision",
+            name="released_status",
+            field=models.CharField(blank=True, db_default="", default="", max_length=16),
+        ),
         migrations.CreateModel(
             name="TermScheme",
             fields=[

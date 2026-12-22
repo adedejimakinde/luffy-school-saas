@@ -22,7 +22,7 @@
 import { csrfToken } from "../web/http.js";
 import { forgetPages, guardSignOut, registerWorker } from "../web/offline.js";
 import { indexedDbSnapshots, liveOrCopy } from "../web/snapshots.js";
-import { REFUSAL, SAVE, fetchSheet, fetchWhere, sendQueued, whoIsSignedIn } from "./api.js";
+import { REFUSAL, SAVE, fetchSheet, fetchWhere, fillFromRegister, sendQueued, whoIsSignedIn } from "./api.js";
 import {
   HELD,
   STOPPED,
@@ -711,6 +711,19 @@ export async function mount(
     if (action === "pick-class") {
       picked = { ...picked, classGroupId: Number(hit.dataset.class) };
       await openSheet();
+      return;
+    }
+    if (action === "fill-from-register" && state.step === "sheet" && !state.locked) {
+      const answer = await fillFromRegister({
+        assessmentId: picked.assessmentId,
+        classGroupId: picked.classGroupId,
+        fetchImpl,
+      });
+      await openSheet();
+      if (state.step === "sheet") {
+        state = { ...state, fillNote: answer.body.detail || "" };
+        draw();
+      }
       return;
     }
     if (action === "dismiss" && state.step === "sheet") {

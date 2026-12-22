@@ -187,6 +187,14 @@ def after_term_opened(term):
 
 
 @dataclass(frozen=True)
+class Cell:
+    """One paper's mark for one child, by part: what `split()` reads."""
+
+    part: str
+    score: Optional[int]
+
+
+@dataclass(frozen=True)
 class Split:
     """One subject's Oyo figures for one child. None where a part is not marked."""
 
@@ -313,6 +321,7 @@ def two_places(value) -> str:
 
 __all__ = [
     "CA_NOTE",
+    "Cell",
     "PAPERS",
     "SETTING_NOTE",
     "SHORT",

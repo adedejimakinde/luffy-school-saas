@@ -623,7 +623,7 @@ def _add_oyo_figures(line, assessments, scores, student_id, year, bands):
     from . import oyo
 
     figures = oyo.split(
-        _Cell(paper.part, scores.get((student_id, paper.pk)))
+        oyo.Cell(paper.part, scores.get((student_id, paper.pk)))
         for paper in assessments
         if paper.subject_id == line.subject_id
     )
@@ -641,12 +641,6 @@ def _add_oyo_figures(line, assessments, scores, student_id, year, bands):
     band = grades.grade_for(held.average, bands=bands)
     line.cumulative_letter = band.letter if band else ""
     line.cumulative_remark = band.remark if band else ""
-
-
-@dataclass(frozen=True)
-class _Cell:
-    part: str
-    score: int | None
 
 
 def _subject_line(card, subject, position, results, student_id, bands):

@@ -37,6 +37,7 @@ import {
   fetchClasses,
   fetchHealth,
   saveHealth,
+  saveOpenDay,
   saveRating,
   saveRemark,
 } from "./api.js";
@@ -225,6 +226,16 @@ export async function mount(root, { fetchImpl = fetch, classGroupId = null } = {
 
   root.addEventListener("submit", async (event) => {
     const form = event.target;
+    if (form && form.dataset && form.dataset.form === "open-day" && state.step === "child") {
+      if (event.preventDefault) event.preventDefault();
+      const raw = form.value ? String(form.value.value).trim() : "";
+      const value = raw === "" ? null : Number(raw);
+      const result = await saveOpenDay({ studentMembershipId: openChild, value, fetchImpl });
+      state = applySave(state, "open_day", result);
+      if (result.ok) state = { ...state, open_day: { ...state.open_day, value } };
+      draw();
+      return;
+    }
     if (!form || !form.dataset || form.dataset.form !== "health" || state.step !== "child") return;
     if (event.preventDefault) event.preventDefault();
     const values = {};

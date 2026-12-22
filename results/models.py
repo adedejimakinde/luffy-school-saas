@@ -1821,6 +1821,14 @@ class PromotionDecision(models.Model):
     #: what it saw that the arithmetic did not.
     note = models.TextField(blank=True)
 
+    #: Oyo State sheet (`docs/oyo-template.md`): the promotion status frozen on the
+    #: child's released third term sheet, where this decision differs from it.
+    #: `PromotionStatus`, or "not_stated" for a sheet that went home with none; blank
+    #: when there is no such sheet or the decision agrees with it. A decision that
+    #: differs needs a reason (`sessions.decide_many_as()`), and the released sheet
+    #: never changes: this row is the record that the two disagree.
+    released_status = models.CharField(max_length=16, blank=True, default="", db_default="")
+
     # A bare id, and nullable, for `TraitRating.rated_by_id`'s reasons: a
     # decision can arrive from an import of last year's records with nobody
     # behind it, and naming a fictional principal is worse than naming none.

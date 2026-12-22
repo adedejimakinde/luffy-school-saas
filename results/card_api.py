@@ -578,6 +578,94 @@ class OgunSheetOut(Schema):
     summary: Optional[OgunSummaryOut] = None
 
 
+class OyoSubjectOut(Schema):
+    """One subject's row on the Oyo State sheet, every figure as it prints. See `results.oyo_card`."""
+
+    name: str
+    #: Attendance, Notebook, Open Day, Textbook, School test, Teacher test; "-" unmarked.
+    parts: List[str]
+    ca_60: str
+    #: CA /60 divided by 2, exactly: "25.5", "26".
+    ca_30: str
+    exam: str
+    total: str
+    grade: str
+    remark: str
+    #: Third term only: each term's total out of 100, the cumulative average and grade.
+    first: Optional[str] = None
+    second: Optional[str] = None
+    third: Optional[str] = None
+    cumulative: Optional[str] = None
+    cumulative_grade: Optional[str] = None
+
+
+class OyoTotalsOut(Schema):
+    """The totals row: over the subjects whose every paper is marked."""
+
+    parts: List[str]
+    ca_60: str
+    ca_30: str
+    exam: str
+    total: str
+    out_of: int
+
+
+class OyoTraitOut(Schema):
+    name: str
+    score: Optional[int] = None
+
+
+class OyoTraitGroupOut(Schema):
+    label: str
+    traits: List[OyoTraitOut]
+
+
+class OyoSheetOut(Schema):
+    """The Oyo State report sheet (`docs/oyo-template.md`), every figure a string.
+
+    Present only on a card released on the Oyo State sheet. **No figure out of 200**:
+    the sheet's arithmetic counts the exam twice behind the scenes, and nothing a
+    family or a school reads shows it.
+    """
+
+    school_name: str
+    address: str
+    motto: str
+    approval_no: str
+    crest: Optional[str] = None
+    photo: Optional[str] = None
+    student_name: str
+    admission_number: str
+    class_name: str
+    sex: str
+    date_of_birth: str
+    state_of_origin: str
+    lga_of_origin: str
+    class_size: int
+    position: Optional[str] = None
+    days_opened: Optional[int] = None
+    days_present: Optional[int] = None
+    days_absent: Optional[int] = None
+    open_day_attended: str
+    open_day_date: str
+    term_ended: str
+    next_term_begins: str
+    third_term: bool
+    subjects: List[OyoSubjectOut]
+    totals: OyoTotalsOut
+    subject_count: int
+    average: str
+    cumulative_average: str
+    cumulative_grade: str
+    cumulative_notes: List[str]
+    promotion: Optional[str] = None
+    traits: List[OyoTraitGroupOut]
+    key: List[OgunKeyOut]
+    grade_key: List[str]
+    column_key: List[str]
+    ca_note: str
+
+
 class PlaceOut(Schema):
     """Where the child came in the class: "4th of 45", or "not ranked".
 
@@ -669,8 +757,10 @@ class ReportCardOut(Schema):
     #: field on a page a child carries home.
     is_revised: bool
 
-    total_scored: int
-    total_available: int
+    #: Null on an Oyo State card, whose arithmetic counts the exam twice: its sums
+    #: are not marks anybody obtained (`docs/oyo-template.md`). `oyo` has its figures.
+    total_scored: Optional[int]
+    total_available: Optional[int]
     own_average: Optional[str]
 
     #: The summary every card prints: marks obtained (`total_scored`) over
@@ -688,6 +778,8 @@ class ReportCardOut(Schema):
 
     #: The Ogun State sheet's own content, or null for a Standard school.
     ogun: Optional[OgunSheetOut] = None
+    #: The Oyo State sheet's own content, or null for any other card.
+    oyo: Optional[OyoSheetOut] = None
 
     #: **Kept, and no longer what a renderer reads.** The three raw columns
     #: stay on the payload because they are what the card was frozen with and a
@@ -1483,7 +1575,37 @@ def card_payload(card) -> ReportCardOut:
     sheet = ogun_card.sheet_for(card, payload, school_on_this_connection())
     if sheet is not None:
         payload.ogun = OgunSheetOut(**sheet)
+    from . import oyo_card
+
+    if oyo_card.prints_oyo(card):
+        _as_the_oyo_sheet(card, payload)
     return payload
+
+
+def _as_the_oyo_sheet(card, payload):
+    """An Oyo State card's payload: its sheet, and **no figure out of 200**.
+
+    The arithmetic behind an Oyo card counts the exam twice (`results.oyo`), so its
+    raw sums are half marks out of 200. They are taken off the payload here, the one
+    assembly of a card, so no page, PDF or export reading it can show one: the card's
+    and each subject's sums become null, a subject's percentage is its total out of
+    100, and the promotion is the status frozen at release.
+    """
+    from . import oyo_card
+    from .services import school_on_this_connection
+
+    payload.total_scored = None
+    payload.total_available = None
+    payload.percentage = payload.own_average
+    for line in payload.subjects:
+        line.total_scored = None
+        line.total_available = None
+    if card.promotion_frozen:
+        payload.promotion = PromotionOut(
+            status=card.promotion_status,
+            status_label=oyo_card.promotion_words(card.promotion_status),
+        )
+    payload.oyo = OyoSheetOut(**oyo_card.sheet_for(card, payload, school_on_this_connection()))
 
 
 # -- the marks grid ----------------------------------------------------------

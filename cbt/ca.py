@@ -75,13 +75,26 @@ def section_of(test, section_id=None):
     return found
 
 
+#: The parts of the Oyo State sheet a test score may go into (`docs/oyo-template.md`).
+#: Every other part (Attendance, Notebook, Open Day, Textbook, the exam) is refused.
+def _sendable_parts():
+    from gradebook.models import CBT_PARTS
+
+    return {""} | {part.value for part in CBT_PARTS}
+
+
 def columns_of(test, section=None):
-    """The CA columns a subject's scores may go into: that subject's papers this term."""
+    """The CA columns a subject's scores may go into: that subject's papers this term.
+
+    On the Oyo State sheet, only its School test and Teacher test parts, each out of 10.
+    """
     from gradebook.models import Assessment
 
     section = section or section_of(test)
     return list(
-        Assessment.objects.filter(term_id=test.term_id, subject_id=section.bank.subject_id).order_by("position", "name", "id")
+        Assessment.objects.filter(
+            term_id=test.term_id, subject_id=section.bank.subject_id, part__in=_sendable_parts()
+        ).order_by("position", "name", "id")
     )
 
 
@@ -93,6 +106,11 @@ def _column(test, assessment_id, section):
     ).first()
     if found is None:
         raise Refused(f"Choose one of {section.bank.subject.name}'s CA columns for the test's term.")
+    if found.part not in _sendable_parts():
+        raise Refused(
+            "On the Oyo State sheet a test score goes into the School test or the Teacher test, "
+            "each out of 10, and into no other part."
+        )
     return found
 
 
@@ -147,6 +165,10 @@ class Preview:
     counts: Dict[str, int] = field(default_factory=dict)
     locked_classes: List[dict] = field(default_factory=list)
     replaces_by_hand: int = 0
+    #: The column is a part of the Oyo State sheet, where **every** replace is
+    #: confirmed, by hand or not: the preview shows the old and the new mark.
+    oyo_part: bool = False
+    replaces: int = 0
 
 
 def _ours(test, assessment) -> Dict[int, int]:
@@ -249,6 +271,8 @@ def _preview(actor, school, test, assessment, existing, section) -> Preview:
         columns=columns_of(test, section), section=section,
         counts=counts, locked_classes=list(locked.values()),
         replaces_by_hand=sum(1 for x in lines if x.will == "replace" and x.by_hand),
+        oyo_part=bool(assessment.part),
+        replaces=sum(1 for x in lines if x.will == "replace"),
     )
 
 
@@ -312,6 +336,12 @@ def send_as(actor, school, test_id, assessment_id, existing, shown, *, confirm_r
             raise Refused(
                 f"{preview.replaces_by_hand} mark{' was' if preview.replaces_by_hand == 1 else 's were'} typed on the "
                 "marking sheet. Confirm that the test marks replace them, or keep them."
+            )
+        if preview.oyo_part and preview.replaces and existing == CaTransfer.Existing.REPLACE and not confirm_replace:
+            raise Refused(
+                f"{preview.replaces} student{' has' if preview.replaces == 1 else 's have'} a mark in "
+                f"{assessment.name} already. The preview shows the old and the new mark: confirm "
+                "that the test marks replace them, or keep them."
             )
         number = (CaTransfer.objects.filter(test=test).aggregate(n=Max("number"))["n"] or 0) + 1
         transfer = CaTransfer.objects.create(
