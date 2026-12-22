@@ -932,7 +932,9 @@ def _suggestion_for(membership, session, config) -> tuple[str, Decimal | None]:
     return suggested_status(average, config=config) or "", average
 
 
-def _record(membership, session, status, note, by, suggested, average, config) -> PromotionDecision:
+def _record(
+    membership, session, status, note, by, suggested, average, config, *, released_status=""
+) -> PromotionDecision:
     """The INSERT, with the suggestion it was made against frozen beside it."""
     # No `atomic()` here, and deliberately: this is a single INSERT, which is
     # already atomic. Two principals deciding at once is not a race to be
@@ -947,6 +949,7 @@ def _record(membership, session, status, note, by, suggested, average, config) -
         session_average=average if suggested else None,
         pass_mark_used=config.pass_mark if suggested else None,
         note=note,
+        released_status=released_status,
         decided_by_id=getattr(by, "pk", by),
     )
 
@@ -1103,6 +1106,11 @@ def decide_many_as(actor, session, choices, *, reason="") -> list[PromotionDecis
     or leaving. A blank reason with any such child refuses the whole act,
     naming them. Agreeing with the suggestion needs none.
 
+    **A decision that differs from a released Oyo State sheet** (`docs/oyo-template.md`)
+    needs a reason too, and the refusal is the warning: it names the status the sheet
+    went home with and says the sheet will not change. The row keeps both, the new
+    status and the released one (`PromotionDecision.released_status`).
+
     Authority, every status and the reason are checked, against the suggestion
     each row will carry, before the first row is written; the rows are written
     in one transaction, so a refusal leaves everybody undecided. The suggestion
@@ -1120,11 +1128,22 @@ def decide_many_as(actor, session, choices, *, reason="") -> list[PromotionDecis
         status = _require_a_status(status)
         suggested, average = _suggestion_for(membership, session, config)
         checked.append((membership, status, suggested, average))
+    released = released_statuses([m for m, *_ in checked], session)
+    differs = {
+        membership.pk: released[membership.pk]
+        for membership, status, _, _ in checked
+        if membership.pk in released and released[membership.pk] != status
+    }
 
     unexplained = [
         f"{_name_of(membership)} ({_why_needed(status, suggested)})"
         for membership, status, suggested, _ in checked
-        if needs_a_reason(status, suggested)
+        if needs_a_reason(status, suggested) and membership.pk not in differs
+    ] + [
+        f"{_name_of(membership)} (the released sheet says {_status_words(differs[membership.pk])}; "
+        f"this says {_status_words(status)}, and the released sheet will not change)"
+        for membership, status, _, _ in checked
+        if membership.pk in differs
     ]
     if unexplained and not reason:
         shown = ", ".join(unexplained[:3]) + (
@@ -1138,9 +1157,49 @@ def decide_many_as(actor, session, choices, *, reason="") -> list[PromotionDecis
 
     with transaction.atomic():
         return [
-            _record(membership, session, status, reason, actor, suggested, average, config)
+            _record(
+                membership, session, status, reason, actor, suggested, average, config,
+                released_status=_stored(differs.get(membership.pk)),
+            )
             for membership, status, suggested, average in checked
         ]
+
+
+#: How a frozen status that is blank ("Not stated") is kept on a decision row.
+NOT_STATED = "not_stated"
+
+
+def _stored(frozen):
+    if frozen is None:
+        return ""
+    return frozen or NOT_STATED
+
+
+def _status_words(status) -> str:
+    """"Promoted", "Promoted on trial", "Repeat", ..., or "Not stated" for none."""
+    from .oyo_card import promotion_words
+
+    return f'"{promotion_words(status)}"'
+
+
+def released_statuses(student_ids, session) -> dict:
+    """`{student: the promotion status frozen on their released Oyo third term sheet}`.
+
+    The status is `PromotionStatus` or "" for "Not stated". A child with no such sheet
+    is absent. The card is the one that went home (`cards.cards_for()`), so a later
+    revision that carried the status forward reads the same.
+    """
+    from academics.models import Term, TermName
+
+    from .cards import cards_for
+
+    ids = [getattr(s, "pk", s) for s in student_ids]
+    found = {}
+    for term in Term.objects.filter(session=session, name=TermName.THIRD):
+        for sid, card in cards_for(ids, term).items():
+            if card.promotion_frozen:
+                found.setdefault(sid, card.promotion_status)
+    return found
 
 
 def _name_of(membership) -> str:

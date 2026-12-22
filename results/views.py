@@ -64,6 +64,7 @@ CARD_MODULES = (
     "web/signout.js",
     "card/api.js",
     "card/ogun.js",
+    "card/oyo.js",
     "card/render.js",
     "card/states.js",
     "card/app.js",
@@ -323,6 +324,7 @@ def master_broadsheet_page(request, class_group_id: int, term_id: int):
 CHECKER_MODULES = (
     "web/html.js",
     "card/ogun.js",
+    "card/oyo.js",
     "card/render.js",
     "card/states.js",
     "checker/api.js",

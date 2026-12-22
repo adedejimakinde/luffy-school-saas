@@ -153,6 +153,8 @@ export function sheet({
   asOf = null,
   timeZone,
   now,
+  fill_from_register = false,
+  fillNote = null,
 } = {}) {
   return [
     '<section class="state state-sheet" data-state="sheet">',
@@ -170,6 +172,11 @@ export function sheet({
       saying: "Marks you type are kept on this phone and sent when you are connected.",
     }),
     warnings.map((warning) => `<p class="warning" role="note">${esc(warning)}</p>`).join(""),
+    fill_from_register && !locked
+      ? '<p class="fill"><button type="button" data-action="fill-from-register">Fill empty marks from the register</button> ' +
+        "Days present out of days opened, x 10, rounded half up. Marks already in are kept, and every mark stays editable.</p>"
+      : "",
+    fillNote ? `<p class="note" role="status">${esc(fillNote)}</p>` : "",
     notTheAuthor
       ? '<p class="not-the-author" role="alert">Somebody else is signed in on this browser now. ' +
         "Marks below that are not sent yet were entered under another account, and are sent " +
@@ -205,6 +212,26 @@ export function sheet({
  * shows the server's. Either way there is a **Dismiss**, because only the
  * teacher can decide their number is no longer wanted.
  */
+/**
+ * The running total beside a cell. On an Oyo State paper it is the sheet's own
+ * figures (CA /60, CA /30 and total /100, `gradebook/api.py` `OyoTotalOut`), never
+ * the raw sum, which counts the exam twice and is not a figure the school uses.
+ */
+function total(t) {
+  if (t && t.oyo) {
+    const o = t.oyo;
+    const shown = (v) => (v === null || v === undefined ? "-" : esc(v));
+    return (
+      `<span class="total">CA ${shown(o.ca_60)}/60, ${shown(o.ca_30)}/30; ` +
+      `total ${shown(o.total)}/100</span>`
+    );
+  }
+  return (
+    `<span class="total">${numberOrBlank(t && t.scored)}` +
+    `/${numberOrBlank(t && t.available)}</span>`
+  );
+}
+
 function cell(row, { locked, max_score, note, held }) {
   const id = row.student_membership_id;
   const shown = held && held.inBox ? held.value : row.value;
@@ -218,8 +245,7 @@ function cell(row, { locked, max_score, note, held }) {
     `data-version="${row.version === null || row.version === undefined ? "" : esc(row.version)}"`,
     locked ? " disabled" : "",
     ">",
-    `<span class="total">${numberOrBlank(row.total && row.total.scored)}`,
-    `/${numberOrBlank(row.total && row.total.available)}</span>`,
+    total(row.total),
     note
       ? `<span class="note" role="${note.kind === "queued" ? "status" : "alert"}">${esc(note.detail)}</span>`
       : "",

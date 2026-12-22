@@ -299,3 +299,20 @@ test("a refusal to start says the server's sentence and offers the controls agai
 test("the poll is a couple of seconds, not a hammer", () => {
   assert.ok(POLL_MS >= 1000);
 });
+
+test("an Oyo third term adds a cumulative average column after the average, and no other sheet has one", () => {
+  const oyo = {
+    ...SHEET,
+    template: "oyo",
+    cumulative: true,
+    rows: SHEET.rows.map((r, i) => ({ ...r, cumulative: ["81.25", "74.50", null][i] })),
+  };
+  const html = states.sheet({ sheet: oyo });
+  const head = html.slice(html.indexOf("<thead>"), html.indexOf("</thead>"));
+  assert.ok(head.indexOf("Average") < head.indexOf("Cumulative average"));
+  assert.ok(head.indexOf("Cumulative average") < head.indexOf("Position"));
+  assert.match(html, /<td class="num">81\.25<\/td>/);
+  // The footer's blank tail spans the extra column too.
+  assert.match(html, /<td colspan="7"><\/td>/);
+  assert.doesNotMatch(states.sheet({ sheet: SHEET }), /Cumulative average/);
+});

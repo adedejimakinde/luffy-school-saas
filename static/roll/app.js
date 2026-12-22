@@ -271,6 +271,8 @@ export async function mount(root, { fetchImpl = fetch, search = typeof location 
         learner_id: form.learner_id.value,
         sex: form.sex.value,
         date_of_birth: form.date_of_birth.value || null,
+        state_of_origin: form.state_of_origin ? form.state_of_origin.value : "",
+        lga_of_origin: form.lga_of_origin ? form.lga_of_origin.value : "",
       };
       const childId = state.details.childId;
       // The row's learner ID changes with this, so the roll is read again.

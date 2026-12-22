@@ -6,7 +6,7 @@
  * them.
  */
 
-import { deleteJson, getJson, putJson } from "../web/http.js";
+import { deleteJson, getJson, postJson, putJson } from "../web/http.js";
 import { HELD, STOPPED } from "./outbox.js";
 
 /** The states this page can be in, other than holding a sheet. */
@@ -41,6 +41,24 @@ export function sheetUrl(assessmentId, classGroupId) {
     `/api/gradebook/assessments/${encodeURIComponent(assessmentId)}/sheet/` +
     `?class_group_id=${encodeURIComponent(classGroupId)}`
   );
+}
+
+/** The Oyo State Attendance paper, filled from the register for this class. */
+export function fillUrl(assessmentId, classGroupId) {
+  return (
+    `/api/gradebook/assessments/${encodeURIComponent(assessmentId)}/fill-from-register/` +
+    `?class_group_id=${encodeURIComponent(classGroupId)}`
+  );
+}
+
+/** Fill the empty Attendance cells from the register. Marks already there are kept. */
+export async function fillFromRegister({ assessmentId, classGroupId, fetchImpl = fetch }) {
+  try {
+    const answer = await postJson(fillUrl(assessmentId, classGroupId), {}, { fetchImpl });
+    return { ok: answer.status === 200, status: answer.status, body: answer.body || {} };
+  } catch (error) {
+    return { ok: false, status: 0, body: { detail: String(error) } };
+  }
 }
 
 export function scoreUrl(assessmentId, studentMembershipId) {

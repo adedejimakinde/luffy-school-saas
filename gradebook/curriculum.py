@@ -201,11 +201,29 @@ def _require_no_class_in_the_chain(term, subject, doing):
             )
 
 
+def _require_not_the_oyo_sheet(term, doing):
+    """The Oyo State sheet's seven papers are the Ministry's, and are not reshaped here.
+
+    `docs/oyo-template.md`. A term on the Oyo scheme has exactly the sheet's papers
+    (`results.oyo.PAPERS`): another paper, or a part out of more than 10, would
+    make a CA that is not the Ministry's. Renaming is refused too, so the papers
+    keep the names the sheet prints.
+    """
+    from results import oyo
+
+    if oyo.is_oyo_term(term):
+        raise CurriculumRefused(
+            f"This term is on the Oyo State sheet, whose papers are fixed by the Ministry, "
+            f"so you cannot {doing} here."
+        )
+
+
 def create_paper_as(actor, school, subject, name, max_score):
     _require_authority(actor, school)
     term = current_term()
     if term is None:
         raise CurriculumRefused("No term is open, so there is nothing to add a paper to. Set the current term first.")
+    _require_not_the_oyo_sheet(term, "add a paper")
     name, out_of = _text(name, "paper", 64), _out_of(max_score)
     if Assessment.objects.filter(term=term, subject=subject, name__iexact=name).exists():
         raise CurriculumRefused(f"{subject.name} already has a paper called {name} this term.")
@@ -224,6 +242,8 @@ def update_paper_as(actor, school, paper, name, max_score):
     name, out_of = _text(name, "paper", 64), _out_of(max_score)
     with transaction.atomic():
         paper = Assessment.objects.select_for_update().get(pk=paper.pk)
+        if paper.part:
+            _require_not_the_oyo_sheet(paper.term, "change one of its papers")
         if (
             Assessment.objects.filter(term=paper.term, subject=paper.subject, name__iexact=name)
             .exclude(pk=paper.pk)
@@ -243,6 +263,8 @@ def delete_paper_as(actor, school, paper):
     _require_authority(actor, school)
     with transaction.atomic():
         paper = Assessment.objects.select_for_update().get(pk=paper.pk)
+        if paper.part:
+            _require_not_the_oyo_sheet(paper.term, "remove one of its papers")
         if _marks_in(paper):
             raise CurriculumRefused(f"{paper.name} already has marks, so it cannot be removed.")
         _require_no_class_in_the_chain(paper.term, paper.subject, "remove a paper from")

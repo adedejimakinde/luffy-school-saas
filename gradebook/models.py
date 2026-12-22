@@ -53,6 +53,43 @@ class Department(models.TextChoices):
     TRADE = "trade", "Trade"
 
 
+class PaperPart(models.TextChoices):
+    """What a paper is on the Oyo State sheet (`docs/oyo-template.md`). Blank elsewhere.
+
+    The Oyo Ministry's six CA parts, each out of 10, and the exam out of 70. A
+    paper with a part is found by its part and never by its name, so a school
+    renaming "School test" to "Mid-term test" changes a heading and nothing else.
+
+    Two parts are special. **Open Day** is entered once per child per term by the
+    class teacher and copied to the Open Day paper of every subject
+    (`gradebook.open_day`); the subject teacher's grid shows it and cannot change
+    it, and a subject never counts on a card because of an Open Day mark alone.
+    **Attendance** may be filled from the register (`gradebook.attendance_fill`).
+    """
+
+    ATTENDANCE = "attendance", "Attendance"
+    NOTEBOOK = "notebook", "Notebook"
+    OPEN_DAY = "open_day", "Open Day"
+    TEXTBOOK = "textbook", "Textbook"
+    SCHOOL_TEST = "school_test", "School test"
+    TEACHER_TEST = "teacher_test", "Teacher test"
+    EXAM = "exam", "Exam"
+
+
+#: The six CA parts, in the order the sheet prints them.
+CA_PARTS = (
+    PaperPart.ATTENDANCE,
+    PaperPart.NOTEBOOK,
+    PaperPart.OPEN_DAY,
+    PaperPart.TEXTBOOK,
+    PaperPart.SCHOOL_TEST,
+    PaperPart.TEACHER_TEST,
+)
+
+#: The parts a CBT test's scores may be sent into (`cbt.ca`).
+CBT_PARTS = (PaperPart.SCHOOL_TEST, PaperPart.TEACHER_TEST)
+
+
 class Subject(models.Model):
     """One thing a school teaches. Per school, because curricula differ."""
 
@@ -137,6 +174,19 @@ class Assessment(models.Model):
     #: it as a percentage would be wrong by a factor of five.
     max_score = models.PositiveSmallIntegerField()
 
+    #: What the paper is on the Oyo State sheet, or blank (`PaperPart`).
+    part = models.CharField(max_length=16, choices=PaperPart, blank=True, default="", db_default="")
+
+    #: How many times each mark counts in the subject's total, a whole number.
+    #: **1 for every paper but an Oyo exam, which is 2.** The Oyo Ministry halves
+    #: the six CA parts (60 marks) to a CA out of 30 and adds the exam out of 70;
+    #: counting the CA once and the exam twice gives the same total in half marks,
+    #: out of 200, so every sum stays a whole number and the percentage
+    #: (`positions._percentage()`) is CA /30 + Exam exactly, x.5 included. The
+    #: half marks are arithmetic only: every Oyo output prints CA /30 and the
+    #: total out of 100 (`results.oyo`). Set by the Oyo presets and nothing else.
+    weight = models.PositiveSmallIntegerField(default=1, db_default=1)
+
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -158,6 +208,22 @@ class Assessment(models.Model):
             models.CheckConstraint(
                 condition=Q(max_score__gte=1),
                 name="an_assessment_is_worth_at_least_one_mark",
+            ),
+            models.CheckConstraint(
+                condition=Q(part__in=["", *PaperPart.values]),
+                name="a_paper_part_is_one_the_sheet_knows",
+            ),
+            # Only an Oyo exam counts twice, and it is out of 70.
+            models.CheckConstraint(
+                condition=Q(weight=1) | Q(weight=2, part="exam", max_score=70),
+                name="only_an_oyo_exam_counts_twice",
+            ),
+            # One paper per part per subject per term: Open Day is copied into
+            # "the" Open Day paper, and the sheet prints one column per part.
+            models.UniqueConstraint(
+                fields=["term", "subject", "part"],
+                condition=~Q(part=""),
+                name="one_paper_per_part_per_subject_term",
             ),
         ]
 

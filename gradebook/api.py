@@ -68,8 +68,8 @@ from accounts.models import Membership, Role
 from accounts.session import session_auth
 from results import services as results_services
 
-from . import assignments, services
-from .models import Assessment, Score
+from . import assignments, attendance_fill, services
+from .models import Assessment, PaperPart, Score
 
 #: Auth on the router rather than on each operation, unlike the invitation
 #: routes — those genuinely mix authenticated and anonymous halves, and spell it
@@ -80,6 +80,19 @@ router = Router(auth=session_auth)
 
 
 # -- response and request shapes ---------------------------------------------
+
+
+class OyoTotalOut(Schema):
+    """CA /60, CA /30, exam and total /100 for one child's subject, exact.
+
+    Strings for the halves, as the sheet prints them ("25.5", "75"); None where a
+    part or the exam is not marked yet.
+    """
+
+    ca_60: Optional[int] = None
+    ca_30: Optional[str] = None
+    exam: Optional[int] = None
+    total: Optional[str] = None
 
 
 class TotalOut(Schema):
@@ -94,6 +107,10 @@ class TotalOut(Schema):
     scored: int
     available: int
     marked: int
+    #: On an Oyo State paper, the subject's figures as the sheet prints them
+    #: (`results.oyo.split()`), which the screen shows in place of the raw sum.
+    #: None on every other paper.
+    oyo: Optional[OyoTotalOut] = None
 
 
 class ScoreOut(Schema):
@@ -151,6 +168,11 @@ class SheetOut(Schema):
     #: Why it is locked, for the sentence the screen shows. `None` when open.
     locked_reason: Optional[str] = None
     rows: List[SheetRowOut]
+    #: The Oyo State part this paper is ("open_day", "exam", ...), or "".
+    part: str = ""
+    #: The Attendance paper can be filled from the register here: the school has
+    #: switched it on and the term has its days opened (`attendance_fill`).
+    fill_from_register: bool = False
 
 
 class MarkableAssessmentOut(Schema):
@@ -330,9 +352,34 @@ def _running_total_scope(assessment):
     )
 
 
+def _oyo_totals(assessment, student_ids=None) -> dict:
+    """`student -> OyoTotalOut` for an Oyo State paper's subject; {} for any other paper."""
+    if not assessment.part:
+        return {}
+    from results import oyo
+
+    rows = _running_total_scope(assessment).filter(assessment__part__gt="")
+    if student_ids is not None:
+        rows = rows.filter(student_membership_id__in=list(student_ids))
+    cells = {}
+    for sid, part, value in rows.values_list("student_membership_id", "assessment__part", "value"):
+        cells.setdefault(sid, []).append(oyo.Cell(part, value))
+    out = {}
+    for sid, held in cells.items():
+        figures = oyo.split(held)
+        out[sid] = OyoTotalOut(
+            ca_60=figures.ca_60,
+            ca_30=None if figures.ca_30 is None else oyo.text(figures.ca_30),
+            exam=figures.exam,
+            total=None if figures.total is None else oyo.text(figures.total),
+        )
+    return out
+
+
 def _total_for(assessment, student_membership_id) -> TotalOut:
     return TotalOut(
-        **_running_total_scope(assessment).total_for(student_membership_id)
+        **_running_total_scope(assessment).total_for(student_membership_id),
+        oyo=_oyo_totals(assessment, [student_membership_id]).get(student_membership_id),
     )
 
 
@@ -356,11 +403,13 @@ def _totals_for_everyone(assessment) -> dict:
         )
         .order_by()
     )
+    oyo_totals = _oyo_totals(assessment)
     return {
         row["student_membership_id"]: TotalOut(
             scored=row["scored"] or 0,
             available=row["available"] or 0,
             marked=row["marked"] or 0,
+            oyo=oyo_totals.get(row["student_membership_id"]),
         )
         for row in grouped
     }
@@ -617,6 +666,24 @@ def marking_sheet(
     # to avoid for a read.
     sheet = results_services.sheet_for(group, assessment.term)
     open_for_writing = results_services.is_open_for_writing(sheet)
+    locked_reason = (
+        None
+        if open_for_writing
+        else (
+            f"{group.name} for {assessment.term} is "
+            f"{sheet.get_state_display().lower()}, so its marks cannot be "
+            f"changed here."
+        )
+    )
+    # The Open Day paper of the Oyo State sheet is the class teacher's, entered
+    # once and copied to every subject (`gradebook.open_day`): read-only here,
+    # and `services.set_score_as()` refuses it whatever the screen does.
+    if open_for_writing and assessment.part == PaperPart.OPEN_DAY:
+        open_for_writing = False
+        locked_reason = (
+            "The Open Day mark is entered once by the class teacher, on the "
+            "class's comments page, and copied to every subject."
+        )
 
     return SheetOut(
         assessment_id=assessment.pk,
@@ -627,15 +694,53 @@ def marking_sheet(
         class_group=group.name,
         max_score=assessment.max_score,
         locked=not open_for_writing,
-        locked_reason=None
-        if open_for_writing
-        else (
-            f"{group.name} for {assessment.term} is "
-            f"{sheet.get_state_display().lower()}, so its marks cannot be "
-            f"changed here."
-        ),
+        locked_reason=locked_reason,
         rows=rows,
+        part=assessment.part,
+        fill_from_register=open_for_writing
+        and assessment.part == PaperPart.ATTENDANCE
+        and attendance_fill.can_fill(assessment.term, assessment) is None,
     )
+
+
+class FilledOut(Schema):
+    detail: str
+    filled: int
+    kept: int
+
+
+@router.post(
+    "/assessments/{int:assessment_id}/fill-from-register/",
+    response={200: FilledOut, 403: MessageOut, 422: MessageOut, 423: MessageOut},
+)
+def fill_from_register(request, assessment_id: int, class_group_id: Optional[int] = None):
+    """Fill this class's empty Attendance marks from the register (`gradebook.attendance_fill`).
+
+    Days present out of days opened, x 10, rounded half up. A mark already in a cell
+    is kept. Host, authority, then the field, as on the sheet.
+    """
+    school = _school_of(request)
+    refused = _refuse_non_markers(request, school)
+    if refused is not None:
+        return refused
+    if class_group_id is None:
+        return 422, MessageOut(detail="Name the class with `class_group_id`.")
+    assessment = get_object_or_404(
+        Assessment.objects.select_related("subject", "term"), pk=assessment_id
+    )
+    group = get_object_or_404(ClassGroup, pk=class_group_id)
+    try:
+        filled, kept = attendance_fill.fill_as(request.user, school, assessment, group)
+    except services.NotAllowedToMark as exc:
+        return 403, MessageOut(detail=str(exc))
+    except services.MarksLocked as exc:
+        return 423, MessageOut(detail=str(exc))
+    except services.GradebookError as exc:
+        return 422, MessageOut(detail=str(exc))
+    detail = f"Filled {filled} from the register."
+    if kept:
+        detail += f" {kept} already had a mark, which was kept."
+    return 200, FilledOut(detail=detail, filled=filled, kept=kept)
 
 
 # -- saving one mark ---------------------------------------------------------

@@ -52,6 +52,8 @@ class RowOut(Schema):
     cells: List[Optional[str]]
     total: Optional[str]
     average: Optional[str]
+    #: The Oyo State third term: the overall cumulative average, two places.
+    cumulative: Optional[str] = None
     #: Absent (null) for everybody when the school hides positions.
     position: Optional[int] = None
     #: `{"A": 3, "B": 5}` for every letter in `grade_letters`; null for a
@@ -73,8 +75,10 @@ class BroadsheetOut(Schema):
     school: str
     #: True when the class is not released: these figures are live.
     preview: bool
-    #: "ogun" or "standard", which decides whether components get columns.
+    #: "oyo", "ogun" or "standard", which decides whether components get columns.
     template: str
+    #: An Oyo third term: every row has a cumulative average.
+    cumulative: bool = False
     show_position: bool
     ranked: int
     columns: List[ColumnOut]
@@ -134,7 +138,8 @@ def payload(sheet) -> BroadsheetOut:
         term=sheet.term,
         school=sheet.school,
         preview=sheet.preview,
-        template="ogun" if sheet.ogun else "standard",
+        template=sheet.template,
+        cumulative=sheet.cumulative,
         show_position=sheet.show_position,
         ranked=sheet.ranked,
         columns=[
@@ -149,6 +154,7 @@ def payload(sheet) -> BroadsheetOut:
                 cells=[_text(v) for v in r.values],
                 total=_text(r.total),
                 average=_text(r.average),
+                cumulative=_text(r.cumulative),
                 position=r.position if sheet.show_position else None,
                 grades={letter: r.grades.get(letter, 0) for letter in letters} if r.graded else None,
                 promotion=r.promotion,

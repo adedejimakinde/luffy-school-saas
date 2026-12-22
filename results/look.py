@@ -221,6 +221,31 @@ def set_show_ministry_as(actor, school, on: bool) -> ReportCardSettings:
     return row
 
 
+# -- the Oyo State sheet's two settings -----------------------------------------
+
+
+def set_oyo_settings_as(actor, school, *, fill_attendance_from_register=None, ministry_approval_no=None):
+    """The Oyo State sheet's register fill and the Ministry approval number.
+
+    Either may be left as it is (`None`). The approval number is trimmed, at most
+    40 characters; blank prints nothing. Principal or administrator.
+    """
+    _require_authority(actor, school)
+    row, _ = ReportCardSettings.objects.get_or_create(pk=1)
+    fields = ["updated_at"]
+    if fill_attendance_from_register is not None:
+        row.fill_attendance_from_register = bool(fill_attendance_from_register)
+        fields.append("fill_attendance_from_register")
+    if ministry_approval_no is not None:
+        number = " ".join(str(ministry_approval_no).split())
+        if len(number) > 40:
+            raise LookRefused("The Ministry approval number is at most 40 characters.")
+        row.ministry_approval_no = number
+        fields.append("ministry_approval_no")
+    row.save(update_fields=fields)
+    return row
+
+
 # -- what the card prints ----------------------------------------------------
 
 
@@ -291,6 +316,7 @@ __all__ = [
     "set_colour_as",
     "set_crest_as",
     "set_show_position_as",
+    "set_oyo_settings_as",
     "set_show_ministry_as",
     "settings",
 ]

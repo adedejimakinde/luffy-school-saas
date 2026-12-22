@@ -45,6 +45,8 @@ HEADINGS = [
     "Learner ID",
     "Sex",
     "Date of birth",
+    "State of origin",
+    "LGA of origin",
 ]
 
 
@@ -98,7 +100,7 @@ class ReadingAWorkbookTests(RollImportSetUp):
             bulk._read(bulk.read_upload(raw)),
             bulk._read(
                 "full_name,class_group,reference,username,guardian_name,guardian_contact,"
-                "learner_id,sex,date_of_birth\nAda Obi,JSS 1A,0100,,,,,,\n"
+                "learner_id,sex,date_of_birth,state_of_origin,lga_of_origin\nAda Obi,JSS 1A,0100,,,,,,,,\n"
             ),
         )
 

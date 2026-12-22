@@ -157,3 +157,38 @@ test("the page keeps asking only while the crest is being prepared", async () =>
   assert.equal(stillPreparing({ card: { crest_processing: false } }), false);
   assert.equal(stillPreparing({ step: "broken" }), false);
 });
+
+const TERMS = [
+  { term_id: 7, session: "2025/2026", name_label: "First term", starts_on: "2025-09-08", ends_on: "2025-12-12",
+    school_days: 60, is_current: true, attendance_cutoff: null, open_day: "2025-11-14" },
+  { term_id: 8, session: "2025/2026", name_label: "Second term", starts_on: "2026-01-12", ends_on: "2026-04-02",
+    school_days: 58, is_current: false, attendance_cutoff: null, open_day: null },
+];
+
+function oyoSection(html) {
+  const start = html.indexOf('<h2 id="oyo-template">');
+  return start < 0 ? "" : html.slice(start, html.indexOf("</section>", start));
+}
+
+test("the Oyo State setup is one section, drawn only while the Oyo template is chosen", () => {
+  for (const template of ["standard", "ogun"]) {
+    const html = states.shape({ ...SETUP, terms: TERMS, card: { ...CARD, template } });
+    assert.doesNotMatch(html, /oyo-template|data-form="oyo"|data-form="open-day"|ministry_approval_no/, template);
+  }
+
+  const html = states.shape({
+    ...SETUP,
+    terms: TERMS,
+    card: { ...CARD, template: "oyo", fill_attendance_from_register: true, ministry_approval_no: "OY/MOE/123" },
+  });
+  const section = oyoSection(html);
+  assert.match(section, /Oyo State template<\/h2>/);
+  assert.match(section, /name="fill_attendance_from_register" checked/);
+  assert.match(section, /value="OY\/MOE\/123"/);
+  assert.match(section, /data-form="open-day" data-term="7"/);
+  assert.match(section, /value="2025-11-14"/);
+  assert.match(section, /data-form="open-day" data-term="8"/);
+  assert.match(section, /Open Day, 2025\/2026 Second term/);
+  const elsewhere = html.replace(section, "");
+  assert.doesNotMatch(elsewhere, /data-form="oyo"|data-form="open-day"/, "the fields live in that section alone");
+});

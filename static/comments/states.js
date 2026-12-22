@@ -90,6 +90,7 @@ export function child({
   notes = {},
   health = null,
   healthNote = null,
+  open_day = null,
 } = {}) {
   return [
     '<section class="state state-child" data-state="child">',
@@ -101,6 +102,7 @@ export function child({
       : "",
     remarks.map((r) => remark(r, { locked, bank: phrases[r.author], note: notes[r.author] })).join(""),
     conduct({ may_rate, sections, scale, locked, note: notes.rating }),
+    open_day ? openDay(open_day, { locked, note: notes.open_day }) : "",
     health && health.printed ? healthSection(health, healthNote) : "",
     '<button type="button" class="back" data-action="back">Back to the class</button>',
     "</section>",
@@ -114,6 +116,41 @@ export function child({
  * A greyed-out textarea invites a reader to try typing in it; a paragraph does
  * not, and what they actually need is to read what the other signatory wrote.
  */
+/**
+ * The Oyo State sheet's Open Day mark, out of 10. The class teacher enters it once
+ * and it is copied to every subject; anyone else reads it.
+ */
+function openDay(o, { locked, note }) {
+  const value = o.value === null || o.value === undefined ? "" : o.value;
+  const when = o.date ? ` (${esc(dayFirst(o.date))})` : "";
+  const head = `<h2>Open Day${when}</h2>`;
+  const hint =
+    '<p class="hint">Out of 10. Entered once here and copied to every subject on the Oyo State sheet; subject teachers cannot change it.</p>';
+  if (!o.may_edit || locked) {
+    return [
+      '<section class="open-day">',
+      head,
+      `<p>${value === "" ? "Not entered yet." : `${esc(value)} out of 10`}</p>`,
+      "</section>",
+    ].join("");
+  }
+  return [
+    `<form class="open-day${note ? ` ${esc(note.kind)}` : ""}" data-form="open-day">`,
+    head,
+    hint,
+    '<label for="open-day-value">Open Day mark</label>',
+    `<input id="open-day-value" name="value" type="number" min="0" max="10" step="1" inputmode="numeric" value="${esc(value)}">`,
+    note ? `<p class="note" role="alert">${esc(note.detail)}</p>` : "",
+    '<button type="submit">Save Open Day mark</button>',
+    "</form>",
+  ].join("");
+}
+
+function dayFirst(iso) {
+  const [y, m, d] = String(iso).split("-");
+  return d && m && y ? `${d}/${m}/${y}` : String(iso);
+}
+
 function remark(r, { locked, bank, note }) {
   const editable = r.may_edit && !locked;
   const body = [

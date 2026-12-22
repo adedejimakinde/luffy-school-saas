@@ -140,6 +140,22 @@ export async function saveRating({ studentMembershipId, traitId, score, fetchImp
   }
 }
 
+/** The Oyo State sheet's Open Day mark: the class teacher's, copied to every subject. */
+export function openDayUrl(studentMembershipId) {
+  return `/api/results/open-day/${encodeURIComponent(studentMembershipId)}/`;
+}
+
+/** Save the Open Day mark, 0 to 10, or `null` to take it back. */
+export async function saveOpenDay({ studentMembershipId, value, fetchImpl = fetch }) {
+  try {
+    return classify(
+      await putJson(openDayUrl(studentMembershipId), { value }, { fetchImpl }),
+    );
+  } catch (error) {
+    return { ok: false, refusal: REFUSAL.BROKEN, body: { detail: String(error) } };
+  }
+}
+
 export function healthUrl(studentMembershipId) {
   return `/api/results/health/${encodeURIComponent(studentMembershipId)}/`;
 }
