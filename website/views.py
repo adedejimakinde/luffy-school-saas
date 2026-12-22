@@ -686,7 +686,7 @@ LASTMOD = {
     "site-terms": "2026-11-30",
     "site-blog": "2026-12-11",
     "site-tools": "2026-12-05",
-    "site-tool-class-position": "2026-12-05",
+    "site-tool-class-position": "2026-12-22",
     "site-tool-exam-paper-shuffler": "2026-12-11",  # `website.tools.SHUFFLER_UPDATED`, which a test holds equal (this module cannot import it)
     "site-cbt-practice": "2026-12-11",
     "site-cbt-practice-mock": "2026-12-11",
