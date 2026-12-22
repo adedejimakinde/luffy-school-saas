@@ -213,6 +213,13 @@ test("a form with something missing is said here and never sent", async () => {
   assert.equal(sent("POST").length, 0);
 });
 
+test("Save tapped twice is one request", async () => {
+  const { root, sent } = await open({ ...base(EDITOR), "POST /api/timetable/lessons/": { id: 1 } });
+  await root.click({ "data-action": "add", "data-weekday": "1", "data-period": "2" });
+  await Promise.all([root.submit(form(), LESSON_FORM), root.submit(form(), LESSON_FORM)]);
+  assert.equal(sent("POST").length, 1);
+});
+
 test("a lesson is changed, removed, and divided with another", async () => {
   const { root, sent } = await open({
     ...base(EDITOR), "PUT /api/timetable/lessons/91/": { id: 91 }, "DELETE /api/timetable/lessons/91/": {},

@@ -215,18 +215,20 @@ export async function mount(root, { fetchImpl = fetch, search = "" } = {}) {
     const box = event.target;
     if (!box || !box.dataset || box.dataset.lessonForm === undefined) return;
     if (event.preventDefault) event.preventDefault();
+    if (state.saving) return; // a second tap while the first is on its way
     const ticked = [...box.class_group_ids.length === undefined ? [box.class_group_ids] : box.class_group_ids];
     const typed = readForm(box, ticked.filter((c) => c.checked).map((c) => Number(c.value)));
     const form = { ...typed, lesson_id: state.form.lesson_id };
     const missing = !typed.subject_id ? "Choose a subject." : !typed.teacher_membership_id ? "Choose a teacher."
       : typed.class_group_ids.length ? "" : "Choose at least one class.";
+    state.saving = !missing;
     const answer = missing ? { ok: false, refusal: null, body: { detail: missing } } : await send(
       form.lesson_id ? "PUT" : "POST", form.lesson_id ? `lessons/${form.lesson_id}/` : "lessons/",
       { term_id: state.index.term_id, ...typed }, how,
     );
     if (answer.ok || answer.refusal) return void (await after(answer, "Saved to the draft."));
     // The clash is shown in the cell the lesson was meant for, over the form as it was filled in.
-    state = { ...state, day: form.weekday, note: "", form: { ...form, problem: answer.body.detail } };
+    state = { ...state, saving: false, day: form.weekday, note: "", form: { ...form, problem: answer.body.detail } };
     draw();
   });
 
