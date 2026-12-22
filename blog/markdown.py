@@ -55,6 +55,11 @@ DROPPED_WITH_CONTENTS = {
 
 URL_SCHEMES = {"http", "https", "mailto"}
 
+#: A link to the bare domain, which the site never makes: it is drawn as `www.`.
+_BARE_LINK = re.compile(r'(<a href=")(?:https?:)?//classnode\.co(?![\w-]|\.\w)', re.I)
+#: And a link whose words are its own address, as a pasted URL is.
+_BARE_WORDS = re.compile(r'(<a href="[^"]*"[^>]*>)(?:https?://)?classnode\.co(?![\w-]|\.\w)', re.I)
+
 _IMAGE = re.compile(r"image:([0-9a-f]{32})")
 _IMG_TAG = re.compile(r"<img\b[^>]*>", re.I)
 _SRC = re.compile(r'\bsrc="([^"]*)"', re.I)
@@ -108,6 +113,8 @@ def render(text: str, *, images=None, base: str = "/blog/images/") -> str:
     html = re.sub(r"<(/?)h1\b", r"<\1h2", html)
     html = _place_images(html, images or {}, base)
     html = sanitise(html)
+    html = _BARE_LINK.sub(r"\1https://www.classnode.co", html)
+    html = _BARE_WORDS.sub(r"\1www.classnode.co", html)
     # And again on the sanitiser's own markup, which spells every tag one way:
     # whatever survived as an `<img>` and is not one of ours goes.
     ours = re.compile(rf'<img src="{re.escape(base)}[0-9a-f]{{32}}\.webp"')

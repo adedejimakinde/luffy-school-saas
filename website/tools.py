@@ -22,7 +22,7 @@ import pages
 from .contact import contact
 from .crawlers import site_url
 from . import schema
-from .views import site_page
+from .views import LASTMOD, site_page
 
 #: The calculator's title is longer than the other pages' 60, on purpose: it is
 #: the one search phrase the page is for, as the owner wrote it.
@@ -232,6 +232,7 @@ def _nodes(canonical):
             "inLanguage": "en-NG",
             "isAccessibleForFree": True,
             "offers": {"@type": "Offer", "price": "0", "priceCurrency": "NGN"},
+            "dateModified": LASTMOD["site-tool-class-position"],
             "publisher": {"@id": schema.organization_id(site)},
         },
         schema.faq_page(FAQ),
