@@ -105,10 +105,10 @@ from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Context, Decimal, localcontext
 from typing import Mapping
 
-from django.db.models import Count, OuterRef, Subquery, Sum
+from django.db.models import Count, F, OuterRef, Q, Subquery, Sum
 
 from academics.models import ClassGroup, ClassPlacement, Term
-from gradebook.models import Assessment, Score
+from gradebook.models import Assessment, PaperPart, Score
 
 #: Two decimal places, which is what a report card prints. Ranking compares the
 #: quantised value, so what decides a tie is the number a parent can see.
@@ -263,9 +263,18 @@ def _subject_totals(term, student_ids) -> dict[tuple[int, int], tuple[int, int, 
         )
         .values("student_membership_id", "assessment__subject_id")
         .annotate(
-            scored=Sum("value"),
-            available=Sum("assessment__max_score"),
+            # Each mark counts `weight` times: 1 for every paper but an Oyo exam,
+            # which counts twice, so an Oyo subject is CA /60 + 2 x Exam out of 200
+            # and its percentage is CA /30 + Exam exactly (`Assessment.weight`).
+            # Whole numbers throughout; for every other school this is the plain sum.
+            scored=Sum(F("value") * F("assessment__weight")),
+            available=Sum(F("assessment__max_score") * F("assessment__weight")),
             marked=Count("pk"),
+            # Marks on any paper but an Oyo Open Day. The class teacher's Open Day
+            # mark is copied to every subject, so on its own it says nothing about
+            # whether the child takes the subject: a subject with nothing else
+            # marked is not on the child's card at all (`docs/oyo-template.md`).
+            own=Count("pk", filter=~Q(assessment__part=PaperPart.OPEN_DAY)),
             papers=Subquery(papers),
         )
         .order_by()
@@ -278,6 +287,7 @@ def _subject_totals(term, student_ids) -> dict[tuple[int, int], tuple[int, int, 
             row["papers"],
         )
         for row in grouped
+        if row["own"]
     }
 
 

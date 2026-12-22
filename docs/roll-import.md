@@ -84,7 +84,9 @@ against what the first wrote, so it reports every row skipped.
 - **A child's details** (since the Ogun template, `docs/ogun-template.md`):
   "Learner ID", "Sex" and "Date of birth" are optional columns, checked by
   row. A learner's ID is unique at a school, ignoring case, as an admission
-  number is. Photos are added on the roll, not imported.
+  number is. Photos are added on the roll, not imported. "State of origin"
+  and "LGA of origin" (since the Oyo template, `docs/oyo-template.md`) are
+  optional too; a blank leaves the roll's own value as it is.
 
 - **Who will get no email.** Absence alerts and payment receipts go by email only
   (`docs/messaging.md` D13), and an imported guardian usually has a phone and nothing else.

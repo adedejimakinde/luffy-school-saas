@@ -34,7 +34,14 @@ export function shape({
     card([
       '<h2 id="terms">Terms</h2>',
       terms.length
-        ? `<ul class="terms">${terms.map((t) => termRow(t, notes[`cutoff_${t.term_id}`])).join("")}</ul>`
+        ? `<ul class="terms">${terms
+            .map((t) =>
+              termRow(t, notes[`cutoff_${t.term_id}`], {
+                oyo: Boolean(card_ && card_.template === "oyo"),
+                openDayNote: notes[`open_day_${t.term_id}`],
+              }),
+            )
+            .join("")}</ul>`
         : '<p class="blank">No terms yet. The first one opens the school\'s calendar.</p>',
       notes.term_changed ? `<p class="done" role="status">${esc(notes.term_changed.detail)}</p>` : "",
       changing ? termChange(changing) : "",
@@ -175,7 +182,7 @@ function publicPage({ about, address, phone, short_name = "", short_name_default
  * declared yet is a different one. Truthiness cannot tell them apart, which is
  * the same care the card page takes with attendance.
  */
-function termRow(t, note = null) {
+function termRow(t, note = null, { oyo = false, openDayNote = null } = {}) {
   return [
     `<li class="term${t.is_current ? " current" : ""}">`,
     `<span class="name">${esc(t.session)} &middot; ${esc(t.name_label)}</span>`,
@@ -186,6 +193,7 @@ function termRow(t, note = null) {
       : `<button type="button" data-action="make-current" ` +
         `data-term="${esc(t.term_id)}">Make current</button>`,
     cutoffForm(t, note),
+    oyo ? openDayForm(t, openDayNote) : "",
     "</li>",
   ].join("");
 }
@@ -204,6 +212,24 @@ function cutoffForm(t, note) {
       `value="${esc(t.attendance_cutoff || "")}">`,
     `<span class="hint">${t.attendance_cutoff ? "" : `Blank: the term's last day, ${esc(dayFirst(t.ends_on))}. `}` +
       "Registers can still be corrected after this day; the card counts to it.</span>",
+    '<button type="submit">Save</button>',
+    note ? `<p class="note" role="alert">${esc(note.detail)}</p>` : "",
+    "</form>",
+  ].join("");
+}
+
+/**
+ * The day of the term's Open Day, printed beside "Open Day attended" on the Oyo
+ * State sheet. Offered only while the school prints that sheet.
+ */
+function openDayForm(t, note) {
+  const id = `open_day_${esc(t.term_id)}`;
+  return [
+    `<form class="open-day-form${note ? ` ${esc(note.kind)}` : ""}" data-form="open-day" data-term="${esc(t.term_id)}">`,
+    `<label for="${id}">Open Day</label>`,
+    `<input id="${id}" name="open_day" type="date" min="${esc(t.starts_on)}" max="${esc(t.ends_on)}" ` +
+      `value="${esc(t.open_day || "")}">`,
+    '<span class="hint">Printed on the Oyo State sheet beside &quot;Open Day attended&quot;. Blank if none.</span>',
     '<button type="submit">Save</button>',
     note ? `<p class="note" role="alert">${esc(note.detail)}</p>` : "",
     "</form>",
@@ -362,6 +388,7 @@ function cardLook(card, notes) {
     templateForm(card.template || "standard", notes.template),
     positionForm(Boolean(card.show_position), notes.position),
     card.template === "ogun" ? ministryForm(Boolean(card.show_ministry), notes.ministry) : "",
+    card.template === "oyo" ? oyoForm(card, notes.oyo) : "",
     '<div class="look-preview">',
     '<div class="look-head">',
     `<span class="mark">${mark}</span>`,
@@ -519,11 +546,40 @@ function templateForm(template, note) {
         "and Exam 70, the sheet&#39;s affective and psychomotor traits, and its rating key. " +
         "Nothing already marked or rated is changed.",
     ),
+    option(
+      "oyo",
+      "Oyo State",
+      "The Oyo State Ministry&#39;s sheet. Sets up six CA parts of 10 (Attendance, Notebook, Open Day, " +
+        "Textbook, School test, Teacher test), halved to a CA out of 30, and Exam 70.",
+    ),
     "</fieldset>",
+    '<p class="hint template-scheme-note">A change of template applies only to terms with no scores entered yet. ' +
+      "A term that already has scores keeps the scheme they were entered under.</p>",
     '<button type="submit">Use this template</button>',
     template === "ogun" ? '<p><a class="btn btn-quiet" href="/ogsera/">Fill an OGSERA template</a></p>' : "",
-    note && note.kind === "applied" ? applied(note.applied) : "",
+    note && note.kind === "applied" ? applied(note.applied, template) : "",
     note && note.kind !== "applied" ? `<p class="note" role="alert">${esc(note.detail)}</p>` : "",
+    "</form>",
+  ].join("");
+}
+
+/**
+ * The Oyo State sheet's two settings: filling the Attendance part from the
+ * register (off unless the school turns it on) and the Ministry approval
+ * number printed in the sheet's head.
+ */
+function oyoForm(card, note) {
+  return [
+    `<form class="oyo-form${note ? ` ${esc(note.kind)}` : ""}" data-form="oyo">`,
+    '<label class="choice"><input type="checkbox" name="fill_attendance_from_register"' +
+      (card.fill_attendance_from_register ? " checked" : "") + ">",
+    " <span><strong>Fill attendance mark from register</strong> ",
+    '<span class="hint">Days present / days opened x 10, rounded to a whole mark. Teachers can still change it until the class is approved.</span></span></label>',
+    '<label for="ministry_approval_no">Ministry approval no.</label>',
+    `<input id="ministry_approval_no" name="ministry_approval_no" maxlength="40" value="${esc(card.ministry_approval_no || "")}">`,
+    '<span class="hint">Printed in the head of the sheet. Optional.</span>',
+    '<button type="submit">Save</button>',
+    note ? `<p class="note" role="alert">${esc(note.detail)}</p>` : "",
     "</form>",
   ].join("");
 }
@@ -563,10 +619,16 @@ function ministryForm(on, note) {
   ].join("");
 }
 
-function applied(a) {
-  if (!a) return '<p class="done" role="status">Saved. Report cards use the Standard template.</p>';
+const TEMPLATE_NAMES = { standard: "Standard", ogun: "Ogun State", oyo: "Oyo State" };
+
+function applied(a, template = "ogun") {
+  const name = TEMPLATE_NAMES[template] || "Standard";
+  if (!a) return `<p class="done" role="status">Saved. Report cards use the ${name} template.</p>`;
   const list = (items) => items.map(esc).join(", ");
-  const lines = ['<div class="done" role="status"><p>Saved. Report cards use the Ogun State template.</p><ul>'];
+  const lines = [`<div class="done" role="status"><p>Saved. Report cards use the ${name} template.</p><ul>`];
+  if (a.terms_kept && a.terms_kept.length) {
+    lines.push(`<li>Kept on the scheme their scores were entered under: ${list(a.terms_kept)}.</li>`);
+  }
   if (a.assessments_set.length) lines.push(`<li>Papers set for ${list(a.assessments_set)}.</li>`);
   if (a.assessments_kept.length) {
     lines.push(`<li>Kept as they are, because marks are in: ${list(a.assessments_kept)}.</li>`);

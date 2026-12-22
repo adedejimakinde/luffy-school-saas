@@ -148,6 +148,18 @@ def read_learner_id(value) -> str:
     return text
 
 
+MAX_STATE = StudentDetails._meta.get_field("state_of_origin").max_length
+MAX_LGA = StudentDetails._meta.get_field("lga_of_origin").max_length
+
+
+def read_origin(value, what, longest) -> str:
+    """A state or LGA of origin, trimmed and with its spaces made single. Blank is fine."""
+    text = " ".join(str(value or "").split())
+    if len(text) > longest:
+        raise DetailsRefused(f"A {what} is at most {longest} characters.")
+    return text
+
+
 def learner_id_holder(learner_id: str, *, besides: Optional[int] = None) -> Optional[int]:
     """The membership id of the child at this school who holds this ID, if any."""
     if not learner_id:
@@ -172,13 +184,22 @@ def _row_for(membership_id: int) -> StudentDetails:
     return row
 
 
-def record(membership_id: int, *, learner_id="", sex="", date_of_birth=None, by=None) -> StudentDetails:
-    """Write the three typed fields for one child. No authority asked: callers ask.
+def record(
+    membership_id: int, *, learner_id="", sex="", date_of_birth=None, by=None,
+    state_of_origin=None, lga_of_origin=None,
+) -> StudentDetails:
+    """Write the typed fields for one child. No authority asked: callers ask.
 
     Used by `set_details_as()` and by the roll import, which has asked who is
     importing before it gets here. A learner's ID another child holds is
     refused, by `learner_id_holder()` first and by the constraint if two writes race.
+
+    The state and LGA of origin are left as they are when `None`, so a caller
+    that does not know about them (an older page, an import without the columns)
+    never blanks them.
     """
+    state = None if state_of_origin is None else read_origin(state_of_origin, "state of origin", MAX_STATE)
+    lga = None if lga_of_origin is None else read_origin(lga_of_origin, "local government area of origin", MAX_LGA)
     learner_id = read_learner_id(learner_id)
     if learner_id_holder(learner_id, besides=membership_id) is not None:
         raise _taken(learner_id)
@@ -189,18 +210,29 @@ def record(membership_id: int, *, learner_id="", sex="", date_of_birth=None, by=
             row.sex = read_sex(sex)
             row.date_of_birth = read_date_of_birth(date_of_birth)
             row.updated_by_id = getattr(by, "pk", None)
-            row.save(update_fields=["learner_id", "sex", "date_of_birth", "updated_by_id", "updated_at"])
+            fields = ["learner_id", "sex", "date_of_birth", "updated_by_id", "updated_at"]
+            if state is not None:
+                row.state_of_origin = state
+                fields.append("state_of_origin")
+            if lga is not None:
+                row.lga_of_origin = lga
+                fields.append("lga_of_origin")
+            row.save(update_fields=fields)
     except IntegrityError:
         raise _taken(learner_id)
     return row
 
 
-def set_details_as(actor, school, membership, *, learner_id="", sex="", date_of_birth=None):
-    """The office records a child's learner's ID, sex and date of birth. Blank clears."""
+def set_details_as(
+    actor, school, membership, *, learner_id="", sex="", date_of_birth=None,
+    state_of_origin=None, lga_of_origin=None,
+):
+    """The office records a child's details. Blank clears; `None` leaves the origin as it is."""
     _require_authority(actor, school)
     _require_student_here(school, membership)
     return record(
-        membership.pk, learner_id=learner_id, sex=sex, date_of_birth=date_of_birth, by=actor
+        membership.pk, learner_id=learner_id, sex=sex, date_of_birth=date_of_birth, by=actor,
+        state_of_origin=state_of_origin, lga_of_origin=lga_of_origin,
     )
 
 

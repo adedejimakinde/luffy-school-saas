@@ -45,6 +45,8 @@ HEADINGS = [
     "Learner ID",
     "Sex",
     "Date of birth",
+    "State of origin",
+    "LGA of origin",
 ]
 
 

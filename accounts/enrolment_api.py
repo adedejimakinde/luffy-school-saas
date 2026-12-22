@@ -746,6 +746,8 @@ class PreviewRowOut(Schema):
     learner_id: str = ""
     sex: str = ""
     date_of_birth: str = ""
+    state_of_origin: str = ""
+    lga_of_origin: str = ""
     problems: List[RowProblemOut]
     #: "new", "updated" or "skipped" for a row that passed; "" for one with problems.
     outcome: str = ""
@@ -1333,6 +1335,8 @@ class DetailsOut(Schema):
     learner_id: str
     sex: str
     date_of_birth: Optional[str] = None
+    state_of_origin: str = ""
+    lga_of_origin: str = ""
     has_photo: bool
     #: Changes whenever the photo does, for the page to put on the image's URL.
     photo_version: Optional[str] = None
@@ -1348,6 +1352,9 @@ class DetailsIn(Schema):
     learner_id: str = ""
     sex: str = ""
     date_of_birth: Optional[str] = None
+    #: Left as they are when absent; blank clears.
+    state_of_origin: Optional[str] = None
+    lga_of_origin: Optional[str] = None
 
 
 def _details_out(request, school, child) -> DetailsOut:
@@ -1364,6 +1371,8 @@ def _details_out(request, school, child) -> DetailsOut:
         learner_id=row.learner_id if row else "",
         sex=row.sex if row else "",
         date_of_birth=row.date_of_birth.isoformat() if row and row.date_of_birth else None,
+        state_of_origin=row.state_of_origin if row else "",
+        lga_of_origin=row.lga_of_origin if row else "",
         has_photo=has_photo,
         photo_version=version,
         photo_processing=status["processing"],
@@ -1417,6 +1426,8 @@ def set_child_details(request, student_membership_id: int, payload: DetailsIn):
             learner_id=payload.learner_id,
             sex=payload.sex,
             date_of_birth=payload.date_of_birth,
+            state_of_origin=payload.state_of_origin,
+            lga_of_origin=payload.lga_of_origin,
         )
     except details.NotAllowedToEditDetails as exc:
         return 403, MessageOut(detail=str(exc))

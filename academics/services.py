@@ -727,6 +727,22 @@ def set_attendance_cutoff(term, day):
         return locked
 
 
+def set_open_day_as(actor, term, day, *, school):
+    """The day of the term's Open Day, or `None` for none. Returns the `Term`.
+
+    Printed beside "Open Day attended" on the Oyo State sheet. The office's act
+    (`TERM_LENGTH_ROLES`); the database holds that it is a day of the term
+    (`the_open_day_is_a_day_of_the_term`), and `full_clean()` says so in words.
+    """
+    _require_term_length_authority(actor, school)
+    with transaction.atomic():
+        locked = Term.objects.select_for_update().get(pk=term.pk)
+        locked.open_day = day
+        locked.full_clean(exclude=["session", "name"])
+        locked.save(update_fields=["open_day"])
+        return locked
+
+
 def set_attendance_cutoff_as(actor, term, day, *, school):
     """`set_attendance_cutoff()` for a caller with a request behind it. The same
     people who declare the term's length (`TERM_LENGTH_ROLES`)."""
