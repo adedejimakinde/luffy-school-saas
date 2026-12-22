@@ -197,6 +197,32 @@ A sheet printed from the draft says "Draft, not published" at the top.
   teaches what" does that.
 - Telling teachers or parents by message that a new version is out.
 
+## Controls
+
+Each rule was broken on purpose, its tests seen to go red, and the rule restored
+(22 December 2026). With nothing broken all of them are green.
+
+| what was broken | went red |
+| --- | --- |
+| Dropped `a_teacher_has_one_lesson_at_a_time` | 10 tests, among them `test_a_teacher_in_two_places_at_once` (database), `test_each_hard_clash_is_a_409_with_a_sentence` (API), `test_two_saves_at_once_cannot_clash` and `test_the_constraints_hold_with_no_lock_at_all` (races) |
+| Dropped `a_class_has_one_lesson_at_a_time` | 8 tests: the same API and race tests, `test_a_class_in_two_lessons_at_once` and `test_a_class_divides_only_when_both_lessons_are_marked` |
+| Dropped `a_room_has_one_lesson_at_a_time` | 5 tests: the same API and race tests and `test_a_room_with_two_lessons_at_once` |
+| Dropped the period keys, the booking key and the triggers on published versions | `test_a_lesson_is_in_a_period_the_day_has`, `test_a_booking_cannot_disagree_with_its_lesson`, `test_moving_a_lesson_asks_the_class_rule_again`, `test_the_database_refuses_a_change_to_a_version` |
+| Saved without locking the draft | `test_a_save_and_a_shorter_day_cannot_both_win_unseen` (the key still refused it, with no sentence) |
+| Counted a combined lesson once for each class | `test_a_teacher_over_the_daily_maximum` |
+| Marked one side of a split only | `test_marking_one_marks_the_other`, `test_the_one_left_alone_is_ordinary_again`, `test_a_combined_lesson_and_a_marked_split_are_allowed` |
+| Saved a bell schedule without asking | `test_it_lists_what_would_go_and_changes_nothing_until_confirmed`, `test_agreeing_to_one_list_is_not_agreeing_to_a_longer_one`, `test_a_break_in_the_middle_of_a_double_drops_it`, `test_a_save_and_a_shorter_day_cannot_both_win_unseen` |
+| Auto-fill not told what was placed by hand | `test_confirming_places_exactly_what_was_shown_and_moves_nothing_placed_by_hand` |
+| Auto-fill not told when a teacher is busy | `test_what_is_placed_already_is_worked_round`, `test_what_cannot_be_placed_says_what_stood_in_the_way`, `test_it_moves_its_own_to_make_room` |
+| Undo took every lesson | `test_it_is_undone_in_one_step_and_leaves_what_a_person_did` |
+| Confirmed a preview of an older draft | `test_a_draft_that_moved_on_is_refused_whole` |
+| Gave a reader the draft, on the page and then in print | `test_a_teacher_and_the_bursar_read_and_are_told_they_may_not_edit`, both times |
+| Gave a family the staff-only version | `test_a_carried_over_version_is_for_staff_only` |
+| Gave a parent every child in the school | 5 tests, among them `test_a_parent_sees_their_childs_class_and_no_other` (which stayed green until the test school had a second family in it) |
+| Asked for a role at any school, not this one | `test_everybody_else_gets_a_flat_404`, `test_a_suspended_or_invited_login_reads_and_edits_nothing` |
+| Looked teachers up at every school | `test_what_is_sent_back_still_meets_the_rules` |
+| Printed in the largest size only | `test_a_three_way_split_all_week_still_fits_one_page` |
+
 ## Samples
 
 `docs/samples/timetable-class-sample.pdf` (SS 1A), `timetable-teacher-sample.pdf` (the
