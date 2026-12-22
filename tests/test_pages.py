@@ -68,6 +68,7 @@ from onboarding.flow import SETUP_MODULES as SETUP_FLOW_MODULES
 from signup.views import SIGNUP_FLOW_MODULES
 from cbt.sit_views import SIT_MODULES
 from practice.views import PRACTICE_MODULES
+from practice.admin import IMPORT_MODULES as PRACTICE_IMPORT_MODULES
 from cbt.score_views import SCORES_MODULES
 from cbt.views import CHOOSE_MODULES, LIVE_MODULES, MODE_MODULES, RESULTS_MODULES, SITTING_MODULES
 
@@ -116,6 +117,8 @@ PAGES = {
     "id-cards": ID_CARDS_MODULES,
     "tests": TESTS_MODULES,
     # The exam door and screen (CBT step 4), kept by its own worker at `/sit/sw.js`.
+    # The practice questions' staged import, in Django's admin (`practice.admin`, `practice.staging`).
+    "practice-import": PRACTICE_IMPORT_MODULES,
     "sit": SIT_MODULES,
     # Released test scores (CBT step 5): a parent's children's, and a student's own.
     "test-scores": SCORES_MODULES,

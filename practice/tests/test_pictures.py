@@ -18,7 +18,6 @@ import json
 import zipfile
 from unittest import mock
 
-from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, connection, transaction
 
 from files.models import State, StoredFile
@@ -114,28 +113,31 @@ class PicturesSetUp(admin_tests.AdminSetUp):
         self.client.force_login(self.boss)
 
     def send(self, text, files=None, *, raw_zip=None):
-        data = {"file": SimpleUploadedFile("questions.csv", text.encode("utf-8"), content_type="text/csv")}
+        """The CSV, and a zip of `files` (or `raw_zip`) beside it, through the staged import."""
+        sent = [("questions.csv", text.encode("utf-8"))]
         if files is not None or raw_zip is not None:
-            data["pictures"] = SimpleUploadedFile("pictures.zip", raw_zip if raw_zip is not None else zipped(files),
-                                                  content_type="application/zip")
-        response = self.post(IMPORT, data)
+            sent.append(("pictures.zip", raw_zip if raw_zip is not None else zipped(files)))
+        result = self.import_files(*sent)
         connection.set_schema_to_public()
-        return response
+        return result
 
-    def refused(self, response, *lines):
-        self.assertEqual(response.status_code, 200)
-        page = response.content.decode()
+    def imported(self, result):
+        self.assertIsNotNone(result.imported, result.texts)
+        return result
+
+    def refused(self, result, *lines):
+        self.assertIsNone(result.imported, "nothing imported")
         for line in lines:
-            self.assertIn(line, page)
+            self.assertIn(line, result.texts)
         self.assertFalse(PracticeQuestion.objects.exists(), "nothing saved")
         self.assertFalse(StoredFile.objects.exists(), "no picture kept")
-        return page
+        return result.texts
 
 
 class WithoutThePictureColumnsTests(PicturesSetUp):
     def test_the_twelve_columns_import_exactly_as_before_with_or_without_a_zip(self):
         text = admin_tests.HEADER + admin_tests.csv_row()
-        self.assertEqual(self.send(text).status_code, 302)
+        self.imported(self.send(text))
         q = PracticeQuestion.objects.get()
         self.assertEqual((q.option_a, q.option_b, q.status), ("plasma", "red blood cells", "live"))
         for name in ("stem_image", "option_a_image", "option_b_image", "option_c_image", "option_d_image"):
@@ -143,19 +145,18 @@ class WithoutThePictureColumnsTests(PicturesSetUp):
         self.assertEqual(PracticeQuestion.objects.get().picture_keys, [])
         # A zip beside a file that names no picture changes nothing.
         second = admin_tests.HEADER + admin_tests.csv_row(stem="Which organ pumps blood?")
-        self.assertEqual(self.send(second, GOOD_ZIP).status_code, 302)
+        self.imported(self.send(second, GOOD_ZIP))
         self.assertEqual(PracticeQuestion.objects.count(), 2)
         self.assertFalse(StoredFile.objects.exists())
 
     def test_a_blank_option_with_no_picture_is_still_refused(self):
         text = admin_tests.HEADER + admin_tests.csv_row().replace("plasma", "")
-        self.refused(self.send(text), "Row 2: option_a is blank: give the option words, a picture, or both.")
+        self.refused(self.send(text), "Row 2, option_a: is blank: give the option words, a picture, or both")
 
 
 class WithPicturesTests(PicturesSetUp):
     def test_the_pictures_are_kept_by_the_upload_service_and_named_by_the_question(self):
-        response = self.send(COLUMNS + pictured_row(), GOOD_ZIP)
-        self.assertEqual(response.status_code, 302, response.content.decode()[:3000])
+        result = self.imported(self.send(COLUMNS + pictured_row(), GOOD_ZIP))
         q = PracticeQuestion.objects.get()
         self.assertEqual(q.option_b, "", "an option with a picture may have no words")
         self.assertEqual(q.stem_image_alt, "A cell with its parts labelled")
@@ -169,12 +170,13 @@ class WithPicturesTests(PicturesSetUp):
             self.assertEqual(stored.uploaded_by_id, self.boss.pk)
         self.assertEqual(StoredFile.objects.count(), 3)
         q.full_clean()
-        messages = [str(m) for m in response.wsgi_request._messages]
+        self.assertEqual((result.imported["created"], result.imported["pictures"]), (1, 3))
+        messages = [str(m) for m in result.response.wsgi_request._messages]
         self.assertIn("Imported 1 question(s) with 3 picture(s).", messages)
 
     def test_one_picture_named_by_two_rows_is_kept_once_and_names_match_ignoring_case(self):
         text = COLUMNS + pictured_row() + pictured_row(stem="Which part controls the cell?", stem_image="CELL.PNG")
-        self.assertEqual(self.send(text, GOOD_ZIP).status_code, 302)
+        self.imported(self.send(text, GOOD_ZIP))
         first, second = PracticeQuestion.objects.order_by("id")
         self.assertEqual(first.stem_image, second.stem_image)
         self.assertEqual(StoredFile.objects.count(), 3)
@@ -184,15 +186,14 @@ class WithPicturesTests(PicturesSetUp):
             stem="Capital is ₦50,000. Which chart shows it?", options=("₦50,000", "", "₦45,000", "₦70,000"),
             option_images=("", "chart.jpg", "", ""), option_alts=("", "A bar at ₦50,000", "", ""),
         )
-        response = self.send(text, {"chart.jpg": png(fmt="JPEG")})
-        self.assertEqual(response.status_code, 302, response.content.decode()[:3000])
+        self.imported(self.send(text, {"chart.jpg": png(fmt="JPEG")}))
         q = PracticeQuestion.objects.get()
         self.assertEqual((q.stem, q.option_a, q.option_b_image_alt), ("Capital is ₦50,000. Which chart shows it?", "₦50,000", "A bar at ₦50,000"))
 
     def test_png_jpg_webp_and_svg_are_all_taken(self):
         files = {"a.png": png(), "b.jpg": png(fmt="JPEG", colour=(1, 2, 3)), "c.webp": png(fmt="WEBP", colour=(9, 9, 9)), "d.svg": SCRIPTED_SVG}
         text = COLUMNS + row(options=("", "", "", ""), option_images=tuple(files), option_alts=("Red", "Black", "Grey", "Shapes"))
-        self.assertEqual(self.send(text, files).status_code, 302)
+        self.imported(self.send(text, files))
         q = PracticeQuestion.objects.get()
         self.assertEqual(len(set(q.picture_keys)), 4)
         self.assertEqual(q.options, ["", "", "", ""])
@@ -205,20 +206,20 @@ class EverythingIsCheckedFirstTests(PicturesSetUp):
         text = COLUMNS + pictured_row() + pictured_row(stem="A second question?")
         self.refused(
             self.send(text, files),
-            "Row 2: option_b_image &#x27;membrane.png&#x27; is not in the zip.",
-            "Row 3: option_b_image &#x27;membrane.png&#x27; is not in the zip.",
+            "Row 2, option_b_image: 'membrane.png' is not in the zip",
+            "Row 3, option_b_image: 'membrane.png' is not in the zip",
         )
 
     def test_a_picture_with_no_description_saves_nothing(self):
         text = COLUMNS + pictured_row(stem_alt="")
-        self.refused(self.send(text, GOOD_ZIP), "Row 2: stem_image_alt is blank: describe the picture for a candidate who cannot see it.")
+        self.refused(self.send(text, GOOD_ZIP), "Row 2, stem_image_alt: is blank: describe the picture for a candidate who cannot see it")
 
     def test_a_description_with_no_picture_is_a_mistake_and_says_so(self):
         text = COLUMNS + row(options=("a", "b", "c", "d"), stem_alt="A cell")
-        self.refused(self.send(text, GOOD_ZIP), "Row 2: stem_image_alt is filled but stem_image names no picture.")
+        self.refused(self.send(text, GOOD_ZIP), "Row 2, stem_image_alt: is filled but stem_image names no picture")
 
     def test_a_file_that_names_pictures_with_no_zip_saves_nothing(self):
-        self.refused(self.send(COLUMNS + pictured_row()), "stem_image names &#x27;cell.png&#x27;, but no zip of pictures was uploaded with the file")
+        self.refused(self.send(COLUMNS + pictured_row()), "Row 2, stem_image: names 'cell.png', but no zip of pictures was uploaded with the file")
 
     def test_a_wrong_type_of_file_is_refused_by_its_name_and_by_its_bytes(self):
         from PIL import Image
@@ -242,11 +243,11 @@ class EverythingIsCheckedFirstTests(PicturesSetUp):
         )
         self.refused(
             self.send(text, files),
-            "Row 2: stem_image &#x27;notes.txt&#x27; is not a PNG, JPG, WebP or SVG picture.",
-            "Row 3: stem_image &#x27;fake.png&#x27; is not a PNG, JPG, WebP or SVG picture.",
-            "Row 4: stem_image &#x27;moving.png&#x27; is not a PNG, JPG, WebP or SVG picture.",
-            "Row 5: stem_image &#x27;drawing.png&#x27; is an SVG picture with a .png name. Name it .svg.",
-            "In the zip, &#x27;readme.txt&#x27; is not a PNG, JPG, WebP or SVG picture.",
+            "Row 2, stem_image: 'notes.txt' is not a PNG, JPG, WebP or SVG picture",
+            "Row 3, stem_image: 'fake.png' is not a PNG, JPG, WebP or SVG picture",
+            "Row 4, stem_image: 'moving.png' is not a PNG, JPG, WebP or SVG picture",
+            "Row 5, stem_image: 'drawing.png' is an SVG picture with a .png name. Name it .svg",
+            "In the zip, 'readme.txt' is not a PNG, JPG, WebP or SVG picture.",
         )
 
     def test_a_picture_too_large_and_a_zip_too_large_are_refused(self):
@@ -254,7 +255,7 @@ class EverythingIsCheckedFirstTests(PicturesSetUp):
         self.assertGreater(len(big), pictures.MAX_PICTURE_BYTES)
         self.refused(
             self.send(COLUMNS + pictured_row(stem_image="big.png"), {**GOOD_ZIP, "big.png": big}),
-            f"Row 2: stem_image &#x27;big.png&#x27; is {-(-len(big) // 1024):,} KB, and a picture may be at most 500 KB.",
+            f"Row 2, stem_image: 'big.png' is {-(-len(big) // 1024):,} KB, and a picture may be at most 500 KB",
         )
         with mock.patch.object(pictures, "MAX_ZIP_BYTES", 1024):
             self.refused(self.send(COLUMNS + pictured_row(), GOOD_ZIP), "The zip of pictures is bigger than")
@@ -263,16 +264,16 @@ class EverythingIsCheckedFirstTests(PicturesSetUp):
     def test_a_path_with_dots_or_a_folder_is_refused_in_the_file_and_in_the_zip(self):
         self.refused(
             self.send(COLUMNS + pictured_row(stem_image="../cell.png"), GOOD_ZIP),
-            "Row 2: stem_image &#x27;../cell.png&#x27; has &quot;..&quot; in its name.",
+            'Row 2, stem_image: \'../cell.png\' has ".." in its name',
         )
         self.refused(
             self.send(COLUMNS + pictured_row(), {**GOOD_ZIP, "../escape.png": png()}),
-            "In the zip, &#x27;../escape.png&#x27; has &quot;..&quot; in its name.",
+            'In the zip, \'../escape.png\' has ".." in its name.',
         )
         self.refused(
             self.send(COLUMNS + pictured_row(stem_image="pics/cell.png"), {**GOOD_ZIP, "pics/cell.png": png()}),
-            "Row 2: stem_image &#x27;pics/cell.png&#x27; is in a folder.",
-            "In the zip, &#x27;pics/cell.png&#x27; is in a folder.",
+            "Row 2, stem_image: 'pics/cell.png' is in a folder",
+            "In the zip, 'pics/cell.png' is in a folder.",
         )
 
     def test_a_file_that_is_not_a_zip_is_refused(self):
@@ -281,7 +282,7 @@ class EverythingIsCheckedFirstTests(PicturesSetUp):
     def test_two_options_with_the_same_picture_and_no_words_are_the_same_option(self):
         text = COLUMNS + row(options=("a", "", "", "d"), option_images=("", "cell.png", "cell.png", ""),
                              option_alts=("", "A cell", "A cell", ""))
-        self.refused(self.send(text, GOOD_ZIP), "Row 2: option_d: The four options must all be different.")
+        self.refused(self.send(text, GOOD_ZIP), "Row 2, option_d: The four options must all be different.")
 
 
 class AnOptionHasWordsOrAPictureTests(PicturesSetUp):
@@ -315,8 +316,7 @@ class SvgIsNeverServedTests(PicturesSetUp):
             stem="Which shape is red?", options=("square", "circle", "line", "dot"),
             stem_image="shapes.svg", stem_alt="A green square and a red circle",
         )
-        response = self.send(text, {"shapes.svg": SCRIPTED_SVG})
-        self.assertEqual(response.status_code, 302, response.content.decode()[:3000])
+        self.imported(self.send(text, {"shapes.svg": SCRIPTED_SVG}))
         q = PracticeQuestion.objects.get()
         stored = StoredFile.objects.get(key=q.stem_image)
         self.assertEqual(set(stored.variants), {"full.webp", "small.webp"})
@@ -339,10 +339,9 @@ class SvgIsNeverServedTests(PicturesSetUp):
 class ThePaperAndThePictureRouteTests(PicturesSetUp):
     def setUp(self):
         super().setUp()
-        response = self.send(COLUMNS + pictured_row() + pictured_row(stem="A draft with a picture?", status="draft",
-                                                                     stem_image="draft.png", stem_alt="A draft's picture"),
-                             {**GOOD_ZIP, "draft.png": png(colour=(9, 99, 9))})
-        self.assertEqual(response.status_code, 302, response.content.decode()[:3000])
+        self.imported(self.send(COLUMNS + pictured_row() + pictured_row(stem="A draft with a picture?", status="draft",
+                                                                        stem_image="draft.png", stem_alt="A draft's picture"),
+                                {**GOOD_ZIP, "draft.png": png(colour=(9, 99, 9))}))
         self.live = PracticeQuestion.objects.get(status="live")
         self.draft = PracticeQuestion.objects.get(status="draft")
 

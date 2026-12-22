@@ -1,8 +1,17 @@
 {% extends "admin/base_site.html" %}
+{% load static %}
 {% comment %}
-Import practice questions from a CSV file (`practice.importing`), with a zip of the
-pictures it names (`practice.pictures`): all saved or none.
+Import practice questions in three steps on one page (`practice/staging.py`,
+`static/practice-import/app.js`): add the files, each sent the moment it is chosen; see the
+check, made by the import's own checks (`practice.importing`, `practice.pictures`); import,
+all saved or none. Under them, the last imports, each of which can be undone until one of
+its questions is put in a paper.
 {% endcomment %}
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'practice-import/import.css' %}">{% endblock %}
+{% block extrahead %}{{ block.super }}
+<script type="importmap">{{ import_map|safe }}</script>
+<script type="module" src="{% static 'practice-import/app.js' %}"></script>
+{% endblock %}
 {% block breadcrumbs %}
 <div class="breadcrumbs">
 <a href="{% url 'admin:index' %}">Home</a>
@@ -12,20 +21,41 @@ pictures it names (`practice.pictures`): all saved or none.
 </div>
 {% endblock %}
 {% block content %}
-<p>One question a row, with a header row naming the columns:</p>
-<p><code>{{ columns|join:", " }}</code></p>
-<p>The subject is the page's name or address (Biology, or biology). The answer is A, B, C or D. The review date is 2026-12-02 or 02/12/2026. A blank status is draft. A live question needs a reviewer and a review date. A row whose subject and question are already in the bank is skipped.</p>
-<p><strong>Pictures (optional).</strong> The file may also have these columns, in any order: <code>{{ picture_columns|join:", " }}</code>. Each picture column is blank or names a file in the zip, by its file name alone (diagram-1.png). Each picture needs its <code>_alt</code> column filled in: what it shows, for a candidate who cannot see it. An option with a picture may have no words; every option needs words, a picture, or both.</p>
-<p>The zip holds the pictures themselves, with no folders: PNG, JPG, WebP or SVG, at most {{ max_picture_kb }} KB each and {{ max_zip_mb }} MB in all. An SVG is drawn as a PNG on import, with any script or link taken out. Every picture is kept small for phones.</p>
-<p>Every row and every picture is checked first. If anything is wrong, nothing is saved and each problem is listed below.</p>
-{% if outcome.errors %}
-<ul class="errorlist">
-{% for error in outcome.errors %}<li>{{ error }}</li>
-{% endfor %}
-</ul>
-{% endif %}
-<form method="post" enctype="multipart/form-data">{% csrf_token %}
-{{ form.as_p }}
-<input type="submit" value="Import">
-</form>
+<div id="pq-import" class="pqi" data-setup="{{ setup }}">
+{% csrf_token %}
+<noscript><p class="pqi-notice">This page needs JavaScript. Turn it on, then reload the page.</p></noscript>
+<p class="pqi-notice" role="status" aria-live="polite" data-announce></p>
+
+<section class="pqi-card" data-add aria-labelledby="pqi-add-title">
+  <h2 id="pqi-add-title">1. Add your files</h2>
+  <div class="pqi-drop" data-drop>
+    <p class="pqi-drop-lead">Drop your files here, or choose them from your device.</p>
+    <button type="button" class="pqi-button pqi-primary pqi-large" data-choose>Choose files</button>
+    <input class="pqi-input" type="file" multiple tabindex="-1" aria-hidden="true" data-input
+      accept=".csv,.zip,text/csv,text/comma-separated-values,application/csv,application/vnd.ms-excel,application/zip,application/x-zip-compressed">
+    <p>A CSV file of questions, a zip of pictures, or one zip with the CSV and the pictures together.</p>
+    <p>A CSV file up to {{ max_csv_mb }} MB. A zip up to {{ max_zip_mb }} MB. Each picture up to {{ max_picture_kb }} KB.</p>
+  </div>
+  <ul class="pqi-files" data-files aria-live="polite"></ul>
+</section>
+
+<section class="pqi-card" data-check hidden aria-labelledby="pqi-check-title"></section>
+<section class="pqi-card" data-done hidden aria-labelledby="pqi-done-title"></section>
+
+<details class="pqi-card pqi-guide">
+  <summary>What the CSV and the zip should hold</summary>
+  <p>One question a row, with a header row naming the columns:</p>
+  <p><code>{{ columns|join:", " }}</code></p>
+  <p>The subject is the page's name or address (Biology, or biology). The answer is A, B, C or D. The review date is 2026-12-02 or 02/12/2026. A blank status is draft. A live question needs a reviewer and a review date. A row whose subject and question are already in the bank is skipped.</p>
+  <p><strong>Pictures (optional).</strong> The file may also have these columns, in any order: <code>{{ picture_columns|join:", " }}</code>. Each picture column is blank or names a file in the zip, by its file name alone (diagram-1.png). Each picture needs its <code>_alt</code> column filled in: what it shows, for a candidate who cannot see it, in at most 200 characters. An option with a picture may have no words; every option needs words, a picture, or both.</p>
+  <p>The zip holds the pictures themselves, with no folders: PNG, JPG, WebP or SVG, at most {{ max_picture_kb }} KB each and {{ max_zip_mb }} MB in all. It may hold the CSV file too, beside the pictures. An SVG is drawn as a PNG on import, with any script or link taken out. Every picture is kept small for phones.</p>
+  <p>Every row and every picture is checked before anything is saved. If anything is wrong, Import stays off and each problem is listed by row and column, with how to fix it.</p>
+</details>
+
+<section class="pqi-card" aria-labelledby="pqi-history-title">
+  <h2 id="pqi-history-title">Recent imports</h2>
+  <p>The last 20. Undo deletes only the questions an import created, and their pictures. It is not offered once a question has been put in a practice paper, because candidates may have answered it.</p>
+  <div data-history><p>Loading the imports.</p></div>
+</section>
+</div>
 {% endblock %}

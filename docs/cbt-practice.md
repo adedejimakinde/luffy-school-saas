@@ -43,16 +43,52 @@ every view), on the portal's `/admin/practice/practicequestion/`:
   their ids.
 - **Retire, not delete.** A question that was live is retired (the action) and kept; a
   draft may be deleted.
-- **Import CSV** (`practice/importing.py`): a header row naming the columns
+- **Import** (`practice/importing.py`, `practice/staging.py`): a header row naming the columns
   `subject, topic, stem, option_a, option_b, option_c, option_d, answer, explanation,
   reviewer, reviewed_on, status`, in any order. Subject is the name or the slug, answer
-  A to D, date `2026-12-02` or `02/12/2026`, blank status is draft. Every row is checked
-  first: one bad row saves nothing and the page lists each problem by row. A row whose
-  subject and stem are already in the bank is skipped, so a file can be imported twice.
-  A question may carry pictures, imported with a zip beside the CSV: see "Pictures".
+  A to D, date `2026-12-02` or `02/12/2026`, blank status is draft. A row whose subject
+  and stem are already in the bank is skipped, so a file can be imported twice. A question
+  may carry pictures, imported with a zip beside the CSV, or in one zip with it: see "Pictures".
+  See "The staged import" below for how the page sends, checks and saves the files.
 - **Pictures in the admin**: the question's page shows a small preview of each picture,
   sent by the admin's own route to staff superusers only. Its description is edited
   there; the picture itself comes only through the import.
+
+### The staged import
+
+The import page (`/admin/practice/practicequestion/import/`, `static/practice-import/`) is
+three steps on one page, built so a phone cannot break it:
+
+1. **Add files.** One drop area and a Choose files button, for a CSV, a zip of pictures, or
+   one zip with both. The page checks each file's kind and size (CSV 2 MB, zip 20 MB, each
+   picture 500 KB, read from the zip's own directory), reads it into memory the moment it
+   is chosen, and sends that copy in 512 KB pieces with a bar per file. Nothing is read from
+   the device again, so a file moved or changed on the phone afterwards cannot fail the
+   import (Android Chrome's `ERR_UPLOAD_FILE_CHANGED`, which the old form met on submit).
+   A piece the network or the server drops is sent again by itself up to three times, then
+   Retry carries on from it. A SHA-256 sent with the last piece (on https) proves the file
+   arrived as it was chosen. A new file replaces the one it stands in for; the rest stay.
+2. **Check.** The files wait for their uploader in `StagedImport` for 24 hours after the
+   last file, then go (`manage.py clear_staged_imports`, nightly in `deploy/cron/classnode`,
+   and at every visit). The import's own checks run on them, unchanged: new questions,
+   skipped ones, subjects and topics, pictures, the first 20 rows with thumbnails, and each
+   problem by row and column with how to fix it (`Row 24, stem_image_alt: 218 characters,
+   the limit is 200`), downloadable as a CSV. Nothing is changed or cut. Import is off while
+   any problem is listed or nothing is new.
+3. **Import.** The check runs once more and every row, its pictures and the import's record
+   (`QuestionImport`) are saved in one transaction, or nothing is. The screen then says what
+   was made and links to it (`?source_import=` on the list).
+
+**Undo.** The page lists the last 20 imports: who, when, the files, and what each made.
+Undo, asked twice, deletes only the questions that import created and the pictures no other
+question names. Each question links to its import (`source_import`, empty for those there
+before). Undo is refused, with the reason, once any of its questions has been put in a
+practice paper (`first_served_on`, set by `practice.paper.draw`): the answers stay in the
+candidate's browser, so being served is the most the server can know, and from then on a
+candidate may have answered it. Retire those questions instead.
+
+Every route of the import answers 403 to anyone signed in who is not a staff superuser
+(signed out, the page asks to sign in), and every POST needs the CSRF token.
 
 **Demo questions.** `python manage.py seed_practice_demo` adds three per subject, each
 stem starting `DEMO:`, topic `Demo`, as drafts with no reviewer, so they are never served.
@@ -168,7 +204,10 @@ a browser a stale module (`practice/tests/test_pages.py`, `TheSpeedBudgetTests`)
   privacy, the admin and the CSV import, the demo seed, and the pages (titles, JSON-LD,
   FAQ, sitemap, `llms.txt`, words, dashes, budget). `test_pictures.py`: the import with
   and without the picture columns, every refusal, SVG never served, the paper and the
-  picture route, and the admin's previews.
+  picture route, and the admin's previews. `test_import_staging.py`: the staged import,
+  upload to undo, and who may use it.
+- `tests/js/practice_import.test.js` (`npm test`): the import page's checks before
+  sending, the pieces and their retries, and its screens.
 - `tests/js/practice.test.js` (`npm test`): the sums, the screens, and the page against a
   fake site: the network dropping mid-test, a reload, the clock running out, and that
   only counts are ever sent; pictures on the exam screen and the result, and a picture

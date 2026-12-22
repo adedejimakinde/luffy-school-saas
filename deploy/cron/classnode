@@ -12,6 +12,10 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 # writes a row per active session; nothing else removes the dead ones).
 15 1 * * * root cd /opt/classnode/deploy && CLASSNODE_TAG=$(cat deployed-sha) docker compose run --rm --no-deps web python manage.py clearsessions >> /var/log/classnode-housekeeping.log 2>&1
 
+# Nightly, 01:20 UTC: practice question uploads left waiting a day without being
+# imported (practice/staging.py). The import page also removes them when it is opened.
+20 1 * * * root cd /opt/classnode/deploy && CLASSNODE_TAG=$(cat deployed-sha) docker compose run --rm --no-deps web python manage.py clear_staged_imports >> /var/log/classnode-housekeeping.log 2>&1
+
 # Nightly backup of the uploaded files to B2, 01:45 UTC, after the database's
 # (deploy/media-backup.sh). Fails loudly until backup.env has its settings; a
 # failure is emailed to the operator (OPS_ALERT_EMAIL, hello@ the platform's

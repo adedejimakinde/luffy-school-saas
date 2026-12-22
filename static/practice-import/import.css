@@ -1,0 +1,391 @@
+/*
+ * The practice import (`practice/templates/admin/practice/practicequestion/import.html`).
+ *
+ * Inside Django's own admin, so it wears the admin's colours, by its variables, and follows
+ * its light and dark themes: no colour is written here. Text is full size and full strength,
+ * every button is at least 44px tall, and nothing is wider than a 320px phone at 130% text:
+ * the wide tables scroll inside their own box.
+ */
+
+.pqi {
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--body-fg);
+  max-width: 72rem;
+}
+
+.pqi h2 {
+  font-size: 1.25rem;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  background: none;
+  color: var(--body-fg);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.pqi h3 {
+  font-size: 1.0625rem;
+  margin: 1.25rem 0 0.5rem;
+  color: var(--body-fg);
+}
+
+.pqi p,
+.pqi li,
+.pqi td,
+.pqi th,
+.pqi dt,
+.pqi dd {
+  font-size: 1rem;
+  color: var(--body-fg);
+}
+
+.pqi-card {
+  border: 1px solid var(--hairline-color);
+  border-radius: 8px;
+  background: var(--body-bg);
+  padding: 1rem;
+  margin: 0 0 1rem;
+}
+
+.pqi-card[hidden],
+.pqi-notice:empty {
+  display: none;
+}
+
+.pqi-notice {
+  border: 1px solid var(--border-color);
+  border-left: 4px solid var(--secondary);
+  background: var(--darkened-bg);
+  padding: 0.75rem 1rem;
+  margin: 0 0 1rem;
+}
+
+.pqi-drop {
+  border: 2px dashed var(--border-color);
+  border-radius: 8px;
+  padding: 1.25rem 1rem;
+  text-align: center;
+}
+
+.pqi-drop-over {
+  border-color: var(--secondary);
+  background: var(--darkened-bg);
+}
+
+.pqi-drop-lead {
+  font-weight: 700;
+}
+
+.pqi-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.pqi-button,
+.pqi a.pqi-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0.5rem 1rem;
+  margin: 0.25rem 0.5rem 0.25rem 0;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--body-bg);
+  color: var(--body-fg);
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1.25;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.pqi-button:hover,
+.pqi a.pqi-button:hover {
+  background: var(--darkened-bg);
+}
+
+.pqi-button:focus-visible,
+.pqi a:focus-visible,
+.pqi-scroll:focus-visible,
+.pqi h2:focus-visible {
+  outline: 3px solid var(--secondary);
+  outline-offset: 2px;
+}
+
+.pqi .pqi-primary,
+.pqi a.pqi-primary {
+  background: var(--button-bg);
+  border-color: var(--button-bg);
+  color: var(--button-fg);
+  font-weight: 700;
+}
+
+.pqi .pqi-primary:hover,
+.pqi a.pqi-primary:hover {
+  background: var(--button-hover-bg);
+}
+
+.pqi .pqi-danger {
+  background: var(--delete-button-bg);
+  border-color: var(--delete-button-bg);
+  color: var(--button-fg);
+  font-weight: 700;
+}
+
+.pqi .pqi-button:disabled {
+  background: var(--darkened-bg);
+  border-color: var(--border-color);
+  color: var(--body-fg);
+  cursor: not-allowed;
+}
+
+.pqi-large {
+  min-height: 48px;
+  padding: 0.625rem 1.25rem;
+}
+
+.pqi-files,
+.pqi-history,
+.pqi-done-list {
+  list-style: none;
+  margin: 1rem 0 0;
+  padding: 0;
+}
+
+.pqi .pqi-files li,
+.pqi .pqi-history li,
+.pqi .pqi-done-list li {
+  list-style: none;
+}
+
+.pqi-file,
+.pqi-history-item {
+  border: 1px solid var(--hairline-color);
+  border-radius: 6px;
+  padding: 0.75rem;
+  margin: 0 0 0.75rem;
+}
+
+.pqi-file-bad {
+  border-color: var(--error-fg);
+}
+
+.pqi-file-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+}
+
+.pqi-file-name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.pqi-file-status,
+.pqi-file-size {
+  margin: 0.25rem 0 0;
+}
+
+.pqi-bar {
+  height: 0.75rem;
+  margin: 0.5rem 0 0;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--darkened-bg);
+  overflow: hidden;
+}
+
+.pqi-bar-fill {
+  height: 100%;
+  background: var(--secondary);
+  transition: width 0.2s;
+}
+
+.pqi-error {
+  color: var(--error-fg);
+  font-weight: 700;
+  margin: 0.5rem 0 0;
+}
+
+.pqi-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0.5rem 0 0;
+}
+
+.pqi-counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+}
+
+.pqi-counts div {
+  border: 1px solid var(--hairline-color);
+  border-radius: 6px;
+  padding: 0.5rem 0.75rem;
+}
+
+.pqi-counts dt {
+  font-weight: 400;
+}
+
+.pqi-counts dd {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.pqi-problems {
+  border: 1px solid var(--error-fg);
+  border-radius: 6px;
+  padding: 0.75rem 1rem;
+  margin: 0 0 1rem;
+}
+
+.pqi-problems h3 {
+  margin-top: 0;
+  color: var(--error-fg);
+}
+
+.pqi-problem-list {
+  margin: 0.5rem 0 0;
+  padding-left: 1.5rem;
+}
+
+.pqi-problem-list li {
+  margin: 0 0 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.pqi-fix {
+  display: block;
+}
+
+.pqi-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+  border: 1px solid var(--hairline-color);
+  border-radius: 6px;
+}
+
+.pqi-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.pqi-table th,
+.pqi-table td {
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--hairline-color);
+  text-align: left;
+  vertical-align: top;
+  min-width: 6rem;
+}
+
+.pqi-table th:first-child,
+.pqi-table td:first-child {
+  min-width: 3rem;
+}
+
+.pqi-table .pqi-stem {
+  min-width: 16rem;
+}
+
+.pqi-table .pqi-number {
+  text-align: right;
+  min-width: 5rem;
+}
+
+.pqi-row-problem td:nth-child(2) {
+  color: var(--error-fg);
+  font-weight: 700;
+}
+
+.pqi-pictures {
+  min-width: 10rem;
+}
+
+.pqi-thumb {
+  display: inline-block;
+  width: 80px;
+  height: 80px;
+  object-fit: contain;
+  margin: 0 0.25rem 0.25rem 0;
+  border: 1px solid var(--hairline-color);
+  background: var(--body-bg);
+}
+
+.pqi-missing {
+  display: block;
+  color: var(--error-fg);
+  overflow-wrap: anywhere;
+}
+
+.pqi-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.5rem;
+  margin: 1.25rem 0 0.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--hairline-color);
+}
+
+.pqi-blocked {
+  flex: 1 1 14rem;
+  margin: 0.25rem 0;
+}
+
+.pqi-done-list li {
+  margin: 0 0 0.25rem;
+}
+
+.pqi-history-when {
+  margin-top: 0;
+}
+
+.pqi-why {
+  font-weight: 700;
+}
+
+.pqi-ask {
+  border-left: 4px solid var(--delete-button-bg);
+  padding: 0.25rem 0 0.25rem 0.75rem;
+  margin: 0.5rem 0 0;
+}
+
+.pqi-guide summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pqi code {
+  overflow-wrap: anywhere;
+  font-size: 0.9375rem;
+}
+
+@media (max-width: 480px) {
+  .pqi-card {
+    padding: 0.75rem;
+  }
+
+  .pqi-button,
+  .pqi a.pqi-button {
+    width: 100%;
+    margin-right: 0;
+  }
+}

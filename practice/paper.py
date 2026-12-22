@@ -12,6 +12,10 @@ each as `{src, small, alt, width, height, small_width}`. A question or option wi
 picture is sent exactly as before, with no `picture` key at all. A question naming a
 picture that is no longer there, or that could not be drawn, is not drawn into a paper:
 a missing picture never stands between a candidate and an answer.
+
+**The day a question is first drawn is kept** (`first_served_on`), and nothing else about
+the paper: from then on a candidate may have answered it, so the import that made it can
+no longer be undone (`practice.staging.undo`).
 """
 
 import random
@@ -109,6 +113,8 @@ def draw(mode, subjects):
         found = PracticeQuestion.objects.live().in_bulk(chosen)
         items = [_item(found[pk], shown) for pk in chosen if pk in found]
         sections.append({"subject": slug, "name": subject.name, "items": items})
+    served = [item["id"] for section in sections for item in section["items"]]
+    PracticeQuestion.objects.filter(pk__in=served, first_served_on__isnull=True).update(first_served_on=timezone.localdate())
     total = sum(len(section["items"]) for section in sections)
     return {"mode": mode, "sections": sections, "seconds": total * SECONDS_PER_QUESTION}
 
