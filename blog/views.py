@@ -17,11 +17,12 @@ from django.templatetags.static import static
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
-from website import schema
+from website import price, schema
 from website.crawlers import site_url
 from website.related import landing_for
 from website.views import site_page
 
+from . import extras
 from .models import BlogImage, Post
 
 PER_PAGE = 12
@@ -126,6 +127,7 @@ def post(request, slug):
     more = list(published().exclude(pk=found.pk)[:3])
     tool = FREE_TOOLS.get(found.slug)
     opening, rest = split_after_opening(found.html) if tool else (found.html, "")
+    faq = extras.faq(found.slug, price.figure())
     return site_page(
         request,
         "blog/post.html",
@@ -137,6 +139,9 @@ def post(request, slug):
             "opening": opening,
             "rest": rest,
             "more": more,
+            "proprietor": found.slug in extras.PROPRIETOR,
+            "shots": extras.shots(found.slug),
+            "faq": faq,
             "title": found.page_title,
             "description": found.page_description,
             "canonical": canonical,
@@ -146,6 +151,7 @@ def post(request, slug):
             "nodes": [
                 schema.article(site, post=found, canonical=canonical, image=article_image),
                 schema.breadcrumbs(site, [("Home", "/"), ("Blog", "/blog/"), (found.title, f"/blog/{found.slug}/")]),
+                *([schema.faq_page(faq)] if faq else []),
             ],
             "landing": landing_for(found),
             "nav_blog": True,
