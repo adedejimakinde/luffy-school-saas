@@ -68,6 +68,7 @@ from onboarding.flow import SETUP_MODULES as SETUP_FLOW_MODULES
 from signup.views import SIGNUP_FLOW_MODULES
 from cbt.sit_views import SIT_MODULES
 from practice.views import PRACTICE_MODULES
+from practice.admin import CHANGE_MODULES as PRACTICE_CHANGE_MODULES
 from practice.admin import IMPORT_MODULES as PRACTICE_IMPORT_MODULES
 from cbt.score_views import SCORES_MODULES
 from cbt.views import CHOOSE_MODULES, LIVE_MODULES, MODE_MODULES, RESULTS_MODULES, SITTING_MODULES
@@ -119,6 +120,8 @@ PAGES = {
     # The exam door and screen (CBT step 4), kept by its own worker at `/sit/sw.js`.
     # The practice questions' staged import, in Django's admin (`practice.admin`, `practice.staging`).
     "practice-import": PRACTICE_IMPORT_MODULES,
+    # A practice question's own page in the admin, holding a chosen picture in memory.
+    "practice-change": PRACTICE_CHANGE_MODULES,
     "sit": SIT_MODULES,
     # Released test scores (CBT step 5): a parent's children's, and a student's own.
     "test-scores": SCORES_MODULES,
@@ -159,7 +162,7 @@ PAGES = {
 
 #: Pages whose modules build no markup of their own, and so import no escaping
 #: (`test_a_page_that_draws_no_markup_imports_no_escaping` says what holds them).
-DRAWS_NO_MARKUP = {"blog-editor", "school-site", "portal", "pricing", "setup-flow", "signup-flow", "results-crest", "shuffler-sample", "shuffler-output", "shuffler-docx"} | {f"calculator-{n}" for n, p in ON_DEMAND.items() if p.endswith("-app.js")}
+DRAWS_NO_MARKUP = {"practice-change", "blog-editor", "school-site", "portal", "pricing", "setup-flow", "signup-flow", "results-crest", "shuffler-sample", "shuffler-output", "shuffler-docx"} | {f"calculator-{n}" for n, p in ON_DEMAND.items() if p.endswith("-app.js")}
 
 #: `from "./x.js"` and `from "../web/x.js"`, and `import("../web/x.js")` for
 #: the one module a page loads only if it can (`web/picker.js`): a dynamic

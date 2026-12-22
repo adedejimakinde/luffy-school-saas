@@ -1,0 +1,32 @@
+/*
+ * A practice question's own page in the admin, on a phone: a file field and a preview
+ * never wider than the screen, and Remove picture a full-height target.
+ */
+
+.change-form input[type="file"] {
+  max-width: 100%;
+  min-height: 44px;
+}
+
+.change-form .readonly img {
+  max-width: 100%;
+}
+
+.change-form .checkbox-row input[type="checkbox"] {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-right: 0.5rem;
+  vertical-align: middle;
+}
+
+@media (max-width: 767px) {
+  .change-form .form-row input[type="file"] {
+    width: 100%;
+  }
+
+  .change-form .checkbox-row label {
+    display: inline-block;
+    padding: 0.625rem 0;
+    vertical-align: middle;
+  }
+}

@@ -332,6 +332,108 @@
   overflow-wrap: anywhere;
 }
 
+.pqi-modes {
+  min-width: 0;
+}
+
+.pqi-modes[hidden] {
+  display: none;
+}
+
+/* Floated, so the legend sits inside the card and not across its border. */
+.pqi-modes legend {
+  float: left;
+  width: 100%;
+  margin: 0 0 0.25rem;
+  padding: 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.pqi-modes legend ~ * {
+  clear: both;
+}
+
+.pqi .pqi-mode {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: auto;
+  min-height: 44px;
+  margin: 0;
+  padding: 0.25rem 0;
+  font-size: 1rem;
+  font-weight: 400;
+  color: var(--body-fg);
+  cursor: pointer;
+}
+
+.pqi-mode input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+}
+
+.pqi .pqi-updates {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.pqi .pqi-updates li {
+  list-style: none;
+  border: 1px solid var(--hairline-color);
+  border-radius: 6px;
+  padding: 0.75rem;
+  margin: 0 0 0.75rem;
+}
+
+.pqi-update-where,
+.pqi-update-stem {
+  margin: 0 0 0.25rem;
+  overflow-wrap: anywhere;
+}
+
+.pqi h4 {
+  font-size: 1rem;
+  margin: 0.75rem 0 0.25rem;
+  color: var(--body-fg);
+}
+
+.pqi-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  align-items: start;
+}
+
+.pqi-side {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pqi-side figcaption {
+  font-weight: 700;
+}
+
+.pqi-side-picture {
+  display: block;
+  max-width: 100%;
+  width: 240px;
+  height: 160px;
+  object-fit: contain;
+  margin: 0.25rem 0;
+  border: 1px solid var(--hairline-color);
+  background: var(--body-bg);
+}
+
+.pqi .pqi-none,
+.pqi .pqi-alt {
+  margin: 0.25rem 0 0;
+}
+
 .pqi-confirm {
   display: flex;
   flex-wrap: wrap;

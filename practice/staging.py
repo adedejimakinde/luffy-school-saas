@@ -16,12 +16,21 @@ nothing here checks a row. `report` runs them on the staged files and says what 
 would do; `confirm` runs them again, then saves through `practice.importing.save`, in one
 transaction with its record (`QuestionImport`): every row and every picture, or none.
 
-**Undo** removes the questions one import made, and their pictures, and nothing else. Not
+**Two things an import can do** (`StagedImport.mode`): add new questions, or update the
+pictures of questions already in the bank (`practice.importing.check_update`,
+`save_update`). An update's record keeps what each picture and description was.
+
+**Undoing an update** puts those back, on the questions still in the bank. It is refused if
+any of them was changed again since, so that later work is never lost. A question served to
+a candidate does not stop it: the question stays.
+
+**Undo** of an import that added questions removes the questions it made, and their pictures, and nothing else. Not
 once any of them has been put in a practice paper (`PracticeQuestion.first_served_on`): from
 then on a candidate may have answered it, and the answers are only in their browser.
 """
 
 import base64
+import copy
 import csv
 import hashlib
 import io
@@ -29,8 +38,10 @@ import math
 import uuid
 import zipfile
 
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Count, Q
+from django.db.models.fields.json import KeyTextTransform
 from django.utils import timezone
 
 from files import images, service
@@ -39,7 +50,10 @@ from files.kinds import profile_for
 from . import importing
 from . import pictures as pics
 from .importing import Problem
-from .models import PracticeQuestion, QuestionImport, StagedChunk, StagedFile, StagedImport, _staged_until
+from .models import (
+    IMAGE_FIELDS, LETTERS, PracticeQuestion, QuestionImport, StagedChunk, StagedFile, StagedImport, _staged_until,
+)
+from .subjects import BY_SLUG
 
 #: Each piece of a file sent, at most: well under every limit on a request's body.
 CHUNK_BYTES = 512 * 1024
@@ -51,6 +65,9 @@ HISTORY = 20
 THUMB_PX = 240
 
 Role = StagedFile.Role
+Kind = QuestionImport.Kind
+#: What each picture field is called on the page.
+PARTS = dict(zip(IMAGE_FIELDS, ("Stem picture", *(f"Option {x} picture" for x in LETTERS))))
 
 
 class Refused(Exception):
@@ -89,6 +106,27 @@ def current(user):
 
 def clear(user):
     StagedImport.objects.filter(user=user).delete()
+
+
+def mode_of(user):
+    return StagedImport.objects.filter(user=user).values_list("mode", flat=True).first() or Kind.ADD
+
+
+def set_mode(user, mode):
+    """Choose what importing the waiting files does. The files stay; the check is made again."""
+    if mode not in Kind.values:
+        raise Refused("Choose Add new questions, or Update pictures of questions already in the bank.")
+    clear_expired()
+    with transaction.atomic():
+        staging = StagedImport.objects.select_for_update().filter(user=user).first()
+        if staging is None:
+            if mode == Kind.ADD:
+                return
+            StagedImport.objects.get_or_create(user=user, defaults={"mode": mode})
+        elif staging.mode != mode:
+            staging.mode = mode
+            staging.version += 1
+            staging.save(update_fields=["mode", "version"])
 
 
 # -- receiving a file, in pieces -----------------------------------------------------------
@@ -256,27 +294,59 @@ def _read(files):
     return text, pictures, problems
 
 
-def _thumbs(checked, pictures):
-    """A small WebP of each picture the first rows show, base64 by its name in lower case."""
+def _thumbs(names, pictures):
+    """A small WebP of each of these pictures, base64 by its name in lower case."""
     out = {}
     if pictures is None:
         return out
     profile = profile_for(pics.KIND)
-    for row in checked.peek:
-        for name in row["pictures"].values():
-            key = name.casefold()
-            found = pictures.get(name)
-            if key in out or found is None:
-                continue
-            try:
-                image = images.decode(found.data, profile)
-            except images.Refused:
-                continue
-            image.thumbnail((THUMB_PX, THUMB_PX))
-            buffer = io.BytesIO()
-            image.save(buffer, format="WEBP", quality=80)
-            out[key] = base64.b64encode(buffer.getvalue()).decode()
+    for name in names:
+        key = name.casefold()
+        found = pictures.get(name)
+        if key in out or found is None:
+            continue
+        try:
+            image = images.decode(found.data, profile)
+        except images.Refused:
+            continue
+        image.thumbnail((THUMB_PX, THUMB_PX))
+        buffer = io.BytesIO()
+        image.save(buffer, format="WEBP", quality=80)
+        out[key] = base64.b64encode(buffer.getvalue()).decode()
     return out
+
+
+def _shown_update(update, thumbs):
+    """One matched question as the preview shows it: each picture now, and as it will be."""
+    question = update.question
+    parts = []
+    for name in IMAGE_FIELDS:
+        alt_name = f"{name}_alt"
+        if name not in update.fields and alt_name not in update.fields:
+            continue
+        old, old_alt = getattr(question, name), getattr(question, alt_name)
+        new = update.named.get(name, "")
+        parts.append({
+            "field": name,
+            "label": PARTS[name],
+            "old": old,
+            "old_alt": old_alt,
+            "new": new,
+            "new_alt": update.fields.get(alt_name, (None, old_alt))[1],
+            "thumb": new.casefold() in thumbs,
+        })
+    return {
+        "row": update.row,
+        "id": question.pk,
+        "subject": BY_SLUG[question.subject].name,
+        "stem": question.stem,
+        "parts": parts,
+    }
+
+
+def _as_shown(updates):
+    """What a preview said is there now, to tell whether the bank changed since."""
+    return [(u["id"], [(p["field"], p["old"], p["old_alt"]) for p in u["parts"]]) for u in updates]
 
 
 def _file_entry(file, used):
@@ -296,6 +366,7 @@ def _build(staging):
     csv_file, picture_file = _sources(files)
     text, pictures, problems = _read(files)
     report = {
+        "mode": staging.mode,
         "version": staging.version,
         "files": [
             _file_entry(f, " and ".join(w for w, used in (("questions", f == csv_file), ("pictures", f == picture_file)) if used))
@@ -309,16 +380,28 @@ def _build(staging):
         "pictures_in_zip": len(pictures.found) if pictures is not None else 0,
         "topics": [],
         "peek": [],
+        "updates": [],
+        "unchanged": 0,
         "problems": [],
         "ready": False,
         "expires_at": timezone.localtime(staging.expires_at).isoformat(),
         "expires_words": timezone.localtime(staging.expires_at).strftime("%d %b %Y, %H:%M"),
     }
     thumbs = {}
-    if text is not None and not problems:
+    if text is not None and not problems and staging.mode == Kind.UPDATE:
+        checked = importing.check_update(text, pictures)
+        problems = checked.problems
+        thumbs = _thumbs((n for u in checked.updates for n in u.named.values()), pictures)
+        report.update(
+            rows=checked.rows,
+            unchanged=checked.unchanged,
+            pictures=len(checked.picture_names),
+            updates=[_shown_update(u, thumbs) for u in checked.updates],
+        )
+    elif text is not None and not problems:
         checked = importing.check(text, pictures)
         problems = checked.problems
-        thumbs = _thumbs(checked, pictures)
+        thumbs = _thumbs((n for row in checked.peek for n in row["pictures"].values()), pictures)
         report.update(
             rows=checked.rows,
             new=len(checked.ready),
@@ -331,7 +414,8 @@ def _build(staging):
             ],
         )
     report["problems"] = [p.as_dict() for p in problems]
-    report["ready"] = csv_file is not None and not problems and report["new"] > 0
+    anything = report["updates"] if staging.mode == Kind.UPDATE else report["new"]
+    report["ready"] = csv_file is not None and not problems and bool(anything)
     return report, thumbs
 
 
@@ -355,8 +439,11 @@ def report(user, fresh=False):
 
 def thumbnail(user, name):
     """The preview's thumbnail of one picture, as WebP bytes, or None."""
-    row = StagedImport.objects.filter(user=user).values_list("thumbs", flat=True).first()
-    data = (row or {}).get((name or "").casefold())
+    data = (
+        StagedImport.objects.filter(user=user)
+        .values_list(KeyTextTransform((name or "").casefold(), "thumbs"), flat=True)
+        .first()
+    )
     return base64.b64decode(data) if data else None
 
 
@@ -392,7 +479,8 @@ def confirm(user, version):
     """Import the waiting files, checked once more, in one transaction with their record.
 
     `version` is the files' version the page showed: if they changed since, nothing is
-    saved. Returns the `QuestionImport`.
+    saved. An update is also refused if the questions it matched changed since they were
+    shown. Returns the `QuestionImport`.
     """
     try:
         with transaction.atomic():
@@ -406,15 +494,24 @@ def confirm(user, version):
             if csv_file is None:
                 raise Refused("Add the CSV file of questions first.", 422)
             text, pictures, problems = _read(files)
-            checked = importing.check(text, pictures) if text is not None and not problems else None
+            updating = staging.mode == Kind.UPDATE
+            checked = None
+            if text is not None and not problems:
+                checked = (
+                    importing.check_update(text, pictures, lock=True) if updating else importing.check(text, pictures)
+                )
             if checked is not None:
                 problems = checked.problems
             if problems:
                 raise Refused("Nothing was imported. Fix the problems listed, then add the file again.", 422,
                               [p.as_dict() for p in problems])
+            used = [f for f in files if f in (csv_file, picture_file)]
+            if updating:
+                record = _update(user, staging, checked, pictures, [f.name for f in used])
+                staging.delete()
+                return record
             if not checked.ready:
                 raise Refused("Nothing was imported: every question in the file is already in the bank.", 422)
-            used = [f for f in files if f in (csv_file, picture_file)]
             record = QuestionImport.objects.create(by=user, file_names=[f.name for f in used])
             outcome = importing.save(checked, pictures, by=user, source_import=record)
             if outcome.errors:
@@ -426,6 +523,22 @@ def confirm(user, version):
     except _NotSaved as exc:
         raise Refused(" ".join(exc.errors), 422) from None
     return record
+
+
+def _update(user, staging, checked, pictures, file_names):
+    """Save an update's changes and its record, inside `confirm`'s transaction."""
+    if not checked.updates:
+        raise Refused("Nothing was updated: no row changes a picture or a description.", 422)
+    shown = staging.report if staging.report_version == staging.version else None
+    if shown and _as_shown(shown["updates"]) != _as_shown([_shown_update(u, {}) for u in checked.updates]):
+        raise Refused("The questions changed after they were checked. Look at the new check, then update.", 409)
+    outcome = importing.save_update(checked, pictures, by=user)
+    if outcome.errors:
+        raise _NotSaved(outcome.errors)
+    return QuestionImport.objects.create(
+        by=user, kind=Kind.UPDATE, file_names=file_names, updated=outcome.updated, skipped=checked.unchanged,
+        pictures=outcome.pictures, picture_keys=outcome.keys, changes=outcome.changes,
+    )
 
 
 # -- the imports done, and undoing one ------------------------------------------------------
@@ -445,41 +558,129 @@ def _when(moment):
     return timezone.localtime(moment).strftime("%d %b %Y, %H:%M")
 
 
+def _changed_questions(records, lock=False):
+    """The questions these update records changed that are still in the bank, by pk."""
+    ids = {change["question"] for record in records for change in record.changes or []}
+    found = PracticeQuestion.objects.filter(pk__in=ids)
+    if lock:
+        found = found.select_for_update()
+    return {q.pk: q for q in found}
+
+
+def _update_blocker(record, questions):
+    """Why this update cannot be undone, or `""`. `questions` as `_changed_questions` gives them."""
+    present = [c for c in record.changes or [] if c["question"] in questions]
+    if not present:
+        return "None of its questions is in the bank any more."
+    moved = sum(
+        1 for change in present
+        if any(getattr(questions[change["question"]], name) != new for name, (_, new) in change["fields"].items())
+    )
+    if moved:
+        return (
+            f"This update cannot be undone: the pictures or descriptions of {moved} of its questions were changed "
+            "again since. Undo the later update first, or change them on their own pages."
+        )
+    for change in present:
+        before = copy.copy(questions[change["question"]])
+        for name, (old, _) in change["fields"].items():
+            setattr(before, name, old)
+        try:
+            before.clean()
+        except ValidationError as exc:
+            said = " ".join(m for messages in exc.message_dict.values() for m in messages)
+            return f"This update cannot be undone: question {before.pk} would no longer be complete. {said}"
+    return ""
+
+
 def history(limit=HISTORY):
     """The last imports, newest first, each with whether it can be undone and why not."""
-    records = (
+    records = list(
         QuestionImport.objects.select_related("by", "undone_by")
         .annotate(left=Count("questions"), served=Count("questions", filter=Q(questions__first_served_on__isnull=False)))
         .order_by("-created_at", "-id")[:limit]
     )
+    questions = _changed_questions([r for r in records if r.kind == Kind.UPDATE and not r.undone_at])
     out = []
     for record in records:
+        updating = record.kind == Kind.UPDATE
+        left = record.left
+        if updating:
+            left = sum(1 for c in record.changes or [] if c["question"] in questions)
         why_not = ""
         if record.undone_at:
-            why_not = f"Undone on {_when(record.undone_at)} by {_who(record.undone_by)}: {record.removed} question(s) removed."
+            did = (
+                f"old pictures and descriptions put back on {record.removed} question(s)"
+                if updating else f"{record.removed} question(s) removed"
+            )
+            why_not = f"Undone on {_when(record.undone_at)} by {_who(record.undone_by)}: {did}."
+        elif updating:
+            why_not = _update_blocker(record, questions)
         elif record.served:
             why_not = _served_words(record.served) + " Retire those questions instead."
         out.append({
             "id": record.pk,
+            "kind": record.kind,
             "when": _when(record.created_at),
             "when_iso": timezone.localtime(record.created_at).isoformat(),
             "by": _who(record.by),
             "files": record.file_names,
             "created": record.created,
+            "updated": record.updated,
             "skipped": record.skipped,
             "pictures": record.pictures,
-            "left": record.left,
+            "left": left,
             "undone": bool(record.undone_at),
-            "can_undo": not record.undone_at and not record.served,
+            "can_undo": not why_not,
             "why_not": why_not,
         })
     return out
 
 
-def undo(user, import_id):
-    """Remove the questions one import made, and the pictures only they named. Returns the record.
+def _undo_update(record):
+    """Put back what an update changed. The pictures it brought in and no question names go."""
+    questions = _changed_questions([record], lock=True)
+    why_not = _update_blocker(record, questions)
+    if why_not:
+        raise Refused(why_not, 409)
+    present = [c for c in record.changes if c["question"] in questions]
+    was = [
+        old for c in present for name, (old, _) in c["fields"].items() if name in IMAGE_FIELDS and old
+    ]
+    if len(service.find_many(was)) != len(set(was)):
+        raise Refused("This update cannot be undone: a picture it replaced is no longer kept.", 409)
+    brought = set(record.picture_keys)
+    for change in present:
+        question = questions[change["question"]]
+        for name, (old, _) in change["fields"].items():
+            setattr(question, name, old)
+        question.updated_at = timezone.now()
+        question.save(update_fields=[*change["fields"], "updated_at"])
+    return len(present), brought
 
-    Refused once any of its questions has been put in a practice paper.
+
+def _undo_add(record):
+    """Remove the questions an import made. Refused once any of them was put in a paper."""
+    questions = list(PracticeQuestion.objects.select_for_update().filter(source_import=record))
+    served = sum(1 for q in questions if q.first_served_on)
+    if served:
+        raise Refused(f"This import cannot be undone. {_served_words(served)} Retire those questions instead.", 409)
+    gone = {q.pk for q in questions}
+    keys = set(record.picture_keys) | {key for q in questions for key in q.picture_keys}
+    # And what a later update had replaced on them, which no undo can put back now.
+    updates = QuestionImport.objects.filter(kind=Kind.UPDATE, undone_at__isnull=True)
+    for changes in updates.values_list("changes", flat=True):
+        for change in changes or []:
+            if change["question"] in gone:
+                keys.update(old for name, (old, _) in change["fields"].items() if name in IMAGE_FIELDS and old)
+    PracticeQuestion.objects.filter(pk__in=gone).delete()
+    return len(questions), keys
+
+
+def undo(user, import_id):
+    """Undo one import: remove the questions it added, or put back what it changed.
+
+    Returns the record.
     """
     with transaction.atomic():
         record = QuestionImport.objects.select_for_update().filter(pk=import_id).first()
@@ -487,20 +688,11 @@ def undo(user, import_id):
             raise Refused("There is no such import.", 404)
         if record.undone_at:
             raise Refused(f"That import was undone on {_when(record.undone_at)}.", 409)
-        questions = list(PracticeQuestion.objects.select_for_update().filter(source_import=record))
-        served = sum(1 for q in questions if q.first_served_on)
-        if served:
-            raise Refused(f"This import cannot be undone. {_served_words(served)} Retire those questions instead.", 409)
-        keys = set(record.picture_keys) | {key for q in questions for key in q.picture_keys}
-        PracticeQuestion.objects.filter(pk__in=[q.pk for q in questions]).delete()
-        for key in sorted(keys):
-            if pics.naming(key).exists():
-                continue  # another question names it too: it stays
-            stored = service.find(key)
-            if stored is not None and stored.kind == pics.KIND:
-                service.discard(stored)
+        count, keys = _undo_update(record) if record.kind == Kind.UPDATE else _undo_add(record)
         record.undone_at = timezone.now()
         record.undone_by = user
-        record.removed = len(questions)
+        record.removed = count
         record.save(update_fields=["undone_at", "undone_by", "removed"])
+        # After the record is marked undone, so it no longer holds any picture.
+        pics.drop_unnamed(keys)
     return record

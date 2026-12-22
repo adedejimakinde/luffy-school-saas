@@ -5,7 +5,8 @@
  * kind and size before it is read, a zip's pictures are checked for size from the zip's
  * own directory, each piece is sent from the copy read into memory and retried three
  * times when the network or the server fails, a refusal is not retried, and Import is
- * off while the check lists a problem.
+ * off while the check lists a problem. In update mode each matched question is shown with
+ * its picture now beside the new one.
  */
 
 import { test } from "node:test";
@@ -189,4 +190,52 @@ test("undo is asked twice, and refused with its reason once a question was serve
   assert.match(served, /disabled>Undo this import/);
   assert.match(served, /has been put in a practice paper/);
   assert.equal(historyHtml([]), "<p>No imports yet.</p>");
+});
+
+function updating(more = {}) {
+  return report({
+    mode: "update", new: 0, unchanged: 1, pictures: 1,
+    updates: [{ row: 3, id: 9, subject: "Biology", stem: "Which <b>part</b>?", parts: [
+      { field: "stem_image", label: "Stem picture", old: "abc123", old_alt: "A cell", new: "cell 2.png", new_alt: "A cell", thumb: true },
+      { field: "option_a_image", label: "Option A picture", old: "def456", old_alt: "Old words", new: "", new_alt: "New words", thumb: false },
+      { field: "option_b_image", label: "Option B picture", old: "", old_alt: "", new: "b.png", new_alt: "A membrane", thumb: true },
+    ] }],
+    ...more,
+  });
+}
+
+const UPDATE_URLS = { ...URLS, current: "/picture/KEY/" };
+
+test("an update shows each matched question's picture now beside the new one", () => {
+  const html = checkHtml(updating(), UPDATE_URLS);
+  assert.match(html, /<strong>Row 3<\/strong>, Biology/);
+  assert.match(html, /Which &lt;b&gt;part&lt;\/b&gt;\?/);
+  assert.match(html, /<figcaption>Now<\/figcaption><img class="pqi-side-picture" src="\/picture\/abc123\/"/);
+  assert.match(html, /<figcaption>New: cell 2\.png<\/figcaption><img class="pqi-side-picture" src="\/pic\/\?name=cell%202\.png&amp;v=3"/);
+  assert.match(html, /New: same picture, new description<\/figcaption><img class="pqi-side-picture" src="\/picture\/def456\/"/);
+  assert.match(html, /<figcaption>Now<\/figcaption><p class="pqi-none">No picture<\/p>/);
+  assert.match(html, /<dt>Questions to update<\/dt><dd>1<\/dd>/);
+  assert.match(html, /Update 1 question</);
+  assert.match(html, /Every question is updated, or none is\./);
+  assert.doesNotMatch(html, /data-confirm\s+disabled/);
+  assert.doesNotMatch(html, /New questions/);
+});
+
+test("update is off while a problem is listed, or when no row changes anything", () => {
+  const problems = [{ row: 4, column: "stem", reason: "matches no question in Biology", fix: "", text: "" }];
+  assert.match(checkHtml(updating({ problems, ready: false }), UPDATE_URLS), /data-confirm\s+disabled/);
+  assert.equal(blockedWords(updating({ problems })), "Update is off until every problem is fixed.");
+  assert.match(blockedWords(updating({ updates: [] })), /nothing to update/);
+});
+
+test("an update's success screen and its history say what changed, and how undo puts it back", () => {
+  const done = doneHtml({ kind: "update", updated: 2, pictures: 1, files: ["p.zip"], link: "/admin/q/?id__in=1,2" });
+  assert.match(done, /Updated 2 questions</);
+  assert.match(done, /1 new picture saved/);
+  const item = { id: 8, kind: "update", when: "22 Dec 2026, 10:00", by: "Ada", files: ["p.csv"], created: 0, updated: 2, skipped: 0,
+    pictures: 1, left: 2, undone: false, can_undo: true, why_not: "" };
+  assert.match(historyHtml([item]), /Pictures updated on 2 questions, 1 new picture saved\./);
+  const asking = historyHtml([item], { asking: 8 });
+  assert.match(asking, /This puts the old pictures and descriptions back on 2 questions\./);
+  assert.doesNotMatch(asking, /deletes/);
 });

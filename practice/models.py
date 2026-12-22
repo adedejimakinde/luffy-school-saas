@@ -14,6 +14,10 @@ A question's stem and each option may carry a picture (`practice.pictures`): the
 as a school's CBT question picture is, with a description that is never blank. An option
 with a picture may have no words.
 
+**Pictures are changed** on the question's page in the admin, or by an import that updates
+the pictures of questions already in the bank (`QuestionImport.Kind.UPDATE`), which keeps
+what each picture and description was, so it can be undone.
+
 **The import's own records** (`practice.staging`): what a staff superuser has uploaded and
 not yet imported (`StagedImport`, its `StagedFile`s and their `StagedChunk`s), kept for a
 day; and each import done (`QuestionImport`), with the questions it made, so it can be
@@ -40,7 +44,7 @@ IMAGE_FIELDS = ("stem_image", "option_a_image", "option_b_image", "option_c_imag
 def _picture(label):
     return models.CharField(
         label, max_length=32, blank=True, default="",
-        help_text="The picture's key, set by the CSV import. Blank when there is none.",
+        help_text="The picture's key, set by an upload or an import. Blank when there is none.",
     )
 
 
@@ -209,8 +213,15 @@ class PracticeCount(models.Model):
 
 
 class QuestionImport(models.Model):
-    """One import of practice questions: who, when, which files, and what it made."""
+    """One import of practice questions: who, when, which files, and what it made or changed."""
 
+    class Kind(models.TextChoices):
+        ADD = "add", "Add new questions"
+        UPDATE = "update", "Update pictures of questions already in the bank"
+
+    # `db_default`, here and below: a deploy migrates while the old code still runs, and the
+    # old code's inserts name none of these columns (`docs/deployment.md`).
+    kind = models.CharField(max_length=8, choices=Kind.choices, default=Kind.ADD, db_default=Kind.ADD)
     by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
     #: The names of the files it was made from, as they were uploaded.
@@ -224,8 +235,13 @@ class QuestionImport(models.Model):
     undone_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
-    #: How many questions the undo removed.
+    #: How many questions the undo removed, or, for an update, put back as they were.
     removed = models.PositiveIntegerField(default=0)
+    #: How many questions an update changed.
+    updated = models.PositiveIntegerField(default=0, db_default=0)
+    #: What an update changed, so it can be undone:
+    #: `[{"question": pk, "fields": {"stem_image": [was, became], ...}}]`.
+    changes = models.JSONField(null=True, blank=True)
 
     class Meta:
         ordering = ["-created_at", "-id"]
@@ -251,6 +267,11 @@ class StagedImport(models.Model):
     """
 
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    #: What importing these files does: add new questions, or change pictures of those there.
+    mode = models.CharField(
+        max_length=8, choices=QuestionImport.Kind.choices,
+        default=QuestionImport.Kind.ADD, db_default=QuestionImport.Kind.ADD,
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     #: A day after the last file was added; then it is removed (`practice.staging.clear_expired`).
     expires_at = models.DateTimeField(default=_staged_until)
