@@ -3,9 +3,10 @@
 - **On the question's page**: Replace picture and Remove picture under each one, with the
   import's own checks; a replaced picture keeps its description, a removed one takes its
   description with it, and an option left with no words and no picture is refused.
-- **By an import that updates**: each row matched by subject and exact stem; only the
-  picture and description columns filled in change; an unmatched or doubly matched row
-  keeps Update off; all or none; and undo puts the old pictures and descriptions back.
+- **By an import that updates**: each row matched by subject and exact current stem; only
+  the columns filled in change; an unmatched or doubly matched row keeps Update off; all or
+  none; and undo puts the old pictures and descriptions back. Its words are
+  `test_update_questions.py`.
 - **Staff superusers only.**
 """
 
@@ -279,7 +280,7 @@ class UpdateSetUp(ChangeSetUp):
         return entry
 
     def stem_update(self, q, name="new.png", data=NEW, alt=None):
-        columns, cells = ["subject", "stem", "stem_image"], ["biology", q.stem, name]
+        columns, cells = ["subject", "current_stem", "stem_image"], ["biology", q.stem, name]
         if alt is not None:
             columns.append("stem_image_alt")
             cells.append(alt)
@@ -291,7 +292,7 @@ class MatchingTests(UpdateSetUp):
         self.assertEqual(self.get(STATE).json()["mode"], "add")
         page = self.get(IMPORT).content.decode()
         self.assertIn("Add new questions", page)
-        self.assertIn("Update pictures of questions already in the bank", page)
+        self.assertIn("Update questions already in the bank", page)
         self.assertEqual(self.choose("add").json()["mode"], "add")
         self.assertFalse(StagedImport.objects.exists(), "the default needs nothing kept")
         self.assertEqual(self.choose().json()["mode"], "update")
@@ -300,7 +301,7 @@ class MatchingTests(UpdateSetUp):
 
     def test_changing_the_choice_checks_the_files_again_and_the_old_check_cannot_be_confirmed(self):
         q = self.pictured()
-        report = self.offer(sheet(["subject", "stem", "stem_image"], ["biology", q.stem, "new.png"]), {"new.png": NEW})
+        report = self.offer(sheet(["subject", "current_stem", "stem_image"], ["biology", q.stem, "new.png"]), {"new.png": NEW})
         added = self.choose("add").json()["report"]
         self.assertEqual(added["mode"], "add")
         self.assertIn("The header row is missing: topic", self.texts(added))
@@ -311,14 +312,14 @@ class MatchingTests(UpdateSetUp):
         elsewhere = self.pictured(subject="chemistry")
         before = self.values(elsewhere)
         report = self.offer(
-            sheet(["subject", "stem", "stem_image"], ["Biology", f"  {q.stem}  ", "new.png"]), {"new.png": NEW},
+            sheet(["subject", "current_stem", "stem_image"], ["Biology", f"  {q.stem}  ", "new.png"]), {"new.png": NEW},
         )
         self.assertEqual([(u["row"], u["id"]) for u in report["updates"]], [(2, q.pk)], self.texts(report))
         self.assertEqual(self.confirm(report["version"]).status_code, 200)
         self.assertEqual(self.values(elsewhere), before)
-        report = self.offer(sheet(["subject", "stem", "stem_image"], ["biology", q.stem.upper(), "new.png"]),
+        report = self.offer(sheet(["subject", "current_stem", "stem_image"], ["biology", q.stem.upper(), "new.png"]),
                             {"new.png": NEW})
-        self.assertIn("Row 2, stem: matches no question in Biology", self.texts(report))
+        self.assertIn("Row 2, current_stem: matches no question in Biology", self.texts(report))
 
     def test_unmatched_and_doubly_matched_rows_are_listed_by_row_and_update_stays_off(self):
         q = self.pictured()
@@ -327,7 +328,7 @@ class MatchingTests(UpdateSetUp):
         before = list(PracticeQuestion.objects.order_by("pk").values())
         kept = self.kept_keys()
         report = self.offer(sheet(
-            ["subject", "stem", "stem_image"],
+            ["subject", "current_stem", "stem_image"],
             ["biology", q.stem, "new.png"],
             ["biology", "Never asked?", "new.png"],
             ["biology", "Asked twice?", "new.png"],
@@ -337,10 +338,10 @@ class MatchingTests(UpdateSetUp):
         ), {"new.png": NEW})
         texts = self.texts(report)
         for line in (
-            "Row 3, stem: matches no question in Biology",
-            "Row 4, stem: matches 2 questions in Biology",
-            "Row 5, stem: matches no question in Physics",
-            "Row 6, stem: is the same question as row 2",
+            "Row 3, current_stem: matches no question in Biology",
+            "Row 4, current_stem: matches 2 questions in Biology",
+            "Row 5, current_stem: matches no question in Physics",
+            "Row 6, current_stem: is the same question as row 2",
             "Row 7, subject: 'Knitting' is not one of the practice subjects",
         ):
             self.assertIn(line, texts)
@@ -350,10 +351,11 @@ class MatchingTests(UpdateSetUp):
         self.assertEqual(self.kept_keys(), kept)
         self.assertFalse(QuestionImport.objects.exists())
 
-    def test_the_header_needs_subject_stem_and_a_picture_column(self):
+    def test_the_header_needs_subject_current_stem_and_a_column_to_change(self):
         for columns, words in (
-            (["stem", "stem_image"], "The header row is missing: subject."),
-            (["subject", "stem", "topic"], "The header row names no picture column."),
+            (["current_stem", "stem_image"], "The header row is missing: subject."),
+            (["subject", "stem", "stem_image"], "The header row is missing: current_stem."),
+            (["subject", "current_stem", "reviewer"], "The header row names no column to change."),
         ):
             with self.subTest(columns=columns):
                 report = self.offer(sheet(columns, ["x"] * len(columns)))
@@ -363,7 +365,7 @@ class MatchingTests(UpdateSetUp):
     def test_the_pictures_are_checked_as_an_add_checks_them(self):
         q = self.pictured()
         report = self.offer(sheet(
-            ["subject", "stem", "stem_image", "stem_image_alt", "option_a_image", "option_c_image",
+            ["subject", "current_stem", "stem_image", "stem_image_alt", "option_a_image", "option_c_image",
              "option_c_image_alt", "option_d_image_alt"],
             ["biology", q.stem, "missing.png", "A" * 201, "new.png", "bad.png", "A clear space", "No picture here"],
         ), {"new.png": NEW, "bad.png": b"not a picture"})
@@ -376,19 +378,19 @@ class MatchingTests(UpdateSetUp):
         ):
             self.assertIn(line, texts)
         self.assertFalse(report["ready"])
-        report = self.offer(sheet(["subject", "stem", "stem_image_alt"], ["biology", q.stem, "A" * 201]))
+        report = self.offer(sheet(["subject", "current_stem", "stem_image_alt"], ["biology", q.stem, "A" * 201]))
         self.assertIn("Row 2, stem_image_alt: 201 characters, the limit is 200", self.texts(report))
 
     def test_an_option_with_a_new_picture_must_still_differ_from_the_others(self):
         q = self.pictured()
         report = self.offer(sheet(
-            ["subject", "stem", "option_a", "option_a_image", "option_a_image_alt", "option_c_image", "option_c_image_alt"],
-            ["biology", q.stem, "ignored", "new.png", "one", "new.png", "two"],
+            ["subject", "current_stem", "option_a_image", "option_a_image_alt", "option_c_image", "option_c_image_alt"],
+            ["biology", q.stem, "new.png", "one", "new.png", "two"],
         ), {"new.png": NEW})
-        self.assertTrue(report["ready"], "their words differ: the option_a column is not read")
+        self.assertTrue(report["ready"], "their words differ")
         PracticeQuestion.objects.filter(pk=q.pk).update(option_a="same", option_c="same")
         report = self.offer(sheet(
-            ["subject", "stem", "option_a_image", "option_a_image_alt", "option_c_image", "option_c_image_alt"],
+            ["subject", "current_stem", "option_a_image", "option_a_image_alt", "option_c_image", "option_c_image_alt"],
             ["biology", q.stem, "new.png", "one", "new.png", "two"],
         ), {"new.png": NEW})
         self.assertIn("The four options must all be different.", self.texts(report))
@@ -399,7 +401,7 @@ class UpdatingTests(UpdateSetUp):
         q = self.pictured()
         rows = [self.pictured(stem=f"Question {n}?") for n in range(importing.PEEK_ROWS + 1)]
         report = self.offer(sheet(
-            ["subject", "stem", "stem_image", "stem_image_alt"],
+            ["subject", "current_stem", "stem_image", "stem_image_alt"],
             ["biology", q.stem, "new.png", "A new drawing"],
             *(["biology", other.stem, "new.png", ""] for other in rows),
         ), {"new.png": NEW})
@@ -415,15 +417,15 @@ class UpdatingTests(UpdateSetUp):
         q.refresh_from_db()
         self.assertEqual(q.stem_image_alt, "A labelled cell", "a check saves nothing")
 
-    def test_only_the_picture_and_description_columns_filled_in_change(self):
+    def test_only_the_columns_filled_in_change_and_others_are_ignored(self):
         q = self.pictured(status="live")
         second = self.pictured(stem="Second?")
         before, second_before = self.values(q), self.values(second)
         record = self.update(sheet(
-            ["subject", "stem", "topic", "option_a", "answer", "explanation", "status", "stem_image",
-             "stem_image_alt", "option_b_image", "option_b_image_alt"],
-            ["biology", q.stem, "New topic", "new words", "A", "new why", "draft", "new.png", "", "", "Better words"],
-            ["biology", second.stem, "New topic", "", "A", "", "retired", "", "A labelled cell", "", ""],
+            ["subject", "current_stem", "topic", "reviewer", "status", "stem_image", "stem_image_alt",
+             "option_b_image", "option_b_image_alt"],
+            ["biology", q.stem, "", "Someone else", "live", "new.png", "", "", "Better words"],
+            ["biology", second.stem, second.topic, "Someone else", "retired", "", "A labelled cell", "", ""],
         ), {"new.png": NEW})
         after = self.values(q)
         changed = {name for name in after if after[name] != before[name]}
@@ -436,7 +438,7 @@ class UpdatingTests(UpdateSetUp):
         first, second = self.pictured(), self.pictured(stem="Second?")
         old = {first.stem_image, second.stem_image}
         record = self.update(sheet(
-            ["subject", "stem", "stem_image"], ["biology", first.stem, "new.png"], ["biology", second.stem, "new.png"],
+            ["subject", "current_stem", "stem_image"], ["biology", first.stem, "new.png"], ["biology", second.stem, "new.png"],
         ), {"new.png": NEW})
         first.refresh_from_db()
         second.refresh_from_db()
@@ -453,7 +455,7 @@ class UpdatingTests(UpdateSetUp):
         first, second = self.pictured(), self.pictured(stem="Second?")
         before, kept = [self.values(first), self.values(second)], self.kept_keys()
         report = self.offer(sheet(
-            ["subject", "stem", "stem_image"], ["biology", first.stem, "new.png"], ["biology", second.stem, "other.png"],
+            ["subject", "current_stem", "stem_image"], ["biology", first.stem, "new.png"], ["biology", second.stem, "other.png"],
         ), {"new.png": NEW, "other.png": OTHER})
         real, calls = pictures.store, []
 
@@ -486,7 +488,7 @@ class UpdatingTests(UpdateSetUp):
 
     def test_a_question_changed_since_the_check_is_not_overwritten(self):
         q = self.pictured()
-        report = self.offer(sheet(["subject", "stem", "stem_image"], ["biology", q.stem, "new.png"]), {"new.png": NEW})
+        report = self.offer(sheet(["subject", "current_stem", "stem_image"], ["biology", q.stem, "new.png"]), {"new.png": NEW})
         PracticeQuestion.objects.filter(pk=q.pk).update(stem_image_alt="Edited meanwhile")
         response = self.confirm(report["version"])
         self.assertEqual(response.status_code, 409)
@@ -500,7 +502,7 @@ class UndoingAnUpdateTests(UpdateSetUp):
         q = self.pictured(status="live", first_served_on="2026-12-01")
         before, kept = self.values(q), self.kept_keys()
         record = self.update(sheet(
-            ["subject", "stem", "stem_image", "stem_image_alt", "option_b_image", "option_c_image", "option_c_image_alt"],
+            ["subject", "current_stem", "stem_image", "stem_image_alt", "option_b_image", "option_c_image", "option_c_image_alt"],
             ["biology", q.stem, "new.png", "Drawn again", "new.png", "new.png", "A nucleus"],
         ), {"new.png": NEW})
         self.assertNotEqual(self.values(q), before)
@@ -511,7 +513,7 @@ class UndoingAnUpdateTests(UpdateSetUp):
         self.assertEqual(self.kept_keys(), kept, "the pictures the update brought are gone")
         record.refresh_from_db()
         self.assertEqual((record.undone_by, record.removed), (self.boss, 1))
-        self.assertIn("put back on 1 question(s)", self.listed(record)["why_not"])
+        self.assertIn("1 question(s) put back as they were", self.listed(record)["why_not"])
         self.assertEqual(self.undo(record).status_code, 409, "once only")
 
     def test_two_updates_are_undone_newest_first(self):
@@ -539,7 +541,7 @@ class UndoingAnUpdateTests(UpdateSetUp):
     def test_undo_is_refused_if_it_would_leave_an_option_empty(self):
         q = question(status="draft")
         record = self.update(sheet(
-            ["subject", "stem", "option_a_image", "option_a_image_alt"], ["biology", q.stem, "new.png", "A nucleus"],
+            ["subject", "current_stem", "option_a_image", "option_a_image_alt"], ["biology", q.stem, "new.png", "A nucleus"],
         ), {"new.png": NEW})
         PracticeQuestion.objects.filter(pk=q.pk).update(option_a="")
         response = self.undo(record)

@@ -20,12 +20,14 @@ by row (or by file, for a file in the zip no row reaches). Then the pictures the
 name are handed to the upload service, once each however many rows name them, and the
 rows saved, in one transaction.
 
-**Updating pictures** (`check_update()`, `save_update()`). The other thing a file can do:
-change the pictures of questions already in the bank. It needs `subject`, `stem` and any of
-the picture columns; a row is matched by its subject and exact stem, leading and trailing
-spaces aside. Only the picture and description columns filled in are changed, a blank cell
-changes nothing, and every other column is ignored. The pictures are checked exactly as
-above.
+**Updating questions** (`check_update()`, `save_update()`). The other thing a file can do:
+change questions already in the bank. It needs `subject`, `current_stem` and any of `stem`,
+`option_a` to `option_d`, `explanation`, `topic` and the picture columns; a row is matched
+by its subject and exact current stem, leading and trailing spaces aside. Only the columns
+filled in are changed and a blank cell changes nothing. **The answer is never changed**: a
+file with an `answer` column is refused whole. The export (`practice.exporting`) writes the
+answer as `answer_in_bank`, which changes nothing and must still agree with the bank. Other
+columns are ignored. The pictures are checked exactly as above.
 
 **Two halves, one check.** `check()` reads the file and runs every check above, and says
 what it found: each problem by row and column, with the reason and how to fix it
@@ -39,6 +41,7 @@ import copy
 import csv
 import hashlib
 import io
+import re
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -61,8 +64,14 @@ OPTIONS = COLUMNS[3:7]
 PICTURE_COLUMNS = tuple(c for name in IMAGE_FIELDS for c in (name, f"{name}_alt"))
 #: A file bigger than this is refused before it is read.
 MAX_BYTES = 2 * 1024 * 1024
-#: How many of the file's first rows `check()` keeps a look at, for a preview.
+#: How many of the file's first rows the preview shows with their pictures.
 PEEK_ROWS = 20
+#: The columns whose text a candidate reads, which may hold maths (`docs/maths.md`).
+MATHS_COLUMNS = ("stem", *OPTIONS, "explanation")
+_DELIMITER = re.compile(r"\\[()\[\]]")
+#: A cell a spreadsheet would run as a formula, and one that was guarded against that.
+_FORMULA = re.compile(r"^'*[=+\-@\t\r]")
+_GUARDED = re.compile(r"^'(?='*[=+\-@\t\r])")
 
 _SUBJECT = {**{s.slug: s.slug for s in SUBJECTS}, **{s.name.lower(): s.slug for s in SUBJECTS}}
 _STATUS = {choice.value: choice.value for choice in PracticeQuestion.Status} | {
@@ -134,8 +143,11 @@ class Checked:
     skipped: int = 0
     #: How many rows the file has, blank rows left out.
     rows: int = 0
-    #: The first `PEEK_ROWS` rows, as they are in the file, each with what will become of it.
+    #: Every row, as it is in the file, with what will become of it, for the preview.
     peek: list = field(default_factory=list)
+    #: `{row, column, text}` of each cell to be saved that has maths in it. Only the page
+    #: can tell whether a formula draws, so it is told where to look.
+    maths: list = field(default_factory=list)
 
     @property
     def errors(self):
@@ -185,6 +197,24 @@ def read(upload):
         return raw.decode("utf-8-sig")
     except UnicodeDecodeError:
         raise ValueError("Save the file as CSV UTF-8 and try again.") from None
+
+
+def guard(value):
+    """A value as a spreadsheet shows it rather than runs it: `=2+2` is written `'=2+2`."""
+    return f"'{value}" if _FORMULA.match(value) else value
+
+
+def unguard(value):
+    """`guard()` undone."""
+    return _GUARDED.sub("", value)
+
+
+def _maths_cells(number, values):
+    """`{row, column, text}` of each of `values`, `{column: text}`, that has maths."""
+    return [
+        {"row": number, "column": column, "text": values[column]}
+        for column in MATHS_COLUMNS if _DELIMITER.search(values.get(column, ""))
+    ]
 
 
 def _placeholder(name):
@@ -259,14 +289,15 @@ def _clean_problems(exc):
 
 
 def _peek(checked, number, row, subject, answer, status, state):
-    if len(checked.peek) >= PEEK_ROWS:
-        return
+    if state != "skipped":
+        checked.maths += _maths_cells(number, row)
     checked.peek.append({
         "row": number,
         "subject": BY_SLUG[subject].name if subject else row.get("subject", ""),
         "topic": row.get("topic", ""),
         "stem": row.get("stem", ""),
         "options": [row.get(column, "") for column in OPTIONS],
+        "explanation": row.get("explanation", ""),
         "answer": answer,
         "status": status or row.get("status", ""),
         "pictures": {name: row[name] for name in IMAGE_FIELDS if row.get(name)},
@@ -406,10 +437,17 @@ def save(checked, pictures=None, by=None, source_import=None):
     return outcome
 
 
-# -- updating the pictures of questions already in the bank ----------------------------------
+# -- updating questions already in the bank -----------------------------------------------
 
 
-UPDATE_REQUIRED = ("subject", "stem")
+UPDATE_REQUIRED = ("subject", "current_stem")
+#: The words an update may change. Never the answer.
+TEXT_FIELDS = ("topic", "stem", *OPTIONS, "explanation")
+UPDATE_COLUMNS = (*UPDATE_REQUIRED, *TEXT_FIELDS, *PICTURE_COLUMNS)
+_UPDATE_HEADER_FIX = (
+    f"Name the columns {', '.join(UPDATE_REQUIRED)}, and any of: {', '.join((*TEXT_FIELDS, *PICTURE_COLUMNS))}. "
+    "current_stem is the question as it is in the bank now."
+)
 
 
 @dataclass
@@ -418,8 +456,8 @@ class Update:
 
     row: int
     question: PracticeQuestion
-    #: `{field: (was, becomes)}` of the picture and description fields that change. A new
-    #: picture "becomes" a stand-in until it is kept.
+    #: `{field: (was, becomes)}` of what changes. A new picture "becomes" a stand-in until
+    #: it is kept.
     fields: dict
     #: `{picture field: file name}` of the new pictures.
     named: dict
@@ -432,21 +470,41 @@ class CheckedUpdate:
     #: Rows that matched a question and change nothing on it.
     unchanged: int = 0
     rows: int = 0
+    #: As `Checked.maths`.
+    maths: list = field(default_factory=list)
 
     @property
     def picture_names(self):
         return {value.casefold() for update in self.updates for value in update.named.values()}
 
 
+def _lines(text):
+    """Text with its new lines written one way, however the file or the page wrote them."""
+    return text.replace("\r\n", "\n")
+
+
+def same_words(one, other):
+    return _lines(one) == _lines(other)
+
+
 def _exact_stem(subject, stem):
     """A stem as a row is matched by it: exactly, but for the spaces around it (and whether a
     line ends as Windows or anything else writes it)."""
-    return subject, stem.replace("\r\n", "\n").strip()
+    return subject, _lines(stem).strip()
+
+
+def _matching(in_bank, subject, stem):
+    """The questions a row's `current_stem` names, as it is written or with a formula guard off."""
+    return in_bank.get(_exact_stem(subject, stem)) or in_bank.get(_exact_stem(subject, unguard(stem)), [])
 
 
 def _change(row, question, named):
     """`({field: (was, becomes)}, problems)` of one row against the question it matched."""
     fields, problems = {}, []
+    for name in TEXT_FIELDS:
+        given, was = _lines(row.get(name, "")), getattr(question, name)
+        if given and given != _lines(was).strip():
+            fields[name] = (was, given)
     for name in IMAGE_FIELDS:
         given = row.get(f"{name}_alt", "")
         key, alt = getattr(question, name), getattr(question, f"{name}_alt")
@@ -470,7 +528,7 @@ def _change(row, question, named):
 
 
 def check_update(text, pictures=None, lock=False):
-    """Every check of a file that updates pictures, with nothing saved.
+    """Every check of a file that updates questions, with nothing saved.
 
     `lock` holds the matched questions until the transaction ends, for the check made
     just before saving.
@@ -478,45 +536,53 @@ def check_update(text, pictures=None, lock=False):
     checked = CheckedUpdate()
     reader = csv.DictReader(io.StringIO(text))
     headers = [h.strip().lower() for h in (reader.fieldnames or [])]
-    missing = [c for c in UPDATE_REQUIRED if c not in headers]
-    if missing or not set(PICTURE_COLUMNS) & set(headers):
+    if "answer" in headers:
         checked.problems.append(Problem(
-            f"The header row is missing: {', '.join(missing)}." if missing else "The header row names no picture column.",
-            fix=f"Name the columns subject, stem, and any of: {', '.join(PICTURE_COLUMNS)}.",
+            "The file has an answer column, and an update never changes an answer.",
+            fix="Delete the answer column, then add the file again. Change an answer on the question's own page.",
+        ))
+        return checked
+    missing = [c for c in UPDATE_REQUIRED if c not in headers]
+    if missing or not {*TEXT_FIELDS, *PICTURE_COLUMNS} & set(headers):
+        checked.problems.append(Problem(
+            f"The header row is missing: {', '.join(missing)}." if missing else "The header row names no column to change.",
+            fix=_UPDATE_HEADER_FIX,
         ))
         return checked
     reader.fieldnames = headers
-    rows = [
-        (number, {k: (v or "").strip() for k, v in row.items() if k})
-        for number, row in enumerate(reader, start=2)
-    ]
-    rows = [(number, row) for number, row in rows if any(row.values())]
+    rows = []
+    for number, raw in enumerate(reader, start=2):
+        row = {k: (v or "").strip() for k, v in raw.items() if k}
+        if any(row.values()):
+            rows.append((number, {k: v if k == "current_stem" else unguard(v) for k, v in row.items()}))
     checked.rows = len(rows)
 
     subjects = {_SUBJECT.get(row.get("subject", "").lower()) for _, row in rows}
-    in_bank = {}
+    in_bank, taken = {}, {}
     for pk, subject, stem in PracticeQuestion.objects.filter(subject__in=subjects - {None}).values_list("pk", "subject", "stem"):
         in_bank.setdefault(_exact_stem(subject, stem), []).append(pk)
+        taken.setdefault(_stem_key(subject, stem), set()).add(pk)
     wanted = [
         pk for _, row in rows
-        for pk in in_bank.get(_exact_stem(_SUBJECT.get(row.get("subject", "").lower()), row.get("stem", "")), [])
+        for pk in _matching(in_bank, _SUBJECT.get(row.get("subject", "").lower()), row.get("current_stem", ""))
     ]
     matched = PracticeQuestion.objects.filter(pk__in=wanted)
     if lock:
         matched = matched.select_for_update()
     questions = {q.pk: q for q in matched}
 
-    reached, first_row = set(), {}
+    reached, first_row, new_stems = set(), {}, {}
     for number, row in rows:
         reached.update(row[name].casefold() for name in IMAGE_FIELDS if row.get(name))
         problems, named = [], {}
         subject = _SUBJECT.get(row.get("subject", "").lower())
-        stem = row.get("stem", "")
+        current = row.get("current_stem", "")
         if not subject:
             problems.append(Problem(f"{row.get('subject')!r} is not one of the practice subjects", column="subject",
                                     fix=f"Use one of: {_SUBJECT_NAMES}."))
-        if not stem:
-            problems.append(Problem("is blank", column="stem", fix="Copy the question's stem, as it is in the bank."))
+        if not current:
+            problems.append(Problem("is blank", column="current_stem",
+                                    fix="Copy the question's stem, as it is in the bank now."))
         for name in IMAGE_FIELDS:
             if row.get(name):
                 wrong = _file_problem(name, row[name], pictures)
@@ -525,28 +591,35 @@ def check_update(text, pictures=None, lock=False):
                 else:
                     named[name] = row[name]
         question = None
-        if subject and stem:
-            found = [pk for pk in in_bank.get(_exact_stem(subject, stem), []) if pk in questions]
+        if subject and current:
+            found = [pk for pk in _matching(in_bank, subject, current) if pk in questions]
             if not found:
                 problems.append(Problem(
-                    f"matches no question in {BY_SLUG[subject].name}", column="stem",
+                    f"matches no question in {BY_SLUG[subject].name}", column="current_stem",
                     fix="Copy the stem exactly as it is in the bank, capital letters and all, and check the subject.",
                 ))
             elif len(found) > 1:
                 problems.append(Problem(
-                    f"matches {len(found)} questions in {BY_SLUG[subject].name}", column="stem",
+                    f"matches {len(found)} questions in {BY_SLUG[subject].name}", column="current_stem",
                     fix="Change these on their own pages in the admin, or make their stems differ first.",
                 ))
             elif found[0] in first_row:
                 problems.append(Problem(
-                    f"is the same question as row {first_row[found[0]]}", column="stem",
-                    fix="Put all of a question's pictures on one row.",
+                    f"is the same question as row {first_row[found[0]]}", column="current_stem",
+                    fix="Put all of a question's changes on one row.",
                 ))
             else:
                 question = questions[found[0]]
                 first_row[question.pk] = number
         fields = {}
         if question is not None:
+            said = row.get("answer_in_bank", "").upper()
+            if said and said != question.answer:
+                problems.append(Problem(
+                    f"says {said!r}, but the question's answer is {question.answer}: an update never changes an answer",
+                    column="answer_in_bank",
+                    fix=f"Write {question.answer} or clear the cell. Change an answer on the question's own page.",
+                ))
             fields, more = _change(row, question, named)
             problems += more
         if fields and not problems:
@@ -558,12 +631,26 @@ def check_update(text, pictures=None, lock=False):
                 candidate.full_clean()
             except ValidationError as exc:
                 problems += list(_clean_problems(exc))
+        if "stem" in fields and not problems:
+            key = _stem_key(question.subject, fields["stem"][1])
+            if taken.get(key, set()) - {question.pk}:
+                problems.append(Problem(
+                    f"is already the stem of another question in {BY_SLUG[question.subject].name}", column="stem",
+                    fix="Word it so the two questions differ, or retire one of them.",
+                ))
+            elif key in new_stems:
+                problems.append(Problem(f"is the same as row {new_stems[key]}'s new stem", column="stem",
+                                        fix="Word it so the two questions differ."))
+            else:
+                new_stems[key] = number
         if problems:
             for problem in problems:
                 problem.row = number
             checked.problems += problems
+            checked.maths += _maths_cells(number, row)
         elif fields:
             checked.updates.append(Update(number, question, fields, named))
+            checked.maths += _maths_cells(number, {name: becomes for name, (_, becomes) in fields.items()})
         else:
             checked.unchanged += 1
     checked.problems += _zip_problems(pictures, reached)

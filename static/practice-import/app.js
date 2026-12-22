@@ -2,17 +2,20 @@
  * The practice import page: add files, see the check, import, and undo (`practice/staging.py`).
  *
  * Three steps on one page, in the order a person takes them, after one choice: add new
- * questions, or update the pictures of questions already in the bank. The server keeps the
- * choice with the waiting files and checks them by it.
+ * questions, or update questions already in the bank. The server keeps the choice with the
+ * waiting files and checks them by it.
  *
  * 1. **Add files.** One drop area and a Choose files button. Each file is checked for its
  *    kind and size here, read into memory at once, and sent (`api.upload`), with a bar of
  *    its own. A CSV, a zip of pictures, or one zip of both; a new file replaces the one it
  *    stands in for, and the rest stay.
  * 2. **Check.** The server's check of the files that are waiting: how many questions are
- *    new and how many are already in the bank, by subject and topic, the pictures, the
- *    first rows with their pictures, and every problem by row and column with how to fix
- *    it. Import stays off while there is a problem, or nothing new.
+ *    new and how many are already in the bank, by subject and topic, the pictures, every
+ *    row as it will show (or, for an update, each change before and after), and every
+ *    problem by row and column with how to fix it. **The maths is checked here**, by
+ *    drawing it (`docs/maths.md`): a formula that will not draw is a problem like any
+ *    other. Import stays off while there is a problem, the maths is not yet checked, or
+ *    there is nothing new.
  * 3. **Import**, all or nothing, then what was made, with a link to it.
  *
  * Under them, the last imports, each with Undo, asked twice, and refused with the reason
@@ -22,10 +25,13 @@
  */
 
 import { esc } from "../web/html.js";
+import { loadMaths, mathsHtml, mathsProblems, mathsReady } from "../web/maths.js";
 import { call, csrfToken, kindOf, sha256Hex, sizeProblem, sizeWords, upload, uploadId, zipProblem } from "./api.js";
 
 /** How many problems are listed on the page; the download has them all. */
 export const PROBLEMS_SHOWN = 200;
+/** How many of the file's rows are drawn at first, and with each Show more. */
+export const ROWS_SHOWN = 20;
 
 const plural = (n, one, many = `${one}s`) => `${Number(n).toLocaleString("en-GB")} ${n === 1 ? one : many}`;
 
@@ -80,25 +86,32 @@ function thumb(urls, report, name) {
   return `<img class="pqi-thumb" src="${esc(src)}" alt="${esc(name)}" loading="lazy" width="80" height="80">`;
 }
 
-function peekHtml(report, urls) {
+/** A question's words as a candidate will see them. */
+const words = (text) => mathsHtml(text, { lines: true });
+
+function peekHtml(report, urls, shown_rows) {
   if (!report.peek.length) return "";
-  const rows = report.peek.map((row) => {
+  const rows = report.peek.slice(0, shown_rows).map((row) => {
     const shown = new Set(row.thumbs.map((n) => n.toLowerCase()));
     const pictures = Object.values(row.pictures).map((name) => (shown.has(name.toLowerCase())
       ? thumb(urls, report, name)
       : `<span class="pqi-missing">${esc(name)}</span>`)).join("");
     return `<tr class="pqi-row-${esc(row.state)}">
-      <td>${row.row}</td><td>${esc(STATE_WORDS[row.state] || row.state)}</td><td class="pqi-stem">${esc(row.stem)}</td>
+      <td>${row.row}</td><td>${esc(STATE_WORDS[row.state] || row.state)}</td><td class="pqi-stem">${words(row.stem)}</td>
       <td class="pqi-pictures">${pictures}</td><td>${esc(row.subject)}</td><td>${esc(row.topic)}</td>
-      ${row.options.map((o) => `<td>${esc(o)}</td>`).join("")}
-      <td>${esc(row.answer)}</td><td>${esc(row.status)}</td></tr>`;
+      ${row.options.map((o) => `<td>${words(o)}</td>`).join("")}
+      <td>${esc(row.answer)}</td><td class="pqi-stem">${words(row.explanation || "")}</td><td>${esc(row.status)}</td></tr>`;
   }).join("");
-  return `<h3>The first ${plural(report.peek.length, "row")}</h3>
-    <div class="pqi-scroll" tabindex="0" role="region" aria-label="The first rows of the file">
+  const left = report.peek.length - Math.min(shown_rows, report.peek.length);
+  const more = left
+    ? `<p>${esc(plural(left, "more row"))}. <button type="button" class="pqi-button" data-more>Show ${Math.min(left, ROWS_SHOWN)} more</button></p>`
+    : "";
+  return `<h3>The rows of the file, as they will show</h3>
+    <div class="pqi-scroll" tabindex="0" role="region" aria-label="The rows of the file">
     <table class="pqi-table"><thead><tr><th scope="col">Row</th><th scope="col">Will be</th><th scope="col">Question</th>
     <th scope="col">Pictures</th><th scope="col">Subject</th><th scope="col">Topic</th><th scope="col">A</th><th scope="col">B</th>
-    <th scope="col">C</th><th scope="col">D</th><th scope="col">Answer</th><th scope="col">Status</th></tr></thead>
-    <tbody>${rows}</tbody></table></div>`;
+    <th scope="col">C</th><th scope="col">D</th><th scope="col">Answer</th><th scope="col">Explanation</th><th scope="col">Status</th></tr></thead>
+    <tbody>${rows}</tbody></table></div>${more}`;
 }
 
 function topicsHtml(report) {
@@ -110,9 +123,42 @@ function topicsHtml(report) {
     <th scope="col" class="pqi-number">Questions</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
-function problemsHtml(report, urls) {
-  const problems = report.problems;
+/**
+ * The maths in the cells the check names (`report.maths`): every formula that will show as
+ * typed, as a problem by row and column. `waiting` until KaTeX is in to draw them with, and
+ * `failed` when it could not be fetched, so nothing is imported unchecked.
+ */
+export function mathsCheck(report, { failed = false } = {}) {
+  const cells = (report && report.maths) || [];
+  const problems = cells.flatMap((cell) => mathsProblems(cell.text).map((found) => ({
+    row: cell.row,
+    column: cell.column,
+    reason: `${found.source} will show as typed: ${found.why}`,
+    fix: "Correct the formula, then add the file again.",
+  })));
+  const unchecked = cells.length > 0 && !mathsReady();
+  return { problems, waiting: unchecked && !failed, failed: unchecked && failed };
+}
+
+/** Every problem, the server's and the maths', the file's own first and then by row. */
+const allProblems = (report, maths) => [...report.problems, ...maths.problems].sort((a, b) => (a.row || 0) - (b.row || 0));
+
+/** A CSV cell a spreadsheet shows as text, never runs as a formula. */
+function cell(value) {
+  const text = String(value ?? "");
+  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+/** The problem list as a CSV file in the address, for a list the server does not have whole. */
+export function problemsCsv(problems) {
+  const lines = [["row", "column", "problem", "how to fix it"], ...problems.map((p) => [p.row || "", p.column, p.reason, p.fix])];
+  return `data:text/csv;charset=utf-8,${encodeURIComponent(`\ufeff${lines.map((l) => l.map(cell).join(",")).join("\r\n")}\r\n`)}`;
+}
+
+function problemsHtml(problems, urls, { maths }) {
   if (!problems.length) return "";
+  const download = maths ? problemsCsv(problems) : urls.problems;
   const items = problems.slice(0, PROBLEMS_SHOWN).map((p) => {
     const where = p.row ? `Row ${p.row}${p.column ? `, ${p.column}` : ""}` : "";
     return `<li>${where ? `<strong>${esc(where)}:</strong> ${esc(p.reason)}` : esc(p.reason)}
@@ -123,7 +169,7 @@ function problemsHtml(report, urls) {
   return `<div class="pqi-problems" role="alert">
     <h3>${esc(plural(problems.length, "problem"))} to fix before importing</h3>
     <p>Nothing is changed or cut for you. Fix each one in your file, then add the file again: the other files stay.</p>
-    <p><a class="pqi-button" href="${esc(urls.problems)}" download>Download problem list (CSV)</a></p>
+    <p><a class="pqi-button" href="${esc(download)}" download="problems.csv">Download problem list (CSV)</a></p>
     ${more}<ol class="pqi-problem-list">${items}</ol></div>`;
 }
 
@@ -136,7 +182,16 @@ function side(title, src, alt) {
     ${alt ? `<p class="pqi-alt">${esc(alt)}</p>` : ""}</figure>`;
 }
 
+function textSide(title, text) {
+  return `<figure class="pqi-side"><figcaption>${esc(title)}</figcaption>
+    ${text ? `<div class="pqi-words">${words(text)}</div>` : `<p class="pqi-none">Blank</p>`}</figure>`;
+}
+
 function partHtml(part, report, urls) {
+  if (part.text) {
+    return `<h4>${esc(part.label)}${part.right ? " (the right answer)" : ""}</h4>
+    <div class="pqi-compare">${textSide("Now", part.old)}${textSide("New", part.new)}</div>`;
+  }
   const current = part.old ? urls.current.replace("KEY", encodeURIComponent(part.old)) : "";
   let becomes = current;
   if (part.new) becomes = part.thumb ? `${urls.picture}?name=${encodeURIComponent(part.new)}&v=${report.version}` : "";
@@ -150,18 +205,20 @@ function updatesHtml(report, urls) {
   if (!report.updates.length) return "";
   const items = report.updates.map((u) => `<li class="pqi-update">
     <p class="pqi-update-where"><strong>Row ${u.row}</strong>, ${esc(u.subject)}</p>
-    <p class="pqi-update-stem">${esc(u.stem)}</p>
+    <div class="pqi-update-stem">${words(u.stem)}</div>
     ${u.parts.map((part) => partHtml(part, report, urls)).join("")}</li>`).join("");
   return `<h3>What will change</h3><ol class="pqi-updates">${items}</ol>`;
 }
 
 /** Why Import (or Update) is off, or "" when it is on. */
-export function blockedWords(report) {
+export function blockedWords(report, maths = mathsCheck(report)) {
   const updating = report.mode === "update";
   if (report.waiting_for_csv) return "Add the CSV file of questions to check it.";
-  if (report.problems.length) return `${updating ? "Update" : "Import"} is off until every problem is fixed.`;
+  if (report.problems.length || maths.problems.length) return `${updating ? "Update" : "Import"} is off until every problem is fixed.`;
+  if (maths.waiting) return "Checking the maths.";
+  if (maths.failed) return "The maths could not be checked: what draws it did not load. Check your connection, then reload the page.";
   if (updating) {
-    return report.updates.length ? "" : "There is nothing to update: no row changes a picture or a description.";
+    return report.updates.length ? "" : "There is nothing to update: no row changes anything.";
   }
   if (!report.new) return "There is nothing new to import: every question in the file is already in the bank.";
   return "";
@@ -173,14 +230,17 @@ function countsHtml(counts) {
 }
 
 /** The check of the waiting files, and the Import or Update button. */
-export function checkHtml(report, urls, { busy = false, pending = 0 } = {}) {
+export function checkHtml(report, urls, { busy = false, pending = 0, rows = ROWS_SHOWN, mathsFailed = false } = {}) {
   if (!report) return "";
   if (pending) {
     return `<h2 id="pqi-check-title">2. Check</h2>
       <p>Sending ${esc(plural(pending, "more file"))}. The check is shown when every file is in.</p>`;
   }
-  const blocked = blockedWords(report);
+  const maths = mathsCheck(report, { failed: mathsFailed });
+  const problems = allProblems(report, maths);
+  const blocked = blockedWords(report, maths);
   const updating = report.mode === "update";
+  const ready = report.ready && !maths.problems.length && !maths.waiting && !maths.failed;
   let counts;
   if (report.waiting_for_csv) {
     counts = `<p>${report.pictures_in_zip
@@ -191,18 +251,18 @@ export function checkHtml(report, urls, { busy = false, pending = 0 } = {}) {
       ...(updating
         ? [["Questions to update", report.updates.length], ["Rows that change nothing", report.unchanged], ["New pictures", report.pictures]]
         : [["New questions", report.new], ["Skipped, already in the bank", report.skipped], ["Pictures", report.pictures]]),
-      ["Rows in the file", report.rows], ["Problems", report.problems.length],
+      ["Rows in the file", report.rows], ["Problems", problems.length],
     ]);
   }
   let label = busy ? "Importing" : `Import ${plural(report.new, "question")}`;
   if (updating) label = busy ? "Updating" : `Update ${plural(report.updates.length, "question")}`;
   const promise = updating ? "Every question is updated, or none is." : "Every row is saved, or none is.";
   return `<h2 id="pqi-check-title">2. Check</h2>${counts}
-    ${problemsHtml(report, urls)}
-    ${updating ? updatesHtml(report, urls) : `${topicsHtml(report)}${peekHtml(report, urls)}`}
+    ${problemsHtml(problems, urls, { maths: maths.problems.length > 0 })}
+    ${updating ? updatesHtml(report, urls) : `${topicsHtml(report)}${peekHtml(report, urls, rows)}`}
     <div class="pqi-confirm">
       <button type="button" class="pqi-button pqi-primary pqi-large" data-confirm
-        ${report.ready && !busy ? "" : "disabled"} aria-describedby="pqi-blocked">${esc(label)}</button>
+        ${ready && !busy ? "" : "disabled"} aria-describedby="pqi-blocked">${esc(label)}</button>
       <p id="pqi-blocked" class="pqi-blocked">${esc(blocked || promise)}</p>
       <button type="button" class="pqi-button" data-clear>Start again</button>
     </div>
@@ -216,7 +276,7 @@ export function doneHtml(imported) {
     return `<h2 id="pqi-done-title" tabindex="-1">3. Updated ${esc(plural(imported.updated, "question"))}</h2>
     <ul class="pqi-done-list">
       <li>${esc(plural(imported.updated, "question"))} updated</li>
-      <li>${esc(plural(imported.pictures, "new picture"))} saved</li>
+      ${imported.pictures ? `<li>${esc(plural(imported.pictures, "new picture"))} saved</li>` : ""}
       <li>From ${esc(imported.files.join(", "))}</li></ul>
     <div class="pqi-actions">
       <a class="pqi-button pqi-primary pqi-large" href="${esc(imported.link)}">See the updated questions</a>
@@ -239,10 +299,10 @@ export function historyHtml(history, { asking = null, busy = null } = {}) {
   return `<ol class="pqi-history">${history.map((h) => {
     const updating = h.kind === "update";
     const does = updating
-      ? `This puts the old pictures and descriptions back on ${plural(h.left, "question")}.`
+      ? `This puts back what it changed on ${plural(h.left, "question")}.`
       : `This deletes the ${plural(h.left, "question")} it created that are still in the bank, and their pictures. It cannot be reversed.`;
     const made = updating
-      ? `Pictures updated on ${plural(h.updated, "question")}, ${plural(h.pictures, "new picture")} saved.`
+      ? `Updated ${plural(h.updated, "question")}${h.pictures ? `, ${plural(h.pictures, "new picture")} saved` : ""}.`
       : `${plural(h.created, "question")} created, ${plural(h.skipped, "question")} skipped, ${plural(h.pictures, "picture")} saved.`;
     let action;
     if (h.undone || !h.can_undo) {
@@ -274,6 +334,7 @@ export function mount(root, { fetchImpl = fetch, doc = globalThis.document } = {
   const $ = (selector) => root.querySelector(selector);
   const page = {
     mode: "add", locals: [], report: null, history: [], imported: null, asking: null, undoing: null, busy: false, sending: false,
+    rows: ROWS_SHOWN, mathsFailed: false, mathsAsked: false,
   };
   let keys = 0;
 
@@ -290,7 +351,10 @@ export function mount(root, { fetchImpl = fetch, doc = globalThis.document } = {
     const check = $("[data-check]");
     check.hidden = !page.report || Boolean(page.imported);
     const pending = page.locals.filter((e) => ["reading", "waiting", "sending", "checking"].includes(e.status)).length;
-    check.innerHTML = checkHtml(page.report, urls, { busy: page.busy, pending });
+    checkMaths();
+    check.innerHTML = checkHtml(page.report, urls, {
+      busy: page.busy, pending, rows: page.rows, mathsFailed: page.mathsFailed,
+    });
     const done = $("[data-done]");
     done.hidden = !page.imported;
     done.innerHTML = doneHtml(page.imported);
@@ -299,10 +363,27 @@ export function mount(root, { fetchImpl = fetch, doc = globalThis.document } = {
     $("[data-history]").innerHTML = historyHtml(page.history, { asking: page.asking, busy: page.undoing });
   }
 
+  /** Fetch what draws the maths, once, when the check has some; then draw the check again. */
+  function checkMaths() {
+    if (!page.report?.maths?.length || mathsReady() || page.mathsAsked) return;
+    page.mathsAsked = true;
+    loadMaths({ doc }).then((loaded) => {
+      page.mathsFailed = !loaded;
+      page.mathsAsked = !loaded;
+      draw();
+    });
+  }
+
   function take(body) {
     if (!body) return;
     if ("mode" in body) page.mode = body.mode;
-    if ("report" in body) page.report = body.report;
+    if ("report" in body) {
+      if (body.report?.version !== page.report?.version) {
+        page.rows = ROWS_SHOWN;
+        page.mathsFailed = page.mathsAsked = false;
+      }
+      page.report = body.report;
+    }
     if ("history" in body) page.history = body.history;
   }
 
@@ -456,7 +537,11 @@ export function mount(root, { fetchImpl = fetch, doc = globalThis.document } = {
       if (status === 200) take(body);
       page.locals = page.locals.filter((e) => e.status === "sending" || e.status === "waiting");
       draw();
-    } else if (data.confirm !== undefined && page.report && page.report.ready && !page.busy) {
+    } else if (data.more !== undefined) {
+      page.rows += ROWS_SHOWN;
+      draw();
+      $("[data-more]")?.focus();
+    } else if (data.confirm !== undefined && page.report && !page.busy && !blockedWords(page.report)) {
       page.busy = true;
       draw();
       const { status, body } = await post(urls.confirm, { version: page.report.version });
@@ -493,7 +578,7 @@ export function mount(root, { fetchImpl = fetch, doc = globalThis.document } = {
       if (status === 200) {
         take(body);
         announce(body.undone.kind === "update"
-          ? `The update is undone: old pictures and descriptions put back on ${plural(body.undone.removed, "question")}.`
+          ? `The update is undone: ${plural(body.undone.removed, "question")} put back as they were.`
           : `The import is undone: ${plural(body.undone.removed, "question")} removed.`);
       } else {
         announce((body && body.detail) || "The import could not be undone. Try again.");

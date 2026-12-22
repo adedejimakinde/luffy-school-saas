@@ -40,6 +40,7 @@ import re
 import secrets
 
 import pages
+from django.conf import settings
 from django.db import transaction
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import render
@@ -65,6 +66,7 @@ _DEVICE_ID = re.compile(r"[0-9a-f]{32}")
 #: The exam screen's modules, entry point last.
 SIT_MODULES = (
     "web/html.js",
+    "web/maths.js",
     "sit/clock.js",
     "sit/outbox.js",
     "sit/calculator.js",
@@ -141,10 +143,24 @@ def worker_config() -> dict:
     from sync.views import STYLES as SHARED
 
     fonts = [p for p in SHARED if p.startswith("web/fonts/")]
-    shell = [static(p) for p in (*SIT_MODULES, *SIT_STYLES, *fonts)]
+    shell = [static(p) for p in (*SIT_MODULES, *SIT_STYLES, *fonts, *maths_files())]
     source = (pages_dir() / "sit_worker.js").read_text()
     version = hashlib.sha256((source + "\n".join(shell)).encode()).hexdigest()[:12]
     return {"version": version, "page": PATH, "shell": shell, "pictures": f"{PATH}pictures/"}
+
+
+def maths_files() -> list[str]:
+    """What draws a paper's maths (`docs/maths.md`), kept with the page for a reload with
+    no network: KaTeX, its chemistry, the two stylesheets and KaTeX's fonts."""
+    fonts = settings.BASE_DIR / "static" / "katex" / "fonts"
+    return [
+        "web/maths-draw.mjs",
+        "katex/katex.min.mjs",
+        "katex/mhchem.min.mjs",
+        "katex/katex.min.css",
+        "web/maths.css",
+        *(f"katex/fonts/{font.name}" for font in sorted(fonts.glob("*.woff2"))),
+    ]
 
 
 def pages_dir():

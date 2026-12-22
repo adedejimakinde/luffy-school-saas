@@ -9,10 +9,10 @@
  */
 
 import { esc } from "../web/html.js";
+import { mathsHtml } from "../web/maths.js";
 
 const LETTERS = "ABCDE";
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const lines = (text) => esc(text).replace(/\n/g, "<br>");
 const note = (n) => (n ? `<p class="note" role="alert">${esc(n)}</p>` : "");
 const done = (text) => (text ? `<p class="done" role="status">${esc(text)}</p>` : "");
 
@@ -109,7 +109,7 @@ export function tickedBlock(draft) {
   const row = (p) => {
     const said = p.retired ? "Retired since you ticked it." : p.edited ? "Edited since you ticked it." : "";
     return [
-      `<li data-picked="${esc(p.id)}"><span class="stem">${lines(p.stem)}</span>`,
+      `<li data-picked="${esc(p.id)}"><span class="stem">${mathsHtml(p.stem, { lines: true })}</span>`,
       said ? ` <span class="note">${said}</span>` : "",
       '<span class="row-actions">',
       p.edited && !p.retired ? `<button type="button" class="again" data-action="keep-new" data-id="${esc(p.id)}">Keep the new version</button>` : "",
@@ -144,12 +144,12 @@ function bankRow(q, on) {
   // The answer by its words, and by its picture's description when it has one.
   const alt = (q.option_image_alts || [])[q.correct_index] || "";
   const words = q.options[q.correct_index] || "";
-  const said = alt ? `${words ? `${words}, with ` : ""}the picture \u201c${alt}\u201d` : words;
-  const answer = q.options[q.correct_index] === undefined ? "" : ` Answer ${LETTERS[q.correct_index]}: ${esc(said)}.`;
+  const said = alt ? `${words ? `${mathsHtml(words)}, with ` : ""}the picture \u201c${esc(alt)}\u201d` : mathsHtml(words);
+  const answer = q.options[q.correct_index] === undefined ? "" : ` Answer ${LETTERS[q.correct_index]}: ${said}.`;
   return [
     `<li class="pick" data-question="${esc(q.id)}"><label class="choice">`,
     `<input type="checkbox" data-action="tick" value="${esc(q.id)}" data-version="${esc(q.version)}"${on ? " checked" : ""}> `,
-    `<span class="what"><span class="stem">${lines(q.stem)}</span>`,
+    `<span class="what"><span class="stem">${mathsHtml(q.stem, { lines: true })}</span>`,
     `<span class="who">${topic}. ${plural(q.marks, "mark")}.${answer}${q.has_picture ? " With a picture." : ""}</span></span>`,
     "</label></li>",
   ].join("");

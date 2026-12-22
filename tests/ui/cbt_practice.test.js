@@ -6,7 +6,9 @@
  * that carries on where it was, the submit question, the result, Copy result and the review, and a page
  * that never scrolls sideways. Then the clock running out, the full mock with its subject tabs, the
  * two-column screen on a computer, and questions with pictures (a wide diagram under the stem, a picture
- * for an option with no words) at 320px with text at 130% and at 200%, fetched only when shown.
+ * for an option with no words) at 320px with text at 130% and at 200%, fetched only when shown. And
+ * questions with maths and chemistry (`docs/maths.md`): KaTeX fetched only for a paper that has some,
+ * long formulas scrolling inside their own box, and the maths still drawn with the network cut.
  *
  * The paper and the count are answered here (`page.route`): the demo has no live practice question,
  * and the server's side of both is `practice/tests/`. So the test reads the public site and writes
@@ -386,6 +388,79 @@ describe("questions with pictures", () => {
         // At 200% the score table above is wider than the phone, with or without pictures; 130% is the standard (#368).
         if (size === 130) await noSideways(page, "the result with pictures");
         await page.screenshot({ path: join(OUT, `pictures-result-320-${size}.png`) });
+        assert.deepEqual(seen.errors, []);
+      } finally {
+        await context.close();
+      }
+    });
+  }
+});
+
+/** The first question has a fraction, a long line of its own, roots, chemistry, a price and a bad formula. */
+function mathsPaper(url) {
+  const paper = paperFor(url);
+  const [first, second] = paper.sections[0].items;
+  first.stem = "A trader pays $5 (\u20a61,500) for \\(\\frac{3}{4}\\) kg. Evaluate:\n"
+    + "\\[x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a} + \\int_0^{10} (3t^2 + 2t + 1)\\,dt + \\sum_{n=1}^{20} n^2 + 9.8\\,\\mathrm{m\\,s^{-2}}\\]";
+  const said = ["\\(\\sqrt[3]{27}\\)", "\\(\\ce{2H2 + O2 -> 2H2O}\\)", "\\(10^{-3}\\,\\mathrm{mol\\,dm^{-3}}\\)", "\\(\\frac{1}{\\) kept as typed"];
+  first.options = first.options.map((option) => ({ ...option, text: said[option.index] }));
+  first.explanation = "Because \\(x^2 + y^2 = r^2\\).";
+  second.stem = "What is \\(\\sqrt{x^2}\\)?";
+  return paper;
+}
+
+describe("questions with maths", () => {
+  for (const size of [130, 200]) {
+    test(`maths and chemistry fit a 320px phone with text at ${size}%, and are drawn with the network cut`, async () => {
+      const { context, page, seen, offline } = await phone(320, size, { paper: mathsPaper });
+      const asked = [];
+      page.on("request", (r) => { if (r.url().includes("/katex/")) asked.push(r.url()); });
+      try {
+        await page.goto(`${SITE}/tools/cbt-practice/biology/`);
+        await page.waitForSelector('#practice [data-state="ready"]');
+        assert.deepEqual(asked, [], "nothing of KaTeX with the page");
+        await page.getByRole("button", { name: "Start the test" }).click();
+        await page.waitForSelector('[data-state="exam"]');
+        await page.waitForSelector(".sit-question .maths-display .katex");
+        await offline(true);
+
+        const drawn = await page.evaluate(() => {
+          const stem = document.querySelector(".sit-question");
+          const line = stem.querySelector(".maths-display > .katex-display");
+          const card = stem.getBoundingClientRect();
+          const box = line.getBoundingClientRect();
+          return {
+            inside: box.left >= card.left && box.right <= card.right + 0.5,
+            scrolls: line.scrollWidth > line.clientWidth && getComputedStyle(line).overflowX === "auto",
+            mathml: stem.querySelectorAll(".katex-mathml math").length,
+            options: document.querySelectorAll(".sit-option .katex").length,
+            text: stem.textContent,
+            raw: [...document.querySelectorAll(".sit-option-text")].map((o) => o.textContent).filter((t) => t.includes("kept as typed")),
+          };
+        });
+        assert.equal(drawn.inside, true, JSON.stringify(drawn));
+        assert.equal(drawn.scrolls, true, "the long line scrolls in its own box");
+        assert.equal(drawn.mathml, 5, "the stem's two and the options' three, each with its MathML for a screen reader");
+        assert.equal(drawn.options, 3);
+        assert.match(drawn.text, /A trader pays \$5 \(\u20a61,500\) for/);
+        assert.equal(drawn.raw.length, 1);
+        assert.ok(drawn.raw[0].endsWith("\\(\\frac{1}{\\) kept as typed"), "the formula that will not draw is shown as typed");
+        assert.ok(await page.evaluate(() => document.fonts.check('16px KaTeX_Main')), "its fonts came before the network went");
+        await noSideways(page, "the exam with maths");
+        await everyButtonFits(page, ".sit-bar .btn", "the exam with maths");
+        await page.screenshot({ path: join(OUT, `maths-exam-320-${size}.png`), fullPage: true });
+
+        // The next question's maths is drawn with no network at all.
+        await page.locator(".sit-option").nth(2).click();
+        await page.locator(".sit-bar").getByRole("button", { name: /Next/ }).click();
+        await page.waitForSelector(".sit-question .katex .sqrt");
+        await page.getByRole("button", { name: "Submit test" }).click();
+        await page.getByRole("alertdialog").getByRole("button", { name: "Submit", exact: true }).click();
+        await page.waitForSelector('[data-state="results"]');
+        const review = page.locator(".practice-review-item").first();
+        assert.ok((await review.locator(".katex").count()) >= 5, "the review draws the stem, options and explanation");
+        if (size === 130) await noSideways(page, "the result with maths");
+        await review.screenshot({ path: join(OUT, `maths-review-320-${size}.png`) });
         assert.deepEqual(seen.errors, []);
       } finally {
         await context.close();

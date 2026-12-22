@@ -14,9 +14,13 @@ A question's stem and each option may carry a picture (`practice.pictures`): the
 as a school's CBT question picture is, with a description that is never blank. An option
 with a picture may have no words.
 
-**Pictures are changed** on the question's page in the admin, or by an import that updates
-the pictures of questions already in the bank (`QuestionImport.Kind.UPDATE`), which keeps
-what each picture and description was, so it can be undone.
+**Questions are changed** on their own page in the admin, or by an import that updates
+questions already in the bank (`QuestionImport.Kind.UPDATE`): their words, pictures and
+descriptions, never their answers. It keeps what each changed field was, so it can be
+undone.
+
+**Maths** in a question's text is written between `\\( \\)` or `\\[ \\]` and drawn by the
+page that shows it (`docs/maths.md`); what is kept is the text as typed.
 
 **The import's own records** (`practice.staging`): what a staff superuser has uploaded and
 not yet imported (`StagedImport`, its `StagedFile`s and their `StagedChunk`s), kept for a
@@ -217,7 +221,7 @@ class QuestionImport(models.Model):
 
     class Kind(models.TextChoices):
         ADD = "add", "Add new questions"
-        UPDATE = "update", "Update pictures of questions already in the bank"
+        UPDATE = "update", "Update questions already in the bank"
 
     # `db_default`, here and below: a deploy migrates while the old code still runs, and the
     # old code's inserts name none of these columns (`docs/deployment.md`).

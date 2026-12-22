@@ -1,13 +1,13 @@
 /** Every screen the Tests page can show, as a pure function of what the school sent. (docs/module-notes.md) */
 
 import { esc, keepTogether } from "../web/html.js";
+import { mathsHtml } from "../web/maths.js";
 
 export const LETTERS = "ABCDE";
 
 const note = (n) => (n ? `<p class="note" role="alert">${esc(n)}</p>` : "");
 const done = (text) => (text ? `<p class="done" role="status">${esc(text)}</p>` : "");
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-const lines = (text) => esc(text).replace(/\n/g, "<br>");
 
 /** An option's picture where a page lists options: its own `<img>`, its description its `alt`. */
 const optionPicture = (url, alt) => (url ? ` <img class="picture option-picture" src="${esc(url)}" alt="${esc(alt || "")}">` : "");
@@ -99,7 +99,7 @@ function questionRow(q, n, bank) {
   return [
     `<li class="question${q.retired ? " retired" : ""}" data-question="${esc(q.id)}">`,
     `<span class="number">${n}</span>`,
-    `<span class="what"><span class="stem">${lines(q.stem)}</span>`,
+    `<span class="what"><span class="stem">${mathsHtml(q.stem, { lines: true })}</span>`,
     `<span class="who">${q.topic ? `${esc(q.topic)}. ` : ""}${q.options.length === 5 ? "A to E" : "A to D"}. Answer ${LETTERS[q.correct_index]}. ${plural(q.marks, "mark", "marks")}.${picture}${optionPictures} `,
     `${q.used_in ? `In ${plural(q.used_in, "test", "tests")}.` : "Not used yet."} ${q.retired ? "Retired." : `Edited ${esc(q.updated_at)} by ${esc(q.updated_by)}.`}</span></span>`,
     bank.may_write && !q.retired ? `<a class="btn btn-quiet" href="#question/${esc(bank.subject_id)}/${esc(bank.level)}/${esc(q.id)}" aria-label="Edit question ${n}">Edit</a>` : "",
@@ -179,7 +179,7 @@ export function questionForm(bank, q, { detail = "", values = null, confirming =
     q ? `<input type="hidden" name="version" value="${esc(q.version)}">` : "",
     '<label for="stem">Question</label>',
     `<textarea id="stem" name="stem" rows="4" maxlength="1000" required>${esc(v.stem || "")}</textarea>`,
-    '<p class="hint">Plain text, as the student will read it. Type powers as characters: x², 10³.</p>',
+    '<p class="hint">Plain text, as the student will read it. Put maths between \\( and \\): \\(x^2\\), \\(\\frac{1}{2}\\), and chemistry as \\(\\ce{H2SO4}\\).</p>',
     '<label for="picture">Picture, optional</label>',
     shown && shown.url ? `<img class="picture" src="${esc(shown.url)}" alt="${esc(v.image_alt || "")}">` : "",
     shown && !shown.url ? `<p class="hint">${shown.error ? esc(shown.error) : "The picture is being processed."}</p>` : "",
@@ -302,15 +302,15 @@ export function testForm(choices, test = null, { detail = "", choice = null } = 
 function itemRow(i) {
   return [
     `<li class="item" data-item="${esc(i.number)}">`,
-    `<p class="stem"><strong>${i.subject ? `${esc(i.subject)} ` : ""}${esc(i.number)}.</strong> ${lines(i.stem)} <span class="who">${plural(i.marks, "mark", "marks")}</span></p>`,
+    `<p class="stem"><strong>${i.subject ? `${esc(i.subject)} ` : ""}${esc(i.number)}.</strong> ${mathsHtml(i.stem, { lines: true })} <span class="who">${plural(i.marks, "mark", "marks")}</span></p>`,
     i.picture_url ? `<img class="picture" src="${esc(i.picture_url)}" alt="${esc(i.image_alt)}">` : "",
     `<ol class="options" type="A">${i.options
       .map((o, n) => {
         const p = (i.option_pictures || [])[n] || {};
-        return `<li${n === i.correct_index ? ' class="correct"' : ""}>${esc(o)}${optionPicture(p.url, p.image_alt)}${n === i.correct_index ? ' <span class="badge">Correct</span>' : ""}</li>`;
+        return `<li${n === i.correct_index ? ' class="correct"' : ""}>${mathsHtml(o)}${optionPicture(p.url, p.image_alt)}${n === i.correct_index ? ' <span class="badge">Correct</span>' : ""}</li>`;
       })
       .join("")}</ol>`,
-    i.explanation ? `<p class="hint">${lines(i.explanation)}</p>` : "",
+    i.explanation ? `<p class="hint">${mathsHtml(i.explanation, { lines: true })}</p>` : "",
     "</li>",
   ].join("");
 }
@@ -426,9 +426,9 @@ export function previewView(testId, p) {
     `<ol class="items paper">${p.items
       .map(
         (i) =>
-          `<li class="item"><p class="stem"><strong>${esc(i.number)}.</strong> ${lines(i.stem)}</p>` +
+          `<li class="item"><p class="stem"><strong>${esc(i.number)}.</strong> ${mathsHtml(i.stem, { lines: true })}</p>` +
           (i.image ? `<img class="picture" src="${esc(i.image)}" alt="${esc(i.image_alt)}">` : "") +
-          `<ol class="options" type="A">${i.options.map((o) => `<li>${esc(o.text)}${optionPicture(o.image, o.image_alt)}</li>`).join("")}</ol></li>`,
+          `<ol class="options" type="A">${i.options.map((o) => `<li>${mathsHtml(o.text)}${optionPicture(o.image, o.image_alt)}</li>`).join("")}</ol></li>`,
       )
       .join("")}</ol>`,
     "</section>",

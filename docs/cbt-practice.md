@@ -50,6 +50,10 @@ every view), on the portal's `/admin/practice/practicequestion/`:
   and stem are already in the bank is skipped, so a file can be imported twice. A question
   may carry pictures, imported with a zip beside the CSV, or in one zip with it: see "Pictures".
   See "The staged import" below for how the page sends, checks and saves the files.
+- **Maths and chemistry** are written between `\( \)` or `\[ \]` and drawn on every page that
+  shows the question (`docs/maths.md`).
+- **Export** (`practice/exporting.py`): "Export selected as CSV" on the list, and "Export
+  all for a subject as CSV" above it. See "Correcting questions in bulk" below.
 - **Pictures in the admin**: the question's page shows a small preview of each picture,
   sent by the admin's own route to staff superusers only. Under each, **Replace picture**
   and, where there is one, **Remove picture**; see "Changing pictures" below.
@@ -65,26 +69,42 @@ no picture is refused. A new picture can be added the same way where there is no
 its description. `static/practice-change/` reads each chosen file into memory at once, as
 the import page does, so a phone cannot break the save.
 
-**By an import that updates.** On the import page choose "Update pictures of questions
-already in the bank" (the default is "Add new questions").
+**By an import that updates.** See "Correcting questions in bulk" below.
 
-- The CSV needs `subject`, `stem` and any of the picture columns. Other columns are
-  ignored.
-- Each row is matched by subject and exact stem, capital letters and all; spaces before
-  and after, and Windows line endings, are set aside. A row that matches no question, or
-  more than one, or the same question as an earlier row, is a problem listed by row
-  number, and Update stays off.
+## Correcting questions in bulk
+
+On the import page choose "Update questions already in the bank" (the default is "Add new
+questions").
+
+- The CSV needs `subject`, `current_stem` and any of `stem`, `option_a` to `option_d`,
+  `explanation`, `topic`, and the picture columns. Other columns are ignored.
+- **The answer is never changed this way.** A file with an `answer` column is refused
+  whole. An `answer_in_bank` column (the export writes one) changes nothing, but a letter
+  in it that is not the question's answer is a problem on that row, so a file that expects
+  an answer to change cannot go through unnoticed. Change an answer on the question's page.
+- Each row is matched by subject and exact `current_stem`, capital letters and all; spaces
+  before and after, and Windows line endings, are set aside. A row that matches no
+  question, or more than one, or the same question as an earlier row, is a problem listed
+  by row number and column, and Update stays off. So is a new `stem` that another question
+  in the subject already has.
 - Only the cells filled in are changed. A blank cell changes nothing, so a replaced
-  picture keeps its description unless the row gives a new one. Removing is done on the
-  question's page.
-- The preview shows every matched question with each picture now beside the new one.
-  "Update N questions" saves them in one transaction, all or none, and is refused if a
-  question changed after it was checked.
-- The history records the update. "Undo this import" puts the old pictures and
-  descriptions back, served questions included. It is refused if one of those fields was
+  picture keeps its description unless the row gives a new one. Removing a picture is done
+  on the question's page.
+- The preview shows every matched question with each changed field now beside the new
+  one, maths drawn, the right answer marked. "Update N questions" saves them in one
+  transaction, all or none, and is refused if a question changed after it was checked.
+- The history records the update. "Undo this import" puts back what it changed, served
+  questions included, since no answer moved. It is refused if one of those fields was
   changed again since (undo the later update first), so later work is never lost.
 - The replaced pictures are kept for as long as the update can be undone. Any other
   picture no question names is removed.
+
+**The export** gives a subject's questions, or the selected ones, as CSV (UTF-8 with a
+byte order mark): `subject, current_stem`, the import's columns with the answer written as
+`answer_in_bank`, and the picture columns (`_image` blank, `_alt` filled). Correct the
+file and send it back through Update; unchanged rows change nothing. A cell that begins
+`=`, `+`, `-` or `@` is written with a leading `'` so a spreadsheet does not run it, and
+the update takes it off again. A file over 2 MB must be split before it is sent back.
 
 ### The staged import
 
@@ -103,10 +123,12 @@ three steps on one page, built so a phone cannot break it:
 2. **Check.** The files wait for their uploader in `StagedImport` for 24 hours after the
    last file, then go (`manage.py clear_staged_imports`, nightly in `deploy/cron/classnode`,
    and at every visit). The import's own checks run on them, unchanged: new questions,
-   skipped ones, subjects and topics, pictures, the first 20 rows with thumbnails, and each
+   skipped ones, subjects and topics, pictures, every row as it will show (20 at a time,
+   the first 20 with thumbnails), and each
    problem by row and column with how to fix it (`Row 24, stem_image_alt: 218 characters,
    the limit is 200`), downloadable as a CSV. Nothing is changed or cut. Import is off while
-   any problem is listed or nothing is new.
+   any problem is listed or nothing is new. A formula that will not draw is a problem like
+   any other, found by the page as it draws the rows (`docs/maths.md`).
 3. **Import.** The check runs once more and every row, its pictures and the import's record
    (`QuestionImport`) are saved in one transaction, or nothing is. The screen then says what
    was made and links to it (`?source_import=` on the list).

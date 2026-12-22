@@ -1,5 +1,21 @@
 {% extends "admin/change_list.html" %}
+{% comment %}
+The list of practice questions: Django's own, with the way to the import and the export of
+a subject's questions as CSV (`practice.exporting`). Selected rows are exported by the
+list's own action.
+{% endcomment %}
 {% block object-tools-items %}
 <li><a href="{% url 'admin:practice_practicequestion_import' %}">Import questions</a></li>
 {{ block.super }}
+{% endblock %}
+{% block object-tools %}
+{{ block.super }}
+<form method="get" action="{% url 'admin:practice_practicequestion_export' %}" style="margin:0 0 1rem;display:flex;flex-wrap:wrap;gap:.5rem;align-items:center">
+  <label for="pq-export-subject">Subject</label>
+  <select id="pq-export-subject" name="subject" required>
+    <option value="">Choose a subject</option>
+    {% for subject in subjects %}<option value="{{ subject.slug }}">{{ subject.name }}</option>{% endfor %}
+  </select>
+  <button type="submit" class="button">Export all for a subject as CSV</button>
+</form>
 {% endblock %}

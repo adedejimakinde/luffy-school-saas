@@ -19,8 +19,17 @@
 import { keyFor, press, START } from "../sit/calculator.js";
 import { formatLeft, spokenLeft, WARN_MS } from "../sit/clock.js";
 import { LETTERS } from "../sit/screen.js";
+import { anyMaths, prepareMaths } from "../web/maths.js";
 import { copyText, itemsOf, sectionStarts } from "./paper.js";
 import * as states from "./states.js";
+
+/**
+ * Before the first question of `paper`: with maths in it, KaTeX and the fonts its formulas
+ * use are fetched now, so the test needs no network once it has started (`docs/maths.md`).
+ */
+export async function prepare(paper) {
+  if (anyMaths(paper)) await prepareMaths(paper, { wait: 4000 });
+}
 
 /**
  * Sit `attempt` in `root`. `ctx` is `{ store, now, setTicker, clearTicker, doc, onLine,

@@ -702,7 +702,7 @@ answers.
 - Letting a student see their attempt on a second screen to compare seats.
 - A live sitting screen for the invigilator: who is in, who dropped, reset a seat.
 - Theory and essay questions, more than one correct answer, part marks.
-- Maths typesetting beyond powers and subscripts; audio for listening questions.
+- Audio for listening questions. A maths editor: maths is typed (`docs/maths.md`).
 - Importing a school's own questions from Word or a spreadsheet.
 - A NECO-style mode: one more `ExamFormat`, same engine as WASSCE-style objectives.
 - Each student choosing their own UTME subjects (`UtmeSubjects`, screen 4b). As built in
@@ -935,7 +935,9 @@ opens marking, not banks). The level is named from its classes ("JSS 2A" and "JS
 make "JSS 2").
 
 **Questions.** Plain text: trimmed, control characters other than a line break taken
-out, never parsed as markup, escaped wherever drawn; powers are typed as characters (x², 10³). Four or five options, each different, one correct (a constraint), 1 to 10
+out, never parsed as markup, escaped wherever drawn; maths and chemistry are typed between
+`\( \)` or `\[ \]` and drawn on every page that shows the question (`docs/maths.md`).
+Four or five options, each different, one correct (a constraint), 1 to 10
 marks, an optional topic, explanation and picture, and a description of the picture
 whenever there is one. Saving makes a new version; a save over a version somebody else
 saved since is refused with their name. A used question is retired, not deleted (its

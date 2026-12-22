@@ -45,6 +45,7 @@ from .subjects import (
 #: own parts (`static/sit/`) are the school's exam screen, reused.
 PRACTICE_MODULES = (
     "web/html.js",
+    "web/maths.js",
     "sit/clock.js",
     "sit/calculator.js",
     "sit/screen.js",
