@@ -40,7 +40,7 @@ class RacesTests(TransactionTestCase):
                 group = ClassGroup.objects.create(name="JSS 1A", level=1)
                 notice.save_as(staff[0], school, "How we use your details.")
                 services.save_settings_as(
-                    staff[0], school, is_on=True, open_classes=["JSS 1"], closes_on=None,
+                    staff[0], school, is_on=True, open_levels=[1], closes_on=None,
                     reference_letters="", form_fee="", offer_text="",
                 )
             self.at.append((school, staff, term, group))
@@ -76,7 +76,7 @@ class RacesTests(TransactionTestCase):
         def job():
             return services.submit(school, {
                 "first_name": "Amina", "other_names": "", "surname": "Bello",
-                "date_of_birth": self.today - timedelta(days=4000), "sex": "female", "class_applied_for": "JSS 1",
+                "date_of_birth": self.today - timedelta(days=4000), "sex": "female", "level": 1,
                 "previous_school": "", "state_of_origin": "Oyo", "lga_of_origin": "Egbeda",
                 "guardian_name": "Hauwa Bello", "relationship": "mother", "guardian_phone": phone,
                 "guardian_email": "", "guardian_address": "4 Ring Road",
@@ -88,7 +88,7 @@ class RacesTests(TransactionTestCase):
             with self.subTest(school=school.name):
                 with connected_to(school):
                     a, _ = self.sending(school, "one")()
-                    services.offer_as(staff[0], school, a.pk, offered_class="JSS 1", resumes_on=self.today)
+                    services.offer_as(staff[0], school, a.pk, offered_level=1, resumes_on=self.today)
                 came = self.together(school, *(
                     lambda who=who: convert.accept_as(who, school, a.pk, class_group=group, term=term) for who in staff
                 ))

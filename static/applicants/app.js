@@ -36,7 +36,7 @@ export function payloadFor(act, typed, accept = null) {
   const v = (name) => typed[name] ?? "";
   if (act === "test") return { on: v("on") || null, at: v("at") || null, venue: v("venue"), note: v("note") };
   if (act === "score") return { score: v("score"), out_of: v("out_of"), note: v("note") };
-  if (act === "offer") return { offered_class: v("offered_class"), resumes_on: v("resumes_on") || null, note: v("note") };
+  if (act === "offer") return { offered_level: Number(v("offered_level")), resumes_on: v("resumes_on") || null, note: v("note") };
   if (act === "fee") return { received: true, method: v("method"), reference: v("reference"), amount: v("amount") };
   if (act.startsWith("close-")) return { to: act.slice(6), note: v("note") };
   const existing = typed.who && typed.who !== "new" ? Number(typed.who) : null;
@@ -184,7 +184,7 @@ export async function mount(root, { fetchImpl = fetch, location = window.locatio
     } else if (form.matches("[data-settings]")) {
       const payload = {
         is_on: form.elements.is_on.checked,
-        open_classes: [...form.querySelectorAll('[name="open_classes"]:checked')].map((box) => box.value),
+        open_levels: [...form.querySelectorAll('[name="open_levels"]:checked')].map((box) => Number(box.value)),
         closes_on: typed.closes_on || null,
         form_fee: typed.form_fee,
         reference_letters: typed.reference_letters,

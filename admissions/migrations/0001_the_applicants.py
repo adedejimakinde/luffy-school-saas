@@ -60,6 +60,20 @@ class Migration(migrations.Migration):
                     ),
                 ),
                 ("class_applied_for", models.CharField(max_length=64)),
+                ("level", models.SmallIntegerField()),
+                (
+                    "section",
+                    models.CharField(
+                        choices=[
+                            ("nursery", "Nursery"),
+                            ("primary", "Primary"),
+                            ("junior", "Junior secondary"),
+                            ("senior", "Senior secondary"),
+                        ],
+                        db_index=True,
+                        max_length=8,
+                    ),
+                ),
                 (
                     "previous_school",
                     models.CharField(blank=True, default="", max_length=160),
@@ -119,6 +133,7 @@ class Migration(migrations.Migration):
                     "offered_class",
                     models.CharField(blank=True, default="", max_length=64),
                 ),
+                ("offered_level", models.SmallIntegerField(blank=True, null=True)),
                 ("resumes_on", models.DateField(blank=True, null=True)),
                 ("offered_on", models.DateField(blank=True, null=True)),
                 (
@@ -201,7 +216,7 @@ class Migration(migrations.Migration):
                     ),
                 ),
                 ("is_on", models.BooleanField(default=False)),
-                ("open_classes", models.JSONField(blank=True, default=list)),
+                ("open_levels", models.JSONField(blank=True, default=list)),
                 ("closes_on", models.DateField(blank=True, null=True)),
                 (
                     "reference_letters",

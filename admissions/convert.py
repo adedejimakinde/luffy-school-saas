@@ -25,9 +25,11 @@ from accounts import bulk, guardian_contacts
 from accounts import services as accounts
 from accounts.models import LIVE_STATUSES, ContactChannel, Membership, Role, User
 from audit import log
+from schools.sections import LABELS
 
 from .access import MAY_NOT_ACCEPT, may_accept
 from .duplicates import possible
+from .levels import child_word
 from .models import Status
 from .services import AdmissionsError, NotAllowed, WrongStatus, locked, write_event
 from .uploads import PHOTO, stored_for
@@ -38,10 +40,10 @@ logger = logging.getLogger(__name__)
 class PossibleDuplicates(AdmissionsError):
     """Children the administrator has not said are different. Nothing was written."""
 
-    def __init__(self, children):
+    def __init__(self, children, word):
         super().__init__(
             "This child, or their parent, may already be on your roll. Check each one, then say they are "
-            "different children or choose the existing student."
+            f"different children or choose the existing {word}."
         )
         self.children = children
 
@@ -94,13 +96,16 @@ def _student_here(school, membership_id):
 
 
 def _accept(actor, school, application_id, class_group, term, reference, existing_id, different, note):
-    application = locked(application_id)
+    application = locked(school, application_id)
+    word = child_word(application)
     if application.student_membership_id is not None:
         membership = _student_here(school, application.student_membership_id)
         return Accepted(application, membership, created=False, already=True,
-                        notes=["This applicant was accepted already. No second student was made."])
+                        notes=[f"This applicant was accepted already. No second {word} was made."])
     if application.status != Status.OFFERED:
         raise WrongStatus("Make an offer before you accept this applicant.")
+    if class_group.section != application.section:
+        raise AdmissionsError(f"Choose a class in {LABELS[application.section]}, where the place was offered.")
     if not class_group.is_active:
         raise AdmissionsError(f"{class_group} is no longer taught. Choose another class.")
 
@@ -112,7 +117,7 @@ def _accept(actor, school, application_id, class_group, term, reference, existin
     else:
         unseen = [child for child in possible(school, application) if child.membership_id not in different]
         if unseen:
-            raise PossibleDuplicates(possible(school, application))
+            raise PossibleDuplicates(possible(school, application), word)
         membership = _new_student(actor, school, application, reference)
         created = True
 
@@ -130,7 +135,7 @@ def _accept(actor, school, application_id, class_group, term, reference, existin
     summary = (
         f"Accepted: added to the roll in {placed.class_group} for {term}{number}."
         if created
-        else f"Accepted: linked to {_name(membership)}, already a student here, in {placed.class_group} for {term}."
+        else f"Accepted: linked to {_name(membership)}, already a {word} here, in {placed.class_group} for {term}."
     )
     write_event(actor, school, application, from_status=Status.OFFERED, summary=summary, note=note)
     log.record(
@@ -166,7 +171,7 @@ def _existing(actor, school, application, membership_id, notes):
     """The student already here. Blanks are filled; nothing already recorded is changed."""
     membership = _student_here(school, membership_id)
     if membership is None:
-        raise AdmissionsError("That student is not at this school.")
+        raise AdmissionsError(f"That {child_word(application)} is not at this school.")
     if membership.status not in LIVE_STATUSES:
         membership = accounts.enroll_student_as(actor, membership.user, school, reference=membership.reference)
         notes.append(f"{_name(membership)} had left, and is on the roll again.")
@@ -187,7 +192,7 @@ def _existing(actor, school, application, membership_id, notes):
         ),
         by=actor,
     )
-    notes.append("Details already recorded for this student were not changed.")
+    notes.append(f"Details already recorded for this {child_word(application)} were not changed.")
     return membership
 
 

@@ -28,6 +28,30 @@ the two differ (see "What changed from the plan" below).
 - Uploads are private. They are sent only to staff who may see applicants, by
   this app's own route.
 
+## Sections
+
+A school runs nursery, primary, junior and senior secondary, or some of them
+(`docs/sections.md`). Admissions follows what is on.
+
+- **"Class applying for"** is one of `schools.sections.levels_offered()`: the levels of the
+  sections switched on, by the school's own names (Nursery 1, Primary 3 or Basic 3, JSS 1). The
+  settings page offers the same list to open from. A form sent for any other level is refused
+  by the service, whatever the page showed.
+- **An application belongs to one section**: the one of the level applied for, then of the
+  level offered. A child who applied for Nursery 2 and is offered Primary 1 is listed under
+  Primary; reopened, they are back under Nursery.
+- **The section switcher** narrows the list, the counts, the class filter and the CSV file. A
+  school with one section has no switcher. As everywhere, it is a filter for the eye and not
+  a permission: a link to one applicant opens whatever is chosen. The settings are the whole
+  school's, so they show every level.
+- **Accepting** offers the classes of that section only, the offered level's own first, and
+  refuses a class of any other.
+- **"Pupil"** for a nursery or primary place, **"student"** for a secondary one, on the staff
+  page and in what the server says.
+- **Switching a section off** hides its applications: not in the list, the counts or the file,
+  and a link to one is not found, so nothing can be done to it. Nothing is deleted. Switched on
+  again they are back as they were, and so are the levels that were open.
+
 ## Who may do what
 
 | | principal | vice principal (academic) | administrator | everybody else |
@@ -57,7 +81,7 @@ Nothing is asked for beyond this list.
 | --- | --- | --- |
 | first name, other names, surname | first name and surname | who the child is; the form asks for it as on the birth certificate, because it becomes `name_as_on_birth_certificate` |
 | date of birth, sex | yes | the right class for the child's age, telling two children of one name apart, the student record |
-| class applying for | yes | one of the classes the school has opened |
+| class applying for | yes | one of the levels the school has opened, in a section that is on |
 | previous school | no | a nursery child has none |
 | state and LGA of origin | yes | state report sheets print both; "Outside Nigeria" is a choice |
 | parent or guardian's name, relationship, phone, address | yes | whom the school deals with; the phone is what links them to the child later |
@@ -84,14 +108,13 @@ and stops a second press.
 
 **It is open** only while the switch is on, the closing date (if any) has not
 passed (the closing date itself is the last day, Lagos time) and at least one
-open class still exists. The answer is worked out on each request, for the page
+open level is in a section that is on. The answer is worked out on each request, for the page
 and for what is sent to it: a form left open past the closing date is refused.
 
-**Classes are offered by year, not by arm.** A parent applies for JSS 1, not
-JSS 1B. The year is the class's name with the arm taken off ("JSS 1A" and
-"JSS 1B" are "JSS 1", "Primary 4 Gold" is "Primary 4"; a name with no number is
-used whole). The application keeps the words as they were. The arm is chosen
-when the applicant is accepted.
+**Classes are offered by level, not by arm.** A parent applies for JSS 1, not
+JSS 1B ("Sections" above). The settings and the application keep the level's
+number, so renaming one loses nothing, and the application also keeps the name
+as it was. The arm is chosen when the applicant is accepted.
 
 **What stops abuse**, in the order it is asked:
 
@@ -150,12 +173,12 @@ fee ledger and the setup log are, so a mistake is corrected by another row.
 All in the school's own schema, so another school's applicants cannot be
 reached by any address.
 
-- **`AdmissionSettings`**: one row. The switch, open classes, closing date,
+- **`AdmissionSettings`**: one row. The switch, open levels, closing date,
   letters for the reference, form fee amount, offer letter text.
 - **`PrivacyNotice`**: each saved version, append-only. The newest is the one shown.
 - **`ReferenceCounter`**: the last number used in each year. Its row lock is what
   makes one submission wait for another.
-- **`Application`**: the fields above, the status, the test, the offer, the fee
+- **`Application`**: the fields above, the level and its section, the status, the test, the offer, the fee
   note, the notice agreed to, and the student it became.
 - **`ApplicationEvent`**: above.
 
@@ -170,15 +193,15 @@ that wants the money in its books records it there as well.
 ## The offer letter
 
 One A4 page, black on white: the crest (or the school's initials), name,
-address and phone, the date, the reference, the child's name, the class
-offered, the resumption date, the school's own text and a line to sign on. The
+address and phone, the date, the reference, the child's name, the level
+offered by its name, the resumption date, the school's own text and a line to sign on. The
 words are copied to the application when the offer is made, so a letter printed
 again next month says the same. Staff print it and hand it over; it is not
 emailed. Sample: `docs/samples/offer-letter-sample.pdf`.
 
 ## Accepting
 
-The administrator chooses the arm and the term, types an admission number or
+The administrator chooses the arm, out of the section's classes, and the term, types an admission number or
 leaves it blank (as on the roll today: the app never makes one up), and
 presses once. In **one transaction**:
 
@@ -229,12 +252,13 @@ parent at another school.
 
 ## Emails
 
-Two, and only when an address was given: the confirmation with the reference,
-and the test's date, time and venue (sent again when they change). Both go
-after the change is saved, from Classnode's address with replies to the
-school's. The confirmation repeats nothing that was typed into the form, so
-that the form cannot be used to send somebody else's words to a stranger. A
-demonstration school (`schools.quiet`) sends none.
+Two, and only when an address was given: the confirmation with the
+reference, and the test's date, time and venue (sent again when they
+change). Both go after the change is saved, from Classnode's address with
+replies to the school's. Both name the level applied for. The confirmation
+repeats nothing else that was typed into the form, so that the form cannot
+be used to send somebody else's words to a stranger. A demonstration school
+(`schools.quiet`) sends none.
 
 ## Privacy
 
@@ -272,6 +296,10 @@ taken out, the test was seen to fail, and the guard was put back.
 | the lock on the application (two people accepting at once) | `test_races` |
 | the student already made (pressed twice); one transaction; the database constraint | `test_accept.AcceptingTests` |
 | stopping on a possible duplicate; "a student of this school" | `test_accept.DuplicateChildTests` |
+| "one of the levels offered" on the form and in the service, at a primary-only school | `test_sections.TheClassesOnTheFormTests` |
+| a level kept open while its section is off | `test_sections.TheClassesOnTheFormTests` |
+| "a class of the section offered"; the section following the offer; "pupil" and "student" | `test_sections.AcceptingIntoASectionTests` |
+| the switcher on the list and the file; no applications of a section that is off, in the list and by link | `test_sections.TheSwitcherTests` |
 | the guardian as a reason to warn; looking for a guardian already known | `test_accept.ExistingGuardianTests` |
 
 Another school's applicants cannot be reached because each school's are in its own

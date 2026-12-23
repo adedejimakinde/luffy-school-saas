@@ -414,6 +414,18 @@ export const SCREENS = [
     widths: [320, 390],
     steps: [["applicant-office", '.applicant:has-text("Kabiru")'], ["applicant-accept", '[data-act="accept"]']],
   },
+  // The same at a school that runs every section: the form's levels, the switcher above the
+  // list, and a primary place, whose child is a pupil and whose classes are primary's.
+  { name: "apply-sections", as: null, url: `${HARBOUR}/apply/`, widths: [320] },
+  {
+    name: "applicants-sections",
+    as: "harbour.admin",
+    url: `${HARBOUR}/applicants/`,
+    widths: [320, 390],
+    prepare: inSection("primary"),
+    steps: [["applicant-primary", '.applicant:has-text("Tobi")'], ["applicant-accept-primary", '[data-act="accept"]']],
+  },
+  { name: "applicants-settings-sections", as: "harbour.principal", url: `${HARBOUR}/applicants/#settings`, widths: [320] },
   // The page a card's QR code opens, on a phone, for anybody: valid, expired, and a code
   // nobody issued (a 404, with its own sentence).
   { name: "id-card-valid", as: null, url: `${SUNRISE}/verify/${ID_CARD_VALID}/`, widths: [320, 390] },

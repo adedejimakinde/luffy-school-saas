@@ -46,9 +46,9 @@ class WhenItIsOpenTests(base.AdmissionsSetUp):
         for at in self.both:
             with self.subTest(school=at.school.name):
                 page = self.page(at)
-                self.assertContains(page, "<option>JSS 1</option>", html=True)
+                self.assertContains(page, '<option value="1">JSS 1</option>', html=True)
                 self.assertNotContains(page, "JSS 2")
-                for name in ("JSS 2", "JSS 1A", "SS 3", ""):
+                for name in ("2", "JSS 1", "6", "-47", ""):
                     refused = self.send(at, class_applied_for=name)
                     self.assertEqual(refused.status_code, 400)
                     self.assertContains(refused, 'id="class_applied_for-error"', status_code=400)
@@ -57,17 +57,17 @@ class WhenItIsOpenTests(base.AdmissionsSetUp):
     def test_the_service_refuses_a_closed_class_whatever_the_page_said(self):
         for at in self.both:
             with connected_to(at.school):
-                fields = {"class_applied_for": "JSS 2", "guardian_phone": "+2348031112222"}
+                fields = {"level": 2, "guardian_phone": "+2348031112222"}
                 with self.assertRaises(services.Closed):
                     services.submit(at.school, fields, nonce="n", privacy_notice=notice.current())
 
     def test_nothing_opens_without_a_saved_privacy_notice(self):
         at = self.here
         with connected_to(at.school), mock.patch.object(notice, "current", return_value=None):
-            self.assertEqual(services.open_classes(), [])
+            self.assertEqual(services.open_levels(at.school), [])
             with self.assertRaisesMessage(services.AdmissionsError, "privacy notice first"):
                 services.save_settings_as(
-                    at.admin, at.school, is_on=True, open_classes=["JSS 1"], closes_on=None,
+                    at.admin, at.school, is_on=True, open_levels=[1], closes_on=None,
                     reference_letters="", form_fee="", offer_text="",
                 )
 
@@ -242,17 +242,7 @@ class UploadTests(base.AdmissionsSetUp):
         self.assertContains(page, "Please bring it to the school")
 
 
-class YearTests(base.AdmissionsSetUp):
-    def test_a_year_is_the_class_without_its_arm(self):
-        from admissions.years import year_of
-
-        for given, year in (
-            ("JSS 1A", "JSS 1"), ("JSS 1 B", "JSS 1"), ("SS1A", "SS1"), ("JSS 1", "JSS 1"), ("Primary 4 Gold", "Primary 4"),
-            ("Year 10-C", "Year 10"), ("SS 2 Science", "SS 2"), ("Reception", "Reception"), ("Nursery  2", "Nursery 2"),
-        ):
-            with self.subTest(given=given):
-                self.assertEqual(year_of(given), year)
-
+class OlderAddressTests(base.AdmissionsSetUp):
     def test_the_older_address_leads_to_the_form(self):
         self.assertRedirects(
             self.client.get("/admissions/apply/", HTTP_HOST=self.here.host), "/apply/", fetch_redirect_response=False

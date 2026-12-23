@@ -121,7 +121,7 @@ def _received(request, reference):
 @require_http_methods(["GET", "HEAD", "POST"])
 def apply_page(request):
     school = _school(request)
-    classes = services.open_classes()
+    classes = services.open_levels(school)
     if not classes:
         return _page(request, school, "closed", status=200 if request.method != "POST" else 409)
     if request.method != "POST":
@@ -139,7 +139,7 @@ def apply_page(request):
     if already is not None:
         return _received(request, already.reference)
 
-    fields, errors = forms.read(request.POST, open_years=classes)
+    fields, errors = forms.read(request.POST, open_levels=classes)
     files, file_errors = uploads.check_all(request.FILES)
     errors.update(file_errors)
     # The same token goes back with the page: it is still the same one form.

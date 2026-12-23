@@ -33,8 +33,8 @@ register for or imports beside:
 photographs. Each file names its class, never "the first", and
 `schools/tests/test_seed_demo.py` checks that no two files name the same one.
 
-Applicants (docs/admissions.md): online applications open for one year, and Crestfield's
-made-up families for it (`schools.crestfield.applicants`), for the screens to read.
+Applicants (docs/admissions.md): online applications open for one year, at Sunrise and
+a level in each section at Harbour, and Crestfield's made-up families for them (`schools.crestfield.applicants`), for the screens to read.
 
 The classes sit at level 9, after JSS 1A and JSS 1B, so every list the screens
 photograph starts as it always has. Sunrise's, in this term; the children have
@@ -177,6 +177,11 @@ class Command(BaseCommand):
         if combined is not None:
             with transaction.atomic(), schema_context(combined.schema_name):
                 every_section(combined, password)
+                # The same families, one or more in each section, for the switcher on their page.
+                applicants.add(
+                    combined, letters="HAR", resumes_on=timezone.localdate() + timedelta(days=60),
+                    **{key: User.objects.get(username=f"harbour.{key}") for key in ("principal", "vp", "admin")},
+                )
             self.stdout.write(f"  Harbour's nursery and primary, and {PRIMARY_TEACHER}, who teaches only Primary 3")
 
 

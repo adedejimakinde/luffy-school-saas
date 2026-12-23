@@ -24,7 +24,7 @@ export function list(body, filters) {
     `<p class="hint">${esc(keepTogether(body.open_sentence))}${body.is_open ? ' <a href="/apply/">See the form</a>' : ""}</p>`;
   if (!total && !anyFilter(filters)) {
     return head + emptyState({
-      key: "applicants", icon: "i-people", title: "No applicants yet",
+      key: "applicants", icon: "i-people", title: body.looking_at ? `No applicants for ${body.looking_at} yet` : "No applicants yet",
       text: body.is_open ? "Applications sent from your form will be listed here." : "Switch on online applications, and parents can apply on your school's site.",
       action: body.is_open ? null : { data: "settings", label: "Admissions settings" },
     });
@@ -63,7 +63,7 @@ export function one(a, { act = "", problem = "", accept = null, typed = {}, resu
     '<p class="back"><a href="#">Back to applicants</a></p>',
     `<div class="page-head"><h1>${esc(a.child)}</h1>${pill(a.status, a.status_label)}</div>`,
     `<p class="hint">${esc(a.reference)}, sent ${esc(a.sent_on)}</p>`,
-    result ? done(result) : "",
+    result ? done(result, a.child_word) : "",
     act
       ? form(act, a, { problem, accept, typed })
       : `${problem ? `<p class="problem" role="alert">${esc(problem)}</p>` : ""}<div class="actions acts">${acts.map((x) => `<button type="button" data-action="open" data-act="${x.act}"${x.main ? ' class="btn-primary"' : ""}>${esc(x.label)}</button>`).join("")}` +
@@ -119,9 +119,7 @@ export function settings(s, { problem = "", noticeProblem = "", saved = "", type
     s.notice_saved ? "" : '<p class="hint">Save the privacy notice above first. Until then, online applications cannot be switched on.</p>',
     `<label class="choice"><input type="checkbox" name="is_on"${v.is_on ? " checked" : ""}${s.notice_saved || v.is_on ? "" : " disabled"}><span><strong>Accept online applications</strong><span class="hint">Parents apply at ${esc(s.form_url)}</span></span></label>`,
     '<fieldset><legend>Classes open for admission</legend><div class="years">',
-    s.years.length
-      ? s.years.map((y) => `<label class="choice"><input type="checkbox" name="open_classes" value="${esc(y)}"${v.open_classes.includes(y) ? " checked" : ""}><span>${esc(y)}</span></label>`).join("")
-      : '<p class="blank">No classes yet. They are made on the Setup page.</p>',
+    s.levels.map((l) => `<label class="choice"><input type="checkbox" name="open_levels" value="${esc(l.value)}"${v.open_levels.includes(Number(l.value)) ? " checked" : ""}><span>${esc(l.label)}</span></label>`).join(""),
     "</div></fieldset>",
     text("closes_on", "Closing date (optional)", v.closes_on || "", { type: "date", hint: "The last day a parent can apply." }),
     text("form_fee", "Application form fee in naira (optional)", v.form_fee, { mode: "decimal", hint: "Shown on the form. Staff note on each application when it is paid. It is not added to your fee books." }),

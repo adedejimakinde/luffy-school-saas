@@ -1,7 +1,8 @@
 """The two emails a parent may be sent: "we have it", and the entrance test. `docs/admissions.md`.
 
 Queued once the change is kept, run in the school's own schema, and never sent
-for a demonstration school (`schools.quiet`). The confirmation repeats nothing
+for a demonstration school (`schools.quiet`). Both name the level applied for, which is
+one of the school's own. The confirmation repeats nothing
 that was typed into the public form, so the form cannot be used to send
 somebody's own words to a stranger. The test's email names the child, because a
 member of staff has read the application by then.
@@ -70,6 +71,8 @@ def send_confirmation(schema_name, application_id):
     return _send(school, application, f"{school.name}: we have your application {application.reference}", [
         f"{school.name} has received your application.",
         "",
+        f"Class: {application.class_applied_for}",
+        "",
         f"Your reference is {application.reference}. Keep it, and give it whenever you contact the school.",
         "",
         "The school will look at the application and get in touch with you.",
@@ -88,6 +91,7 @@ def send_test_invitation(schema_name, application_id):
     return _send(school, application, f"{school.name}: entrance test for {application.child_name}", [
         f"{application.child_name} is invited to the entrance test at {school.name}.",
         "",
+        f"Class: {application.class_applied_for}",
         f"Date: {application.test_on.strftime('%A %-d %B %Y')}",
         f"Time: {application.test_at.strftime('%-I:%M %p').lower()}",
         f"Venue: {application.test_venue}",

@@ -42,8 +42,8 @@ def _line(value) -> str:
     return " ".join("".join(c if c.isprintable() else " " for c in str(value or "")).split())
 
 
-def read(data, *, open_years):
-    """`(fields, errors)`. `fields` is only whole when `errors` is empty."""
+def read(data, *, open_levels):
+    """`(fields, errors)`. `fields` is only whole when `errors` is empty. The class is a level's number."""
     fields, errors = {}, {}
     for name, longest, needed in _TEXTS:
         value = _line(data.get(name))
@@ -64,10 +64,11 @@ def read(data, *, open_years):
     if fields["sex"] not in ApplicantSex.values:
         errors["sex"] = "Choose female or male."
 
-    fields["class_applied_for"] = _line(data.get("class_applied_for"))
-    if not fields["class_applied_for"]:
+    chosen = _line(data.get("class_applied_for"))
+    fields["level"] = next((level.number for level in open_levels if str(level.number) == chosen), None)
+    if not chosen:
         errors["class_applied_for"] = "Choose the class you are applying for."
-    elif fields["class_applied_for"] not in open_years:
+    elif fields["level"] is None:
         errors["class_applied_for"] = "That class is not open for applications. Choose one from the list."
 
     fields["state_of_origin"] = _line(data.get("state_of_origin"))

@@ -25,7 +25,7 @@ export function actsFor(applicant) {
   const has = new Set(applicant.moves);
   const at = applicant.status;
   const acts = [];
-  if (at === "offered" && applicant.may_accept) acts.push({ act: "accept", label: "Accept as a student", main: true });
+  if (at === "offered" && applicant.may_accept) acts.push({ act: "accept", label: `Accept as a ${applicant.child_word}`, main: true });
   if (has.has("offered")) acts.push({ act: "offer", label: at === "offered" ? "Change the offer" : "Make an offer", main: at === "scored" });
   if (has.has("invited")) acts.push({ act: "test", label: at === "invited" ? "Change the test date" : "Invite for a test", main: at === "new" });
   if (has.has("scored")) acts.push({ act: "score", label: at === "scored" ? "Correct the score" : "Enter the test score", main: at === "invited" });
@@ -60,9 +60,8 @@ export function form(act, applicant, { problem = "", accept = null, typed = {} }
     ].join(""), "Save the score", problem);
   }
   if (act === "offer") {
-    const chosen = was("offered_class", applicant.offered_class || applicant.class_applied_for);
     return panel(act, "Offer a place", [
-      select("offered_class", "Class offered", applicant.years.map((y) => ({ value: y, label: y })), chosen),
+      select("offered_level", "Class offered", applicant.levels, was("offered_level", applicant.level)),
       text("resumes_on", "Resumption date", was("resumes_on", applicant.resumes_on), { type: "date" }),
       '<p class="hint">You can print the offer letter next. It is not emailed.</p>',
       note(),
@@ -90,8 +89,10 @@ export function form(act, applicant, { problem = "", accept = null, typed = {} }
  */
 function acceptForm(applicant, { problem, accept, was }) {
   if (!accept) return '<div class="card act" role="status"><p>Checking your roll&hellip;</p></div>';
+  const word = applicant.child_word;
   if (!accept.terms.length || !accept.groups.length) {
-    return panel("cancel", "Accept as a student", "<p>Add a term and a class on the Setup page first.</p>", "Close", problem);
+    const needed = accept.groups.length ? "a term" : `a class in ${accept.section}`;
+    return panel("cancel", `Accept as a ${word}`, `<p>Add ${esc(needed)} on the Setup page first.</p>`, "Close", problem);
   }
   const who = was("who");
   const row = (d) =>
@@ -99,10 +100,10 @@ function acceptForm(applicant, { problem, accept, was }) {
     `<span><strong>${esc(d.name)}</strong> is the same child<span class="hint">${esc([d.class_name, d.admission_number, d.on_the_roll ? "" : "has left"].filter(Boolean).join(", "))}${d.class_name || d.admission_number || !d.on_the_roll ? ". " : ""}${esc(d.why)}</span></span></label></li>`;
   const duplicates = accept.duplicates.length
     ? `<fieldset class="duplicates"><legend>Is this child already on your roll?</legend><ul>${accept.duplicates.map(row).join("")}` +
-      `<li><label class="choice"><input type="radio" name="who" value="new"${who === "new" ? " checked" : ""}><span><strong>No, a different child</strong><span class="hint">A new student is added.</span></span></label></li></ul></fieldset>`
+      `<li><label class="choice"><input type="radio" name="who" value="new"${who === "new" ? " checked" : ""}><span><strong>No, a different child</strong><span class="hint">A new ${esc(word)} is added.</span></span></label></li></ul></fieldset>`
     : "";
   return panel("accept", `Accept ${accept.child}`, [
-    "<p>This adds the child to your roll, links their parent and puts them in a class. Each student counts towards your school&#39;s Classnode bill.</p>",
+    `<p>This adds the child to your roll, links their parent and puts them in a class. Each ${esc(word)} counts towards your school&#39;s Classnode bill.</p>`,
     duplicates,
     select("class_group_id", "Class", accept.groups, was("class_group_id", accept.groups[0].value)),
     select("term_id", "Term", accept.terms, was("term_id", (accept.terms.find((t) => t.label.endsWith("(current)")) || accept.terms[0]).value)),
@@ -112,12 +113,12 @@ function acceptForm(applicant, { problem, accept, was }) {
 }
 
 /** What accepting did, above the applicant once it is done. */
-export function done(result) {
+export function done(result, word) {
   const said = result.already
     ? ""
     : result.created
-      ? `<p>${esc(result.student)} is a student now. Their username is <strong>${esc(result.username)}</strong>.</p><p>To let their parent sign in, send the parent a code from the Roll.</p>`
-      : `<p>This application is now linked to ${esc(result.student)}, who was already a student. Nobody new was added.</p>`;
+      ? `<p>${esc(result.student)} is a ${esc(word)} now. Their username is <strong>${esc(result.username)}</strong>.</p><p>To let their parent sign in, send the parent a code from the Roll.</p>`
+      : `<p>This application is now linked to ${esc(result.student)}, who was already a ${esc(word)}. Nobody new was added.</p>`;
   return `<div class="card done" role="status">${said}${result.notes.map((n) => `<p>${esc(n)}</p>`).join("")}<p><a href="/roll/">Open the roll</a></p></div>`;
 }
 

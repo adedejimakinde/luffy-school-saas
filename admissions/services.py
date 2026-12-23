@@ -23,7 +23,7 @@ from audit import log
 from fees.money import NotAnAmount, kobo_from_naira
 from typography import keep_together
 
-from . import notice, uploads, years
+from . import levels, notice, uploads
 from .access import MAY_NOT_SEE, may_see
 from .models import (
     AdmissionSettings,
@@ -91,8 +91,8 @@ def settings() -> AdmissionSettings:
     return AdmissionSettings.objects.filter(pk=1).first() or AdmissionSettings(pk=1)
 
 
-def open_classes(row=None, *, today=None) -> list:
-    """The years a parent may apply for right now, in the school's order. Empty means closed.
+def open_levels(school, row=None, *, today=None) -> list:
+    """The levels a parent may apply for right now, youngest first. Empty means closed.
 
     The one answer to "is the form open?": the page draws from it and `submit()`
     asks it again, so a form opened before the closing date is refused after it.
@@ -103,7 +103,7 @@ def open_classes(row=None, *, today=None) -> list:
         return []
     if notice.current() is None:
         return []
-    return years.open_years(row.open_classes)
+    return levels.among(school, row.open_levels)
 
 
 def default_letters(school) -> str:
@@ -114,7 +114,7 @@ def default_letters(school) -> str:
     return letters.upper() or "SCH"
 
 
-def save_settings_as(actor, school, *, is_on, open_classes, closes_on, reference_letters, form_fee, offer_text):
+def save_settings_as(actor, school, *, is_on, open_levels, closes_on, reference_letters, form_fee, offer_text):
     _require_seer(actor, school)
     letters = str(reference_letters or "").strip().upper()
     if letters and not re.fullmatch(r"[A-Z]{2,8}", letters):
@@ -130,7 +130,7 @@ def save_settings_as(actor, school, *, is_on, open_classes, closes_on, reference
         raise AdmissionsError("The offer letter's text can be at most 1,500 characters, so that it stays on one page.")
     if len([line for line in offer_text.split("\n") if line.strip()]) > OFFER_LINES:
         raise AdmissionsError(f"The offer letter's text can be at most {OFFER_LINES} lines, so that it stays on one page.")
-    chosen = years.open_years(open_classes)
+    chosen = [level.number for level in levels.among(school, open_levels)]
     if is_on:
         if notice.current() is None:
             raise AdmissionsError(
@@ -145,7 +145,10 @@ def save_settings_as(actor, school, *, is_on, open_classes, closes_on, reference
         AdmissionSettings.objects.get_or_create(pk=1)
         row = AdmissionSettings.objects.select_for_update().get(pk=1)
         was_on = row.is_on
-        row.is_on, row.open_classes, row.closes_on = bool(is_on), chosen, closes_on
+        # One the page does not offer now, because its section is off, is kept as it was.
+        here = {level.number for level in levels.offered(school)}
+        row.open_levels = sorted({*chosen, *(n for n in row.open_levels if n not in here)})
+        row.is_on, row.closes_on = bool(is_on), closes_on
         row.reference_letters, row.form_fee_kobo, row.offer_text = letters, fee, offer_text
         row.save()
         word = "Changed the admissions settings."
@@ -153,7 +156,7 @@ def save_settings_as(actor, school, *, is_on, open_classes, closes_on, reference
             word = f"Switched online applications {'on' if row.is_on else 'off'}."
         log.record(
             actor, school, action="saved", kind="admissions", item_name="Admissions settings", summary=word,
-            after={"on": row.is_on, "classes": chosen, "closes_on": closes_on.isoformat() if closes_on else None},
+            after={"on": row.is_on, "classes": [level.name for level in levels.among(school, chosen)], "closes_on": closes_on.isoformat() if closes_on else None},
         )
     return row
 
@@ -192,7 +195,8 @@ def submit(school, fields, *, nonce, privacy_notice, address="", files=None) -> 
     """
     now = timezone.now()
     row = settings()
-    if fields["class_applied_for"] not in open_classes(row):
+    level = next((lv for lv in open_levels(school, row) if lv.number == fields["level"]), None)
+    if level is None:
         raise Closed("Applications for that class are closed.")
     year = timezone.localdate().year
     hashed = address_hash(address)
@@ -211,6 +215,8 @@ def submit(school, fields, *, nonce, privacy_notice, address="", files=None) -> 
             privacy_notice=privacy_notice,
             consented_at=now,
             address_hash=hashed,
+            class_applied_for=level.name,
+            section=level.section,
             **fields,
         )
         ApplicationEvent.objects.create(
@@ -244,9 +250,12 @@ def _require_seer(actor, school):
         raise NotAllowed(MAY_NOT_SEE)
 
 
-def locked(application_id) -> Application:
-    """The application, held until the transaction ends. Inside a transaction only."""
-    application = Application.objects.select_for_update().filter(pk=application_id).first()
+def locked(school, application_id) -> Application:
+    """The application, held until the transaction ends. Inside a transaction only.
+
+    One in a section that is switched off is not there to change, until it is on again.
+    """
+    application = levels.visible(school, Application.objects.select_for_update()).filter(pk=application_id).first()
     if application is None:
         raise NoSuchApplication("There is no such application.")
     return application
@@ -276,7 +285,7 @@ def _move(actor, school, application_id, to, change, note=""):
     """
     _require_seer(actor, school)
     with transaction.atomic():
-        application = locked(application_id)
+        application = locked(school, application_id)
         before = Status(application.status)
         if to not in MOVES[before]:
             raise WrongStatus(f"This application is at {before.label}, so it cannot be marked {Status(to).label}.")
@@ -339,19 +348,22 @@ def score_as(actor, school, application_id, *, score, out_of="100", note=""):
     return _move(actor, school, application_id, Status.SCORED, change, note)
 
 
-def offer_as(actor, school, application_id, *, offered_class, resumes_on, note=""):
+def offer_as(actor, school, application_id, *, offered_level, resumes_on, note=""):
     """Offer a place, or correct the offer. The letter's words are copied now and stay as they were."""
-    if offered_class not in years.years():
+    level = next((lv for lv in levels.offered(school) if lv.number == offered_level), None)
+    if level is None:
         raise AdmissionsError("Choose the class you are offering.")
     if resumes_on is None:
         raise AdmissionsError("Enter the resumption date.")
 
     def change(application):
         word = "Offer changed to" if application.status == Status.OFFERED else "Offered"
-        application.offered_class, application.resumes_on = offered_class, resumes_on
+        application.offered_class, application.offered_level = level.name, level.number
+        # A child who applied for Nursery 2 and is offered Primary 1 is primary's from here.
+        application.section, application.resumes_on = level.section, resumes_on
         application.offered_on = timezone.localdate()
         application.offer_text = settings().offer_text or DEFAULT_OFFER_TEXT
-        return f"{word} {offered_class}, resuming {_day(resumes_on)}."
+        return f"{word} {level.name}, resuming {_day(resumes_on)}."
 
     return _move(actor, school, application_id, Status.OFFERED, change, note)
 
@@ -368,14 +380,22 @@ def close_as(actor, school, application_id, to, note=""):
     """Declined, Withdrawn or Not admitted; or New again, for one closed by mistake."""
     if to not in _ENDINGS:
         raise AdmissionsError("That is not something an application can be marked by hand.")
-    return _move(actor, school, application_id, Status(to), lambda application: _ENDINGS[Status(to)], note)
+
+    def change(application):
+        if to == Status.NEW:
+            # Reopened, it is back to what the parent applied for.
+            applied = levels.find(school, application.level)
+            application.section = applied.section if applied else application.section
+        return _ENDINGS[Status(to)]
+
+    return _move(actor, school, application_id, Status(to), change, note)
 
 
 def note_fee_as(actor, school, application_id, *, received, method="", reference="", amount=""):
     """"Form fee received", or that note taken back. **Only a note**: nothing is written to the fee books."""
     _require_seer(actor, school)
     with transaction.atomic():
-        application = locked(application_id)
+        application = locked(school, application_id)
         if received:
             if method not in FeeMethod.values:
                 raise AdmissionsError("Choose how the form fee was paid.")
@@ -438,7 +458,7 @@ __all__ = [
     "new_nonce",
     "note_fee_as",
     "offer_as",
-    "open_classes",
+    "open_levels",
     "phone",
     "plain",
     "save_settings_as",

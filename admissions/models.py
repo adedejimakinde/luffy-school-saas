@@ -15,6 +15,7 @@ from django.db import models
 from django.db.models import Q
 
 from accounts.models import Relationship
+from schools.sections import SECTION_CHOICES
 
 
 class RowIsKept(Exception):
@@ -64,8 +65,9 @@ class AdmissionSettings(models.Model):
     id = models.PositiveSmallIntegerField(primary_key=True, default=1)
     #: "Accept online applications". Off until somebody turns it on.
     is_on = models.BooleanField(default=False)
-    #: The years open, as `admissions.years` names them: `["JSS 1", "SS 1"]`.
-    open_classes = models.JSONField(default=list, blank=True)
+    #: The levels open, by number (`schools.sections.Level.number`). One in a section that is
+    #: switched off stays here, so it is open again when the section is on again.
+    open_levels = models.JSONField(default=list, blank=True)
     #: The last day applications are taken, or none.
     closes_on = models.DateField(null=True, blank=True)
     #: The letters a reference starts with. Blank means the school's initials.
@@ -112,6 +114,11 @@ class Application(models.Model):
     sex = models.CharField(max_length=8, choices=ApplicantSex)
     #: The words as they were on the form ("JSS 1"), so a class renamed later changes nothing here.
     class_applied_for = models.CharField(max_length=64)
+    #: That level's number (`schools.sections.Level.number`).
+    level = models.SmallIntegerField()
+    #: The section the child would join: the level applied for, then the level offered. What
+    #: the switcher shows it under, and whose classes it can be accepted into.
+    section = models.CharField(max_length=8, choices=SECTION_CHOICES, db_index=True)
     previous_school = models.CharField(max_length=160, blank=True, default="")
     state_of_origin = models.CharField(max_length=40)
     lga_of_origin = models.CharField(max_length=60, blank=True, default="")
@@ -147,6 +154,7 @@ class Application(models.Model):
 
     # -- the offer, as it was made --
     offered_class = models.CharField(max_length=64, blank=True, default="")
+    offered_level = models.SmallIntegerField(null=True, blank=True)
     resumes_on = models.DateField(null=True, blank=True)
     offered_on = models.DateField(null=True, blank=True)
     offer_text = models.TextField(max_length=1500, blank=True, default="")

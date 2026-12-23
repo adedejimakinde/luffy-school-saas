@@ -21,7 +21,7 @@ NOTICE_ROLES = frozenset({Role.PRINCIPAL.value, Role.ADMIN.value})
 MAY_NOT_SEE = (
     "Applicants are seen by the principal, the vice principal (academic) and the school's administrator."
 )
-MAY_NOT_ACCEPT = "Only the school's administrator can accept an applicant, because accepting adds a student."
+MAY_NOT_ACCEPT = "Only the school's administrator can accept an applicant, because accepting adds a child to the roll."
 MAY_NOT_SAVE_NOTICE = "The privacy notice is saved by the principal or the school's administrator."
 
 

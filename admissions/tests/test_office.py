@@ -29,7 +29,7 @@ def routes(at, a):
         ("settings/", {"is_on": False}), ("notice/", {"text": "Mine now."}),
         (f"{a.pk}/test/", {"on": "2099-01-01", "at": "09:00", "venue": "Hall"}),
         (f"{a.pk}/score/", {"score": "50"}),
-        (f"{a.pk}/offer/", {"offered_class": "JSS 1", "resumes_on": "2099-01-01"}),
+        (f"{a.pk}/offer/", {"offered_level": 1, "resumes_on": "2099-01-01"}),
         (f"{a.pk}/close/", {"to": "withdrawn"}),
         (f"{a.pk}/fee/", {"received": True, "method": "cash"}),
         (f"{a.pk}/accept/", {"class_group_id": at.groups["JSS 1A"].pk, "term_id": at.term.pk}),
@@ -120,7 +120,7 @@ class StatusTests(RefusalAssertions, base.AdmissionsSetUp):
                 steps = (
                     (at.principal, "test", {"on": soon, "at": "09:30", "venue": "Main hall"}, "invited"),
                     (vp, "score", {"score": "72.5", "out_of": "100"}, "scored"),
-                    (at.admin, "offer", {"offered_class": "JSS 1", "resumes_on": soon}, "offered"),
+                    (at.admin, "offer", {"offered_level": 1, "resumes_on": soon}, "offered"),
                     (vp, "close", {"to": "declined", "note": "Chose another school"}, "declined"),
                     (at.principal, "close", {"to": "new"}, "new"),
                     (at.admin, "close", {"to": "not_admitted"}, "not_admitted"),
@@ -149,7 +149,7 @@ class StatusTests(RefusalAssertions, base.AdmissionsSetUp):
         for act, payload, status in (
             ("close", {"to": "declined"}, 409), ("close", {"to": "accepted"}, 422),
             ("test", {"on": "2001-01-01", "at": "09:00", "venue": "Hall"}, 422),
-            ("offer", {"offered_class": "SS 9", "resumes_on": soon}, 422),
+            ("offer", {"offered_level": 9, "resumes_on": soon}, 422),
         ):
             with self.subTest(act=act, payload=payload):
                 self.assertEqual(self.call(at.principal, at, f"{a.pk}/{act}/", payload).status_code, status)
@@ -202,7 +202,7 @@ class StatusTests(RefusalAssertions, base.AdmissionsSetUp):
 
 
 class SettingsTests(base.AdmissionsSetUp):
-    PAYLOAD = {"is_on": True, "open_classes": ["JSS 1", "JSS 2"], "form_fee": "5,000", "reference_letters": "smc"}
+    PAYLOAD = {"is_on": True, "open_levels": [1, 2], "form_fee": "5,000", "reference_letters": "smc"}
 
     def test_it_cannot_be_switched_on_until_the_notice_is_saved_once(self):
         for at in self.both:
@@ -217,8 +217,8 @@ class SettingsTests(base.AdmissionsSetUp):
                 self.assertIn("privacy notice first", refused.json()["detail"])
             saved = self.call(at.admin, at, "settings/", self.PAYLOAD)
             self.assertEqual(saved.status_code, 200, saved.content)
-            self.assertEqual(saved.json()["open_classes"], ["JSS 1", "JSS 2"])
-            self.assertTrue(self.an_application(at, class_applied_for="JSS 2").reference.startswith("SMC-APP-"))
+            self.assertEqual(saved.json()["open_levels"], [1, 2])
+            self.assertTrue(self.an_application(at, class_applied_for="2").reference.startswith("SMC-APP-"))
 
     def test_the_notice_is_saved_by_the_principal_or_the_administrator_only(self):
         for at in self.both:
@@ -233,10 +233,10 @@ class SettingsTests(base.AdmissionsSetUp):
 class ListTests(base.AdmissionsSetUp):
     def setUp(self):
         super().setUp()
-        self.change_settings(self.here, open_classes=["JSS 1", "JSS 2"])
+        self.change_settings(self.here, open_levels=[1, 2])
         self.one = self.an_application(self.here)
         self.two = self.an_application(
-            self.here, first_name="=1+1", surname="Okoro", class_applied_for="JSS 2", guardian_phone="0803 111 5555"
+            self.here, first_name="=1+1", surname="Okoro", class_applied_for="2", guardian_phone="0803 111 5555"
         )
         self.call(self.here.principal, self.here, f"{self.two.pk}/close/", {"to": "not_admitted"})
         self.theirs = self.an_application(self.there, surname="Danjuma")
@@ -302,15 +302,16 @@ class EmailTests(base.AdmissionsSetUp):
                 a, (message,) = self.sent_by(at, lambda: self.an_application(at))
                 self.assertEqual((message.to, message.reply_to), (["hauwa@example.com"], [at.school.contact_email]))
                 self.assertIn(a.reference, message.subject + message.body)
+                self.assertIn("Class: JSS 1\n", message.body)
                 # The form cannot be used to send somebody's words to a stranger.
                 for typed in ("Amina", "Bello", "Ring Road", "Sunshine"):
                     self.assertNotIn(typed, message.subject + message.body)
                 invitation, = self.invite(at, a)
-                for said in ("Amina Grace Bello", "9:30 am", "Main hall", a.reference):
+                for said in ("Amina Grace Bello", "Class: JSS 1", "9:30 am", "Main hall", a.reference):
                     self.assertIn(said, invitation.body)
                 self.assertEqual(self.invite(at, a), [], "The same date saved again sends nothing.")
                 self.assertEqual(len(self.invite(at, a, days=12)), 1)
-                offer = {"offered_class": "JSS 1", "resumes_on": (self.today + timedelta(days=60)).isoformat()}
+                offer = {"offered_level": 1, "resumes_on": (self.today + timedelta(days=60)).isoformat()}
                 response, sent = self.sent_by(at, lambda: self.call(at.principal, at, f"{a.pk}/offer/", offer))
                 self.assertEqual((response.status_code, sent), (200, []))
 
@@ -343,10 +344,10 @@ class LetterTests(base.AdmissionsSetUp):
                 words = "\n\n".join([line] * services.OFFER_LINES) if at is self.here else (line + " ") * 28
                 self.assertLessEqual(len(words), 1500)
                 with connected_to(at.school):
-                    services.save_settings_as(at.admin, at.school, is_on=True, open_classes=["JSS 1"], closes_on=None,
+                    services.save_settings_as(at.admin, at.school, is_on=True, open_levels=[1], closes_on=None,
                                               reference_letters="", form_fee="", offer_text=words)
                 self.call(at.principal, at, f"{a.pk}/offer/", {
-                    "offered_class": "JSS 1", "resumes_on": (self.today + timedelta(days=60)).isoformat(),
+                    "offered_level": 1, "resumes_on": (self.today + timedelta(days=60)).isoformat(),
                 })
                 # Words saved after the offer do not change a letter already given out.
                 self.change_settings(at, offer_text="Something else.")

@@ -40,8 +40,8 @@ school in Abeokuta at the end of its first term:
   `cfc.teacher` is named invigilator of the test (`INVIGILATOR`).
 - **Nursery and primary**, five classes of six pupils (`young.py`): Primary 3's Standard
   report cards released, Primary 6 waiting on the principal, Primary 1 open for scores.
-- **Applicants** (`applicants.py`): online applications open for JSS 1 and SS 1, and
-  eight made-up families from New to an offer waiting. None is accepted.
+- **Applicants** (`applicants.py`): online applications open for a level in each section,
+  and ten made-up families from New to an offer waiting. None is accepted.
 - **Its website**, Modern Campus with the school's details and drawn photos, published.
 
 ## What keeps it apart from real schools

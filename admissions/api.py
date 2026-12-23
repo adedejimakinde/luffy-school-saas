@@ -16,6 +16,11 @@
 before any lookup: a login with no standing gets a 403 whether or not the
 application exists. An id is looked for in this school's own schema only, so
 another school's applicant is a 404 here.
+
+**The section switcher** (`academics.sections.view_for`) narrows the list, its counts and its
+file, as it does every page's. It is a filter for the eye: a link to one applicant opens
+whatever is chosen. An application to a section that is switched off is on neither: it is a
+404 until the section is on again (`levels.visible`).
 """
 
 import csv
@@ -23,18 +28,20 @@ import io
 from datetime import date, time
 from typing import List, Optional
 
-from django.db.models import Count, Q
+from django.db.models import Count, Min, Q
 from django.http import Http404, HttpResponse
 from django.utils import timezone
 from ninja import Router, Schema
 
 from academics.models import ClassGroup, Term
+from academics.sections import view_for
 from accounts.models import Relationship
 from accounts.session import session_auth
 from audit import log
+from schools.sections import ALL, LABELS, group_of
 from typography import keep_together
 
-from . import access, convert, letter, notice, services, uploads, years
+from . import access, convert, letter, levels, notice, services, uploads
 from .duplicates import SAME_CHILD, SAME_NAME, possible
 from .models import Application, FeeMethod, Status
 
@@ -78,6 +85,8 @@ class ListOut(Schema):
     is_open: bool
     open_sentence: str
     may_accept: bool
+    #: "Primary", when the switcher is on one section of several. Blank otherwise.
+    looking_at: str
 
 
 class EventOut(Schema):
@@ -117,6 +126,8 @@ class DetailOut(RowOut):
     score: str = ""
     out_of: str = ""
     offered_class: str = ""
+    #: The level's number for the offer's list: the one offered, or the one applied for.
+    level: int
     resumes_on: Optional[date] = None
     letter_url: str = ""
     fee_note: str = ""
@@ -125,7 +136,9 @@ class DetailOut(RowOut):
     #: The statuses this one may be moved to by hand.
     moves: List[str]
     may_accept: bool
-    years: List[str]
+    levels: List[ChoiceOut]
+    #: "pupil" in nursery and primary, "student" in secondary (`docs/sections.md`).
+    child_word: str
     student_membership_id: Optional[int] = None
     events: List[EventOut]
 
@@ -144,7 +157,7 @@ class ScoreIn(Schema):
 
 
 class OfferIn(Schema):
-    offered_class: str
+    offered_level: int
     resumes_on: Optional[date] = None
     note: str = ""
 
@@ -173,6 +186,8 @@ class PossibleOut(Schema):
 class AcceptFormOut(Schema):
     child: str
     offered_class: str
+    #: "Primary": the section the place is in, whose classes these are.
+    section: str
     groups: List[ChoiceOut]
     terms: List[ChoiceOut]
     duplicates: List[PossibleOut]
@@ -204,8 +219,8 @@ class DuplicatesOut(MessageOut):
 
 class SettingsOut(Schema):
     is_on: bool
-    open_classes: List[str]
-    years: List[str]
+    open_levels: List[int]
+    levels: List[ChoiceOut]
     closes_on: Optional[date] = None
     reference_letters: str
     default_letters: str
@@ -224,7 +239,7 @@ class SettingsOut(Schema):
 
 class SettingsIn(Schema):
     is_on: bool
-    open_classes: List[str] = []
+    open_levels: List[int] = []
     closes_on: Optional[date] = None
     reference_letters: str = ""
     form_fee: str = ""
@@ -253,8 +268,10 @@ def _refused(request):
     return school, None
 
 
-def _application(application_id) -> Application:
-    application = Application.objects.select_related("privacy_notice").filter(pk=application_id).first()
+def _application(school, application_id) -> Application:
+    """The applicant, whatever the switcher is on; and nobody, while their section is off."""
+    known = levels.visible(school, Application.objects.select_related("privacy_notice"))
+    application = known.filter(pk=application_id).first()
     if application is None:
         raise Http404("No such applicant.")
     return application
@@ -267,9 +284,21 @@ def _when(moment) -> str:
 # -- the list ----------------------------------------------------------------------
 
 
-def _chosen(status, class_name, q):
-    """The list a person asked for: the same for the page and the file."""
-    rows = Application.objects.all()
+def _choices(offered) -> list:
+    return [ChoiceOut(value=str(level.number), label=level.name) for level in offered]
+
+
+def _looked_at(request, school):
+    """The applications in the sections this person is looking at."""
+    view = view_for(request)
+    rows = levels.visible(school, Application.objects.all())
+    if view.plain:
+        return rows
+    return rows.filter(section__in=[s for s in view.running if group_of(s) in view.looking_at])
+
+
+def _chosen(rows, status, class_name, q):
+    """The list a person asked for, out of `rows`: the same for the page and the file."""
     if class_name:
         rows = rows.filter(class_applied_for=class_name)
     for word in (q or "").split()[:6]:
@@ -302,12 +331,12 @@ def _row(a) -> dict:
 def _open_sentence(row, classes) -> str:
     if classes:
         until = f" until {keep_together(row.closes_on.strftime('%-d %b %Y'))}" if row.closes_on else ""
-        return f"Open{until} for {', '.join(keep_together(c) for c in classes)}."
+        return f"Open{until} for {', '.join(keep_together(c.name) for c in classes)}."
     if not row.is_on:
         return "Online applications are switched off."
     if row.closes_on is not None and timezone.localdate() > row.closes_on:
         return f"Closed on {keep_together(row.closes_on.strftime('%-d %b %Y'))}."
-    return "Closed: none of the classes chosen is taught now."
+    return "Closed: none of the classes chosen is offered now."
 
 
 @router.get("/", response={200: ListOut, 403: MessageOut}, tags=["applicants"])
@@ -315,21 +344,23 @@ def applicants(request, status: str = "", class_name: str = "", q: str = "", pag
     school, refused = _refused(request)
     if refused is not None:
         return refused
-    in_class, rows = _chosen(status, class_name, q)
+    here = _looked_at(request, school)
+    in_class, rows = _chosen(here, status, class_name, q)
     # Counts per status for the class chosen, so choosing a status never hides the others' numbers.
     counts = dict(in_class.order_by().values_list("status").annotate(n=Count("pk")))
-    by_class = dict(Application.objects.order_by().values_list("class_applied_for").annotate(n=Count("pk")))
-    known = [y for y in years.years() if y in by_class]
+    # Youngest level first. A level renamed since is listed under each name it was applied for by.
+    by_class = here.order_by().values_list("class_applied_for").annotate(
+        n=Count("pk"), at=Min("level")
+    ).order_by("at", "class_applied_for")
     total = rows.count()
     pages = max(1, -(-total // PAGE))
     page = min(max(page, 1), pages)
     row = services.settings()
-    classes = services.open_classes(row)
+    classes = services.open_levels(school, row)
+    view = view_for(request)
     return ListOut(
         statuses=[ChoiceOut(value=s.value, label=s.label, count=counts.get(s.value, 0)) for s in Status],
-        classes=[
-            ChoiceOut(value=c, label=c, count=by_class[c]) for c in (*known, *sorted(set(by_class) - set(known)))
-        ],
+        classes=[ChoiceOut(value=name, label=name, count=n) for name, n, _ in by_class],
         total=total,
         page=page,
         pages=pages,
@@ -337,6 +368,7 @@ def applicants(request, status: str = "", class_name: str = "", q: str = "", pag
         is_open=bool(classes),
         open_sentence=_open_sentence(row, classes),
         may_accept=access.may_accept(request.user, school),
+        looking_at=view.label if view.choices and view.chosen != ALL else "",
     )
 
 
@@ -377,7 +409,7 @@ def applicants_csv(request, status: str = "", class_name: str = "", q: str = "")
     school, refused = _refused(request)
     if refused is not None:
         return refused
-    rows = list(_chosen(status, class_name, q)[1])
+    rows = list(_chosen(_looked_at(request, school), status, class_name, q)[1])
     out = io.StringIO()
     writer = csv.writer(out, lineterminator="\r\n")
     writer.writerow([name for name, _ in _COLUMNS])
@@ -397,12 +429,12 @@ def applicants_csv(request, status: str = "", class_name: str = "", q: str = "")
 
 
 def _settings_out(request, school) -> SettingsOut:
+    # Every section's levels, whatever the switcher is on: these settings are the whole school's.
     row, saved = services.settings(), notice.current()
-    taught = years.years()
     return SettingsOut(
         is_on=row.is_on,
-        open_classes=years.open_years(row.open_classes),
-        years=taught,
+        open_levels=[level.number for level in levels.among(school, row.open_levels)],
+        levels=_choices(levels.offered(school)),
         closes_on=row.closes_on,
         reference_letters=row.reference_letters,
         default_letters=services.default_letters(school),
@@ -414,7 +446,7 @@ def _settings_out(request, school) -> SettingsOut:
         notice_saved_line=f"Saved by {saved.saved_by_name} on {_when(saved.saved_at)}." if saved else "",
         starter_label=notice.STARTER_LABEL,
         may_save_notice=access.may_save_notice(request.user, school),
-        open_sentence=_open_sentence(row, services.open_classes(row)),
+        open_sentence=_open_sentence(row, services.open_levels(school, row)),
         form_url=f"{request.scheme}://{request.get_host()}/apply/",
     )
 
@@ -487,6 +519,7 @@ def _detail(request, school, a) -> DetailOut:
         score=services.plain(a.test_score) if a.test_score is not None else "",
         out_of=services.plain(a.test_out_of) if a.test_out_of is not None else "",
         offered_class=a.offered_class,
+        level=a.level if a.offered_level is None else a.offered_level,
         resumes_on=a.resumes_on,
         letter_url=f"/api/applicants/{a.pk}/letter/" if a.status in letter.PRINTABLE else "",
         fee_note=_fee_note(a),
@@ -494,7 +527,8 @@ def _detail(request, school, a) -> DetailOut:
         fee_methods=[ChoiceOut(value=m.value, label=m.label) for m in FeeMethod],
         moves=[s.value for s in Status if s in services.MOVES[Status(a.status)]],
         may_accept=access.may_accept(request.user, school),
-        years=years.years(),
+        levels=_choices(levels.offered(school)),
+        child_word=levels.child_word(a),
         student_membership_id=a.student_membership_id,
         events=[
             EventOut(
@@ -510,7 +544,7 @@ def _detail(request, school, a) -> DetailOut:
 @router.get("/{int:application_id}/", response={200: DetailOut, 403: MessageOut}, tags=["applicants"])
 def applicant(request, application_id: int):
     school, refused = _refused(request)
-    return refused or _detail(request, school, _application(application_id))
+    return refused or _detail(request, school, _application(school, application_id))
 
 
 @router.get("/{int:application_id}/papers/{paper}/", response={200: None, 403: MessageOut}, tags=["applicants"])
@@ -519,10 +553,10 @@ def a_paper(request, application_id: int, paper: str):
     from files import service
     from files.views import PRIVATE, send
 
-    _, refused = _refused(request)
+    school, refused = _refused(request)
     if refused is not None:
         return refused
-    a = _application(application_id)
+    a = _application(school, application_id)
     if paper not in uploads.BY_KEY:
         raise Http404("No such paper.")
     stored = service.current(uploads.stored_for(a, paper))
@@ -540,7 +574,7 @@ def offer_letter(request, application_id: int):
     school, refused = _refused(request)
     if refused is not None:
         return refused
-    a = _application(application_id)
+    a = _application(school, application_id)
     if a.status not in letter.PRINTABLE:
         return 409, MessageOut(detail="There is a letter to print once an offer has been made.")
     response = HttpResponse(letter.render(a, school), content_type="application/pdf")
@@ -567,7 +601,7 @@ def _changing(request, act):
         return 409, MessageOut(detail=str(exc))
     except services.AdmissionsError as exc:
         return 422, MessageOut(detail=str(exc))
-    return _detail(request, school, _application(application.pk))
+    return _detail(request, school, _application(school, application.pk))
 
 
 @router.post("/{int:application_id}/test/", response=_CHANGED, tags=["applicants"])
@@ -588,7 +622,7 @@ def score(request, application_id: int, payload: ScoreIn):
 def offer(request, application_id: int, payload: OfferIn):
     return _changing(request, lambda school: services.offer_as(
         request.user, school, application_id,
-        offered_class=payload.offered_class, resumes_on=payload.resumes_on, note=payload.note,
+        offered_level=payload.offered_level, resumes_on=payload.resumes_on, note=payload.note,
     ))
 
 
@@ -640,18 +674,17 @@ def _refused_accepting(request):
 
 @router.get("/{int:application_id}/accept/", response={200: AcceptFormOut, 403: MessageOut}, tags=["applicants"])
 def accept_form(request, application_id: int):
-    """What the administrator chooses from: the arms (the offered year's first), the terms, the duplicates."""
+    """What the administrator chooses from: the arms of the section (the offered level's first), the terms, the duplicates."""
     school, refused = _refused_accepting(request)
     if refused is not None:
         return refused
-    a = _application(application_id)
-    groups = sorted(
-        ClassGroup.objects.filter(is_active=True), key=lambda g: years.year_of(g.name) != a.offered_class
-    )
+    a = _application(school, application_id)
+    groups = levels.likeliest_first(ClassGroup.objects.filter(is_active=True, section=a.section), a)
     terms = Term.objects.filter(Q(is_current=True) | Q(ends_on__gte=timezone.localdate())).order_by("starts_on")
     return AcceptFormOut(
         child=a.child_name,
         offered_class=a.offered_class,
+        section=LABELS[a.section],
         groups=[ChoiceOut(value=str(g.pk), label=g.name) for g in groups],
         terms=[ChoiceOut(value=str(t.pk), label=f"{t}{' (current)' if t.is_current else ''}") for t in terms],
         duplicates=_possible(possible(school, a)) if a.status == Status.OFFERED else [],

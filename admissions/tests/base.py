@@ -47,7 +47,8 @@ ANSWERS = {
     "surname": "Bello",
     "date_of_birth": BORN.isoformat(),
     "sex": "female",
-    "class_applied_for": "JSS 1",
+    # JSS 1, by its number (`schools.sections`).
+    "class_applied_for": "1",
     "previous_school": "Sunshine Primary",
     "state_of_origin": "Oyo",
     "lga_of_origin": "Ibadan North",
@@ -77,57 +78,8 @@ class At:
     """One school of the pair, and what the tests need of it."""
 
 
-class AdmissionsSetUp(TestCase):
-    def setUp(self):
-        self.today = timezone.localdate()
-        root = tempfile.TemporaryDirectory()
-        self.addCleanup(root.cleanup)
-        settings = override_settings(FILES_ROOT=root.name, FILES_X_ACCEL=False)
-        settings.enable()
-        self.addCleanup(settings.disable)
-
-        self.here = self._school("St Mary's College", "st-marys", "st_marys", HOST, "0803 123 4567")
-        self.there = self._school("Grace Academy", "grace", "grace", THEIR_HOST, "0809 999 0000")
-        self.both = (self.here, self.there)
-
-        portal = School(name="Portal", slug="portal", schema_name="public")
-        portal.auto_create_schema = False
-        portal.save()
-        Domain.objects.create(tenant=portal, domain="testserver", is_primary=True)
-
-    def tearDown(self):
-        # The tenant middleware leaves the connection on the school's schema.
-        connection.set_schema_to_public()
-        super().tearDown()
-
-    def _school(self, name, slug, schema, host, phone):
-        at = At()
-        at.school = make_school(name, slug, schema)
-        at.school.phone, at.school.contact_email = phone, f"office@{slug}.example.com"
-        at.school.save(update_fields=["phone", "contact_email"])
-        at.host, at.letters = host, services.default_letters(at.school)
-        Domain.objects.create(tenant=at.school, domain=host, is_primary=True)
-        at.staff = {}
-        for role in STAFF_ROLES:
-            user = User.objects.create_user(f"{slug}-{role.value}", PASSWORD, full_name=f"{role.label} of {name}")
-            grant_membership(user, at.school, role)
-            at.staff[role] = user
-        at.admin, at.principal = at.staff[Role.ADMIN], at.staff[Role.PRINCIPAL]
-        with connected_to(at.school):
-            at.term = Term.objects.create(
-                session=f"{self.today.year}/{self.today.year + 1}", name=TermName.FIRST, is_current=True,
-                starts_on=self.today - timedelta(days=30), ends_on=self.today + timedelta(days=60),
-            )
-            at.groups = {
-                n: ClassGroup.objects.create(name=n, level=level)
-                for n, level in (("JSS 1A", 1), ("JSS 1B", 1), ("JSS 2A", 2))
-            }
-            notice.save_as(at.principal, at.school, NOTICE)
-            services.save_settings_as(
-                at.admin, at.school, is_on=True, open_classes=["JSS 1"], closes_on=self.today + timedelta(days=30),
-                reference_letters="", form_fee="", offer_text="",
-            )
-        return at
+class Asking:
+    """What a parent and the office ask of a school. Beside a `TestCase` that has made some."""
 
     def change_settings(self, at, **changes):
         with connected_to(at.school):
@@ -181,7 +133,7 @@ class AdmissionsSetUp(TestCase):
         """An application taken as far as an offer by the principal."""
         application = self.an_application(at, **answers)
         response = self.call(at.principal, at, f"{application.pk}/offer/", {
-            "offered_class": "JSS 1", "resumes_on": (self.today + timedelta(days=90)).isoformat(),
+            "offered_level": 1, "resumes_on": (self.today + timedelta(days=90)).isoformat(),
         })
         self.assertEqual(response.status_code, 200, response.content)
         return self.again(at, application)
@@ -208,5 +160,58 @@ class AdmissionsSetUp(TestCase):
         return membership
 
 
-__all__ = ["ANSWERS", "AdmissionsSetUp", "BORN", "HOST", "MAY_SEE", "NOTICE", "STAFF_ROLES", "THEIR_HOST",
+class AdmissionsSetUp(Asking, TestCase):
+    def setUp(self):
+        self.today = timezone.localdate()
+        root = tempfile.TemporaryDirectory()
+        self.addCleanup(root.cleanup)
+        settings = override_settings(FILES_ROOT=root.name, FILES_X_ACCEL=False)
+        settings.enable()
+        self.addCleanup(settings.disable)
+
+        self.here = self._school("St Mary's College", "st-marys", "st_marys", HOST, "0803 123 4567")
+        self.there = self._school("Grace Academy", "grace", "grace", THEIR_HOST, "0809 999 0000")
+        self.both = (self.here, self.there)
+
+        portal = School(name="Portal", slug="portal", schema_name="public")
+        portal.auto_create_schema = False
+        portal.save()
+        Domain.objects.create(tenant=portal, domain="testserver", is_primary=True)
+
+    def tearDown(self):
+        # The tenant middleware leaves the connection on the school's schema.
+        connection.set_schema_to_public()
+        super().tearDown()
+
+    def _school(self, name, slug, schema, host, phone):
+        at = At()
+        at.school = make_school(name, slug, schema)
+        at.school.phone, at.school.contact_email = phone, f"office@{slug}.example.com"
+        at.school.save(update_fields=["phone", "contact_email"])
+        at.host, at.letters = host, services.default_letters(at.school)
+        Domain.objects.create(tenant=at.school, domain=host, is_primary=True)
+        at.staff = {}
+        for role in STAFF_ROLES:
+            user = User.objects.create_user(f"{slug}-{role.value}", PASSWORD, full_name=f"{role.label} of {name}")
+            grant_membership(user, at.school, role)
+            at.staff[role] = user
+        at.admin, at.principal = at.staff[Role.ADMIN], at.staff[Role.PRINCIPAL]
+        with connected_to(at.school):
+            at.term = Term.objects.create(
+                session=f"{self.today.year}/{self.today.year + 1}", name=TermName.FIRST, is_current=True,
+                starts_on=self.today - timedelta(days=30), ends_on=self.today + timedelta(days=60),
+            )
+            at.groups = {
+                n: ClassGroup.objects.create(name=n, level=level)
+                for n, level in (("JSS 1A", 1), ("JSS 1B", 1), ("JSS 2A", 2))
+            }
+            notice.save_as(at.principal, at.school, NOTICE)
+            services.save_settings_as(
+                at.admin, at.school, is_on=True, open_levels=[1], closes_on=self.today + timedelta(days=30),
+                reference_letters="", form_fee="", offer_text="",
+            )
+        return at
+
+
+__all__ = ["ANSWERS", "AdmissionsSetUp", "Asking", "At", "BORN", "HOST", "MAY_SEE", "NOTICE", "STAFF_ROLES", "THEIR_HOST",
            "a_picture", "body"]
