@@ -190,10 +190,10 @@ def _guardians(school, student_ids) -> dict:
         ).values_list("user_id", flat=True)
     )
     contacts = {}
-    for contact in GuardianContact.objects.filter(account__user_id__in=live, revoked_at__isnull=True).select_related(
-        "account"
-    ):
-        contacts.setdefault(contact.account.user_id, []).append(contact)
+    for contact in GuardianContact.objects.filter(
+        guardian__user_id__in=live, revoked_at__isnull=True
+    ).select_related("guardian"):
+        contacts.setdefault(contact.guardian.user_id, []).append(contact)
     return {
         sid: (
             link.entered_name or (link.guardian.full_name if link.guardian_id in live else ""),

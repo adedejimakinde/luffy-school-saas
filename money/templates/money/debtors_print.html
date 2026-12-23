@@ -38,7 +38,7 @@ thin black rules, no fills. The last page of the whole school's list is its tota
 </style>
 {% for section in sections %}
 <section class="sheet">
-  {% include "money/debtors_print_head.html" with title=section.title %}
+  {% include "money/parts/debtors_print_head.html" with title=section.title %}
   <table>
     <thead><tr>
       <th>Student</th>{% if section.left %}<th>Last class</th>{% endif %}<th>Guardian</th>
@@ -61,7 +61,7 @@ thin black rules, no fills. The last page of the whole school's list is its tota
 {% endfor %}
 {% if working or not sections %}
 <section class="sheet">
-  {% include "money/debtors_print_head.html" with title="The whole school" %}
+  {% include "money/parts/debtors_print_head.html" with title="The whole school" %}
   {% if sections %}
   <table>
     <thead><tr><th>Class</th><th class="n">Students</th><th class="n">Brought forward</th><th class="n">Billed</th><th class="n">Discounts</th><th class="n">Paid</th><th class="n">Total owed</th></tr></thead>
