@@ -1,0 +1,59 @@
+/*
+ * The applicants page (`docs/admissions.md`): one column of rows and cards, so a phone at
+ * 320px and text at 200% both read. The font, sizes, colours and controls are
+ * web/design.css's; this is the layout.
+ */
+#applicants { max-width: 48rem; }
+#applicants h1 { margin: 0; overflow-wrap: anywhere; }
+#applicants h2 { margin: 0 0 var(--sp-12); font-size: 1.1rem; }
+#applicants .page-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-8) var(--sp-16); }
+#applicants .hint { margin: 4px 0 0; color: var(--muted); font-size: var(--small); font-weight: 400; overflow-wrap: anywhere; }
+.back { margin: 0 0 var(--sp-8); }
+.back a { display: inline-flex; align-items: center; min-height: var(--control); }
+.chips { display: flex; flex-wrap: wrap; gap: var(--sp-8); margin: var(--sp-16) 0; }
+.chip { padding: 8px 14px; border-radius: 22px; }
+.chip[aria-pressed="true"] { color: var(--card); background: var(--brand); border-color: var(--brand); }
+.pill-plain { color: var(--muted); background: var(--bg); }
+.filters { display: grid; gap: var(--sp-12); margin: 0 0 var(--sp-16); }
+.filters button { justify-self: start; }
+@media (min-width: 640px) { .filters { grid-template-columns: 1fr 1fr auto; align-items: end; } }
+.applicants { list-style: none; margin: 0; padding: 0; }
+.applicants li:first-child .applicant { padding-top: 0; }
+.applicants li:last-child .applicant { padding-bottom: 0; }
+.applicants li + li { border-top: 1px solid var(--divider); }
+.applicant { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-8) var(--sp-16); padding: var(--sp-12) 0; color: var(--text); text-decoration: none; }
+.applicant:hover strong { color: var(--brand); text-decoration: underline; }
+.applicant .who { min-width: 0; flex: 1 1 14rem; overflow-wrap: anywhere; }
+.applicant .who > * { display: block; }
+.under { align-items: center; margin-top: var(--sp-16); }
+.acts { margin: var(--sp-16) 0; }
+#applicants .card { margin: var(--sp-16) 0; }
+#applicants .card > .actions { margin-top: var(--sp-12); }
+.act { display: grid; gap: var(--sp-16); max-width: none; }
+.act > p, .act > h2 { margin: 0 !important; }
+.act .field { min-width: 0; }
+.act .field .hint { margin: 0; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-12); }
+.act fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.act legend { padding: 0; margin: 0 0 var(--sp-8); }
+.duplicates ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-8); }
+.choice { display: flex; align-items: flex-start; gap: 10px; min-height: var(--control); padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); font-weight: 400; overflow-wrap: anywhere; }
+.choice input { flex: none; margin: 2px 0 0; }
+.choice .hint { display: block; }
+.years { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: var(--sp-8); }
+.problem { padding: 10px 12px; color: var(--stop); background: var(--stop-bg); border-radius: var(--radius); }
+.starter { padding: 10px 12px; color: var(--warn); background: var(--warn-bg); border-radius: var(--radius); font-weight: 700; }
+.saved-line, .done { color: var(--ok); }
+.done { background: var(--ok-bg); }
+.done p { margin: 0 0 var(--sp-8); overflow-wrap: anywhere; }
+.facts { display: grid; gap: var(--sp-12); margin: 0; }
+@media (min-width: 640px) { .facts { grid-template-columns: 1fr 1fr; } }
+.facts dt { color: var(--muted); font-size: var(--small); }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+.papers, .events { margin: 0; padding: 0; list-style: none; }
+.papers li { min-height: var(--control); display: flex; align-items: center; overflow-wrap: anywhere; }
+.events li { display: grid; padding: var(--sp-8) 0; overflow-wrap: anywhere; }
+.events li + li { border-top: 1px solid var(--divider); }
+#applicants details { margin-top: var(--sp-12); }
+#applicants summary { min-height: var(--control); display: flex; align-items: center; cursor: pointer; }
+.notice-text { white-space: pre-wrap; overflow-wrap: anywhere; }

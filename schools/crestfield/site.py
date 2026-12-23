@@ -48,7 +48,8 @@ FACTS = {"items": [
 ADMISSIONS = {
     "heading": "Admissions for the new session",
     "text": "Entrance examinations hold on Saturdays from March. Day places are open in JSS 1 and SS 1.",
-    "button": "How to apply",
+    "button": "Apply online",
+    "link": "/apply/",
     "open": True,
 }
 ABOUT = {

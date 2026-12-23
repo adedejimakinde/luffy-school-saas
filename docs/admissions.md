@@ -36,7 +36,8 @@ the two differ (see "What changed from the plan" below).
 | invite to a test, type a score, offer, print the letter | yes | yes | yes | no |
 | mark declined, withdrawn, not admitted, or reopen | yes | yes | yes | no |
 | note the form fee | yes | yes | yes | no |
-| save the privacy notice and the admissions settings | yes | no | yes | no |
+| change the admissions settings, and switch applications on or off | yes | yes | yes | no |
+| save the school's privacy notice | yes | no | yes | no |
 | **accept: turn the applicant into a student** | no | no | **yes** | no |
 
 Teachers, bursars, exam officers, parents and students never see an applicant.
@@ -118,7 +119,7 @@ are a setting, and start as the initials of the school's name.
 **Uploads** go through the upload service (`files.service`) with its size and
 type checks. The certificate and the report card may be a photo or a PDF. The
 three kinds have no readers, so the general `/files/` route sends them to
-nobody; `/api/applicants/<id>/files/<which>/` sends them after asking who is
+nobody; `/api/applicants/<id>/papers/<paper>/` sends them after asking who is
 asking. A file that cannot be kept (the school's space is full) does not lose
 the application: the parent is told to bring it to the school.
 
@@ -277,7 +278,7 @@ demonstration school (`schools.quiet`) sends none.
 | no uploads | three optional uploads |
 | no captcha at first | Turnstile, which sign-up already uses |
 | nothing emailed to the address typed | the confirmation and the test date |
-| principal and administrator | the vice principal (academic) too, except accepting and settings |
+| principal and administrator | the vice principal (academic) too, except accepting and saving the privacy notice |
 | "Admitted" only marks the row | accepting makes the student |
 | deleted 12 months later | kept until a rule is set |
 

@@ -1,0 +1,53 @@
+{% comment %}
+The offer letter (`admissions/letter.py`): one A4 page, black on white, no fills.
+Staff print it, sign it and hand it over.
+{% endcomment %}
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Offer letter {{ application.reference }}: {{ school.name }}</title>
+<style>
+  @font-face { font-family: "Hanken Grotesk"; font-weight: 400; src: url("{{ fonts }}/hanken-grotesk-400.woff2") format("woff2"); }
+  @font-face { font-family: "Hanken Grotesk"; font-weight: 700; src: url("{{ fonts }}/hanken-grotesk-700.woff2") format("woff2"); }
+  @page {
+    size: A4;
+    margin: 18mm 20mm 16mm;
+    @bottom-center { content: "www.classnode.co"; font: 7.5pt "Hanken Grotesk", "DejaVu Sans", sans-serif; color: #000; }
+  }
+  body { margin: 0; font: {{ size }}/1.45 "Hanken Grotesk", "DejaVu Sans", sans-serif; color: #000; background: #fff; overflow-wrap: anywhere; }
+  .head { display: table; width: 100%; padding-bottom: 4mm; border-bottom: 1px solid #000; }
+  .head > div { display: table-cell; vertical-align: middle; }
+  .crest { width: 27mm; }
+  .crest img { display: block; width: 22mm; height: 22mm; }
+  .crest .initials { width: 20mm; height: 20mm; border: .5px solid #000; font-size: 18pt; font-weight: 700; line-height: 20mm; text-align: center; }
+  h1 { margin: 0; font-size: 17pt; line-height: 1.2; }
+  .head p { margin: 1mm 0 0; font-size: 9.5pt; line-height: 1.35; }
+  .when { display: table; width: 100%; margin: 7mm 0 6mm; }
+  .when p { display: table-cell; margin: 0; }
+  .when p + p { text-align: right; }
+  h2 { margin: 0 0 4mm; font-size: 1.25em; }
+  p { margin: 0 0 .8em; }
+  table { width: 100%; margin: 0 0 5mm; border-collapse: collapse; }
+  th, td { padding: 2.2mm 3mm; border: .5px solid #000; text-align: left; vertical-align: top; }
+  th { width: 45mm; }
+  .sign { margin-top: 16mm; width: 75mm; padding-top: 1.5mm; border-top: .5px solid #000; }
+</style>
+<div class="head">
+  <div class="crest">{% if crest %}<img src="{{ crest }}" alt="">{% else %}<div class="initials">{{ initials }}</div>{% endif %}</div>
+  <div>
+    <h1>{{ school.name }}</h1>
+    {% if school.address %}<p>{{ school.address }}</p>{% endif %}
+    {% if school.phone or school.contact_email %}<p>{{ school.phone }}{% if school.phone and school.contact_email %}, {% endif %}{{ school.contact_email }}</p>{% endif %}
+  </div>
+</div>
+<div class="when"><p>{{ application.offered_on|date:"j F Y" }}</p><p>{{ application.reference }}</p></div>
+<h2>Offer of admission</h2>
+<table>
+  <tr><th>Child</th><td>{{ application.child_name }}</td></tr>
+  <tr><th>Class offered</th><td>{{ application.offered_class }}</td></tr>
+  <tr><th>Resumption date</th><td>{{ application.resumes_on|date:"l j F Y" }}</td></tr>
+</table>
+{% for paragraph in paragraphs %}<p>{{ paragraph|linebreaksbr }}</p>
+{% endfor %}
+<p class="sign">For {{ school.name }}</p>
+</html>

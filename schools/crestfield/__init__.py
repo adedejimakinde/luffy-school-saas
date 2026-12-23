@@ -35,6 +35,8 @@ school in Abeokuta at the end of its first term:
   students part way (`PART_WAY`: started, some questions answered, not submitted, an
   hour of extra time for a power cut), so `/tests/live/` has a sitting to show, and
   `cfc.teacher` is named invigilator of the test (`INVIGILATOR`).
+- **Applicants** (`applicants.py`): online applications open for JSS 1 and SS 1, and
+  eight made-up families from New to an offer waiting. None is accepted.
 - **Its website**, Modern Campus with the school's details and drawn photos, published.
 
 ## What keeps it apart from real schools
@@ -445,7 +447,7 @@ def _school(school, staff, children, parents, by_class, rng, write):
     from results import look, ogun
     from schools import contact
 
-    from . import site
+    from . import applicants, site
 
     principal, admin = staff["principal"].user, staff["admin"].user
 
@@ -498,6 +500,8 @@ def _school(school, staff, children, parents, by_class, rng, write):
     pins.print_class_as(admin, school, groups[SLIPS_FOR].pk)
     write("  question banks and a test ...")
     _cbt(school, staff, groups, subjects, write)
+    write("  applicants ...")
+    applicants.add(school, principal=principal, vp=staff["vp"].user, admin=admin, resumes_on=next_starts)
     site.publish(principal, school)
 
 

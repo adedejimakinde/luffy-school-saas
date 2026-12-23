@@ -61,6 +61,12 @@ class Kind(models.TextChoices):
     #: on the platform's schema (`practice.pictures`), sent by the practice's own route
     #: only while a live question names them.
     QUESTION_IMAGE = "question_image", "Question picture"
+    #: What a parent sends with an online application (`admissions.uploads`): the child's
+    #: passport photo, and the birth certificate or last report card as a photo or a PDF.
+    #: Private, and sent only by the admissions route that asks who may see applicants.
+    APPLICANT_PHOTO = "applicant_photo", "Applicant's photo"
+    APPLICANT_PAPER = "applicant_paper", "Applicant's document, as a photo"
+    APPLICANT_PDF = "applicant_pdf", "Applicant's document, as a PDF"
 
 
 class Family(models.TextChoices):
@@ -225,6 +231,21 @@ PROFILES = {
         Profile(
             Kind.QUESTION_IMAGE, Family.QUESTION, "A picture", 5 * MB, max_pixels=40_000_000,
             formats=MARK_FORMATS, widths=(960,), readers=frozenset(), typical_bytes=80 * 1024,
+        ),
+        # An online applicant's papers (`docs/admissions.md`). `readers` is empty for the
+        # class print's reason: the office sees them through the admissions route, which
+        # lets in the vice principal (academic) too. A paper is kept wide enough to read.
+        Profile(
+            Kind.APPLICANT_PHOTO, Family.PORTRAIT, "A photo", 15 * MB,
+            master_side=1200, frames=(("small", 140, 180),), readers=frozenset(), typical_bytes=200 * 1024,
+        ),
+        Profile(
+            Kind.APPLICANT_PAPER, Family.BLOG, "A photo of a document", 15 * MB,
+            widths=(1600,), readers=frozenset(), typical_bytes=400 * 1024,
+        ),
+        Profile(
+            Kind.APPLICANT_PDF, Family.DOCUMENT, "A document", 20 * MB,
+            formats=frozenset(), readers=frozenset(), typical_bytes=2 * MB,
         ),
         Profile(
             Kind.BLOG_IMAGE, Family.BLOG, "A picture", 10 * MB, max_pixels=40_000_000,

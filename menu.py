@@ -34,6 +34,7 @@ from typing import Optional
 from django import template
 
 from accounts.models import MEMBERSHIP_GRANTING_ROLES, Role
+from admissions.access import SEEING_ROLES as APPLICANT_ROLES
 from academics.services import PLACEMENT_ROLES, SETUP_ROLES
 from attendance.absences import VIEWING_ROLES as ABSENCE_ROLES
 from attendance.services import MARKING_ROLES as REGISTER_ROLES
@@ -96,6 +97,8 @@ LINKS = (
     Link("exam-slips", "/exam-slips/", "i-flag", "Exam slips", EXAM_SLIP_ROLES, "Office"),
     # The principal, the vice principal (academic) and the administrator, as `idcards.api` admits.
     Link("id-cards", "/id-cards/", "i-people", "ID cards", ID_CARD_ROLES, "Office"),
+    # Those who may see an applicant, as `admissions.api` admits (`docs/admissions.md`).
+    Link("applicants", "/applicants/", "i-people", "Applicants", APPLICANT_ROLES, "Office"),
     Link("promotion", "/promotion/", "i-promote", "Promotion", PLACEMENT_ROLES, "Office"),
     # The roll is read by whoever may admit a child or place one: the wider of
     # the two sets `enrolment_api._refuse_outsiders()` admits on.

@@ -1,0 +1,76 @@
+{% load static %}{% include "design/doc_open.html" %}
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% if state == "privacy" %}Privacy notice{% elif state == "received" %}Application received{% else %}Apply for a place{% endif %}: {{ school_name }}</title>
+{% comment %}
+The public application form and what follows it (`admissions/public.py`,
+`docs/admissions.md`), on the school's own host and in its look. A plain form: the one
+script makes a photo smaller before it is sent, and nothing needs it.
+{% endcomment %}
+{% include "design/head.html" %}
+<link rel="stylesheet" href="{% static 'web/form-scale.css' %}">
+<link rel="stylesheet" href="{% static 'apply/apply.css' %}">
+{% if state == "form" %}<script type="module" src="{% static 'apply/app.js' %}"></script>
+{% if turnstile_key %}<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>{% endif %}{% endif %}
+<body class="apply">
+<header class="school-head"><span class="crest" aria-hidden="true">{% if brand.crest_url %}<img src="{{ brand.crest_url }}" alt="" width="44" height="44">{% else %}{{ brand.initials }}{% endif %}</span><p>{{ school_name }}</p></header>
+<main class="sheet">
+{% if state == "form" %}
+  <h1>Apply for a place</h1>
+  <p class="sub">{% if closes_on %}Applications close on {{ closes_on|date:"j F Y" }}. {% endif %}{% if fee %}The form fee is N{{ fee }}: pay it at the school office. {% endif %}Every box is needed unless it says optional.</p>
+  {% if problem %}<div class="problem" role="alert"><p>{{ problem }}</p>{% if sent_before %}<p>If you chose any files, choose them again.</p>{% endif %}</div>{% endif %}
+  <form method="post" action="/apply/" enctype="multipart/form-data" novalidate data-apply>
+    <input type="hidden" name="form" value="{{ form_token }}">
+    <div class="hp" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
+
+    <h2>The child</h2>
+    <p class="sub">Write the names as they are on the birth certificate.</p>
+    {% include "admissions/parts/field.html" with id="first_name" label="First name" box=box.first_name max=60 %}
+    {% include "admissions/parts/field.html" with id="other_names" label="Other names" optional=True box=box.other_names max=80 %}
+    {% include "admissions/parts/field.html" with id="surname" label="Surname" box=box.surname max=58 %}
+    {% include "admissions/parts/field.html" with id="date_of_birth" label="Date of birth" type="date" box=box.date_of_birth until=today %}
+    <fieldset class="field"{% if box.sex.error %} aria-describedby="sex-error"{% endif %}><legend>Sex</legend>
+      <div class="row">{% for value, label in sexes %}<label class="pick"><input type="radio" name="sex" value="{{ value }}"{% if box.sex.value == value %} checked{% endif %}> {{ label }}</label>{% endfor %}</div>
+      {% if box.sex.error %}<p class="error" id="sex-error">{{ box.sex.error }}</p>{% endif %}</fieldset>
+    <div class="field"><label for="class_applied_for">Class applying for</label><select id="class_applied_for" name="class_applied_for"{% if box.class_applied_for.error %} aria-invalid="true" aria-describedby="class_applied_for-error"{% endif %}><option value="">Choose a class</option>{% for name in classes %}<option{% if box.class_applied_for.value == name %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>{% if box.class_applied_for.error %}<p class="error" id="class_applied_for-error">{{ box.class_applied_for.error }}</p>{% endif %}</div>
+    {% include "admissions/parts/field.html" with id="previous_school" label="Previous school" optional=True box=box.previous_school max=160 %}
+    <div class="field"><label for="state_of_origin">State of origin</label><select id="state_of_origin" name="state_of_origin"{% if box.state_of_origin.error %} aria-invalid="true" aria-describedby="state_of_origin-error"{% endif %}><option value="">Choose a state</option>{% for name in states %}<option{% if box.state_of_origin.value == name %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>{% if box.state_of_origin.error %}<p class="error" id="state_of_origin-error">{{ box.state_of_origin.error }}</p>{% endif %}</div>
+    {% include "admissions/parts/field.html" with id="lga_of_origin" label="Local government area of origin" box=box.lga_of_origin max=60 %}
+
+    <h2>You, the parent or guardian</h2>
+    {% include "admissions/parts/field.html" with id="guardian_name" label="Your full name" box=box.guardian_name max=200 complete="name" %}
+    <div class="field"><label for="relationship">Your relationship to the child</label><select id="relationship" name="relationship"{% if box.relationship.error %} aria-invalid="true" aria-describedby="relationship-error"{% endif %}><option value="">Choose one</option>{% for value, label in relationships %}<option value="{{ value }}"{% if box.relationship.value == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% if box.relationship.error %}<p class="error" id="relationship-error">{{ box.relationship.error }}</p>{% endif %}</div>
+    {% include "admissions/parts/field.html" with id="guardian_phone" label="Your phone number" type="tel" box=box.guardian_phone max=30 complete="tel" %}
+    {% include "admissions/parts/field.html" with id="guardian_email" label="Your email" optional=True type="email" box=box.guardian_email max=254 complete="email" hint="We send your reference and any test date here." %}
+    {% include "admissions/parts/field.html" with id="guardian_address" label="Your home address" box=box.guardian_address max=300 complete="street-address" %}
+
+    <h2>Papers</h2>
+    <p class="sub">All three are optional. You can bring them to the school instead.</p>
+    {% include "admissions/parts/file.html" with id="birth_certificate" label="Birth certificate" box=box.birth_certificate accept="image/*,application/pdf" hint="A clear photo or a PDF." %}
+    {% include "admissions/parts/file.html" with id="report_card" label="Last report card" box=box.report_card accept="image/*,application/pdf" hint="A clear photo or a PDF." %}
+    {% include "admissions/parts/file.html" with id="photo" label="Passport photo" box=box.photo accept="image/*" hint="A photo of the child's face." %}
+
+    <h2>Your agreement</h2>
+    <div class="field"><label class="pick consent"><input type="checkbox" name="consent" value="yes"{% if box.consent.value == "yes" %} checked{% endif %}{% if box.consent.error %} aria-invalid="true" aria-describedby="consent-error"{% endif %}> <span>I am this child's parent or guardian. I agree that {{ school_name }} may use these details to consider this application, as its <a href="/apply/privacy/" target="_blank" rel="noopener">privacy notice</a> says.</span></label>{% if box.consent.error %}<p class="error" id="consent-error">{{ box.consent.error }}</p>{% endif %}</div>
+    {% if turnstile_key %}<div class="cf-turnstile" data-sitekey="{{ turnstile_key }}" data-size="flexible"></div>{% endif %}
+    <button type="submit" class="btn-primary">Send application</button>
+    <p class="sending" role="status" hidden>Sending. This can take a minute on a slow connection. Keep this page open.</p>
+  </form>
+{% elif state == "received" %}
+  <h1>Application received</h1>
+  <p>{{ school_name }} has your application and will get in touch with you.</p>
+  {% if reference %}<p class="reference"><span>Your reference</span><strong>{{ reference }}</strong></p>
+  <p>Write it down or take a screenshot. Give it whenever you contact the school.{% if emailed %} We are sending it to your email too.{% endif %}</p>{% endif %}
+  {% if not_kept %}<div class="problem" role="alert"><p>We could not keep: {{ not_kept|join:", " }}. Please bring {{ not_kept|length|pluralize:"it,them" }} to the school.</p></div>{% endif %}
+{% elif state == "privacy" %}
+  <div class="notice-text">{{ notice.text|linebreaks }}</div>
+  <p><a class="btn" href="/apply/">Back to the form</a></p>
+{% elif state == "too-many" %}
+  <h1>Please try again tomorrow</h1>
+  <p>{{ sentence }}{% if school.phone %} You can also call the school on {{ school.phone }}.{% else %} You can also visit the school office.{% endif %}</p>
+{% else %}
+  <h1>Applications are closed</h1>
+  <p>{{ school_name }} is not taking online applications now.{% if school.phone %} To ask about a place, call {{ school.phone }}.{% else %} To ask about a place, visit the school office.{% endif %}</p>
+{% endif %}
+</main>
+<p class="foot"><a href="{{ classnode_href }}">Powered by Classnode</a></p>

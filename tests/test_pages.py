@@ -41,6 +41,7 @@ from academics.views import PROMOTION_MODULES, SETUP_MODULES
 from schools.views import PLATFORM_MODULES
 from blog.write_views import EDITOR_MODULES as BLOG_EDITOR_MODULES
 from cbt.views import EXAM_SLIPS_MODULES, TESTS_MODULES
+from admissions.views import APPLICANTS_MODULES
 from attendance.views import ABSENCE_MODULES, REGISTER_MODULES
 from fees.views import BANK_MODULES, FEES_LOG_MODULES, FEES_MODULES
 from idcards.views import ID_CARDS_MODULES
@@ -124,6 +125,9 @@ PAGES = {
     "subject-teachers": SUBJECT_TEACHERS_MODULES,
     "exam-slips": EXAM_SLIPS_MODULES,
     "id-cards": ID_CARDS_MODULES,
+    "applicants": APPLICANTS_MODULES,
+    # The parent's application form (`admissions.public`): one module, no import map.
+    "apply": ("apply/app.js",),
     "tests": TESTS_MODULES,
     # The exam door and screen (CBT step 4), kept by its own worker at `/sit/sw.js`.
     # The practice questions' staged import, in Django's admin (`practice.admin`, `practice.staging`).
@@ -170,7 +174,7 @@ PAGES = {
 
 #: Pages whose modules build no markup of their own, and so import no escaping
 #: (`test_a_page_that_draws_no_markup_imports_no_escaping` says what holds them).
-DRAWS_NO_MARKUP = {"blog-editor", "school-site", "portal", "pricing", "setup-flow", "signup-flow", "results-crest", "shuffler-sample", "shuffler-output", "shuffler-docx"} | {f"calculator-{n}" for n, p in ON_DEMAND.items() if p.endswith("-app.js")}
+DRAWS_NO_MARKUP = {"blog-editor", "school-site", "portal", "apply", "pricing", "setup-flow", "signup-flow", "results-crest", "shuffler-sample", "shuffler-output", "shuffler-docx"} | {f"calculator-{n}" for n, p in ON_DEMAND.items() if p.endswith("-app.js")}
 
 #: `from "./x.js"` and `from "../web/x.js"`, and `import("../web/x.js")` for
 #: the one module a page loads only if it can (`web/picker.js`): a dynamic

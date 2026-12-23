@@ -49,6 +49,7 @@ from accounts.services import NotPermitted, can_grant_memberships
 from accounts.session import SESSION_EXPIRED, session_auth, why_unauthenticated
 from academics.api import router as academics_router
 from academics.promotion_api import router as promotion_router
+from admissions.api import router as applicants_router
 from attendance.api import router as attendance_router
 from attendance.absences import VIEWING_ROLES as ABSENCE_VIEWING_ROLES
 from attendance.services import MARKING_ROLES
@@ -110,6 +111,11 @@ api.add_router("/gradebook/", gradebook_router, tags=["gradebook"])
 # Student ID cards: `/id-cards/`. Tenant-host only, and the principal, the vice
 # principal (academic) and the administrator alone, asked on every route.
 api.add_router("/id-cards/", id_cards_router, tags=["id-cards"])
+
+# Applicants (`docs/admissions.md`): `/applicants/`. Tenant-host only, and the principal,
+# the vice principal (academic) and the administrator alone; only the administrator
+# accepts one, which makes a student.
+api.add_router("/applicants/", applicants_router, tags=["applicants"])
 
 # The office's subjects, papers and class teachers: `/teaching/`. Tenant-host only, like the rest.
 api.add_router("/teaching/", teaching_router, tags=["teaching"])
