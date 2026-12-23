@@ -7,8 +7,8 @@ school that sent it.
 
 ## What was here before
 
-Checked on 23 December 2026 against `main` and the two open pull requests (#411, grade
-bands; #412, Oyo calendar). Neither does any of this.
+Checked on 23 December 2026 against `main` and the two pull requests open that day
+(#411, grade bands; #412, Oyo calendar). Neither does any of this.
 
 | | What it is | What this reuses |
 | --- | --- | --- |

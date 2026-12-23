@@ -315,6 +315,9 @@ bytes are **on the server's data volume, never in Postgres**:
   Caddy's `handle_response` sends it. Gunicorn never streams a file.
 - **Quota**: 2 GB per school by default, changed per school on the platform
   page (`/platform/`, "Storage"), which also shows each school's total.
+- **Shared files** (`docs/file-share.md`): the hourly `manage.py check_storage`
+  removes the files of a share withdrawn 30 days ago, and an upload nobody sent
+  after 24 hours.
 - **The disk**: `manage.py check_storage` runs hourly (`deploy/cron/classnode`),
   writes a line to `/var/log/classnode-storage.log`, and past **70%** emails
   `OPS_ALERT_EMAIL` (hello@ the platform's domain) once a day; past **90%**

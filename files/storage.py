@@ -24,8 +24,11 @@ from pathlib import Path
 from django.conf import settings
 
 #: A variant's name: lowercase letters, digits and hyphens, then an extension
-#: from a fixed list. Checked before any path is built from one.
-VARIANT = re.compile(r"^[a-z0-9][a-z0-9-]{0,23}\.(avif|webp|jpg|png|pdf|mp4|doc|docx|xls|xlsx|ppt|pptx)$")
+#: from a fixed list. Checked before any path is built from one. The Office types
+#: nothing here makes are only ever a shared file as it arrived (`files.shared`).
+VARIANT = re.compile(
+    r"^(?:[a-z0-9][a-z0-9-]{0,23}\.(?:avif|webp|jpg|png|pdf|mp4|xlsx)|file\.(?:doc|docx|xls|ppt|pptx))$"
+)
 KEY = re.compile(r"^[0-9a-f]{32}$")
 SCHEMA = re.compile(r"^[a-z0-9_]{1,63}$")
 
