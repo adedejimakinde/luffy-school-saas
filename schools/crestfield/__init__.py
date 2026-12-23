@@ -22,7 +22,10 @@ school in Abeokuta at the end of its first term:
   practicals and one elective split placed by hand, the rest filled, and published
   by the vice principal, so teachers have their week and the parent their children's.
 - **Fees**: each class billed, about half the families paid in full, a third
-  part-paid, the rest owing.
+  part-paid, the rest owing. Last session's third term is there too, paid but for six
+  students whose balance came forward, and one student left in the fourth week owing.
+- **Money** (`money.py`): two terms of expenses the bursar recorded, one of them a mistake
+  reversed, so the debtor list and "Income and expenses" have something to show.
 - **CBT**: the vice principal named exam officer and JSS 3A's exam slips
   printed. The thirty questions in `questions.py` in three JSS 2 banks (Mathematics,
   Basic Science, English Language), each written by the subject's teacher, and one
@@ -78,6 +81,7 @@ from django.db import connection, transaction
 from django.utils import timezone
 from django_tenants.utils import schema_context, schema_exists
 
+from . import money
 from . import people as cast
 from . import questions
 
@@ -282,7 +286,8 @@ def build(school, passwords, *, write=print, per_class=PER_CLASS):
     by_class, guardians = cast.roll([name for name, _ in CLASSES], per_class, SLUG)
     with transaction.atomic():
         staff, children, parents = _public_side(school, passwords, by_class, guardians)
-    write(f"  {len(staff)} staff, {len(children)} students, {len(parents)} guardians.")
+    on_the_roll = sum(len(seats) for seats in by_class.values())
+    write(f"  {len(staff)} staff, {on_the_roll} students, {len(parents)} guardians.")
     with schema_context(school.schema_name), transaction.atomic():
         _school(school, staff, children, parents, by_class, rng, write)
     from onboarding.progress import progress_for
@@ -359,9 +364,17 @@ def _public_side(school, passwords, by_class, guardians):
             reference = f"CFC/{entered}/{number:03d}"
             children[id(child)] = member(user, Role.STUDENT, reference=reference)
 
+    # Who left still owing: on the roll again here, and taken off it in `money.left_owing`.
+    key, name, sex, guardian, relationship = cast.LEFT
+    leaver = cast.Child(money.LEFT_CLASS, 0, *name.split(" ", 1), sex, cast.YORUBA)
+    children[key] = children[id(leaver)] = member(
+        _user(key, name), Role.STUDENT, reference=f"CFC/{this_year}/{number + 1:03d}",
+        started_on=term_dates(timezone.localdate())[0],
+    )
+
     admin = staff["admin"].user
     parents = []
-    for n, family in enumerate(guardians):
+    for n, family in enumerate([*guardians, cast.Guardian(guardian, relationship, [leaver])]):
         key = "parent" if n == 0 else f"g{n:03d}"
         user = _user(key, family.full_name, password=passwords.get("parent") if n == 0 else None)
         for child in family.children:
@@ -460,6 +473,10 @@ def _school(school, staff, children, parents, by_class, rng, write):
     look.set_crest_as(principal, school, _crest_png())
 
     starts, ends, next_starts, days = term_dates(timezone.localdate())
+    last_starts, last_ends = money.dates_of_last_term(starts)
+    last_term = academics.create_term(
+        session_of(starts - timedelta(weeks=52)), TermName.THIRD, last_starts, last_ends, next_term_starts_on=starts
+    )
     term = academics.create_term(session_of(starts), TermName.FIRST, starts, ends, next_term_starts_on=next_starts)
     academics.set_current_term(term)
     academics.set_school_days(term, len(days))
@@ -495,7 +512,14 @@ def _school(school, staff, children, parents, by_class, rng, write):
     write("  ratings, remarks and the chain ...")
     _results(groups, placed, term, staff, keeps, ability, rng)
     write("  fees ...")
-    _fees(groups, placed, term, days, staff["bursar"].user, rng)
+    bursar = staff["bursar"].user
+    _fees(groups, placed, term, days, bursar, rng)
+    money.owed_from_last_term(last_term, placed, bursar)
+    money.payment_keyed_twice(placed[money.KEYED_TWICE[0]][-1], term, bursar)
+    left_from = money.LEFT_CLASS
+    money.left_owing(children[cast.LEFT[0]], groups[left_from], term, _bill_of(left_from), principal, bursar)
+    write("  expenses ...")
+    money.spending(last_term, term, bursar)
 
     officers.name_as(principal, school, staff["vp"].pk, note="Runs the CBT room")
     pins.print_class_as(admin, school, groups[SLIPS_FOR].pk)
@@ -786,6 +810,11 @@ def _paid_on(days, rng):
     if rng.random() < 0.06:
         return days[-1]
     return days[min(len(days) - 1, int(rng.triangular(0, len(days), 0)))]
+
+
+def _bill_of(class_name):
+    """A term's bill for one student of the class, in kobo."""
+    return (TUITION[class_name.split()[0]] + sum(amount for _, amount in LEVIES)) * KOBO
 
 
 def _fees(groups, placed, term, days, bursar, rng):

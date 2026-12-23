@@ -390,7 +390,8 @@ PROCESSORS = {
     Family.SITE_PHOTO: site_photo,
     Family.MARK: mark,
     Family.BLOG: blog,
-    # A full WebP at most `widths[0]` wide and one half as wide: the blog's drawing.
+    # A full WebP at most `widths[0]` wide and one half as wide: the blog's drawing. An
+    # expense's receipt photo is drawn this way too.
     Family.QUESTION: blog,
 }
 

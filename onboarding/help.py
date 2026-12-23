@@ -71,6 +71,11 @@ TIPS = {
         ("Record a payment the day it comes in", "The parent gets a receipt and the balance updates."),
         ("A mistake is reversed, never deleted", "Reverse the wrong entry and record the right one."),
     )),
+    "money": ("Money", (
+        ("Money really received and spent", "Fees still owed are shown apart, in the debtor list."),
+        ("Record an expense when you pay it", "Take a photo of the receipt with your phone."),
+        ("A mistake is reversed, never deleted", "Reverse the expense, say why, and record the right one."),
+    )),
     "bank": ("Bank", (
         ("Where parents pay", "Each family can get its own account number to pay into."),
         ("Payments match themselves", "A transfer into a family's account is recorded for you."),

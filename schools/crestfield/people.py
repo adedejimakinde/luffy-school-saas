@@ -101,6 +101,10 @@ TEACHERS = (
 PARENT = "Mrs Adeola Bamidele"
 PARENT_CHILDREN = (("JSS 2A", "Ifeoluwa Bamidele", "female"), ("SS 1A", "Olamide Bamidele", "male"))
 
+#: Who left a few weeks into the term, still owing (`crestfield.money`): the login's key,
+#: the student, their sex, and the guardian the school still rings. Not one of the roll.
+LEFT = ("left1", "Tunde Oyelaran", "male", "Mr Femi Oyelaran", "father")
+
 #: Area codes for the guardians' 555-01xx numbers: a hundred numbers each.
 AREA_CODES = ("201", "202", "203", "205", "206", "207")
 
@@ -202,6 +206,7 @@ __all__ = [
     "AREA_CODES",
     "Child",
     "Guardian",
+    "LEFT",
     "OFFICE",
     "PARENT",
     "PARENT_CHILDREN",
