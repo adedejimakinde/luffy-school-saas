@@ -228,8 +228,9 @@ def _first_message(exc) -> str:
 # ---------------------------------------------------------------------------
 
 from datetime import date  # noqa: E402
-from typing import List, Optional  # noqa: E402
+from typing import Dict, List, Optional  # noqa: E402
 
+from . import calendar_preset, enrolment_check, oyo_calendar  # noqa: E402
 from .models import ClassGroup, TermName  # noqa: E402
 
 #: What a caller who may not shape the school is told. One sentence for every
@@ -328,6 +329,9 @@ class SetUpOut(Schema):
     #: The affective and psychomotor sections, their traits and the scale, with
     #: the latest changes (`results.conduct_api`). Edited through that router.
     conduct: Optional[dict] = None
+    #: The session of the calendar an Oyo State template school may load
+    #: (`academics.calendar_preset`), else null.
+    calendar: Optional[str] = None
 
 
 class NewTermIn(Schema):
@@ -420,7 +424,126 @@ def setup(request):
         ],
         departments=[{"value": d.value, "label": d.label} for d in Department],
         conduct=_conduct_settings(request.user, school),
+        calendar=oyo_calendar.SESSION if calendar_preset.is_offered() else None,
     )
+
+
+class TermPlanOut(Schema):
+    name: str
+    label: str
+    fills: List[str]
+    kept: List[str]
+    #: Days opened the school may confirm, or null when it has one already.
+    days: Optional[int] = None
+
+
+class CalendarPreviewOut(Schema):
+    session: str
+    terms: List[TermPlanOut]
+
+
+class CalendarConfirmIn(Schema):
+    #: Days opened the school confirmed, by term name. A term left out keeps none.
+    days: Dict[str, int] = {}
+
+
+class CalendarDoneOut(Schema):
+    done: List[str]
+
+
+@router.get("/calendar-preset/", response={200: CalendarPreviewOut, 403: MessageOut, 409: MessageOut})
+def calendar_preview(request):
+    """What loading the Oyo State calendar would fill in. Writes nothing."""
+    school = _school_of(request)
+    refused = _refuse_outsiders(request, school)
+    if refused is not None:
+        return refused
+    if not calendar_preset.is_offered():
+        return 409, MessageOut(detail=calendar_preset.NOT_OYO)
+    return 200, CalendarPreviewOut(
+        session=oyo_calendar.SESSION, terms=[TermPlanOut(**p) for p in calendar_preset.preview()]
+    )
+
+
+@router.post("/calendar-preset/", response={200: CalendarDoneOut, 403: MessageOut, 409: MessageOut, 422: MessageOut})
+def calendar_apply(request, payload: CalendarConfirmIn):
+    """Fill what is empty, now the school has confirmed."""
+    school = _school_of(request)
+    refused = _refuse_outsiders(request, school)
+    if refused is not None:
+        return refused
+
+    from django.core.exceptions import ValidationError
+
+    try:
+        done = calendar_preset.apply_as(request.user, school, payload.days)
+    except services.NotAllowedToSetUp:
+        return 403, MessageOut(detail=_MAY_NOT_SET_UP)
+    except calendar_preset.NotOyo as exc:
+        return 409, MessageOut(detail=str(exc))
+    except calendar_preset.PresetRefused as exc:
+        return 422, MessageOut(detail=str(exc))
+    except ValidationError as exc:
+        return 422, MessageOut(detail=_first_message(exc))
+    return 200, CalendarDoneOut(done=done)
+
+
+class ChildMissingOut(Schema):
+    student_membership_id: int
+    name: str
+    reference: str
+    missing: List[str]
+
+
+class ClassMissingOut(Schema):
+    class_group_id: int
+    name: str
+    size: int
+    students: List[ChildMissingOut]
+
+
+class EnrolmentCheckOut(Schema):
+    term: str
+    classes: List[ClassMissingOut]
+
+
+def _enrolment_check(request, term_id, class_group_id):
+    """Host, then authority, then what was asked about."""
+    school = _school_of(request)
+    if not enrolment_check.may_see(request.user, school):
+        return (403, MessageOut(detail=enrolment_check.MAY_NOT_SEE)), None, None
+    term = Term.objects.filter(pk=term_id).first()
+    if term is None:
+        return (404, MessageOut(detail="That term is not one of this school's.")), None, None
+    if class_group_id:
+        classes = list(ClassGroup.objects.filter(pk=class_group_id))
+        if not classes:
+            return (404, MessageOut(detail="That class is not one of this school's.")), None, None
+    else:
+        classes = list(ClassGroup.objects.filter(is_active=True))
+    return None, term, enrolment_check.check(school, term, classes)
+
+
+@router.get("/enrolment-details/", response={200: EnrolmentCheckOut, 403: MessageOut, 404: MessageOut})
+def enrolment_details(request, term_id: int, class_group_id: Optional[int] = None):
+    """Who in each class still lacks an enrolment detail (`academics.enrolment_check`)."""
+    refused, term, entries = _enrolment_check(request, term_id, class_group_id)
+    if refused:
+        return refused
+    return 200, EnrolmentCheckOut(term=str(term), classes=[ClassMissingOut(**e) for e in entries])
+
+
+@router.get("/enrolment-details/export/", response={403: MessageOut, 404: MessageOut})
+def enrolment_details_export(request, term_id: int, class_group_id: Optional[int] = None):
+    """The same list as a CSV file. It names what is missing and holds no number."""
+    refused, term, entries = _enrolment_check(request, term_id, class_group_id)
+    if refused:
+        return refused
+    response = HttpResponse(enrolment_check.write_csv(entries), content_type="text/csv; charset=utf-8")
+    name = f"enrolment-details-{term.session.replace('/', '-')}-{term.name}.csv"
+    response["Content-Disposition"] = f'attachment; filename="{name}"'
+    response["Cache-Control"] = "private, no-store"
+    return response
 
 
 @router.post("/terms/", response={201: TermRowOut, 403: MessageOut, 422: MessageOut})

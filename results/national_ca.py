@@ -620,7 +620,7 @@ def _prior_rows(term, classes, read, components):
 _FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
 
 
-def _csv_cell(value) -> str:
+def csv_cell(value) -> str:
     if value is None:
         return ""
     if isinstance(value, str):
@@ -637,7 +637,7 @@ def write_csv(export) -> bytes:
     writer = csv.writer(out, lineterminator="\r\n")
     writer.writerow(export.columns)
     for row in export.rows:
-        writer.writerow([_csv_cell(v) for v in row])
+        writer.writerow([csv_cell(v) for v in row])
     return ("\ufeff" + out.getvalue()).encode("utf-8")
 
 
@@ -950,6 +950,7 @@ __all__ = [
     "APPROVED",
     "STATE_WORDS",
     "CSV",
+    "csv_cell",
     "FORMATS",
     "LEADING",
     "MAY_NOT_ADD_PRIOR",

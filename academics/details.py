@@ -45,6 +45,12 @@ from .services import can_place_students
 #: 200dpi at the size the card prints it (`files.kinds`, "card").
 PHOTO_SIZE = (280, 360)
 
+#: The smallest photo the enrolment forms take, each way.
+MIN_PHOTO_SIDE = 300
+
+PHOTO_MISSING = "Photo missing."
+PHOTO_NOT_PORTRAIT = "This photo is wider than it is tall. Use a portrait or square photo."
+
 MAX_LEARNER_ID = StudentDetails._meta.get_field("learner_id").max_length
 
 #: The earliest date of birth a row accepts, the constraint's own floor.
@@ -160,6 +166,15 @@ def read_origin(value, what, longest) -> str:
     return text
 
 
+MAX_CERTIFICATE_NAME = StudentDetails._meta.get_field("name_as_on_birth_certificate").max_length
+
+
+def read_certificate_name(value) -> str:
+    """The name as typed: its capitals, hyphens and order are the certificate's.
+    Only the spaces are tidied. Blank is fine."""
+    return read_origin(value, "name on a birth certificate", MAX_CERTIFICATE_NAME)
+
+
 def learner_id_holder(learner_id: str, *, besides: Optional[int] = None) -> Optional[int]:
     """The membership id of the child at this school who holds this ID, if any."""
     if not learner_id:
@@ -186,7 +201,7 @@ def _row_for(membership_id: int) -> StudentDetails:
 
 def record(
     membership_id: int, *, learner_id="", sex="", date_of_birth=None, by=None,
-    state_of_origin=None, lga_of_origin=None,
+    state_of_origin=None, lga_of_origin=None, name_as_on_birth_certificate=None,
 ) -> StudentDetails:
     """Write the typed fields for one child. No authority asked: callers ask.
 
@@ -194,12 +209,15 @@ def record(
     importing before it gets here. A learner's ID another child holds is
     refused, by `learner_id_holder()` first and by the constraint if two writes race.
 
-    The state and LGA of origin are left as they are when `None`, so a caller
-    that does not know about them (an older page, an import without the columns)
-    never blanks them.
+    The state and LGA of origin and the birth certificate name are left as they
+    are when `None`, so a caller that does not know about them (an older page,
+    an import without the columns) never blanks them.
     """
     state = None if state_of_origin is None else read_origin(state_of_origin, "state of origin", MAX_STATE)
     lga = None if lga_of_origin is None else read_origin(lga_of_origin, "local government area of origin", MAX_LGA)
+    certificate = (
+        None if name_as_on_birth_certificate is None else read_certificate_name(name_as_on_birth_certificate)
+    )
     learner_id = read_learner_id(learner_id)
     if learner_id_holder(learner_id, besides=membership_id) is not None:
         raise _taken(learner_id)
@@ -217,6 +235,9 @@ def record(
             if lga is not None:
                 row.lga_of_origin = lga
                 fields.append("lga_of_origin")
+            if certificate is not None:
+                row.name_as_on_birth_certificate = certificate
+                fields.append("name_as_on_birth_certificate")
             row.save(update_fields=fields)
     except IntegrityError:
         raise _taken(learner_id)
@@ -225,14 +246,16 @@ def record(
 
 def set_details_as(
     actor, school, membership, *, learner_id="", sex="", date_of_birth=None,
-    state_of_origin=None, lga_of_origin=None,
+    state_of_origin=None, lga_of_origin=None, name_as_on_birth_certificate=None,
 ):
-    """The office records a child's details. Blank clears; `None` leaves the origin as it is."""
+    """The office records a child's details. Blank clears; `None` leaves the origin
+    and the birth certificate name as they are."""
     _require_authority(actor, school)
     _require_student_here(school, membership)
     return record(
         membership.pk, learner_id=learner_id, sex=sex, date_of_birth=date_of_birth, by=actor,
         state_of_origin=state_of_origin, lga_of_origin=lga_of_origin,
+        name_as_on_birth_certificate=name_as_on_birth_certificate,
     )
 
 
@@ -342,6 +365,40 @@ def photo_of(membership_id: int) -> Optional[bytes]:
     return bytes(photo) if photo else None
 
 
+def photo_problems(width: int, height: int) -> list:
+    """What is wrong with a photo of this size, in sentences. Empty when nothing is.
+
+    The size is the stored master's, which is the upload's unless its long side
+    was over 1200 px (`files.images.portrait`). Nothing looks for a face. A file
+    over the upload limit is refused before it is kept (`files.service.check`),
+    and the roll says so before sending one.
+    """
+    problems = []
+    if min(width, height) < MIN_PHOTO_SIDE:
+        problems.append(
+            f"This photo is too small ({width} x {height} pixels). "
+            f"It needs at least {MIN_PHOTO_SIDE} x {MIN_PHOTO_SIDE}."
+        )
+    if width > height:
+        problems.append(PHOTO_NOT_PORTRAIT)
+    return problems
+
+
+def photo_flags(membership_id: int, row=None) -> list:
+    """`photo_problems()` for the child's photo, or that there is none.
+
+    A photo from before the upload service is kept only as the card's crop, so
+    its own size is not known and nothing is said about it. `row` is the child's
+    row from `details_for()`, which says whether such a photo exists.
+    """
+    stored = photo_file(membership_id)
+    if stored is None:
+        return [] if row is not None and row.has_photo else [PHOTO_MISSING]
+    if stored.origin == "migrated" and (stored.width, stored.height) == PHOTO_SIZE:
+        return []
+    return photo_problems(stored.width, stored.height)
+
+
 def student_here(school, membership_id: int) -> Optional[Membership]:
     return (
         Membership.objects.filter(pk=membership_id, school=school, role=Role.STUDENT)
@@ -360,9 +417,12 @@ __all__ = [
     "details_for",
     "learner_id_holder",
     "photo_file",
+    "photo_flags",
     "photo_of",
+    "photo_problems",
     "photo_slot",
     "photo_status",
+    "read_certificate_name",
     "read_date_of_birth",
     "read_learner_id",
     "read_sex",

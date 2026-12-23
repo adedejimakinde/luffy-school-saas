@@ -34,6 +34,9 @@ import {
 } from "./api.js";
 import * as states from "./states.js";
 
+/** The upload limit for a photo (`files.kinds`). */
+const MAX_PHOTO_BYTES = 15 * 1024 * 1024;
+
 /** The markup for one state. Pure, so every branch is testable. */
 export function htmlFor(state, { portal = "" } = {}) {
   switch (state.step) {
@@ -273,6 +276,7 @@ export async function mount(root, { fetchImpl = fetch, search = typeof location 
         date_of_birth: form.date_of_birth.value || null,
         state_of_origin: form.state_of_origin ? form.state_of_origin.value : "",
         lga_of_origin: form.lga_of_origin ? form.lga_of_origin.value : "",
+        name_as_on_birth_certificate: form.name_as_on_birth_certificate?.value,
       };
       const childId = state.details.childId;
       // The row's learner ID changes with this, so the roll is read again.
@@ -359,6 +363,13 @@ export async function mount(root, { fetchImpl = fetch, search = typeof location 
       const file = form.photo && form.photo.files ? form.photo.files[0] : null;
       if (!file) return;
       const childId = state.details.childId;
+      // Over the limit: said here, so the bytes are not sent to be refused.
+      if (file.size > MAX_PHOTO_BYTES) {
+        const detail = "This photo is over 15 MB. Save it smaller and try again.";
+        state = applyDetails(state, childId, { ok: false, body: { detail } }, { form: "photo" });
+        draw();
+        return;
+      }
       state = applyDetails(state, childId, await uploadPhoto({ studentMembershipId: childId, file, fetchImpl }), {
         form: "photo",
       });

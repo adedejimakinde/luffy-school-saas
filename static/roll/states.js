@@ -369,6 +369,8 @@ export function detailsPanel({
     date_of_birth = null,
     state_of_origin = "",
     lga_of_origin = "",
+    name_as_on_birth_certificate: certificate = "",
+    photo_flags = [],
     has_photo = false,
     photo_version = null,
     photo_processing = false,
@@ -382,13 +384,20 @@ export function detailsPanel({
       `alt="Photo of ${esc(student)}" width="140" height="180">`
     : '<p class="blank">No photo yet.</p>';
   const sexLabel = { female: "Female", male: "Male" };
+  const flags = photo_processing
+    ? ""
+    : photo_flags.map((f) => `<p class="note" role="status">${esc(f)}</p>`).join("");
   return [
     '<section class="details" data-panel="details">',
     `<h2>Details of ${esc(student)}</h2>`,
     `<div class="photo-box">${photo}</div>`,
+    flags,
     may_edit
       ? [
           `<form class="child-details${note && note.form === "details" ? ` ${esc(note.kind)}` : ""}" data-form="details">`,
+          '<label for="name_as_on_birth_certificate">Name as on birth certificate (optional)</label>',
+          `<input id="name_as_on_birth_certificate" name="name_as_on_birth_certificate" value="${esc(shown("name_as_on_birth_certificate", certificate))}" maxlength="200" autocomplete="off">`,
+          `<span class="hint">Type it exactly as written. Usual name: ${esc(student)}.</span>`,
           '<label for="learner_id">Learner ID (optional)</label>',
           `<input id="learner_id" name="learner_id" value="${esc(shown("learner_id", learner_id))}" maxlength="32" autocomplete="off">`,
           '<label for="sex">Sex</label>',
@@ -413,6 +422,7 @@ export function detailsPanel({
           "</form>",
           `<form class="child-photo${note && note.form === "photo" ? ` ${esc(note.kind)}` : ""}" data-form="photo" enctype="multipart/form-data">`,
           '<label for="photo">Passport photo</label>',
+          '<span class="hint">Plain light background, face centred, no cap.</span>',
           '<input id="photo" name="photo" type="file" accept="image/png,image/jpeg,image/webp,image/heic,image/heif" required>',
           '<span class="hint">JPG, PNG, WebP or iPhone HEIC, up to 15 MB. It is cropped to a passport frame, ' +
             "and its location and camera details are removed.</span>",
@@ -431,6 +441,7 @@ export function detailsPanel({
         ].join("")
       : [
           '<dl class="facts">',
+          `<dt>Name as on birth certificate</dt><dd>${esc(certificate) || "-"}</dd>`,
           `<dt>Learner ID</dt><dd>${esc(learner_id) || "-"}</dd>`,
           `<dt>Sex</dt><dd>${esc(sexLabel[sex] || "") || "-"}</dd>`,
           `<dt>Date of birth</dt><dd>${esc(dayFirst(date_of_birth)) || "-"}</dd>`,

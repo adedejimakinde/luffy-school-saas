@@ -23,6 +23,7 @@ export const COLUMNS = [
   ["learner_id", "Learner ID"],
   ["sex", "Sex"],
   ["date_of_birth", "Date of birth"],
+  ["name_as_on_birth_certificate", "Name as on birth certificate"],
   ["state_of_origin", "State of origin"],
   ["lga_of_origin", "LGA of origin"],
 ];
@@ -38,6 +39,7 @@ const CARD_LABEL = {
   learner_id: "Learner ID",
   sex: "Sex",
   date_of_birth: "Date of birth",
+  name_as_on_birth_certificate: "Name as on birth certificate",
   state_of_origin: "State of origin",
   lga_of_origin: "LGA of origin",
 };

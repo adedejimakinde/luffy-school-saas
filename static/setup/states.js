@@ -25,7 +25,7 @@ export function shape({
   terms = [], classes = [], card: card_ = null, contact_email = "", about = "", address = "", phone = "",
   short_name = "", short_name_default = "",
   lga = "", lga_choices = [], school_code = "", subjects = [], departments = [], conduct = null, notes = {},
-  changing = null,
+  changing = null, calendar = null, preview = null,
 } = {}) {
   return [
     '<section class="state state-setup" data-state="setup">',
@@ -39,6 +39,7 @@ export function shape({
       notes.term_changed ? `<p class="done" role="status">${esc(notes.term_changed.detail)}</p>` : "",
       changing ? termChange(changing) : "",
       newTermForm(notes.term),
+      calendar ? calendarPreset(calendar, preview, notes.calendar) : "",
     ]),
 
     card([
@@ -68,6 +69,45 @@ export function shape({
     card(publicPage({ about, address, phone, short_name, short_name_default }, notes)),
 
     "</section>",
+  ].join("");
+}
+
+/** The Oyo State calendar: the button, and what it would fill in before anything is saved. */
+function calendarPreset(session, preview, note) {
+  return [
+    `<p><button type="button" data-action="load-calendar">Load Oyo State ${esc(session)} calendar</button></p>`,
+    '<p class="hint">Check these dates against the Ministry&#39;s circular.</p>',
+    preview ? calendarPreview(preview.terms) : "",
+    note ? `<p class="${note.kind === "done" ? "done" : "note"}" role="status">${esc(note.detail)}</p>` : "",
+  ].join("");
+}
+
+function calendarPreview(terms) {
+  return [
+    '<form class="term-change" data-form="calendar">',
+    "<h3>Nothing is saved until you confirm</h3>",
+    terms.map(previewTerm).join(""),
+    terms.some((t) => t.fills.length || t.days)
+      ? '<p class="hint">Days opened is suggested: weekdays from the first day to the last, less the mid-term break. ' +
+        "Subtract public holidays, check the number, then tick to save it.</p>" +
+        '<button type="submit">Fill these in</button>'
+      : "<p>Nothing to fill in.</p>",
+    '<button type="button" data-action="keep-calendar">Not now</button>',
+    "</form>",
+  ].join("");
+}
+
+function previewTerm({ name, label, fills, kept, days }) {
+  const lines = (items, extra) => items.map((line) => `<p${extra}>${esc(line)}</p>`).join("");
+  return [
+    `<h4>${esc(label)}</h4>`,
+    lines(fills, ""),
+    lines(kept, ' class="hint"'),
+    days
+      ? `<label for="days_${esc(name)}">Days opened</label>` +
+        `<input id="days_${esc(name)}" name="days_${esc(name)}" type="number" min="1" value="${esc(days)}">` +
+        `<label class="choice"><input type="checkbox" name="ok_${esc(name)}"> Save this for the ${esc(label.toLowerCase())}</label>`
+      : "",
   ].join("");
 }
 

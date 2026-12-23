@@ -30,3 +30,6 @@ form.reopen { display: grid; gap: 6px; margin-top: 8px; }
 .numbers-list { margin: 8px 0; display: grid; gap: 4px; }
 .numbers-list dt { font-weight: 700; }
 .numbers-list dd { margin: 0 0 8px; overflow-wrap: anywhere; }
+.enrolment { overflow-wrap: anywhere; }
+.enrolment .items { margin: 4px 0 8px; padding-left: 18px; }
+.enrolment .items li { margin: 4px 0; line-height: 1.6; }

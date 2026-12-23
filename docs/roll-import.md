@@ -86,7 +86,9 @@ against what the first wrote, so it reports every row skipped.
   row. A learner's ID is unique at a school, ignoring case, as an admission
   number is. Photos are added on the roll, not imported. "State of origin"
   and "LGA of origin" (since the Oyo template, `docs/oyo-template.md`) are
-  optional too; a blank leaves the roll's own value as it is.
+  optional too; a blank leaves the roll's own value as it is. "Name as on birth
+  certificate" (`docs/enrolment-details.md`) is the same: optional, typed exactly
+  as the certificate has it, and never overwritten by a blank.
 
 - **Who will get no email.** Absence alerts and payment receipts go by email only
   (`docs/messaging.md` D13), and an imported guardian usually has a phone and nothing else.
