@@ -18,9 +18,11 @@ import {
   SAVE,
   addTrait,
   changeTrait,
+  confirmCalendar,
   createClass,
   createTerm,
   saveCutoff,
+  fetchCalendar,
   fetchSetup,
   fetchTermChange,
   makeCurrent,
@@ -179,6 +181,21 @@ export async function mount(root, { fetchImpl = fetch } = {}) {
       if (ids) await after(`conduct_${group}`, await saveOrder({ group, traitIds: ids, fetchImpl }));
       return;
     }
+    if (hit.dataset.action === "load-calendar") {
+      const answer = await fetchCalendar({ fetchImpl });
+      if (!answer.ok) {
+        await after("calendar", answer);
+        return;
+      }
+      state = { ...state, preview: answer.row, notes: { ...state.notes, calendar: undefined } };
+      draw();
+      return;
+    }
+    if (hit.dataset.action === "keep-calendar") {
+      state = { ...state, preview: null };
+      draw();
+      return;
+    }
     if (hit.dataset.action === "make-current") {
       // Nothing is switched yet: first the review of what the switch carries
       // into the new term and who it leaves (audit G-01), then a second press.
@@ -259,6 +276,21 @@ export async function mount(root, { fetchImpl = fetch } = {}) {
     if (which === "add-trait") {
       const group = form.dataset.group;
       await after(`conduct_${group}`, await addTrait({ group, name: form.name.value, fetchImpl }));
+      return;
+    }
+    if (which === "calendar") {
+      // Days opened goes only for the terms whose box is ticked.
+      const days = {};
+      for (const term of state.preview.terms) {
+        const box = form[`ok_${term.name}`];
+        if (box && box.checked) days[term.name] = Number(form[`days_${term.name}`].value);
+      }
+      const result = await confirmCalendar({ days, fetchImpl });
+      if (result.ok) {
+        await load({ ...state.notes, calendar: { kind: "done", detail: result.row.done.join(" ") || "Nothing to fill in." } });
+        return;
+      }
+      await after("calendar", result);
       return;
     }
     if (which === "cutoff") {

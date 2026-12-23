@@ -88,6 +88,42 @@ export function readiness(problems = []) {
   ].join("");
 }
 
+/**
+ * Who in each class still lacks an enrolment detail, under the readiness check.
+ * Null when the reader is not the office, and then nothing is drawn.
+ */
+export function enrolmentCard(enrolment) {
+  if (!enrolment) return "";
+  const listed = enrolment.classes.filter((c) => c.students.length);
+  return [
+    '<section class="card enrolment" aria-labelledby="enrolment-h">',
+    '<h2 id="enrolment-h">Enrolment details</h2>',
+    "<p>Students still missing a name as on the birth certificate, date of birth, state or LGA of origin, " +
+      "photo, NIN or NLIN. Each name opens the student&#39;s record.</p>",
+    listed.length
+      ? listed.map(enrolmentClass).join("") +
+        `<p><a class="btn" href="${esc(enrolment.exportUrl)}" download>Download CSV</a></p>`
+      : '<div class="msg"><span class="label label-ok">Complete</span><p>Nothing is missing.</p></div>',
+    "</section>",
+  ].join("");
+}
+
+function enrolmentClass({ name, size, students }) {
+  return [
+    `<h3>${esc(keepTogether(name))}</h3>`,
+    `<p class="muted">${students.length} of ${size} ${size === 1 ? "student" : "students"} incomplete.</p>`,
+    '<ul class="items">',
+    students
+      .map(
+        (s) =>
+          `<li><a href="/roll/?child=${esc(s.student_membership_id)}">${esc(keepTogether(s.name))}</a>: ` +
+          `${esc(s.missing.join(", "))}</li>`,
+      )
+      .join(""),
+    "</ul>",
+  ].join("");
+}
+
 function uploadedLine(c) {
   if (!c.uploaded) return "";
   const line = `Uploaded on ${dayFirst(c.uploaded.at)} by ${esc(c.uploaded.by)}`;
@@ -209,6 +245,7 @@ export function page({
   reopenNote = null,
   numbersNote = null,
   numbersSaved = false,
+  enrolment = null,
 } = {}) {
   const parts = ['<section class="state state-page" data-state="page">', head(), chooser({ door, picked, busy })];
   if (!(door.terms || []).length) parts.push("<p>No term has been set up yet. Terms are added on the setup page.</p>");
@@ -216,6 +253,7 @@ export function page({
   if (check) {
     parts.push(`<p class="term">${esc(check.term)}</p>`);
     parts.push(readiness(check.problems || []));
+    parts.push(enrolmentCard(enrolment));
     parts.push(exportCard({ check, busy, download }));
     parts.push(
       '<section class="card classes" aria-labelledby="classes-h">',
