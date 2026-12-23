@@ -25,13 +25,14 @@ made up; any match with a real person is chance.
 | Timetable | eight periods of 40 minutes, and a Friday that ends after six; a Laboratory and an ICT Room; periods a week for every class and subject; double practicals, Biology practicals for both arms of a year together and one elective split (SS 3B, Government with Literature in English) placed by hand, the rest by "Fill the rest"; published by the vice principal, so `cfc.teacher` has My timetable and `cfc.parent` sees both children's classes |
 | Fees | every class billed (tuition and two levies); about half paid in full, a third part-paid, the rest owing |
 | CBT | the vice principal named exam officer; JSS 3A's exam slips printed; thirty questions written for Crestfield (Mathematics, Basic Science, English; nothing from WAEC, NECO or JAMB, `schools/crestfield/questions.py`) in three JSS 2 banks, each by its subject's teacher; one test approved and **open to sit**, JSS 2 Mathematics for JSS 2A and JSS 2B, set by `cfc.teacher`, calculator on, open from a minute or two after the reset for twelve hours; JSS 2B has sat it and is closed; JSS 2A's sitting is open with five students part way and `cfc.teacher` named invigilator ("Showing the live screen" below); `reset` prints its test code and three JSS 2A students' admission numbers and exam PINs, to sit it at `crestfield.<domain>/sit/` |
+| Shared files | two (`schools/crestfield/shared_files.py`): a circular from the principal to all staff, opened by seven of them and not by `cfc.teacher`; and holiday practice from `cfc.teacher` to the parents of JSS 2A, opened by about two in three and not by `cfc.parent`, so both show New |
 | Website | Modern Campus: a slideshow of three stock photos of adult staff (a principal, a teacher and a bursar; no child is shown), the facts, the principal's message with her portrait, an album of the same three photos, the admissions band and Visit us; the motto on About. Published |
 | Setup | finished, with the contact email and the crest in the setup log |
 
 **Not in it, and why.** No score from the test: scores are marked and released in CBT
 step 5, so a student who sits it sees what they answered and not a score. There are no
 notices to families: the only notices Classnode has are messages, and this
-school sends none. There is no noticeboard feature to fill.
+school sends none. A shared file here emails nobody either.
 
 ## Showing the live screen
 

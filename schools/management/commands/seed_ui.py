@@ -28,6 +28,10 @@ register for or imports beside:
   her own (`RESULTS_PARENT`, the demo's password) for the parent's; two children have a
   Mathematics mark typed by hand, so Send to CA has marks to keep or replace. Nobody else
   sits as, marks or signs in for these children, so nothing here moves under sit or pwa.
+- `shared_files.test.js`: **UI Shared**, one child with a parent of their own
+  (`SHARED_PARENT`, the demo's password), whom the administrator shares a photo with.
+  The principal has shared one file with all staff and one with that parent, so
+  `screens.test.js`'s Shared files pages have something on them.
 
 `screens.test.js` also keeps `seed_demo`'s JSS 1A and JSS 1B, the classes it
 photographs. Each file names its class, never "the first", and
@@ -68,6 +72,7 @@ CLASSES = (
     ("UI Sit", "sit", 6),
     ("UI PWA", "pwa", 2),
     ("UI Results", "res", 6),
+    ("UI Shared", "sha", 1),
 )
 
 #: The test code and the PINs `sit.test.js` types. Fake children, DEBUG only.
@@ -93,6 +98,10 @@ RESULTS_SITTERS = 6
 #: does not run.
 ID_CARD_VALID = "UIidcardvalid001"
 ID_CARD_EXPIRED = "UIidcardexpire01"
+
+
+SHARED_CLASS = "UI Shared"
+SHARED_PARENT = "sunrise.uishaparent"
 
 
 def sit_pin(n: int) -> str:
@@ -150,6 +159,8 @@ class Command(BaseCommand):
                     title=PWA_TITLE, code=PWA_CODE,
                 )
                 self.stdout.write(f"  UI PWA's test     code {PWA_CODE}, PINs {sit_pin(1)} and {sit_pin(2)}")
+                shared_files(school, ClassGroup.objects.get(name=SHARED_CLASS), children[SHARED_CLASS][0], password)
+                self.stdout.write(f"  Shared files      {SHARED_PARENT} is the parent in {SHARED_CLASS}")
                 id_cards(children[RESULTS_CLASS][:2], term)
                 self.stdout.write(f"  ID cards          /verify/{ID_CARD_VALID}/ and /verify/{ID_CARD_EXPIRED}/")
 
@@ -179,6 +190,35 @@ def maths_bank(school):
     maths = Subject.objects.get(code="MTH")
     for stem, options, answer in BANK["Mathematics"]:
         banks.add_as(principal, school, maths.pk, LEVEL, banks.Draft(stem=stem, options=list(options), correct_index=answer, marks=1))
+
+
+
+def shared_files(school, group, child, password):
+    """A parent for UI Shared's one child, and two shares from the principal (`docs/file-share.md`)."""
+    from io import BytesIO
+
+    from django.core.files.base import ContentFile
+    from django.test.utils import override_settings
+    from PIL import Image
+
+    from fileshare import sending
+    from files import service
+    from files.kinds import Kind
+
+    parent = User.objects.create_user(SHARED_PARENT, password, full_name="Parent Shared")
+    link_guardian(parent, child)
+    activate_guardian_links(parent, school)
+    principal = User.objects.get(username="sunrise.principal")
+    for title, to in (
+        ("Staff meeting notes for the second half of term", {"audience": "all_staff"}),
+        ("Examination timetable, second half of term", {"audience": "parents", "classes": [group.pk]}),
+    ):
+        page = BytesIO()
+        Image.new("RGB", (620, 877), "white").save(page, "PDF")
+        with override_settings(FILES_PROCESS_INLINE=True):
+            stored = service.accept(Kind.SHARED_FILE, ContentFile(page.getvalue()), by=principal)
+        sending.send_as(principal, school, title=title, message="Please read it before Friday.",
+                        files=[(stored.key, f"{title}.pdf")], **to)
 
 
 def results_test(school, group, children, password):

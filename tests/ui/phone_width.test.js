@@ -65,6 +65,10 @@ const KEY_PAGES = [
   ["timetable-setup", "sunrise.principal", `${SUNRISE}/timetable/setup/`],
   ["timetable-mine", "sunrise.teacher", `${SUNRISE}/timetable/mine/`],
   ["timetable-family", "sunrise.parent", `${SUNRISE}/timetable/family/`],
+  ["shared", "sunrise.teacher", `${SUNRISE}/shared/`],
+  ["shared-form", "sunrise.principal", `${SUNRISE}/shared/`, ['[data-action="send"]']],
+  ["shared-share", "sunrise.principal", `${SUNRISE}/shared/`, ['[data-tab="sent"]', '[data-action="show"]']],
+  ["shared-family", "sunrise.uishaparent", `${SUNRISE}/shared/family/`],
   ["cards", "sunrise.parent", `${SUNRISE}/cards/`, [".child-switcher button:nth-of-type(2)", ".cards a:visible"]],
 ];
 

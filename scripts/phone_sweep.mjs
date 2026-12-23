@@ -107,6 +107,12 @@ const PAGES = [
   ["cf-tests-banks", "cfc.principal", `${CF}/tests/#banks`],
   ["cf-exam-slips", "cfc.principal", `${CF}/exam-slips/`, [["cf-exam-slips-confirm", click('[data-action="ask-print-class"]')]]],
   ["cf-id-cards", "cfc.principal", `${CF}/id-cards/`, [["cf-id-cards-choose", click('[data-action="ask-print"]')]]],
+  ["cf-shared", "cfc.principal", `${CF}/shared/`, [
+    ["cf-shared-sent", click('[data-tab="sent"]')],
+    ["cf-shared-share", click('[data-action="show"]')],
+  ]],
+  ["cf-shared-form", "cfc.teacher", `${CF}/shared/`, [["cf-shared-form-open", click('[data-action="send"]')]]],
+  ["cf-shared-family", "cfc.parent", `${CF}/shared/family/`],
   ["cf-subject-teachers", "cfc.principal", `${CF}/subject-teachers/`],
   ["cf-start-principal", "cfc.principal", `${CF}/start/`],
   ["cf-website-editor", "cfc.principal", `${CF}/website/`, [

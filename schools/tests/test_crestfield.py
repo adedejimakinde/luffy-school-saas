@@ -233,6 +233,31 @@ class DemoSchoolTests(OwnFilesRoot, TestCase):
             )
             self.assertFalse(TestRelease.objects.exists())
 
+    def test_two_files_are_shared_one_with_staff_and_one_with_a_class(self):
+        from fileshare import shares
+        from fileshare.models import FileOpening, Share, ShareEmail
+        from files.models import StoredFile
+        from schools.crestfield import shared_files
+
+        teacher, parent = (self.member(key).user for key in ("teacher", "parent"))
+        with connected_to(self.school):
+            circular, practice = Share.objects.order_by("id")
+            self.assertEqual((circular.audience, practice.audience), ("all_staff", "parents"))
+            self.assertEqual(circular.recipients.count(), 18, "all nineteen staff but the principal, who sent it")
+            self.assertEqual(practice.sender_id, teacher.pk)
+            self.assertEqual(practice.audience_label, "Parents of JSS 2A")
+            self.assertEqual(FileOpening.objects.filter(file__share=circular).count(), len(shared_files.OPENED_BY))
+            for user, share in ((teacher, circular), (parent, practice)):
+                file = share.files.get()
+                self.assertIsNotNone(shares.open_file_as(user, self.school, file.file_key))
+                self.assertFalse(FileOpening.objects.filter(recipient__user_id=user.pk).exists(), "theirs shows New")
+            self.assertEqual(
+                sorted(StoredFile.objects.filter(kind="shared_file").values_list("state", flat=True)), ["ready", "ready"]
+            )
+            self.assertFalse(ShareEmail.objects.exists())
+        with connected_to(self.other):
+            self.assertFalse(Share.objects.exists())
+
     def test_a_reset_prints_a_code_and_pins_that_open_the_test_at_sit(self):
         """`crestfield reset` prints the test code and three JSS 2A students' PINs (two
         here, where a class has two), and they open the door once the test opens."""
@@ -749,7 +774,7 @@ class TheDemoDataTests(SimpleTestCase):
         Money keeps its naira sign and the questions their maths signs; nothing
         else in the demo's data is outside plain ASCII.
         """
-        from schools.crestfield import site
+        from schools.crestfield import shared_files, site
 
         names = [n for pool in people.FIRST.values() for n in pool]
         names += [n for pool in people.SURNAMES.values() for n in pool]
@@ -757,6 +782,7 @@ class TheDemoDataTests(SimpleTestCase):
         names += [people.PARENT] + [n for _, n, _ in people.PARENT_CHILDREN]
         names += [crestfield.NAME, crestfield.ABOUT, crestfield.ADDRESS, crestfield.LGA]
         names += [name for name, _ in crestfield.SUBJECTS]
+        names += [json.dumps(v, ensure_ascii=False) for v in (shared_files.CIRCULAR, shared_files.PRACTICE)]
         names += [json.dumps(v, ensure_ascii=False) for v in (site.HERO, site.MOTTO, site.MESSAGE, site.FACTS,
                                                                site.ADMISSIONS, site.ABOUT, site.CONTACT, site.FOOTER)]
         names += [line for lines in (crestfield.TEACHER_SAYS, crestfield.PRINCIPAL_SAYS)
@@ -902,6 +928,7 @@ class TheLiveSittingTests(OwnFilesRoot, TestCase):
         self.assertEqual(first["cbt_test"], 1)
         self.assertEqual(first["cbt_attempt"], len(crestfield.PART_WAY) + crestfield.SAT_STUDENTS)
         self.assertEqual(first["cbt_timeextension"], len(crestfield.PART_WAY))
+        self.assertEqual(first["fileshare_share"], 2)
         with schema_context(self.school.schema_name):
             from cbt.models import SittingControl
 

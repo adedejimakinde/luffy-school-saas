@@ -35,6 +35,9 @@ school in Abeokuta at the end of its first term:
   students part way (`PART_WAY`: started, some questions answered, not submitted, an
   hour of extra time for a power cut), so `/tests/live/` has a sitting to show, and
   `cfc.teacher` is named invigilator of the test (`INVIGILATOR`).
+- **Shared files**: a circular from the principal to all staff, some of whom have
+  opened it, and holiday practice from `cfc.teacher` to the parents of JSS 2A, which
+  `cfc.parent` has not opened yet (`shared_files.py`).
 - **Its website**, Modern Campus with the school's details and drawn photos, published.
 
 ## What keeps it apart from real schools
@@ -445,7 +448,7 @@ def _school(school, staff, children, parents, by_class, rng, write):
     from results import look, ogun
     from schools import contact
 
-    from . import site
+    from . import shared_files, site
 
     principal, admin = staff["principal"].user, staff["admin"].user
 
@@ -498,6 +501,9 @@ def _school(school, staff, children, parents, by_class, rng, write):
     pins.print_class_as(admin, school, groups[SLIPS_FOR].pk)
     write("  question banks and a test ...")
     _cbt(school, staff, groups, subjects, write)
+    write("  shared files ...")
+    parent = next(p for p in parents if p.username == username("parent"))
+    shared_files.send(school, staff, groups, parent.pk)
     site.publish(principal, school)
 
 

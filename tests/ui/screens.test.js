@@ -336,6 +336,17 @@ export const SCREENS = [
   // Who teaches what: the principal's, with the form; the administrator reads it.
   { name: "subject-teachers", as: "sunrise.principal", url: `${SUNRISE}/subject-teachers/` },
   { name: "subject-teachers-read", as: "sunrise.admin", url: `${SUNRISE}/subject-teachers/` },
+  // Shared files (docs/file-share.md): what was sent to me, the form, one share with who has
+  // opened it, and a parent's list. `seed_ui` sends one to all staff and one to a parent.
+  {
+    name: "shared", as: "sunrise.teacher", url: `${SUNRISE}/shared/`, widths: [320, 390],
+    steps: [["shared-form", '[data-action="send"]']],
+  },
+  {
+    name: "shared-sent", as: "sunrise.principal", url: `${SUNRISE}/shared/`, widths: [320, 390],
+    steps: [["shared-sent-list", '[data-tab="sent"]'], ["shared-share", '[data-action="show"]'], ["shared-withdraw", '[data-action="ask-withdraw"]']],
+  },
+  { name: "shared-family", as: "sunrise.uishaparent", url: `${SUNRISE}/shared/family/`, widths: [320, 390] },
   // Exam slips: the principal's, with the officer form and a print's second tap; the
   // administrator prints too and names nobody.
   {
