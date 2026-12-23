@@ -186,7 +186,7 @@ class StepOneMakesTheSchool(TwoNewSchools):
         self.assertEqual(response.status_code, 400)
         html = response.content.decode()
         self.assertIn("Choose your school&#x27;s state.", html)
-        self.assertIn("Tick Junior secondary, Senior secondary or both.", html)
+        self.assertIn("Tick at least one section.", html)
         with connected_to(self.a):
             self.assertFalse(ClassGroup.objects.exists())
 
