@@ -575,6 +575,10 @@ class StudentDetails(models.Model):
     #: which is the state's own number (Ogun's LIN) and stays its own field.
     nlin = models.CharField(max_length=64, blank=True, default="")
 
+    #: The child's name exactly as the birth certificate has it, which may not
+    #: be the name the school calls them by. Optional; asked for at enrolment.
+    name_as_on_birth_certificate = models.CharField(max_length=200, blank=True, default="", db_default="")
+
     #: The child's state of origin and local government area of origin, as the
     #: office types them (the Oyo State sheet prints both). Optional, kept as
     #: typed, trimmed; a blank prints as a blank line.
