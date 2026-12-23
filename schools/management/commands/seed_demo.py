@@ -64,6 +64,8 @@ from gradebook import services as gradebook
 from gradebook.models import Assessment, Subject
 from messaging.fake import FakeProvider
 from messaging.providers import provider_for
+from money import expenses
+from money.models import ExpenseCategory
 from results import ogun
 from schools.models import Domain, School
 from schoolsite.demo import publish_demo_pictures, publish_demo_site
@@ -376,6 +378,29 @@ class Command(BaseCommand):
                 recorded_by=bursar,
             )
         fees.discount(children[1], term, 25_000 * KOBO_PER_NAIRA, narration="Second child in the school", recorded_by=bursar)
+        self._spending(school, bursar, staff["admin"].user, starts)
+
+    def _spending(self, school, bursar, admin, starts):
+        """A few expenses in the term's first two weeks, one of them reversed; at Sunrise,
+        where expenses need approval, the last one waits for it (`docs/money-reports.md`)."""
+        categories = {category.name: category for category in ExpenseCategory.objects.all()}
+
+        def spend(day, category, description, naira, paid_to, method, **more):
+            expense, _ = expenses.record(
+                bursar, spent_on=starts + timedelta(days=day), category=categories[category],
+                description=description, amount_kobo=naira * KOBO_PER_NAIRA, paid_to=paid_to, method=method,
+                form_key=uuid.uuid4(), **more,
+            )
+            return expense
+
+        spend(0, "Salaries", "Salaries for the month", 620_000, "All staff", "bank_transfer", salary_month=starts)
+        spend(1, "Diesel and power", "Diesel, 100 litres", 124_000, "Total filling station", "bank_transfer")
+        spend(3, "Teaching materials", "Chalk and markers", 18_500, "Stationery shop", "cash")
+        wrong = spend(4, "Transport", "Bus to the museum", 45_000, "Bus driver", "cash")
+        expenses.reverse(bursar, wrong.pk, reason="The trip was called off")
+        if school.slug == "sunrise-demo":
+            expenses.set_approval(admin, school, True)
+        spend(8, "Repairs and maintenance", "Generator serviced", 65_000, "Generator engineer", "bank_transfer")
 
     def _release(self, term, group, members, staff, rng):
         """JSS 1B's results, walked the whole chain and released, and told.

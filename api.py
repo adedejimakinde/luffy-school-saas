@@ -101,6 +101,7 @@ from schools.models import (
     WeakPassword,
 )
 from schools.quiet import SwitchedOff
+from money.api import router as money_router
 from timetable.api import router as timetable_router
 from timetable.services import READING_ROLES as TIMETABLE_READING_ROLES
 
@@ -150,6 +151,10 @@ api.add_router("/platform/", platform_router, tags=["platform"])
 api.add_router("/fees/bank/", fees_bank_router, tags=["fees"])
 api.add_router("/fees/virtual/", fees_virtual_router, tags=["fees"])
 api.add_router("/fees/", fees_router, tags=["fees"])
+
+# The money reports and the school's expenses (`docs/money-reports.md`). Tenant-host only,
+# and a flat 404 to anybody who may not read them: see `money.api`.
+api.add_router("/money/", money_router, tags=["money"])
 # Tenant-scoped like the gradebook, so no `{slug}` in its paths either — the
 # schema is already chosen from the hostname before any of it runs.
 api.add_router("/results/", results_router, tags=["results"])
