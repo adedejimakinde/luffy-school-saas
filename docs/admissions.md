@@ -251,6 +251,33 @@ demonstration school (`schools.quiet`) sends none.
 - The CSV file holds what the list holds and the contact details, for the same
   three roles. Each download is written in the setup log with how many rows.
 
+## The controls
+
+`admissions/tests/`, two schools in every test. For each guard below, the guard was
+taken out, the test was seen to fail, and the guard was put back.
+
+| guard taken out | test that failed |
+| --- | --- |
+| the switch; the closing date; a class that is not open, on the form and in the service; a saved notice | `test_apply.WhenItIsOpenTests` |
+| the limit per phone; the limit per network address | `test_apply.LimitTests` |
+| Turnstile | `test_apply.TurnstileTests` |
+| the lock on the year's counter; the check for a form sent twice | `test_races` |
+| no readers on the applicants' file kinds | `test_apply.UploadTests` |
+| the event written with each status change; the append-only trigger | `test_office.StatusTests` |
+| the role check; "at this school"; the check on the papers route; accepting is the administrator's | `test_office.WhoSeesApplicantsTests` |
+| the notice before the switch; who saves the notice | `test_office.SettingsTests` |
+| formulas made harmless in the CSV file | `test_office.ListTests` |
+| no email from a demonstration school | `test_office.EmailTests` |
+| the smaller type that keeps the letter to one page | `test_office.LetterTests` |
+| the lock on the application (two people accepting at once) | `test_races` |
+| the student already made (pressed twice); one transaction; the database constraint | `test_accept.AcceptingTests` |
+| stopping on a possible duplicate; "a student of this school" | `test_accept.DuplicateChildTests` |
+| the guardian as a reason to warn; looking for a guardian already known | `test_accept.ExistingGuardianTests` |
+
+Another school's applicants cannot be reached because each school's are in its own
+schema, which has no line to take out: `test_office` asks for another school's applicant,
+papers and letter by their exact links, on both hosts.
+
 ## Out of scope in this version
 
 - A login or a status page for applicants.

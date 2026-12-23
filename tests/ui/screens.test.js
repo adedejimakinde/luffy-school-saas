@@ -357,6 +357,26 @@ export const SCREENS = [
     steps: [["id-cards-choose", '[data-action="ask-print"]']],
   },
   { name: "id-cards-office", as: "sunrise.admin", url: `${SUNRISE}/id-cards/`, widths: [320, 390] },
+  // Online admissions (docs/admissions.md): the parent's form and its privacy notice, for
+  // anybody; the list, an applicant with an offer waiting and the settings, as the principal;
+  // and what the administrator is asked before an applicant becomes a student. Read only.
+  { name: "apply", as: null, url: `${SUNRISE}/apply/`, widths: [320, 390] },
+  { name: "apply-privacy", as: null, url: `${SUNRISE}/apply/privacy/`, widths: [320] },
+  {
+    name: "applicants",
+    as: "sunrise.principal",
+    url: `${SUNRISE}/applicants/`,
+    widths: [320, 390],
+    steps: [["applicant", '.applicant:has-text("Kabiru")'], ["applicant-offer", '[data-act="offer"]']],
+  },
+  { name: "applicants-settings", as: "sunrise.principal", url: `${SUNRISE}/applicants/#settings`, widths: [320, 390] },
+  {
+    name: "applicants-office",
+    as: "sunrise.admin",
+    url: `${SUNRISE}/applicants/`,
+    widths: [320, 390],
+    steps: [["applicant-office", '.applicant:has-text("Kabiru")'], ["applicant-accept", '[data-act="accept"]']],
+  },
   // The page a card's QR code opens, on a phone, for anybody: valid, expired, and a code
   // nobody issued (a 404, with its own sentence).
   { name: "id-card-valid", as: null, url: `${SUNRISE}/verify/${ID_CARD_VALID}/`, widths: [320, 390] },

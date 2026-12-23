@@ -44,20 +44,24 @@ def phone(n: int) -> str:
     return f"+120855501{n:02d}"
 
 
-def add(school, *, principal, vp, admin, resumes_on):
-    """Open online applications, and take eight as far as each has gone. In the school's schema."""
+def add(school, *, principal, vp, admin, resumes_on, letters=LETTERS, years=OPEN):
+    """Open online applications for `years`, and take each family as far as it has gone.
+
+    In the school's schema. `seed_ui` calls it too, for a demo that teaches only some of them."""
     from admissions import notice, services
 
     today = timezone.localdate()
     notice.save_as(principal, school, notice.starter(school))
     services.save_settings_as(
-        admin, school, is_on=True, open_classes=list(OPEN), closes_on=today + timedelta(days=90),
-        reference_letters=LETTERS, form_fee=FEE, offer_text="",
+        admin, school, is_on=True, open_classes=list(years), closes_on=today + timedelta(days=90),
+        reference_letters=letters, form_fee=FEE, offer_text="",
     )
     # The first Saturday at least a week away.
     test_on = today + timedelta(days=7)
     test_on += timedelta(days=(5 - test_on.weekday()) % 7)
     for n, (first, others, surname, sex, year, before, state, lga, guardian, how, stage) in enumerate(APPLICANTS):
+        if year not in years:
+            continue
         age = 11 if year == "JSS 1" else 14
         application, _ = services.submit(school, {
             "first_name": first, "other_names": others, "surname": surname, "sex": sex, "class_applied_for": year,

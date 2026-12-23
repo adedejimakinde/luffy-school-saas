@@ -192,7 +192,7 @@ class StatusTests(RefusalAssertions, base.AdmissionsSetUp):
             said = self.call(at.admin, at, f"{a.pk}/fee/", {
                 "received": True, "method": "transfer", "reference": "TRF 4471", "amount": "5,000",
             }).json()
-            self.assertIn("N5,000", said["fee_note"])
+            self.assertIn("₦5,000", said["fee_note"])
             self.assertIn("TRF 4471", said["fee_note"])
             self.assertEqual(said["status"], "new")
             with connected_to(at.school):
@@ -318,7 +318,12 @@ class EmailTests(base.AdmissionsSetUp):
         at = self.here
         self.assertEqual(self.sent_by(at, lambda: self.an_application(at, guardian_email=""))[1], [])
         with mock.patch.object(tasks, "is_quiet", return_value=True):
-            self.assertEqual(self.sent_by(at, lambda: self.an_application(at))[1], [])
+            a, sent = self.sent_by(at, lambda: self.an_application(at))
+            self.assertEqual(sent, [])
+            # And one already queued when the school was made quiet stops at the task.
+            with connected_to(at.school):
+                self.assertEqual(tasks.send_confirmation.run(at.school.schema_name, a.pk), "quiet")
+            self.assertEqual(mail.outbox, [])
 
 
 class LetterTests(base.AdmissionsSetUp):

@@ -4,6 +4,8 @@
  * web/design.css's; this is the layout.
  */
 #applicants { max-width: 48rem; }
+/* A heading takes the focus when its screen is drawn, for a screen reader. Nobody tabs to it. */
+#applicants [tabindex="-1"]:focus { outline: none; }
 #applicants h1 { margin: 0; overflow-wrap: anywhere; }
 #applicants h2 { margin: 0 0 var(--sp-12); font-size: 1.1rem; }
 #applicants .page-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-8) var(--sp-16); }

@@ -393,7 +393,7 @@ def note_fee_as(actor, school, application_id, *, received, method="", reference
             application.fee_reference = reference
             how = FeeMethod(method).label.lower()
             how = "card or POS" if method == FeeMethod.CARD else how
-            summary = "Form fee received" + (f": N{naira(kobo)}" if kobo else "") + f", {how}"
+            summary = "Form fee received" + (f": ₦{naira(kobo)}" if kobo else "") + f", {how}"
             summary += f", reference {reference}." if reference else "."
         else:
             if application.fee_received_at is None:

@@ -457,7 +457,7 @@ def save_notice(request, payload: NoticeIn):
 def _fee_note(a) -> str:
     if a.fee_received_at is None:
         return ""
-    amount = f"N{services.naira(a.fee_amount_kobo)}, " if a.fee_amount_kobo else ""
+    amount = f"₦{services.naira(a.fee_amount_kobo)}, " if a.fee_amount_kobo else ""
     reference = f", reference {a.fee_reference}" if a.fee_reference else ""
     method = FeeMethod(a.fee_method).label
     return f"{amount}{method}{reference}, noted {_when(a.fee_received_at)}"

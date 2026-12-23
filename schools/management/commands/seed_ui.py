@@ -33,6 +33,9 @@ register for or imports beside:
 photographs. Each file names its class, never "the first", and
 `schools/tests/test_seed_demo.py` checks that no two files name the same one.
 
+Applicants (docs/admissions.md): online applications open for one year, and Crestfield's
+made-up families for it (`schools.crestfield.applicants`), for the screens to read.
+
 The classes sit at level 9, after JSS 1A and JSS 1B, so every list the screens
 photograph starts as it always has. Sunrise's, in this term; the children have
 no password, as nobody signs in as one. One Mathematics bank at level 9 serves all
@@ -41,6 +44,8 @@ three tests.
 **Refuses unless `DEBUG` is on**, as `seed_demo` does, **unless Sunrise is
 there**, and **twice**: a second run has nothing to add.
 """
+
+from datetime import timedelta
 
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
@@ -51,6 +56,7 @@ from academics import services as academics
 from academics.models import ClassGroup, Term
 from accounts.models import User
 from accounts.services import activate_guardian_links, enroll_student, link_guardian
+from schools.crestfield import applicants
 from schools.management.commands.seed_demo import DEFAULT_PASSWORD
 from schools.models import School
 
@@ -152,6 +158,11 @@ class Command(BaseCommand):
                 self.stdout.write(f"  UI PWA's test     code {PWA_CODE}, PINs {sit_pin(1)} and {sit_pin(2)}")
                 id_cards(children[RESULTS_CLASS][:2], term)
                 self.stdout.write(f"  ID cards          /verify/{ID_CARD_VALID}/ and /verify/{ID_CARD_EXPIRED}/")
+                applicants.add(
+                    school, letters="SUN", years=("JSS 1",), resumes_on=term.ends_on + timedelta(days=21),
+                    **{key: User.objects.get(username=f"sunrise.{key}") for key in ("principal", "vp", "admin")},
+                )
+                self.stdout.write("  Applicants        five for one year, and the form open at /apply/")
 
 
 def id_cards(children, term):

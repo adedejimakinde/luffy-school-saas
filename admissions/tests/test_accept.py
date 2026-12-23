@@ -5,7 +5,7 @@ from unittest import mock
 from academics import details
 from academics.models import ClassPlacement, StudentDetails
 from accounts.models import GuardianAccount, GuardianContact, Guardianship, Membership, MembershipStatus, Role, User
-from accounts.services import link_guardian
+from accounts.services import grant_membership, link_guardian
 from admissions import convert
 from admissions.models import ApplicationEvent
 from schools.tests.tenants import connected_to
@@ -165,9 +165,14 @@ class DuplicateChildTests(AcceptSetUp):
 
     def test_another_schools_student_cannot_be_chosen(self):
         for at, other in (self.both, self.both[::-1]):
+            # Even by somebody who is the administrator at both schools.
+            both = User.objects.create_user(f"both-{at.school.slug}", base.PASSWORD, full_name="Both Schools")
+            for one in self.both:
+                grant_membership(both, one.school, Role.ADMIN)
             a, theirs = self.offered(at), self.a_student(other, "Uche Obi")
             before = self.counts()
-            self.assertEqual(self.accept(at, a, existing_student_id=theirs.pk).status_code, 422)
+            refused = self.accept(at, a, both, existing_student_id=theirs.pk)
+            self.assertEqual((refused.status_code, refused.json()["detail"]), (422, "That student is not at this school."))
             self.assertEqual(self.counts(), before)
 
 

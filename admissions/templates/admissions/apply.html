@@ -1,4 +1,4 @@
-{% load static %}{% include "design/doc_open.html" %}
+{% load static typography %}{% include "design/doc_open.html" %}
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% if state == "privacy" %}Privacy notice{% elif state == "received" %}Application received{% else %}Apply for a place{% endif %}: {{ school_name }}</title>
@@ -14,10 +14,10 @@ script makes a photo smaller before it is sent, and nothing needs it.
 {% if turnstile_key %}<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>{% endif %}{% endif %}
 <body class="apply">
 <header class="school-head"><span class="crest" aria-hidden="true">{% if brand.crest_url %}<img src="{{ brand.crest_url }}" alt="" width="44" height="44">{% else %}{{ brand.initials }}{% endif %}</span><p>{{ school_name }}</p></header>
-<main class="sheet">
+<main class="apply-card">
 {% if state == "form" %}
   <h1>Apply for a place</h1>
-  <p class="sub">{% if closes_on %}Applications close on {{ closes_on|date:"j F Y" }}. {% endif %}{% if fee %}The form fee is N{{ fee }}: pay it at the school office. {% endif %}Every box is needed unless it says optional.</p>
+  <p class="sub">{% if closes_on %}Applications close on {{ closes_on|date:"j F Y"|nobreak }}. {% endif %}{% if fee %}The form fee is ₦{{ fee }}: pay it at the school office. {% endif %}Every box is needed unless it says optional.</p>
   {% if problem %}<div class="problem" role="alert"><p>{{ problem }}</p>{% if sent_before %}<p>If you chose any files, choose them again.</p>{% endif %}</div>{% endif %}
   <form method="post" action="/apply/" enctype="multipart/form-data" novalidate data-apply>
     <input type="hidden" name="form" value="{{ form_token }}">
