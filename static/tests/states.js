@@ -380,7 +380,7 @@ function chosen(t) {
 /** The mode (docs/cbt.md, step 6), and on a draft the way to change it. */
 function mode(t) {
   const said = t.mode_label || "Class test";
-  return `<p>Mode: ${esc(said)}.</p>${t.may_edit && t.state === "draft" ? `<p><a class="btn" href="mode/#${esc(t.id)}">Exam mode</a></p>` : ""}`;
+  return `<p>Mode: ${esc(said)}.</p>${t.may_edit && t.state === "draft" && t.level >= 0 ? `<p><a class="btn" href="mode/#${esc(t.id)}">Exam mode</a></p>` : ""}`;
 }
 
 export function testView(t, { detail = "", confirming = null, done: said = "" } = {}) {

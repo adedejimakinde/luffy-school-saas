@@ -54,7 +54,17 @@ from .models import (
     ResultSheet,
     SheetState,
 )
-from .national_ca import NotAllowed, Problem, _item, _roll_link, may_mark_uploaded, may_reopen, may_use
+from .national_ca import (
+    SECONDARY_SECTIONS,
+    NotAllowed,
+    Problem,
+    _item,
+    _roll_link,
+    may_mark_uploaded,
+    may_reopen,
+    may_use,
+    secondary_classes,
+)
 from .positions import round_percentage
 
 MAY_NOT_USE = "The CA ledger is for the principal, an administrator and the school's EMIS officer."
@@ -234,7 +244,7 @@ def _decimal(value) -> Decimal:
 
 def _seats(student_ids, terms) -> dict:
     """Each student's class for each term: the card's, else the placement's."""
-    groups = dict(ClassGroup.objects.values_list("pk", "name"))
+    groups = dict(secondary_classes().values_list("pk", "name"))
     first_sheet, card_of = {}, {}
     # Each term's card is the earliest release's, at its highest version (`cards.cards_for()`).
     cards = list(
@@ -473,7 +483,7 @@ def sessions_offered() -> list:
 
 def classes_offered() -> list:
     """`[(class, year)]` for every class whose name says its year."""
-    return [(g, year) for g in ClassGroup.objects.all() if (year := year_of(g.name))]
+    return [(g, year) for g in secondary_classes().filter(hidden_by_section=False) if (year := year_of(g.name))]
 
 
 def class_for(exam, class_group_id):
@@ -482,7 +492,7 @@ def class_for(exam, class_group_id):
     group = ClassGroup.objects.filter(pk=class_group_id).first() if class_group_id else None
     if group is None:
         raise CaLedgerRefused("That class is not one of this school's.")
-    if year_of(group.name) not in years:
+    if group.section not in SECONDARY_SECTIONS or year_of(group.name) not in years:
         raise CaLedgerRefused(
             f"The {CaExam(exam).label} sheet is for {year_label(years[0])} to {year_label(years[-1])}, "
             f"and {group.name} is not one of them."

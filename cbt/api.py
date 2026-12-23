@@ -28,6 +28,7 @@ from django.utils.text import slugify
 from ninja import Router, Schema
 
 from academics.models import ClassGroup, ClassPlacement, TermName
+from academics.sections import view_for
 from accounts.models import Membership, Role
 from typography import keep_together
 
@@ -176,7 +177,7 @@ def _term_label(term) -> str:
 def _overview(request, school) -> OverviewOut:
     term = pins.current_term()
     may_name = access.can_name(request.user, school)
-    classes = list(ClassGroup.objects.filter(is_active=True))
+    classes = list(view_for(request).reported(ClassGroup.objects.filter(is_active=True)))
     class_rows = []
     if term is not None:
         placed = {}

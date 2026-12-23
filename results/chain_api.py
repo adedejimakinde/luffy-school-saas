@@ -104,6 +104,7 @@ from django.utils.text import slugify
 from ninja import Router, Schema
 
 from academics.models import ClassGroup, ClassTeacher, Term
+from academics.sections import view_for
 from accounts.models import Role
 from accounts.session import session_auth
 
@@ -249,6 +250,8 @@ class ChainOut(Schema):
     term_id: Optional[int]
     term: Optional[str]
     rows: List[SheetRowOut]
+    #: Looking at nursery, whose report card is not made yet: said where its classes would be.
+    nursery: bool = False
 
 
 class SendBackIn(Schema):
@@ -383,7 +386,7 @@ def chain(request):
     printing = _printing(roles, sheets.values())
 
     rows = []
-    for group in ClassGroup.objects.filter(is_active=True):
+    for group in view_for(request).reported(ClassGroup.objects.filter(is_active=True)):
         sheet = sheets.get(group.pk)
         # No row is the same answer as a draft row: `open_sheet()` is
         # `get_or_create`, so a class nobody has looked at is simply unopened.
@@ -404,7 +407,11 @@ def chain(request):
                 master_broadsheet_url=_master_broadsheet_url(roles, group.pk, mine, term),
             )
         )
-    return ChainOut(term_id=term.pk, term=str(term), rows=rows)
+    view = view_for(request)
+    return ChainOut(
+        term_id=term.pk, term=view.headed(term), rows=rows,
+        nursery=not view.plain and sections.NURSERY in view.looking_at,
+    )
 
 
 def _may_print_cards(roles, group_id, mine):

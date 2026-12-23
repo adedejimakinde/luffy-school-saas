@@ -95,6 +95,12 @@ ID_CARD_VALID = "UIidcardvalid001"
 ID_CARD_EXPIRED = "UIidcardexpire01"
 
 
+#: The combined school, and its teacher of one primary class.
+COMBINED = "harbour-demo"
+PRIMARY_TEACHER = "harbour.uiprimary"
+TEACHERS = {"nursery": "Folake Adewale", "primary": "Kelechi Okoro"}
+
+
 def sit_pin(n: int) -> str:
     return f"2026{n:04d}"
 
@@ -152,6 +158,59 @@ class Command(BaseCommand):
                 self.stdout.write(f"  UI PWA's test     code {PWA_CODE}, PINs {sit_pin(1)} and {sit_pin(2)}")
                 id_cards(children[RESULTS_CLASS][:2], term)
                 self.stdout.write(f"  ID cards          /verify/{ID_CARD_VALID}/ and /verify/{ID_CARD_EXPIRED}/")
+        combined = School.objects.filter(slug=COMBINED).first()
+        if combined is not None:
+            with transaction.atomic(), schema_context(combined.schema_name):
+                every_section(combined, password)
+            self.stdout.write(f"  Harbour's nursery and primary, and {PRIMARY_TEACHER}, who teaches only Primary 3")
+
+
+def every_section(school, password):
+    """Harbour runs every section (`docs/sections.md`), for the screens of the switcher.
+
+    Sunrise stays junior and senior secondary, which is the school that must look as it
+    always did. Nursery 2 and Primary 3, six pupils each, a class teacher each and a week
+    of registers; Primary 3's teacher teaches nothing else and is the one who signs in.
+    """
+    from academics import sections
+    from attendance import services as attendance
+    from gradebook import services as gradebook
+    from gradebook.models import Assessment
+    from onboarding.build import add_usual_subjects_as
+    from schools.sections import NURSERY, PRIMARY
+
+    admin = User.objects.get(username="harbour.admin")
+    term = Term.objects.get(is_current=True)
+    for section, number, key in ((NURSERY, -96, "uinursery"), (PRIMARY, -47, "uiprimary")):
+        sections.switch_as(admin, school, section, True)
+        add_usual_subjects_as(admin, school, section)
+        group = sections.add_class_as(admin, school, section, number)
+        teacher = grant_membership(
+            User.objects.create_user(f"harbour.{key}", password, full_name=TEACHERS[section]), school, Role.TEACHER
+        )
+        academics.assign_class_teacher(group, term, teacher)
+        pupils = [
+            enroll_student(
+                User.objects.create_user(f"harbour.{key}{n:02d}", None, full_name=f"{first} {group.name.split()[0]}"),
+                school, reference=f"HAR/UI-{section[:3].upper()}-{n:02d}",
+            )
+            for n, first in enumerate(FIRST_NAMES, 1)
+        ]
+        for pupil in pupils:
+            academics.place_student(group, term, pupil)
+        # The last school days up to today, one pupil away on each.
+        day, taken = min(timezone.localdate(), term.ends_on), 0
+        while taken < 5 and day >= term.starts_on:
+            if day.weekday() < 5:
+                attendance.take_register(group, term, on=day, absent_ids=[pupils[taken].pk], by=teacher.user)
+                taken += 1
+            day -= timedelta(days=1)
+        if section == PRIMARY:
+            # Half the first test entered, so there are scores left to enter.
+            papers = Assessment.objects.filter(term=term, subject__section=PRIMARY, name="1st Test")
+            for paper in papers.order_by("subject__name")[:6]:
+                for n, pupil in enumerate(pupils):
+                    gradebook.set_score(paper, pupil, 11 + n, by=teacher.user)
 
 
 def id_cards(children, term):

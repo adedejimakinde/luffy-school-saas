@@ -1,0 +1,30 @@
+/* School sections and one section's own page. Colours and controls are design.css's. */
+.sec-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-2); }
+.dash .sec-page > * { margin: 0; }
+.sec-page h1 { font-size: var(--t-5); line-height: 1.2; }
+.sec-page h2 { font-size: var(--t-4); }
+.sec-list, .sec-classes, .sec-levels { display: grid; margin: 0; padding: 0; list-style: none; }
+.sec-list > li { display: grid; gap: var(--s-2); padding: var(--s-2) 0; border-top: 1px solid var(--divider); }
+.sec-text { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-half) var(--s-1); min-width: 0; }
+.sec-text h2 { margin: 0; }
+.sec-text p { flex: 1 1 100%; font-size: var(--t-3); }
+.sec-do, .sec-actions { display: grid; gap: var(--s-1); }
+.sec-do form, .sec-do button { width: 100%; margin: 0; }
+.sec-page button[type="submit"].sec-plain { color: var(--brand); background: var(--card); border-color: var(--field-border); }
+.sec-page button[type="submit"].sec-plain:hover { border-color: var(--brand); }
+.sec-classes { display: flex; flex-wrap: wrap; gap: var(--s-1); }
+.sec-classes li { padding: var(--s-half) var(--s-1); background: var(--bg); border-radius: 8px; }
+.sec-form { display: grid; gap: var(--s-2); margin: 0; }
+.sec-pair { display: grid; gap: var(--s-2); }
+.sec-choice { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: var(--s-1); align-items: start; min-height: var(--control); padding: var(--s-1) 0; }
+.sec-choice input { margin: 2px 0 0; }
+.sec-choice .quiet { display: block; font-size: var(--t-3); }
+.sec-levels { gap: var(--s-1); }
+.sec-levels li { display: grid; grid-template-columns: var(--control) minmax(0, 1fr); align-items: center; }
+.sec-levels li > input { width: 100%; }
+.sec-tick { display: grid; place-items: center; min-height: var(--control); }
+@media (min-width: 640px) {
+  .sec-list > li { grid-template-columns: minmax(0, 1fr) 220px; align-items: center; }
+  .sec-pair { grid-template-columns: 1fr 1fr; align-items: end; }
+  .sec-form button, .sec-actions .btn, .sec-actions button { justify-self: start; }
+}

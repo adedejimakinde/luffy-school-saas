@@ -91,6 +91,11 @@ def short_name_of(short_name: str, name: str) -> str:
     return " ".join((name or "").split(",")[0].split()) or (name or "")
 
 
+def both_secondary_sections():
+    """What a school runs until its administrator says otherwise."""
+    return ["junior", "senior"]
+
+
 class School(TenantMixin):
     """One customer school. Lives in the public schema; owns a private schema.
 
@@ -160,6 +165,13 @@ class School(TenantMixin):
     #: every change so the administrator can stop and come back to them. Only a
     #: draft: what step 1 makes is the school's own rows, read from there.
     setup_answers = models.JSONField(default=dict, blank=True)
+    #: The sections switched on (`schools.sections`, `docs/sections.md`): nursery,
+    #: primary, junior, senior. Only the administrator switches them
+    #: (`academics.sections.switch_as`). Every school from before sections runs the
+    #: two secondary ones.
+    sections = models.JSONField(default=both_secondary_sections)
+    #: Each section's own settings, by section; an absent one is its default.
+    section_setup = models.JSONField(default=dict, blank=True)
     #: When setup step 1 first made the school's classes, term and subjects.
     #: For the platform's sign-up funnel (`signup.funnel`); the step itself is
     #: judged from the school's own tables, like every step.

@@ -1,0 +1,79 @@
+{% extends "onboarding/layout.html" %}{% load static %}
+{% block title %}Section{% endblock %}
+{% block content %}
+      <link rel="stylesheet" href="{% static 'sections/sections.css' %}">
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="/setup/sections/"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg>School sections</a></nav>
+      <section class="panel sec-page" id="class">
+        <h1>{{ label }}</h1>
+        {% if problem %}<p class="problem" role="alert">{{ problem }}</p>{% elif saved %}<p class="msg" role="status">Saved.</p>{% endif %}
+        {% if classes %}
+        <h2>Classes</h2>
+        <ul class="sec-classes">{% for g in classes %}<li>{{ g.name }}</li>{% endfor %}</ul>
+        {% else %}
+        <p class="quiet">No classes in {{ label }} yet. Add {{ next_level.name }} first.</p>
+        {% endif %}
+        <form method="post" class="sec-form">{% csrf_token %}<input type="hidden" name="form" value="class">
+          <div class="sec-pair">
+            <label class="field" for="level">Level<select id="level" name="level">{% for lv in offered %}<option value="{{ lv.number }}"{% if lv.number == next_level.number %} selected{% endif %}>{{ lv.name }}</option>{% endfor %}</select></label>
+            <label class="field" for="arm">Arm <span class="hint">A, B or a name. Leave it empty for one class.</span><input id="arm" name="arm" maxlength="20" autocomplete="off"></label>
+          </div>
+          <button type="submit">Add class</button>
+        </form>
+      </section>
+      {% if nursery or primary %}
+      <section class="panel sec-page" id="subjects">
+        <h2>Subjects</h2>
+        {% if offer_subjects %}
+        <p class="quiet">No subjects in {{ label }} yet. {% if primary %}Add the usual list, each with 1st Test 20, 2nd Test 20 and Exam 60, then change what you need.{% else %}Add the usual list for the timetable, then change what you need.{% endif %}</p>
+        <form method="post" class="sec-form">{% csrf_token %}<input type="hidden" name="form" value="subjects">
+          <button type="submit" class="sec-plain">Add the usual subjects</button>
+        </form>
+        {% else %}
+        <p><a href="/teaching/">Change {{ label }} subjects{% if primary %}, tests and exam{% endif %}</a></p>
+        {% endif %}
+      </section>
+      {% endif %}
+      {% if not nursery %}
+      <section class="panel sec-page" id="scores">
+        <h2>Who enters scores</h2>
+        <form method="post" class="sec-form">{% csrf_token %}<input type="hidden" name="form" value="scores">
+          <label class="sec-choice"><input type="radio" name="enters" value="class"{% if class_teacher %} checked{% endif %}><span><strong>Class teacher enters every subject</strong><span class="quiet">A specialist teacher can still be given a subject in Who teaches what.</span></span></label>
+          <label class="sec-choice"><input type="radio" name="enters" value="subject"{% if not class_teacher %} checked{% endif %}><span><strong>Subject teachers enter their subjects</strong><span class="quiet">Set in Who teaches what.</span></span></label>
+          <button type="submit" class="sec-plain">Save who enters scores</button>
+        </form>
+      </section>
+      {% endif %}
+      {% if primary %}
+      <section class="panel sec-page" id="positions">
+        <h2>Position in class</h2>
+        <form method="post" class="sec-form">{% csrf_token %}<input type="hidden" name="form" value="positions">
+          <label class="sec-choice"><input type="checkbox" name="show" value="1"{% if positions %} checked{% endif %}><span><strong>Print each pupil's position in class on primary report cards</strong><span class="quiet">Report cards already sent home keep what they showed. Secondary has its own setting in Setup.</span></span></label>
+          <button type="submit" class="sec-plain">Save position in class</button>
+        </form>
+      </section>
+      <section class="panel sec-page" id="names">
+        <h2>What the levels are called</h2>
+        <form method="post" class="sec-form">{% csrf_token %}<input type="hidden" name="form" value="names">
+          <label class="sec-choice"><input type="radio" name="names" value="primary"{% if not basic %} checked{% endif %}><span><strong>Primary 1 to Primary 6</strong></span></label>
+          <label class="sec-choice"><input type="radio" name="names" value="basic"{% if basic %} checked{% endif %}><span><strong>Basic 1 to Basic 6</strong></span></label>
+          <p class="quiet">This is for classes you add from now on. Classes you already have keep their names.</p>
+          <button type="submit" class="sec-plain">Save level names</button>
+        </form>
+      </section>
+      {% endif %}
+      {% if nursery %}
+      <section class="panel sec-page" id="levels">
+        <h2>Levels</h2>
+        <p class="quiet">Rename a level, untick one you do not run, or add one such as Kindergarten or Reception.</p>
+        <form method="post" class="sec-form">{% csrf_token %}<input type="hidden" name="form" value="levels">
+          <ul class="sec-levels">
+            {% for lv in levels %}<li><label class="sec-tick"><input type="checkbox" name="on-{{ forloop.counter0 }}" value="1"{% if lv.on %} checked{% endif %}><span class="sr">Run {{ lv.name }}</span></label><input name="name-{{ forloop.counter0 }}" value="{{ lv.name }}" maxlength="40" aria-label="Name of level {{ forloop.counter }}"></li>
+            {% endfor %}
+            {% if levels|length < 12 %}<li><label class="sec-tick"><input type="checkbox" name="on-{{ levels|length }}" value="1" checked><span class="sr">Run the new level</span></label><input name="name-{{ levels|length }}" maxlength="40" aria-label="Name of a new level" placeholder="Add a level"></li>{% endif %}
+          </ul>
+          <button type="submit" class="sec-plain">Save levels</button>
+        </form>
+      </section>
+      <section class="panel sec-page"><h2>Report cards</h2><p>Nursery report coming soon. Registers, fees, parents and the timetable work now.</p></section>
+      {% endif %}
+{% endblock %}

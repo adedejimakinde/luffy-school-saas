@@ -47,6 +47,7 @@ from ninja import Router, Schema
 from academics import details, national
 from academics import services as academics
 from academics.models import ClassGroup, ClassPlacement, Term
+from academics.sections import view_for
 from accounts import bulk, guardian_contacts
 from accounts import services as accounts_services
 from accounts.models import (
@@ -238,6 +239,16 @@ def roll(request):
             )
         )
 
+    hidden = {g.pk for g in groups if g.hidden_by_section}
+    if hidden:
+        # A section that is switched off keeps its pupils and shows none of them.
+        memberships = [m for m in memberships if placements.get(m.pk) not in hidden]
+    view = view_for(request)
+    if not view.plain:
+        # The classes they are looking at, and children with no class yet, who need one.
+        shown = {g.pk for g in view.classes(ClassGroup.objects.all())}
+        memberships = [m for m in memberships if placements.get(m.pk) is None or placements[m.pk] in shown]
+        groups = [g for g in groups if g.pk in shown]
     recorded = details.details_for(m.pk for m in memberships)
     children = [
         EnrolledChildOut(

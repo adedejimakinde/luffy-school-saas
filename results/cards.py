@@ -431,9 +431,9 @@ def _freeze(
     released_by_id = getattr(by, "pk", by)
     # Once per release, for the reason the bands are read once above: one
     # class's cards agree about whether they print a position.
-    from .look import settings as card_settings
+    from .look import prints_position
 
-    position_printed = card_settings().show_position
+    position_printed = prints_position(sheet.class_group)
     # The layout, read once for the same reason: one class's cards print in one
     # template. A revision hands in its predecessor's, so reissuing a card never
     # redraws it in a template the school has chosen since.
@@ -444,7 +444,7 @@ def _freeze(
     if layout is _LIVE_LAYOUT:
         from . import oyo
 
-        layout = oyo.scheme_of(term)
+        layout = oyo.scheme_for(term, sheet.class_group)
     # The Oyo sheet's own figures, read once per release for the whole class:
     # the third term's cumulative average ranks the class, so it is about the
     # other children too (`oyo.third_term_figures()`).

@@ -79,7 +79,10 @@ from typing import Optional
 
 from django.db.models import prefetch_related_objects
 
+from schools.sections import SECONDARY, group_of
+
 from . import class_print, grades, ogun_card, oyo, positions
+from .models import CardTemplate
 
 #: Who may see a class's broadsheet: who may print its cards.
 may_see = class_print.may_print
@@ -238,11 +241,11 @@ def _oyo_values(marks, total, grade, third=None):
 
 def build(class_group, term) -> Sheet:
     """The class's sheet for `term`, released or live. Writes nothing."""
-    from .look import settings as card_settings
+    from .look import prints_position
 
     sheet = class_print.sheet_of(class_group, term)
     released = class_print.is_released(sheet)
-    show_position = card_settings().show_position
+    show_position = prints_position(class_group)
     if released:
         return _from_the_cards(class_group, term, sheet, show_position)
     return _from_the_marks(class_group, term, show_position)
@@ -363,9 +366,9 @@ def _from_the_marks(class_group, term, show_position):
     assessments = cards._assessments_for(term, results.subject_ids)
     scores = cards._scores_for(assessments, ids)
     bands = grades.scale()
-    if oyo.is_oyo_term(term):
+    if oyo.scheme_for(term, class_group) == CardTemplate.OYO:
         return _oyo_from_the_marks(class_group, term, show_position, results, names, subjects, assessments, scores, bands)
-    ogun = ogun_card.is_ogun()
+    ogun = ogun_card.is_ogun() and group_of(class_group.section) == SECONDARY
 
     papers_of = {}
     for assessment in assessments:

@@ -44,11 +44,13 @@ export function chain({
   focus = null,
   printing = null,
   unmarked = null,
+  nursery = false,
 } = {}) {
   return [
     '<section class="state state-chain" data-state="chain">',
     "<h1>Results</h1>",
     `<p class="term">${esc(term)}</p>`,
+    nursery ? "<p>Nursery report coming soon. Registers, fees and the timetable work now.</p>" : "",
     '<ul class="classes stack-list">',
     rows
       .map((row) => classRow(row, notes[row.class_group_id], { asking, telling, confirming, focus, printing, unmarked }))

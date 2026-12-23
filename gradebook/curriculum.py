@@ -28,6 +28,8 @@ from django.db.models import Max
 
 from academics import services as academics
 from academics.models import ClassGroup, Term
+from schools import sections
+from schools.sections import NURSERY, SECONDARY
 
 from .models import Assessment, Score, Subject
 
@@ -84,8 +86,10 @@ def _code(value):
     return code
 
 
-def _taken(model, field, value, *, besides=None):
-    rows = model.objects.filter(**{f"{field}__iexact": value})
+def _taken(field, value, section, *, besides=None):
+    """Is this name or code another subject's in the same section? Primary has its own
+    Mathematics beside Secondary's (`docs/sections.md`)."""
+    rows = Subject.objects.filter(**{f"{field}__iexact": value, "section": section})
     if besides is not None:
         rows = rows.exclude(pk=besides)
     return rows.exists()
@@ -94,24 +98,41 @@ def _taken(model, field, value, *, besides=None):
 # -- subjects ---------------------------------------------------------------------------------
 
 
-def create_subject_as(actor, school, name, code):
+def _levels(school, section, wanted) -> list:
+    """The levels that take a subject, as numbers. Empty is every level of the section."""
+    offered = [lv.number for s in sections.sections_in(section) for lv in sections.levels(school, s)]
+    chosen = sorted(set(wanted or ()))
+    if any(number not in offered for number in chosen):
+        raise CurriculumRefused("Choose levels from the list.")
+    return [] if len(chosen) == len(offered) else chosen
+
+
+def create_subject_as(actor, school, name, code, *, section=SECONDARY, levels=()):
     _require_authority(actor, school)
+    if section not in sections.groups(school):
+        raise CurriculumRefused("Choose one of the sections your school runs.")
     name, code = _text(name, "subject", 100), _code(code)
-    if _taken(Subject, "name", name):
+    if _taken("name", name, section):
         raise CurriculumRefused(f"{name} is already a subject here.")
-    if _taken(Subject, "code", code):
+    if _taken("code", code, section):
         raise CurriculumRefused(f"The code {code} is already used by another subject.")
-    return _clean(Subject(name=name, code=code), "subject")
+    return _clean(
+        Subject(name=name, code=code, section=section, levels=_levels(school, section, levels)), "subject"
+    )
 
 
-def update_subject_as(actor, school, subject, name, code, is_active):
+def update_subject_as(actor, school, subject, name, code, is_active, *, levels=None):
+    """`levels` is left as it is when it is None."""
     _require_authority(actor, school)
+    section = subject.section
     name, code = _text(name, "subject", 100), _code(code)
-    if _taken(Subject, "name", name, besides=subject.pk):
+    if _taken("name", name, section, besides=subject.pk):
         raise CurriculumRefused(f"{name} is already a subject here.")
-    if _taken(Subject, "code", code, besides=subject.pk):
+    if _taken("code", code, section, besides=subject.pk):
         raise CurriculumRefused(f"The code {code} is already used by another subject.")
     subject.name, subject.code, subject.is_active = name, code, bool(is_active)
+    if levels is not None:
+        subject.levels = _levels(school, section, levels)
     return _clean(subject, "subject")
 
 
@@ -201,7 +222,7 @@ def _require_no_class_in_the_chain(term, subject, doing):
             )
 
 
-def _require_not_the_oyo_sheet(term, doing):
+def _require_not_the_oyo_sheet(term, subject, doing):
     """The Oyo State sheet's seven papers are the Ministry's, and are not reshaped here.
 
     `docs/oyo-template.md`. A term on the Oyo scheme has exactly the sheet's papers
@@ -211,7 +232,7 @@ def _require_not_the_oyo_sheet(term, doing):
     """
     from results import oyo
 
-    if oyo.is_oyo_term(term):
+    if subject.section == SECONDARY and oyo.is_oyo_term(term):
         raise CurriculumRefused(
             f"This term is on the Oyo State sheet, whose papers are fixed by the Ministry, "
             f"so you cannot {doing} here."
@@ -223,7 +244,9 @@ def create_paper_as(actor, school, subject, name, max_score):
     term = current_term()
     if term is None:
         raise CurriculumRefused("No term is open, so there is nothing to add a paper to. Set the current term first.")
-    _require_not_the_oyo_sheet(term, "add a paper")
+    if subject.section == NURSERY:
+        raise CurriculumRefused("Nursery has no papers yet: the nursery report is coming soon.")
+    _require_not_the_oyo_sheet(term, subject, "add a paper")
     name, out_of = _text(name, "paper", 64), _out_of(max_score)
     if Assessment.objects.filter(term=term, subject=subject, name__iexact=name).exists():
         raise CurriculumRefused(f"{subject.name} already has a paper called {name} this term.")
@@ -243,7 +266,7 @@ def update_paper_as(actor, school, paper, name, max_score):
     with transaction.atomic():
         paper = Assessment.objects.select_for_update().get(pk=paper.pk)
         if paper.part:
-            _require_not_the_oyo_sheet(paper.term, "change one of its papers")
+            _require_not_the_oyo_sheet(paper.term, paper.subject, "change one of its papers")
         if (
             Assessment.objects.filter(term=paper.term, subject=paper.subject, name__iexact=name)
             .exclude(pk=paper.pk)
@@ -264,7 +287,7 @@ def delete_paper_as(actor, school, paper):
     with transaction.atomic():
         paper = Assessment.objects.select_for_update().get(pk=paper.pk)
         if paper.part:
-            _require_not_the_oyo_sheet(paper.term, "remove one of its papers")
+            _require_not_the_oyo_sheet(paper.term, paper.subject, "remove one of its papers")
         if _marks_in(paper):
             raise CurriculumRefused(f"{paper.name} already has marks, so it cannot be removed.")
         _require_no_class_in_the_chain(paper.term, paper.subject, "remove a paper from")

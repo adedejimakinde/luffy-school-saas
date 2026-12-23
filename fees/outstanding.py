@@ -18,6 +18,9 @@ terms)" wherever it is shown, with **"of which this term"** as a smaller line.
   rule reminders already chose them by. A child who has left (G-16) has no
   placement in a term they did not finish, so is not counted; their account is
   still read on its own page.
+- *In a section that is on*: a section the administrator has switched off keeps its
+  pupils and their accounts, hidden, so its classes are counted nowhere until it is
+  switched on again (`docs/sections.md`). A family still reads its own account.
 - *Owing*: a balance above zero. A family in credit is not netted against one
   that owes.
 - *Of which this term*: for each owing child, the part of their balance that
@@ -46,9 +49,18 @@ from dataclasses import dataclass
 
 from django.db import connection
 
+#: Whether a child's class `g` is counted: not in a section that is switched off, and in one
+#: of `%(sections)s` when that is given. A child in no class this term is the school's, and no
+#: one section's. The dashboard's other sums use it too (`home.facts`).
+IN_SECTION = """
+g.hidden_by_section IS NOT TRUE
+AND (%(sections)s::text[] IS NULL OR g.section = ANY(%(sections)s::text[]))
+"""
+
 #: One row per owing child placed in the term: `(student id, class id, whole
 #: balance, of which this term)`. `%(term)s` is the term; `%(class_group)s`
-#: narrows to one class, or is NULL for every class.
+#: narrows to one class, or is NULL for every class, and `%(sections)s` to the classes of some
+#: sections, or is NULL.
 OWING_SQL = """
 SELECT o.sid, o.gid, o.total, LEAST(GREATEST(o.this_term, 0), o.total) AS of_this_term
 FROM (
@@ -56,8 +68,9 @@ FROM (
            coalesce(sum(e.amount_kobo), 0) AS total,
            coalesce(sum(e.amount_kobo) FILTER (WHERE e.term_id = p.term_id), 0) AS this_term
     FROM academics_classplacement p
+    JOIN academics_classgroup g ON g.id = p.class_group_id
     LEFT JOIN fees_feeledgerentry e ON e.student_membership_id = p.student_membership_id
-    WHERE p.term_id = %(term)s
+    WHERE p.term_id = %(term)s AND (""" + IN_SECTION + """)
       AND (%(class_group)s::bigint IS NULL OR p.class_group_id = %(class_group)s::bigint)
     GROUP BY p.student_membership_id, p.class_group_id, p.term_id
 ) o
@@ -92,7 +105,7 @@ def owing(term, class_group=None) -> dict:
     term_id = getattr(term, "pk", term)
     group_id = getattr(class_group, "pk", class_group)
     with connection.cursor() as cursor:
-        cursor.execute(OWING_SQL, {"term": term_id, "class_group": group_id})
+        cursor.execute(OWING_SQL, {"term": term_id, "class_group": group_id, "sections": None})
         return {
             sid: Owing(sid, gid, int(total), int(this_term))
             for sid, gid, total, this_term in cursor.fetchall()

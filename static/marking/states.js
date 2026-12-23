@@ -20,7 +20,7 @@ import { copyNote } from "../web/snapshots.js";
  */
 export function choose({
   term = "", assessments = [], classes = [], asOf = null, timeZone, now, held = [], may_set_up = false, narrowed, pairs = [],
-  conflicts = [],
+  conflicts = [], paper = null,
 } = {}) {
   // Only from a live answer: never from a failed fetch or the phone's copy.
   if ((!assessments.length || !(narrowed || classes.length)) && !asOf) {
@@ -39,6 +39,19 @@ export function choose({
       }) +
       "</section>"
     );
+  }
+  if (paper) {
+    // Only the classes that take it, so a mark cannot be put against the wrong section.
+    const taking = classes.filter((g) => paper.takes.includes(g.id));
+    return [
+      '<section class="state state-choose" data-state="choose">',
+      '<button type="button" class="again" data-action="back">All papers</button>',
+      `<h1>${esc(paper.subject)} &middot; ${esc(paper.name)}</h1>`,
+      `<p class="term">${esc(term)}</p>`,
+      taking.length ? "<p>Which class?</p>" : "<p>No class takes this subject yet.</p>",
+      classList(taking),
+      "</section>",
+    ].join("");
   }
   return [
     '<section class="state state-choose" data-state="choose">',
@@ -59,19 +72,14 @@ export function choose({
       )
       .join(""),
     "</ul>",
-    narrowed ? "" : "<p>Which class?</p>",
-    '<ul class="classes">',
-    classes
-      .map(
-        (g) =>
-          `<li><button type="button" data-action="pick-class" ` +
-          `data-class="${esc(g.id)}">${esc(g.name)}</button></li>`,
-      )
-      .join(""),
-    "</ul>",
+    narrowed || assessments.some((a) => a.takes) ? "" : "<p>Which class?</p>",
+    assessments.some((a) => a.takes) ? "" : classList(classes),
     "</section>",
   ].join("");
 }
+
+const classList = (classes) =>
+  `<ul class="classes">${classes.map((g) => `<li><button type="button" data-action="pick-class" data-class="${esc(g.id)}">${esc(g.name)}</button></li>`).join("")}</ul>`;
 
 /** A value for a sentence: a number, or what an emptied box meant. */
 const valueText = (value, cleared) => (value === null || value === undefined || value === "" ? cleared : String(value));

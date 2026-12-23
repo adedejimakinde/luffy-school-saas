@@ -33,6 +33,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 from accounts import throttling
 from accounts.models import SignInScope
 from schools.hosts import school_host
+from schools.sections import SECTION_CHOICES
 
 from . import service, turnstile
 from .models import HeardFrom, Role, SignUp
@@ -165,6 +166,7 @@ def sign_up(request):
         pending = _pending(request)
         if pending is not None and pending.verified_at is None:
             form.update(
+                sections=pending.sections,
                 full_name=pending.full_name,
                 role=pending.role,
                 school_name=pending.school_name,
@@ -175,6 +177,7 @@ def sign_up(request):
     error = error_field = None
     if request.method == "POST" and not closed:
         form = {key: request.POST.get(key, "").strip() for key in form}
+        form["sections"] = request.POST.getlist("sections")
         try:
             signup = service.start(
                 request.POST,
@@ -204,6 +207,7 @@ def sign_up(request):
             error_field=error_field,
             closed=closed,
             roles=Role.choices,
+            sections=SECTION_CHOICES,
             heard_choices=HeardFrom.choices,
             turnstile_key=turnstile.site_key(),
         ),

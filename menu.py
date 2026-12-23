@@ -34,6 +34,7 @@ from typing import Optional
 from django import template
 
 from accounts.models import MEMBERSHIP_GRANTING_ROLES, Role
+from academics.sections import view_for
 from academics.services import PLACEMENT_ROLES, SETUP_ROLES
 from attendance.absences import VIEWING_ROLES as ABSENCE_ROLES
 from attendance.services import MARKING_ROLES as REGISTER_ROLES
@@ -49,6 +50,7 @@ from results.api import POSITION_VIEWING_ROLES
 from results.comments_api import VIEWING_ROLES as REMARK_ROLES
 from results.national_ca import USING_ROLES as NATIONAL_CA_ROLES
 from results.services import OPENING_ROLES as CHAIN_ROLES
+from schools.sections import NURSERY, PRIMARY
 from schoolsite.access import READING_ROLES as WEBSITE_ROLES
 from timetable.services import MY_TIMETABLE_ROLES
 from timetable.services import READING_ROLES as TIMETABLE_ROLES
@@ -171,15 +173,36 @@ PLATFORM_LINKS = (
 )
 
 
+#: Links that do not apply to a section, whoever is asking (`docs/sections.md`, "What each
+#: section shows"). A link is hidden when none of the sections being looked at has it.
+#: Results stays for nursery: it is where "Nursery report coming soon" is said.
+NOT_IN = {
+    "national-ca": frozenset({NURSERY, PRIMARY}),
+    "marking": frozenset({NURSERY}),
+    "comments": frozenset({NURSERY}),
+    "tests": frozenset({NURSERY}),
+    "exam-slips": frozenset({NURSERY}),
+    "broadsheet": frozenset({NURSERY}),
+}
+
+
+def hidden_in(view) -> frozenset:
+    """The keys of the links this person is not shown for the section they are looking at."""
+    if view.plain:
+        return frozenset()
+    looking = set(view.looking_at)
+    return frozenset(key for key, groups in NOT_IN.items() if looking <= groups)
+
+
 def platform_menu(current: str) -> Menu:
     return Menu(groups=(Group("Platform", PLATFORM_LINKS),), tabs=(), current=current, platform=True)
 
 
-def menu_for(roles, current: str, also=frozenset()) -> Menu:
+def menu_for(roles, current: str, also=frozenset(), hidden=frozenset()) -> Menu:
     """`also` names links this login holds by a permission rather than a role: an exam
     officer's exam slips page (`cbt.access.menu_keys()`)."""
     roles = set(roles)
-    shown = [link for link in LINKS if link.roles & roles or link.key in also]
+    shown = [link for link in LINKS if (link.roles & roles or link.key in also) and link.key not in hidden]
 
     groups, seen = [], {}
     for link in shown:
@@ -191,7 +214,7 @@ def menu_for(roles, current: str, also=frozenset()) -> Menu:
     tabs = ()
     leading = next((role for role in _LEADING if role in roles), None)
     if leading is not None:
-        keys = list(TABS[leading])
+        keys = [key for key in TABS[leading] if key not in hidden]
         if current in BY_KEY and BY_KEY[current] in shown and current not in keys:
             keys[-1] = current
         tabs = tuple(BY_KEY[key] for key in keys)
@@ -224,13 +247,14 @@ def _menu(context, current):
     if _is_platform_page(request):
         return platform_menu(current)
     roles = getattr(request, "school_roles", frozenset())
-    also = frozenset()
+    also = hidden = frozenset()
     if roles:
         # Asked once per request: `shell_open` and `shell_close` both build the menu.
         also = getattr(request, "_menu_also", None)
         if also is None:
             also = request._menu_also = named_keys(roles, request.user, request.school)
-    return menu_for(roles, current, also)
+        hidden = hidden_in(view_for(request))
+    return menu_for(roles, current, also, hidden)
 
 
 def named_keys(roles, actor, school) -> frozenset:
@@ -388,6 +412,12 @@ def shell_open(context, current):
     # menu there is a person icon and Sign out.
     personal = signed_in and path not in OFFLINE_PAGES
     name = (user.get_full_name() or user.get_username()) if personal else ""
+    # The section switcher is one person's choice, so it is personal too: never on the
+    # offline pages, whose lists name each class's section instead.
+    sections = None
+    if personal and school is not None:
+        view = view_for(request)
+        sections = None if view.plain else view
     # The setup chip: an administrator's, until the school's setup is first
     # finished, and never on the offline pages, which carry nothing personal.
     # `onboarding.progress.for_request()` reads nothing for anybody else.
@@ -412,6 +442,7 @@ def shell_open(context, current):
             else _role_names(getattr(request, "school_roles", ())) if personal else ""
         ),
         "setup_chip": setup_chip,
+        "sections": sections,
         # The school's crest, name and colour in place of Classnode's, for a
         # member here (`schools/brand.py`); "Powered by Classnode" under the menu.
         "brand": _brand(context),

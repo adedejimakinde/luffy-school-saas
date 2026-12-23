@@ -59,6 +59,7 @@ from django.utils import timezone
 from academics import national
 from academics.models import ClassGroup, ClassPlacement, StudentDetails, Term, TermName
 from accounts.models import Membership, Role
+from schools.sections import SECONDARY, sections_in
 
 from .models import (
     ClassYear,
@@ -275,14 +276,26 @@ def _read(term, classes) -> _Term:
     )
 
 
+#: The Federal upload, and the exam bodies' sheets, are for JSS and SS (`docs/sections.md`).
+SECONDARY_SECTIONS = sections_in(SECONDARY)
+NOT_SECONDARY = "This page is for JSS and SS classes, and your school runs no secondary section."
+
+
+def secondary_classes():
+    """This school's JSS and SS classes: the only ones any of these pages reads."""
+    return ClassGroup.objects.filter(section__in=SECONDARY_SECTIONS)
+
+
 def classes_for(class_group_id=None) -> list:
     """The one class asked for, or every class still taught."""
     if class_group_id:
         group = ClassGroup.objects.filter(pk=class_group_id).first()
         if group is None:
             raise NationalCaRefused("That class is not one of this school's.")
+        if group.section not in SECONDARY_SECTIONS:
+            raise NationalCaRefused(f"National CA is for JSS and SS classes, and {group.name} is not one.")
         return [group]
-    return list(ClassGroup.objects.filter(is_active=True))
+    return list(secondary_classes().filter(is_active=True))
 
 
 def _state_of(read, class_id) -> str:
@@ -596,7 +609,7 @@ def _prior_rows(term, classes, read, components):
             )
         )
     wanted = {c.pk for c in classes}
-    every_class = {c.pk for c in ClassGroup.objects.filter(is_active=True)} <= wanted
+    every_class = {c.pk for c in secondary_classes().filter(is_active=True)} <= wanted
     details = {
         r[0]: (r[1], r[2])
         for r in StudentDetails.objects.filter(student_membership_id__in=ids).values_list(

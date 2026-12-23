@@ -871,6 +871,7 @@ async function startASignUp(page) {
   await page.fill("#full_name", "Adaeze Okafor");
   await page.selectOption("#role", { index: 1 });
   await page.fill("#school_name", "Sunrise Test College");
+  await page.check('[name="sections"][value="junior"]');
   await page.fill("#email", `screens-${Date.now()}@example.com`);
   await page.fill("#phone", "0803 412 7781");
   await page.fill("#password", "a-long-password-1");

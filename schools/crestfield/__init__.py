@@ -35,6 +35,8 @@ school in Abeokuta at the end of its first term:
   students part way (`PART_WAY`: started, some questions answered, not submitted, an
   hour of extra time for a power cut), so `/tests/live/` has a sitting to show, and
   `cfc.teacher` is named invigilator of the test (`INVIGILATOR`).
+- **Nursery and primary**, five classes of six pupils (`young.py`): Primary 3's Standard
+  report cards released, Primary 6 waiting on the principal, Primary 1 open for scores.
 - **Its website**, Modern Campus with the school's details and drawn photos, published.
 
 ## What keeps it apart from real schools
@@ -75,8 +77,10 @@ from django.db import connection, transaction
 from django.utils import timezone
 from django_tenants.utils import schema_context, schema_exists
 
+from schools.sections import SECTIONS
+
 from . import people as cast
-from . import questions
+from . import questions, young
 
 SLUG = "crestfield"
 SCHEMA = "crestfield"
@@ -277,11 +281,14 @@ def build(school, passwords, *, write=print, per_class=PER_CLASS):
     """Everything in the school. `per_class` is smaller only in the tests."""
     rng = random.Random(SLUG)
     by_class, guardians = cast.roll([name for name, _ in CLASSES], per_class, SLUG)
+    pupils, their_guardians = young.roll(per_class, SLUG, {c.name for each in by_class.values() for c in each})
     with transaction.atomic():
-        staff, children, parents = _public_side(school, passwords, by_class, guardians)
+        staff, children, parents = _public_side(
+            school, passwords, {**by_class, **pupils}, [*guardians, *their_guardians]
+        )
     write(f"  {len(staff)} staff, {len(children)} students, {len(parents)} guardians.")
     with schema_context(school.schema_name), transaction.atomic():
-        _school(school, staff, children, parents, by_class, rng, write)
+        _school(school, staff, children, parents, by_class, pupils, rng, write)
     from onboarding.progress import progress_for
 
     progress_for(school)  # every step holds, so it is written down as finished
@@ -323,6 +330,7 @@ def _public_side(school, passwords, by_class, guardians):
     school.name, school.is_active = NAME, True
     school.contact_email = school.about = school.address = school.phone = ""
     school.lga = school.school_code = ""
+    school.sections, school.section_setup = list(SECTIONS), {}
     school.setup_completed_at = school.contact_email_later_at = school.crest_later_at = None
     school.save()
 
@@ -341,7 +349,7 @@ def _public_side(school, passwords, by_class, guardians):
     for key, role, full_name in cast.OFFICE:
         user = _user(key, full_name, email=cast.staff_email(key), password=passwords.get(key))
         staff[key] = member(user, role)
-    for key, full_name, _keeps in cast.TEACHERS:
+    for key, full_name, _keeps in (*cast.TEACHERS, *young.TEACHERS):
         user = _user(key, full_name, email=cast.staff_email(key), password=passwords.get(key))
         staff[key] = member(user, Role.TEACHER)
 
@@ -355,6 +363,12 @@ def _public_side(school, passwords, by_class, guardians):
             user = _user(f"s{number:03d}", child.name)
             reference = f"CFC/{entered}/{number:03d}"
             children[id(child)] = member(user, Role.STUDENT, reference=reference)
+    # After the 300, so no student's number moves.
+    for class_name, _ in young.CLASSES:
+        for child in by_class[class_name]:
+            number += 1
+            user = _user(f"s{number:03d}", child.name)
+            children[id(child)] = member(user, Role.STUDENT, reference=f"CFC/{this_year}/{number:03d}")
 
     admin = staff["admin"].user
     parents = []
@@ -436,7 +450,7 @@ def session_of(starts):
     return f"{year}/{year + 1}"
 
 
-def _school(school, staff, children, parents, by_class, rng, write):
+def _school(school, staff, children, parents, by_class, pupils, rng, write):
     from academics import services as academics
     from academics.models import TermName
     from cbt import officers, pins
@@ -493,6 +507,7 @@ def _school(school, staff, children, parents, by_class, rng, write):
     _results(groups, placed, term, staff, keeps, ability, rng)
     write("  fees ...")
     _fees(groups, placed, term, days, staff["bursar"].user, rng)
+    young.build(school, term, days, staff, children, pupils, write=write)
 
     officers.name_as(principal, school, staff["vp"].pk, note="Runs the CBT room")
     pins.print_class_as(admin, school, groups[SLIPS_FOR].pk)
@@ -574,7 +589,7 @@ def _registers(groups, placed, term, days, staff, keeps, rng):
     """Every school day. About one child in twenty away on any day; three away often."""
     from attendance import services as attendance
 
-    often = {placed[name][seat % len(placed[name])].pk for name, seat in (("JSS 3B", 7), ("SS 2A", 12), ("JSS 1B", 19))}
+    often = {placed[name][seat % len(placed[name])].pk for name, seat in (("JSS 3B", 7), ("SS 2A", 12), ("JSS 1B", 19)) if name in placed}
     for name, group in groups.items():
         by = staff[keeps[name]].user
         for day in days:
@@ -630,7 +645,7 @@ def _said(table, average, rng):
     return table[-1][1]
 
 
-def _results(groups, placed, term, staff, keeps, ability, rng):
+def _results(groups, placed, term, staff, keeps, ability, rng, *, released=RELEASED, still_with_teachers=OPEN):
     """Ratings and both remarks, then each class walked as far as its stage."""
     from results import checker, comments, ratings
     from results import services as chain
@@ -644,7 +659,7 @@ def _results(groups, placed, term, staff, keeps, ability, rng):
     for name, group in groups.items():
         teacher = staff[keeps[name]].user
         sheet = chain.open_sheet(group, term, principal)
-        still_open = name in OPEN
+        still_open = name in still_with_teachers
         for n, child in enumerate(placed[name]):
             average = ability[child.pk]
             for trait in traits:
@@ -662,7 +677,7 @@ def _results(groups, placed, term, staff, keeps, ability, rng):
         seen = unmarked.count(sheet.class_group, sheet.term)
         chain.submit(sheet, teacher, unmarked=seen)
         chain.check(sheet, vp, unmarked=seen)
-        if name in RELEASED:
+        if name in released:
             chain.approve(sheet, principal, unmarked=seen)
             chain.release(sheet, principal)
             # The result checker's slips, printed as the office prints them
@@ -782,7 +797,7 @@ def _paid_on(days, rng):
     return days[min(len(days) - 1, int(rng.triangular(0, len(days), 0)))]
 
 
-def _fees(groups, placed, term, days, bursar, rng):
+def _fees(groups, placed, term, days, bursar, rng, *, tuition=TUITION):
     """Each class billed; about half paid in full, a third part-paid, the rest owing."""
     from fees import billing
     from fees import services as fees
@@ -790,13 +805,13 @@ def _fees(groups, placed, term, days, bursar, rng):
 
     methods = (PaymentMethod.BANK_TRANSFER, PaymentMethod.BANK_TRANSFER, PaymentMethod.POS, PaymentMethod.CASH)
     for name, group in groups.items():
-        tuition = TUITION[name.split()[0]]
+        fee = tuition[name.split()[0]]
         bill = billing.open_bill(group, term)
-        billing.add_line(bill, "Tuition", tuition * KOBO)
+        billing.add_line(bill, "Tuition", fee * KOBO)
         for line, amount in LEVIES:
             billing.add_line(bill, line, amount * KOBO)
         billing.apply(bill, by=bursar)
-        owed = tuition + sum(amount for _, amount in LEVIES)
+        owed = fee + sum(amount for _, amount in LEVIES)
         for child in placed[name]:
             roll = rng.random()
             if roll < 0.5:

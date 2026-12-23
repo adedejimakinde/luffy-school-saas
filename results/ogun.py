@@ -51,6 +51,7 @@ from django.db import transaction
 from academics.models import Term
 from academics.services import can_set_up
 from gradebook.models import Assessment, Score, Subject
+from schools.sections import SECONDARY, runs_secondary
 
 from . import ratings
 from .models import (
@@ -166,8 +167,8 @@ def _is_ogun_set(papers) -> bool:
 
 
 def apply_assessments(term, applied: Applied):
-    """The sheet's four papers for every active subject in `term`. See the module."""
-    for subject in Subject.objects.filter(is_active=True).order_by("name"):
+    """The sheet's four papers for every active secondary subject in `term`. See the module."""
+    for subject in Subject.objects.filter(is_active=True, section=SECONDARY).order_by("name"):
         label = f"{subject.name}, {term}"
         papers = list(
             Assessment.objects.select_for_update()
@@ -280,6 +281,10 @@ def set_template_as(actor, school, template: str):
     _require_authority(actor, school)
     if template not in CardTemplate.values:
         raise TemplateRefused("Choose the Standard card, the Ogun State card or the Oyo State card.")
+    if template != CardTemplate.STANDARD and not runs_secondary(school):
+        raise TemplateRefused(
+            "The state templates are for JSS and SS classes, and your school runs no secondary section."
+        )
     # Audit finding G-09. Choosing the Ogun card switches both conduct
     # sections on, hides, adds and renames traits, rewords the scale and turns
     # the class position on; choosing either changes the layout the cards are

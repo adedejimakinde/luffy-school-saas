@@ -38,6 +38,8 @@ it was shown, so the second writer is refused and can be told what changed.
 from django.db import models
 from django.db.models import Q, Sum
 
+from schools.sections import GROUP_CHOICES, SECONDARY, group_of
+
 
 class Department(models.TextChoices):
     """The headings an Ogun State senior card groups its subject columns under.
@@ -106,13 +108,24 @@ class Subject(models.Model):
         default=True,
         help_text="A subject no longer taught. Kept, because old scores name it.",
     )
+    #: The section group it is taught in (`docs/sections.md`). Its papers are that group's
+    #: own CA and exam split, so Primary's Mathematics is not Secondary's.
+    section = models.CharField(max_length=10, choices=GROUP_CHOICES, default=SECONDARY)
+    #: The levels that take it, as `ClassGroup.level` numbers. Empty is every level.
+    levels = models.JSONField(default=list, blank=True)
 
     class Meta:
         ordering = ["name"]
         constraints = [
-            models.UniqueConstraint(fields=["code"], name="uniq_subject_code"),
-            models.UniqueConstraint(fields=["name"], name="uniq_subject_name"),
+            models.UniqueConstraint(fields=["section", "code"], name="uniq_subject_code"),
+            models.UniqueConstraint(fields=["section", "name"], name="uniq_subject_name"),
         ]
+
+    def taken_by(self, class_group) -> bool:
+        """Is this subject for that class: its section group, and its level?"""
+        return self.section == group_of(class_group.section) and (
+            not self.levels or class_group.level in self.levels
+        )
 
     def __str__(self):
         return self.name

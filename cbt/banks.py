@@ -32,6 +32,7 @@ from django.utils import timezone
 
 from academics.models import ClassGroup
 from gradebook.models import Subject
+from schools.sections import NURSERY, group_of_level
 
 from . import access
 from .models import (
@@ -166,6 +167,10 @@ def bank_of(subject_id, level) -> Optional[QuestionBank]:
 
 def _bank_for_writing(actor, subject_id, level) -> QuestionBank:
     subject = _subject(subject_id)
+    if subject.section != group_of_level(level):
+        raise Refused(f"No class at that level takes this {subject.name}.")
+    if subject.section == NURSERY:
+        raise Refused("Nursery has no tests.")
     if not ClassGroup.objects.filter(level=level).exists():
         raise Refused("No class is at that level here.")
     bank, _ = QuestionBank.objects.get_or_create(subject=subject, level=level, defaults={"created_by_id": actor.pk})

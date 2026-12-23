@@ -34,6 +34,7 @@ from typing import Optional
 from django.db import transaction
 
 from academics.services import can_set_up
+from schools.sections import SECONDARY, group_of
 
 from .models import ReportCardSettings
 
@@ -192,6 +193,13 @@ def _log_crest(actor, school, action, summary):
 # -- the position in class ---------------------------------------------------
 
 
+def prints_position(class_group) -> bool:
+    """Does this class's card print a position? Primary has its own switch, off until the
+    school asks for it (`docs/sections.md`)."""
+    row = settings()
+    return row.show_position if group_of(class_group.section) == SECONDARY else row.show_position_primary
+
+
 def set_show_position_as(actor, school, on: bool) -> ReportCardSettings:
     """Whether the card prints the child's position in class. Off by default.
 
@@ -202,6 +210,15 @@ def set_show_position_as(actor, school, on: bool) -> ReportCardSettings:
     row, _ = ReportCardSettings.objects.get_or_create(pk=1)
     row.show_position = bool(on)
     row.save(update_fields=["show_position", "updated_at"])
+    return row
+
+
+def set_show_position_primary_as(actor, school, on: bool) -> ReportCardSettings:
+    """`set_show_position_as()` for primary classes, which have their own switch."""
+    _require_authority(actor, school)
+    row, _ = ReportCardSettings.objects.get_or_create(pk=1)
+    row.show_position_primary = bool(on)
+    row.save(update_fields=["show_position_primary", "updated_at"])
     return row
 
 
@@ -315,7 +332,9 @@ __all__ = [
     "crest_status",
     "set_colour_as",
     "set_crest_as",
+    "prints_position",
     "set_show_position_as",
+    "set_show_position_primary_as",
     "set_oyo_settings_as",
     "set_show_ministry_as",
     "settings",

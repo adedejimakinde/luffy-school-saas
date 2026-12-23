@@ -230,7 +230,7 @@ FIRST_STEPS = {
     "admin": (
         "What happens next: set your password, then sign in. Classnode takes "
         "you through setting up your school in three short steps. Step 1 is "
-        "your school's JSS and SS arms and this term, and it takes about three "
+        "your school's sections and classes and this term, and it takes about three "
         "minutes."
     ),
     "teacher": (

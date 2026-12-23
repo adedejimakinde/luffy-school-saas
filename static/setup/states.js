@@ -25,7 +25,7 @@ export function shape({
   terms = [], classes = [], card: card_ = null, contact_email = "", about = "", address = "", phone = "",
   short_name = "", short_name_default = "",
   lga = "", lga_choices = [], school_code = "", subjects = [], departments = [], conduct = null, notes = {},
-  changing = null, calendar = null, preview = null,
+  changing = null, calendar = null, preview = null, sections = null, secondary = true,
 } = {}) {
   return [
     '<section class="state state-setup" data-state="setup">',
@@ -44,7 +44,8 @@ export function shape({
 
     card([
       '<h2 id="classes">Classes</h2>',
-      classes.length
+      `<p>${sections ? `You run ${esc(sections)}. ` : ""}<a href="/setup/sections/">School sections</a></p>`,
+      classes.length || !secondary
         ? `<ul class="classes">${classes.map(classRow).join("")}</ul>`
         : emptyState({
             key: "classes",
@@ -53,10 +54,10 @@ export function shape({
             text: "Add JSS 1 to SS 3, one class for each arm. Registers, marks and report cards all belong to a class.",
             action: { href: "#class_name", label: "Add your first class" },
           }),
-      newClassForm(notes.class),
+      secondary ? newClassForm(notes.class) : "",
     ]),
 
-    card(card_ ? cardLook(card_, notes) : ""),
+    card(card_ ? cardLook(card_, notes, secondary) : ""),
     card(card_ && card_.template === "oyo" ? oyoSetup(card_, terms, notes) : ""),
 
     card(conduct ? conductSettings(conduct, notes) : ""),
@@ -424,7 +425,7 @@ function newClassForm(note) {
  * which is why it may be written into a `style`: it is data here, not a
  * design choice.
  */
-function cardLook(card, notes) {
+function cardLook(card, notes, secondary) {
   const colour = card.colour || card.default_colour;
   const mark = card.has_crest
     ? `<img class="crest-mark" src="/api/academics/card/crest/?v=${esc(card.crest_version || "")}" alt="Your crest">`
@@ -432,8 +433,7 @@ function cardLook(card, notes) {
   return [
     '<h2 id="report-card">Report card</h2>',
     "<p class=\"hint\">Your crest and one colour lead every report card. Both are optional.</p>",
-    templateForm(card.template || "standard", notes.template),
-    positionForm(Boolean(card.show_position), notes.position),
+    secondary ? templateForm(card.template || "standard", notes.template) + positionForm(Boolean(card.show_position), notes.position) : "",
     card.template === "ogun" ? ministryForm(Boolean(card.show_ministry), notes.ministry) : "",
     '<div class="look-preview">',
     '<div class="look-head">',

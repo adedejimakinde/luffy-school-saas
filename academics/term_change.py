@@ -298,6 +298,10 @@ def review(term) -> Review:
     lines = {}
     for placement in source:
         group = groups[placement.class_group_id]
+        if group.hidden_by_section:
+            # Copied with the rest, so the class is whole when its section is switched back
+            # on, and not listed: nothing shows for a section that is off.
+            continue
         line = lines.setdefault(group.pk, ClassLine(class_group_id=group.pk, name=group.name))
         member = members.get(placement.student_membership_id)
         still_ours = (
