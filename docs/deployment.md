@@ -153,17 +153,18 @@ weekly restore test's (`restore-serve.sh`), the suite's and the screens job's in
 CI (`.github/actions/test-database`), and the development compose file, which
 repeats the number. Today it holds one:
 
-- **`max_locks_per_transaction = 512`** (Postgres's default is 64). Postgres keeps
+- **`max_locks_per_transaction = 768`** (Postgres's default is 64). Postgres keeps
   every lock in one pool of `max_locks_per_transaction x (max_connections +
   max_prepared_transactions)` slots, 6,400 by default. **Making a school is one
   transaction** that holds a lock on every table and index it creates until it
-  ends: about 1,350 for `School.save()` (CREATE SCHEMA and every migration inside
-  `create_school`'s transaction; 69 tables, 222 indexes), and about 1,700 for the
-  suite's clone of the template. That is a fifth of the default pool for one
+  ends: about 2,750 for `School.save()` (CREATE SCHEMA and every migration inside
+  `create_school`'s transaction; 139 tables, 464 indexes), and about 3,570 for the
+  suite's clone of the template. That is two fifths of the default pool for one
   school in production, and it is what failed CI: four parallel workers each
   holding a few schools used the pool up and the next lock request anywhere
-  failed with `out of shared memory`. 512 makes the pool 51,200, about thirty
-  schools at once. The cost is some tens of megabytes of shared memory.
+  failed with `out of shared memory`. 768 makes the pool 76,800, about twenty
+  schools at once (it was 512 until the money reports and the shared files brought
+  their tables). The cost is some tens of megabytes of shared memory.
   `schools/tests/test_lock_budget.py` measures the locks a school holds, on
   whatever database the suite runs against, and fails with the setting to raise
   when the suite's worst case at once (four workers, three schools each, a
@@ -189,7 +190,7 @@ After the first deploy that carries it, check, on the server, in
 docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "SHOW max_locks_per_transaction"'
 ```
 
-It must print `512`. If it prints `64` the container was not recreated; run
+It must print `768`. If it prints `512` or `64` the container was not recreated; run
 `docker compose up -d --force-recreate db` (the same few seconds, out of hours)
 and ask again. Do not set it with `ALTER SYSTEM` or by editing `postgresql.conf`
 in the data directory: the argument overrides both, and a second place to
@@ -199,8 +200,8 @@ change is how the two come to disagree.
 Postgres refuses to recover WAL written by a server that had a higher limit than
 the recovering one. `restore-serve.sh` takes the same settings for that reason;
 a restore by hand onto another Postgres must start it with the same
-`max_locks_per_transaction` (backups made under 64 restore under 512 without
-change).
+`max_locks_per_transaction` (backups made under 64 or 512 restore under
+768 without change).
 
 CI proves it at three points, all by asking the running server and not the file:
 the `test-database` action prints the live values (and puts them in the run's

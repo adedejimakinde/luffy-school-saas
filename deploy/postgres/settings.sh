@@ -14,19 +14,20 @@
 # every index it made until it ends, and **making a school is one transaction**:
 # `School.save()` runs CREATE SCHEMA and every migration inside the caller's
 # `transaction.atomic()` (`schools.onboarding.create_school`). Today that holds
-# about 1,350 locks (69 tables, 222 indexes), a fifth of the default pool. The
+# about 2,750 locks (139 tables, 464 indexes), two fifths of the default pool. The
 # suite does the same for every test (`schools/tests/tenants.py`, `make_school`,
-# a clone that holds about 1,700) and runs four workers side by side, each
+# a clone that holds about 3,570) and runs four workers side by side, each
 # holding up to three schools until its test ends, so a few overlapping tests
 # used the pool up: CI failed with `out of shared memory` in whichever test was
 # unlucky, never the same one twice.
 #
-# 512 makes the pool 51,200: about thirty schools being made at once, twice the
-# suite's worst case (twelve, with a quarter to spare). It also gives a `pg_dump`
-# of the whole database, which locks every table of every school (69 each, today),
-# room for hundreds of schools where the default had room for about ninety. The
-# cost is shared memory for the lock table, tens of megabytes. 256 was not enough
-# for the suite's own worst case, measured (`schools/tests/test_lock_budget.py`).
+# 768 makes the pool 76,800: about twenty schools being made at once, where the
+# suite's worst case (twelve, with a quarter to spare) needs about 53,500. It also
+# gives a `pg_dump` of the whole database, which locks every table of every school
+# (139 each, today), room for hundreds of schools where the default had room for
+# about forty five. The cost is shared memory for the lock table, tens of megabytes.
+# It was 512 until the money reports and the shared files brought their tables, which
+# together needed more than 51,200 (`schools/tests/test_lock_budget.py`).
 #
 # It is read at server start, so a running server cannot change it: a change here
 # reaches production when the `db` container is recreated (`docs/deployment.md`,
@@ -36,7 +37,7 @@
 # that made the backup had** (Postgres refuses to recover with fewer), which is
 # why `restore-serve.sh` takes these too.
 CLASSNODE_PG_SETTINGS=(
-  max_locks_per_transaction=512
+  max_locks_per_transaction=768
 )
 
 CLASSNODE_PG_ARGS=()
