@@ -1,0 +1,167 @@
+# School file share (`/shared/`)
+
+Staff send documents (circulars, schemes of work, exam timetables, forms) to staff or
+to the parents of a class, and the sender sees who has opened each file. The app is
+`fileshare`, a school's own (in `TENANT_APPS`), so a share lives in the schema of the
+school that sent it.
+
+## What was here before
+
+Checked on 23 December 2026 against `main` and the two open pull requests (#411, grade
+bands; #412, Oyo calendar). Neither does any of this.
+
+| | What it is | What this reuses |
+| --- | --- | --- |
+| `files` | The one upload service: size and type checks, a quota per school, files on disk under the school's schema, the nightly backup to B2 | All of it. A shared file is a new kind, `Kind.SHARED_FILE` |
+| `Kind.DOCUMENT` | A PDF kind with rules and no screen. Nothing uploads one | Its PDF rules (`files.pdf`) |
+| `notices` | Closed list of messages to families, each sent once | Its hours (07:00 to 20:00 Lagos), its verified channels, its cron |
+| `gradebook.assignments` | Who teaches which class this term (`/subject-teachers/`) | `pairs_of()` decides which classes a teacher may send to |
+| `accounts` | Roles, guardian links | `Role`, `Guardianship`, active memberships |
+
+## Who can send to whom
+
+| Sender | All staff, by role, chosen staff | Parents of a class |
+| --- | --- | --- |
+| Principal, vice principal (academic), administrator | yes | any open class |
+| Teacher | yes | only classes they teach this term on `/subject-teachers/` |
+| Bursar, parent, student | no | no |
+
+- A share has one kind of audience: all staff, staff by role, chosen staff, or the
+  parents of one or more classes.
+- A class teacher (form teacher) who teaches no subject to the class on
+  `/subject-teachers/` may not send to its parents. Opening marking to every teacher
+  does not widen this.
+- A bursar receives files and does not send them: the rule names the senders and a
+  bursar is not one of them.
+- Somebody with two roles has the wider of the two.
+- Every rule is asked on the server when the share is sent (`fileshare.access`,
+  `fileshare.sending`). The page only draws what the server offers.
+
+## The recipient list is fixed when it is sent
+
+`ShareRecipient` is one row per person, written with the share and never added to.
+
+- **Staff**: everybody with an active staff membership here at that moment.
+- **Parents**: every guardian linked to a child placed in the class this term, whose
+  own access here is active. A guardian who has been added and has not yet answered the
+  school cannot sign in here, so they are not on the list. The sender is told how many
+  children had no parent to send to.
+- **The sender** is never on their own list.
+- A child who joins later brings nobody onto the list. A child who changes class or
+  leaves takes nobody off it: a parent is on it because of the row, not the class.
+- A parent keeps a share as long as they can sign in at the school. Taking a child off
+  the roll keeps that (`academics.leaving`). A transfer to another Classnode school
+  with no other child here ends the parent's access to the whole school, this included.
+- A share sent to somebody as staff needs a staff role to open; one sent to them as a
+  parent needs the parent role. A session opened with a guardian's code is a parent's
+  only, so it never opens a staff circular.
+
+## Models (all in the school's schema)
+
+People are bare ids with the name copied beside them (`docs/tenancy.md`, option 2).
+
+| Model | One row per | Notes |
+| --- | --- | --- |
+| `Share` | share sent | title, message, audience, the audience in words, classes, sender, when |
+| `ShareFile` | file in it (1 to 5) | the `StoredFile` key, the name shown, the type, the size |
+| `ShareRecipient` | person | user, name, and for a parent which children |
+| `FileOpening` | time a file was opened | file, recipient, when |
+| `ShareWithdrawal` | withdrawn share | who and when |
+| `ShareReminder` | press of Remind | who, when, and the Lagos day; one per share per day |
+| `ShareEmail` | email to one person | when it may go, whether it went; claimed before it is sent |
+
+All but `ShareEmail` are append-only: a trigger refuses UPDATE and DELETE. The state of
+a share is read from its rows (withdrawn if it has a `ShareWithdrawal`), never a column.
+`ShareEmail` moves from waiting to claimed to an answer, once.
+
+## Files
+
+- **Allowed**: PDF, .doc, .docx, .xls, .xlsx, .ppt, .pptx, JPEG and PNG. The type is
+  read from the contents (`files.shared`), and the stored extension and the type sent
+  are the ones found, whatever the name said.
+  - PDF: must open, no password, no more than 1,000 pages. Scripts, launch actions and
+    embedded files are taken out, as for every PDF here (`files.pdf`).
+  - .docx, .xlsx, .pptx: a zip whose own content list says it is that kind of document.
+    Any other zip is refused.
+  - .doc, .xls, .ppt: the old Office container, read for the stream that names the kind.
+  - An Office file carrying macros is refused, old or new: a macro is a script. So is
+    one with a password, because it cannot be checked.
+  - JPEG and PNG: decoded and drawn again, at most 2400 px on the long side, with no
+    metadata, so a phone photo does not carry where it was taken.
+- **20 MB a file.** One file per request, sent as the raw body of a PUT, so the size is
+  read from `Content-Length` and refused before any of the body is read. The page also
+  checks it before sending anything.
+- **The quota** is the school's one storage allowance (`files.service`), shared with its
+  photos and crest. The default goes from 1 GB to **2 GB**
+  (`settings.FILES_DEFAULT_QUOTA_BYTES`), and platform staff set a school's own on the
+  platform page, as before. The principal sees the space used on `/shared/`.
+- **Where**: `<FILES_ROOT>/<schema>/...`, the school's own directory.
+- **Uploaded first, then sent.** A file is uploaded as soon as it is chosen, while the
+  sender types a title. One never sent is removed after 24 hours, and a person may have
+  ten waiting at most.
+
+## Opening a file
+
+`GET /api/shared/files/<key>/`, the only way to one. Every time, it checks that the key
+is in this school's schema, the share is not withdrawn, the signed-in person is on its
+list, and they still hold the role it was sent to them in. Every "no" is the same 404.
+`Kind.SHARED_FILE` has no readers on the generic `/files/` route and is never public.
+
+The answer is an attachment with the type found, `nosniff` and a sandbox policy, never a
+page. In production Django answers with the path and Caddy sends the bytes. There are no
+signed links: there is no link that works without the check.
+
+**Only recipients open a file.** The sender and the principal see who has opened it and
+do not get a copy through this page unless they are on the list.
+
+Each opening writes a `FileOpening` before the file is sent. A share is "opened" by
+somebody once they have opened any file in it, and unread until then.
+
+## Tracking, reminding, withdrawing
+
+- The sender sees their own shares; the principal sees every share. Each shows how many
+  opened it, who and when for each file, and who has not.
+- **Remind** emails only those who have not opened it. Once per share per Lagos day,
+  held by a unique constraint. Each email asks again as it goes: somebody who opened the
+  file, or a share withdrawn, in the meantime is not emailed.
+- **Withdraw** is the sender's or the principal's. Access ends with the row. The share,
+  its list and its openings stay, marked with who and when.
+- Withdrawn files are deleted from storage 30 days later by the hourly `check_storage`
+  (`fileshare.retention`). The nightly backups keep their own copies until they age out
+  (up to 12 months, `deploy/media-backup.sh`).
+
+## Email
+
+Optional when sending. It names the school, says a file has been shared and links to the
+page, which needs a sign-in. **It carries no file, title or message**: messages here are
+a closed list with no free text (`messaging.kinds`, D3), and an inbox is less private
+than a signed-in page.
+
+- Staff: the email on their account. Parents: an email they have verified (D4). Anybody
+  without one simply sees the share when they sign in.
+- Between 20:00 and 07:00 it waits until 07:00, as every school email does.
+- Classnode's demo school sends nothing.
+
+## Limits
+
+| | |
+| --- | --- |
+| Files in a share | 1 to 5 |
+| File | 20 MB |
+| Title, message | 120 and 2,000 characters |
+| School storage | 2 GB by default |
+| Uploads waiting to be sent, per person | 10, for 24 hours |
+| Reminders | one per share per day |
+
+## Screens
+
+- `/shared/` for staff: "Shared with me", "Sent", and "Share a file". On a phone "Take a
+  photo" opens the camera, the photo is made smaller before it is sent, and a teacher
+  with one class has it chosen already.
+- `/shared/family/` for parents, linked from their report cards page.
+
+## Out of scope
+
+Replies and comments, folders, sharing with students, sharing between schools, viewing a
+file inside Classnode, virus scanning, SMS or WhatsApp notices, editing a share after it
+is sent, scheduled sending, and sending one share to staff and parents at once.
