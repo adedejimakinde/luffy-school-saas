@@ -13,9 +13,9 @@ from schools.hosts import sign_in_host
 _SHARED = ("web/html.js", "web/http.js", "fees/money.js", "money/api.js", "money/states.js")
 #: Every module each page loads, entry point last. `pages.import_map()` says why.
 MONEY_MODULES = (*_SHARED, "money/app.js")
-DEBTORS_MODULES = (*_SHARED, "web/picker.js", "money/debtors-app.js")
-EXPENSES_MODULES = (*_SHARED, "web/picker.js", "web/dates.js", "money/expenses-app.js")
-INCOME_MODULES = (*_SHARED, "web/picker.js", "web/dates.js", "money/income-app.js")
+DEBTORS_MODULES = (*_SHARED, "money/chooser.js", "web/picker.js", "money/debtors-app.js")
+EXPENSES_MODULES = (*_SHARED, "money/chooser.js", "web/picker.js", "web/dates.js", "money/expenses-app.js")
+INCOME_MODULES = (*_SHARED, "money/chooser.js", "web/picker.js", "web/dates.js", "money/income-app.js")
 
 
 def _frame(request, title, modules):

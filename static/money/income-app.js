@@ -2,7 +2,8 @@
 
 import { emptyState, esc } from "../web/html.js";
 import { REFUSAL, fileUrl, incomeUrl, read } from "./api.js";
-import { back, count, days, files, money, note, periodAsked, periodChooser, refusal, saveFile } from "./states.js";
+import { periodAsked, periodChooser } from "./chooser.js";
+import { back, count, days, files, money, note, refusal, saveFile } from "./states.js";
 
 /** One column of figures fits beside its words on a phone; two are stacked. */
 const stacked = (before) => (before ? "stack " : "");

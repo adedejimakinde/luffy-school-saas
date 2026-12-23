@@ -5,7 +5,8 @@ import { esc } from "../web/html.js";
 import {
   REFUSAL, approveUrl, categoryUrl, expensesUrl, fileUrl, read, receiptUrl, reverseUrl, sendExpense, settingsUrl, write,
 } from "./api.js";
-import { back, count, day, days, files, money, note, options, periodAsked, periodChooser, refusal, saveFile } from "./states.js";
+import { options, periodAsked, periodChooser } from "./chooser.js";
+import { back, count, day, days, files, money, note, refusal, saveFile } from "./states.js";
 
 const MONTHS = "January February March April May June July August September October November December".split(" ");
 /** A photo is drawn this wide before it is sent, so it goes up in seconds on a slow line. */

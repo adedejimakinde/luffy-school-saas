@@ -12,7 +12,8 @@ import { mount as mountOverview, overview } from "../../static/money/app.js";
 import { askedFrom, debtorList, mount as mountDebtors } from "../../static/money/debtors-app.js";
 import { expenses, form, mount as mountExpenses, monthChoices } from "../../static/money/expenses-app.js";
 import { income } from "../../static/money/income-app.js";
-import { money, periodAsked, periodChooser } from "../../static/money/states.js";
+import { periodAsked, periodChooser } from "../../static/money/chooser.js";
+import { money } from "../../static/money/states.js";
 import { forgetToken } from "../../static/web/http.js";
 import { fakeRoot } from "./fake_dom.js";
 

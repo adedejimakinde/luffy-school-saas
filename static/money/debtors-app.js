@@ -2,7 +2,8 @@
 
 import { emptyState, esc } from "../web/html.js";
 import { REFUSAL, debtorFileUrl, debtorsUrl, read } from "./api.js";
-import { back, count, day, files, money, note, options, refusal, saveFile, termOptions } from "./states.js";
+import { options, termOptions } from "./chooser.js";
+import { back, count, day, files, money, note, refusal, saveFile } from "./states.js";
 
 const SUMS = [
   ["brought_forward_kobo", "Brought forward"],

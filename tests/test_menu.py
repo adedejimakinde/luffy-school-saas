@@ -82,7 +82,7 @@ class TheRulesTests(SimpleTestCase):
     def test_two_roles_see_both_sets(self):
         both = self.keys({Role.TEACHER.value, Role.BURSAR.value})
 
-        self.assertEqual(both, TEACHER | {"fees", "bank"})
+        self.assertEqual(both, TEACHER | {"fees", "bank", "money"})
 
     def test_signed_out_or_on_the_portal_is_no_menu_at_all(self):
         empty = menu.menu_for(frozenset(), "home")
