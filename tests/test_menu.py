@@ -31,6 +31,7 @@ FIRST_FETCH = {
     "marking": "/api/gradebook/where/",
     "comments": "/api/results/comments/classes/",
     "timetable": "/api/timetable/",
+    "my-timetable": "/api/timetable/mine/",
     "results": "/api/results/chain/",
     "broadsheet": "/api/results/broadsheets/",
     "absences": "/api/attendance/absences/",
@@ -52,7 +53,9 @@ FIRST_FETCH = {
     "invigilate": "/api/cbt/live/",
 }
 
-TEACHER = {"home", "register", "marking", "comments", "timetable", "tests", "results", "broadsheet"}
+TEACHER = {
+    "home", "register", "marking", "comments", "timetable", "my-timetable", "tests", "results", "broadsheet",
+}
 PRINCIPAL = {
     "home", "register", "marking", "comments", "timetable", "tests",
     "results", "broadsheet", "absences", "fees", "bank", "setup", "teaching", "subject-teachers", "exam-slips",
@@ -107,11 +110,11 @@ class TheRulesTests(SimpleTestCase):
 
         self.assertNotIn("fees", tabs)
 
-    def test_a_bursar_has_three_tabs_and_they_are_the_whole_sidebar(self):
+    def test_a_bursar_has_three_tabs_and_the_timetable_in_the_sidebar_besides(self):
         bursar = menu.menu_for({Role.BURSAR.value}, "fees")
 
         self.assertEqual([link.key for link in bursar.tabs], ["home", "fees", "bank"])
-        self.assertEqual([link.key for link in bursar.links], ["home", "fees", "bank"])
+        self.assertEqual([link.key for link in bursar.links], ["home", "timetable", "fees", "bank"])
         self.assertEqual(bursar.home, "/home/")
 
     def test_the_principal_and_the_bursar_have_fees_on_the_tab_bar(self):
@@ -226,7 +229,7 @@ class EveryLinkOpensTests(ChainSetUp):
     def test_a_bursar_gets_three_tabs(self):
         sidebar, tabs = self.shown(self.bursar)
 
-        self.assertEqual((sidebar, tabs), ({"home", "fees", "bank"}, {"home", "fees", "bank"}))
+        self.assertEqual((sidebar, tabs), ({"home", "timetable", "fees", "bank"}, {"home", "fees", "bank"}))
 
     def test_signed_out_there_is_no_menu(self):
         self.client.logout()

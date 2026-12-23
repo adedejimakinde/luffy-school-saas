@@ -61,6 +61,9 @@ from notices.views import SETTINGS_MODULES
 from schoolsite.editor import EDITOR_MODULES as WEBSITE_EDITOR_MODULES
 from schoolsite.editor import PHOTOS_MODULES as WEBSITE_PHOTOS_MODULES
 from schoolsite.editor import LOOK_MODULES as WEBSITE_LOOK_MODULES
+from timetable.views import FAMILY_MODULES as TIMETABLE_FAMILY_MODULES
+from timetable.views import MINE_MODULES as TIMETABLE_MINE_MODULES
+from timetable.views import SETUP_MODULES as TIMETABLE_SETUP_MODULES
 from timetable.views import TIMETABLE_MODULES
 from website.tools import CALCULATOR_MODULES, ON_DEMAND, SHUFFLER_MODULES
 from website.views import COST_MODULES
@@ -108,6 +111,9 @@ PAGES = {
     "fees-log": FEES_LOG_MODULES,
     "bank": BANK_MODULES,
     "timetable": TIMETABLE_MODULES,
+    "timetable-setup": TIMETABLE_SETUP_MODULES,
+    "timetable-mine": TIMETABLE_MINE_MODULES,
+    "timetable-family": TIMETABLE_FAMILY_MODULES,
     "checker": CHECKER_MODULES,
     "notices-settings": SETTINGS_MODULES,
     "ogsera": OGSERA_MODULES,

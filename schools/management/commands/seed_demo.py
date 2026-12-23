@@ -67,6 +67,7 @@ from messaging.providers import provider_for
 from results import ogun
 from schools.models import Domain, School
 from schoolsite.demo import publish_demo_pictures, publish_demo_site
+from timetable import bell, publish
 from timetable import services as timetable
 from timetable.models import Weekday
 
@@ -322,7 +323,7 @@ class Command(BaseCommand):
             ogun.set_template_as(staff["principal"].user, school, template)
             self._learners(children, rng, staff["admin"].user)
 
-        self._timetable(term, groups, subjects, staff, teachers)
+        self._timetable(school, term, groups, subjects, staff, teachers)
         self._release(term, groups[1], placed[groups[1]], staff, rng)
         self._remarks_begun(term, groups[0], placed[groups[0]], staff)
 
@@ -469,38 +470,45 @@ class Command(BaseCommand):
                 "Settling in well. Keep asking questions in class.", by=principal,
             )
 
-    def _timetable(self, term, groups, subjects, staff, teachers):
-        """Five periods and a break, and this term's week for both classes.
+    def _timetable(self, school, term, groups, subjects, staff, teachers):
+        """Five periods and a break, and this term's week for both classes, published.
 
         One teacher per subject, and the two classes take the subjects out of
         step, so no teacher is in two rooms at once — except Friday's last
         period, one Basic Science lesson for both classes together, which the
         clash rule allows because it is the same subject. JSS 1A has a double
-        period of mathematics on Tuesday (two slots); JSS 1B is free on
-        Wednesday's last period (no slot). `set_lesson()` refuses a clash, so a
-        mistake here fails the seed rather than the demo.
+        period of mathematics on Tuesday; JSS 1B is free on Wednesday's last
+        period. `place_lesson()` refuses a clash, so a mistake here fails the
+        seed rather than the demo.
         """
-        bell = [
-            timetable.add_period(time(8, 0), time(8, 40), "Period 1"),
-            timetable.add_period(time(8, 40), time(9, 20), "Period 2"),
-            timetable.add_period(time(9, 20), time(10, 0), "Period 3"),
-            timetable.add_period(time(10, 20), time(11, 0), "Period 4"),
-            timetable.add_period(time(11, 0), time(11, 40), "Period 5"),
-        ]
+        clock = [("period", 8, 0, 8, 40), ("period", 8, 40, 9, 20), ("period", 9, 20, 10, 0),
+                 ("short_break", 10, 0, 10, 20), ("period", 10, 20, 11, 0), ("period", 11, 0, 11, 40)]
+        day_bell = [bell.Slot(kind, time(h, m), time(to_h, to_m)) for kind, h, m, to_h, to_m in clock]
+        bell.change(term, {day: day_bell for day in Weekday.values})
         maths, english, science = subjects
         teacher_of = {maths: staff["teacher"], english: teachers["english"], science: teachers["science"]}
         junior, other = groups
-        last = len(bell) - 1
-        for day in Weekday:
-            for p, period in enumerate(bell):
+        by = staff["admin"].user
+
+        def place(day, period, subject, *classes, double=False):
+            timetable.place_lesson(term, timetable.Wanted(
+                weekday=day, first_period=period, class_groups=classes, subject=subject,
+                teacher=teacher_of[subject], double=double,
+            ), by=by)
+
+        last = 5
+        for day in Weekday.values:
+            for period in range(1, last + 1):
+                if day == Weekday.FRIDAY and period == last:
+                    place(day, period, science, junior, other)
+                    continue
                 for offset, group in enumerate(groups):
-                    subject = subjects[(day + p + offset) % len(subjects)]
-                    if day == Weekday.FRIDAY and p == last:
-                        subject = science
-                    elif day == Weekday.TUESDAY and p == 2 and group is junior:
-                        subject = maths
-                    elif day == Weekday.WEDNESDAY and p == last and group is other:
+                    subject = subjects[(day + period - 1 + offset) % len(subjects)]
+                    if day == Weekday.TUESDAY and period in (2, 3) and group is junior:
+                        if period == 2:
+                            place(day, period, maths, group, double=True)
                         continue
-                    timetable.set_lesson(
-                        term, group, day, period, subject, teacher_of[subject], by=staff["admin"].user
-                    )
+                    if day == Weekday.WEDNESDAY and period == last and group is other:
+                        continue
+                    place(day, period, subject, group)
+        publish.publish(term, school, timetable.revision_of(term), by=by)

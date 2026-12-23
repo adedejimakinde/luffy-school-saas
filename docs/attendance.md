@@ -160,8 +160,8 @@ The roadmap's phrasing, and it is two separable things.
 that decides in year two that it wants per-subject truancy cannot recover period-level
 detail from day-level rows, whereas rolling periods up to days is arithmetic. The
 period is a **small ordinal on the register row, not a foreign key**: nothing in this
-repository models a school day, a period, a timetable or a lesson, and this phase does
-not build one.
+repository modelled a school day, a period, a timetable or a lesson, and this phase does
+not build one. (There is a timetable now, `docs/timetable.md`; the register does not read it.)
 
 *Display and the card* are per day, which needs a rule, and the rule is a decision
 rather than an implementation detail:

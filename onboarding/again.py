@@ -130,16 +130,33 @@ _BLOCKERS = (
 )
 
 
+def _timetable_models():
+    """The timetable's draft, in the order it can be deleted. T1's two retired tables
+    too, until they are dropped. What was published is not here: see `_KEPT_BECAUSE`."""
+    from timetable import models as timetable
+
+    return (
+        timetable.LessonClass, timetable.Lesson, timetable.AutoFill, timetable.PeriodTarget,
+        timetable.BellSlot, timetable.Room, timetable.TimetableDraft, timetable.TimetableSlot, timetable.Period,
+    )
+
+
+def _carried_versions():
+    """The staff-only version T1's lessons became: no school published it, so it is not history."""
+    from timetable.models import Publication
+
+    return Publication.objects.filter(staff_only=True)
+
+
 def _cleared_models():
     """The setup items cleared before terms, classes and subjects go: anything
     pointing at one of those from here does not keep it."""
     from academics.models import ClassPlacement, ClassTeacher
     from fees.models import FeeSchedule, FeeScheduleLine
     from gradebook.models import Assessment, SubjectTeacher, SubjectTeacherCarry
-    from timetable.models import Period, TimetableSlot
 
     return (
-        TimetableSlot, Period, SubjectTeacher, SubjectTeacherCarry, ClassTeacher,
+        *_timetable_models(), SubjectTeacher, SubjectTeacherCarry, ClassTeacher,
         ClassPlacement, FeeScheduleLine, FeeSchedule, Assessment,
     )
 
@@ -158,6 +175,7 @@ _KEPT_BECAUSE = {
     "cbt.ExamPin": "exam PINs were printed for it",
     "cbt.PinSlipPrint": "exam PINs were printed for it",
     "notices.Notice": "messages to families name it",
+    "timetable.Publication": "a timetable was published for it",
     "results.ResultSheet": "its results have started through approval",
 }
 
@@ -169,6 +187,7 @@ def _held(model) -> dict:
     from the setup items this clears: so a table added later that points at a
     term keeps it here without anybody remembering to say so."""
     from results.models import ResultSheet
+    from timetable.models import Publication
 
     cleared = set(_cleared_models())
     held = {}
@@ -181,6 +200,8 @@ def _held(model) -> dict:
         rows = source._base_manager.all()
         if source is ResultSheet:
             rows = rows.exclude(pk__in=_sheets_cleared().values("pk"))
+        if source is Publication:
+            rows = rows.exclude(staff_only=True)
         why = _KEPT_BECAUSE.get(source._meta.label, f"{source._meta.verbose_name_plural} name it")
         for pk in rows.values_list(rel.field.attname, flat=True).distinct():
             if pk is not None:
@@ -195,7 +216,7 @@ def plan(school) -> Plan:
     from academics.models import ClassGroup, ClassPlacement, ClassTeacher, Term
     from fees.models import FeeScheduleLine
     from gradebook.models import Assessment, Subject, SubjectTeacher
-    from timetable.models import Period, TimetableSlot
+    from timetable.models import BellSlot, Lesson, Period, TimetableSlot
 
     if connection.schema_name != school.schema_name:
         raise RuntimeError(f"Asked about {school.schema_name} on {connection.schema_name}.")
@@ -227,7 +248,7 @@ def plan(school) -> Plan:
         ("Fee items", FeeScheduleLine.objects.count(), []),
         ("Class teachers and subject teachers", ClassTeacher.objects.count() + SubjectTeacher.objects.count(), []),
         ("Class places for this and other terms", ClassPlacement.objects.count(), []),
-        ("Timetable periods and lessons", Period.objects.count() + TimetableSlot.objects.count(), []),
+        ("Timetable periods and lessons", sum(m.objects.count() for m in (BellSlot, Lesson, Period, TimetableSlot)), []),
     ]
     p.keeps = [
         ("Your school, its name, contact email, crest, colour and website", "These are your school, not its setup."),
@@ -260,7 +281,6 @@ def start_again_as(actor, school, *, typed_name, fingerprint) -> Plan:
     from fees.models import FeeSchedule, FeeScheduleLine
     from gradebook.models import Assessment, Subject, SubjectTeacher, SubjectTeacherCarry
     from schools.models import School
-    from timetable.models import Period, TimetableSlot
 
     if not may_start_again(actor, school):
         raise NotAllowedToStartAgain(f"{actor} may not start {school}'s setup again. Only its principal may.")
@@ -283,8 +303,9 @@ def start_again_as(actor, school, *, typed_name, fingerprint) -> Plan:
             )
         try:
             with transaction.atomic():
-                TimetableSlot.objects.all().delete()
-                Period.objects.all().delete()
+                for model in _timetable_models():
+                    model.objects.all().delete()
+                _carried_versions().delete()
                 SubjectTeacher.objects.all().delete()
                 SubjectTeacherCarry.objects.all().delete()
                 ClassTeacher.objects.all().delete()

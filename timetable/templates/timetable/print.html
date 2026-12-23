@@ -1,0 +1,73 @@
+{% comment %}
+Printed timetables, one A4 landscape page for each class or teacher
+(`timetable/printing.py`). Black on white, thin black rules, no fills. A break runs
+across the week when every day shares it.
+{% endcomment %}
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>{{ school_name }}: timetable, {{ term }}</title>
+<style>
+  @font-face { font-family: "Hanken Grotesk"; font-weight: 400; src: url("{{ fonts }}/hanken-grotesk-400.woff2") format("woff2"); }
+  @font-face { font-family: "Hanken Grotesk"; font-weight: 700; src: url("{{ fonts }}/hanken-grotesk-700.woff2") format("woff2"); }
+  @page {
+    size: A4 landscape;
+    margin: 8mm 10mm 11mm;
+    @bottom-center { content: "www.classnode.co"; font: 7.5pt "Hanken Grotesk", "DejaVu Sans", sans-serif; color: #000; }
+  }
+  body { margin: 0; font: {{ size }}/1.2 "Hanken Grotesk", "DejaVu Sans", sans-serif; color: #000; background: #fff; }
+  .sheet { break-after: page; }
+  .sheet:last-child { break-after: auto; }
+  .head { display: table; width: 100%; margin-bottom: 2.5mm; }
+  .head > div { display: table-cell; vertical-align: middle; }
+  .head .crest { width: 18mm; }
+  .head .crest img { display: block; width: 15mm; height: 15mm; }
+  .head .crest .initials { width: 14mm; height: 14mm; border: .5px solid #000; font-size: 13pt; font-weight: 700; line-height: 14mm; text-align: center; }
+  .head h1 { margin: 0; font-size: 15pt; line-height: 1.15; }
+  .head .motto { margin: .5mm 0 0; font-size: 9pt; }
+  .head .which { text-align: right; }
+  .head .which h2 { margin: 0; font-size: 13pt; line-height: 1.15; }
+  .head .which p { margin: .5mm 0 0; font-size: 9pt; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  th, td { border: .5px solid #000; padding: .6mm 1mm; text-align: center; vertical-align: middle; overflow-wrap: anywhere; }
+  thead th { padding: 1.2mm; }
+  .when { width: 24mm; }
+  .when b, .when span { display: block; }
+  .when span { font-weight: 400; }
+  .lesson b { display: block; }
+  .lesson + .lesson { margin-top: .6mm; padding-top: .6mm; border-top: .5px solid #000; }
+  .break td, .break th { height: {{ break_height }}; padding: 0 1mm; }
+  .key { margin: 1.5mm 0 0; font-size: 7pt; }
+</style>
+{% for page in pages %}
+<section class="sheet">
+  <div class="head">
+    <div class="crest">{% if crest %}<img src="{{ crest }}" alt="">{% else %}<div class="initials">{{ initials }}</div>{% endif %}</div>
+    <div>
+      <h1>{{ school_name }}</h1>
+      {% if motto %}<p class="motto">{{ motto }}</p>{% endif %}
+    </div>
+    <div class="which">
+      <h2>{{ page.title }}</h2>
+      <p>Timetable, {{ term }}{% if status %}. <b>{{ status }}</b>{% endif %}</p>
+    </div>
+  </div>
+  <table>
+    <thead><tr><th class="when">Period</th>{% for day in page.days %}<th>{{ day }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for r in page.rows %}{% if r.row.is_period %}
+      <tr style="height: {{ page.height }}">
+        <th class="when"><b>{{ r.row.label }}</b><span>{{ r.row.time }}</span></th>
+        {% for c in r.cells %}<td>{% if c.cell.time %}<div>{{ c.cell.time }}</div>{% endif %}{% for l in c.lessons %}<div class="lesson"><b>{{ l.subject }}</b>{{ l.who }}{% if l.with %} ({{ l.with }}){% endif %}{% if l.room %}, {{ l.room }}{% endif %}</div>{% endfor %}</td>{% endfor %}
+      </tr>
+    {% else %}
+      <tr class="break"><th class="when">{{ r.row.time }}</th>
+        {% if r.row.across %}<td colspan="{{ page.days|length }}">{{ r.row.label }}</td>{% else %}{% for c in r.cells %}<td>{% if c.cell.open %}{{ c.cell.label }}{% if c.cell.time %} {{ c.cell.time }}{% endif %}{% endif %}</td>{% endfor %}{% endif %}
+      </tr>
+    {% endif %}{% endfor %}
+    </tbody>
+  </table>
+  {% if page.key %}<p class="key">{% for code, name in page.key %}{{ code }}: {{ name }}{% if not forloop.last %}; {% endif %}{% endfor %}</p>{% endif %}
+</section>
+{% endfor %}
+</html>

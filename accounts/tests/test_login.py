@@ -645,18 +645,23 @@ class WhatEachSchoolOffersThisLoginTests(SignInSetUp):
     # -- may_see_timetable ---------------------------------------------------
 
     def test_the_timetable_is_offered_per_school_and_to_its_readers_only(self):
-        """A teacher at St Mary's and a bursar at Grace: one login, two
-        answers. The bursar's half is the one that matters — a link there
+        """A teacher at St Mary's and a student's login at Grace: one login, two
+        answers. The student's half is the one that matters: a link there
         would open onto the timetable's flat 404."""
-        grant_membership(self.teacher, self.grace, Role.BURSAR)
+        enroll_student(self.teacher, self.grace)
 
         rows = self.rows()
 
         self.assertTrue(rows["st-marys"]["may_see_timetable"])
         self.assertFalse(
             rows["grace"]["may_see_timetable"],
-            "a bursar was offered the timetable — the answer is not per-school",
+            "a student's login was offered the timetable: the answer is not per-school",
         )
+
+    def test_a_bursar_is_offered_the_timetable_like_the_rest_of_the_staff(self):
+        grant_membership(self.teacher, self.grace, Role.BURSAR)
+
+        self.assertTrue(self.rows()["grace"]["may_see_timetable"])
 
     # -- has_children_here ---------------------------------------------------
 

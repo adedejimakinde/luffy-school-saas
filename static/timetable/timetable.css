@@ -1,25 +1,69 @@
 /*
- * The timetable. A week that scrolls sideways on a phone and prints on one
- * sheet for the classroom wall: the editing forms are hidden on paper.
- *
- * Colours, type, controls and tables are `web/design.css`'s — including the
- * day column that stays put while the week scrolls; this is the layout.
+ * The timetable's four pages. Colours, type, controls and tables are `web/design.css`'s;
+ * this is the layout. On a phone the week shows one day, the one `data-day` names.
  */
-main { max-width: 64rem; }
-h2 { font-size: 1.1rem; margin: 20px 0 8px; }
-.rule, .times, .teacher { color: var(--muted); }
-.chooser { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-button.small { margin-top: 4px; }
-th, td { border: 1px solid var(--border); }
-th[scope=row] { white-space: nowrap; }
-.times { display: block; font-weight: 400; }
-td.lesson .subject { display: block; font-weight: 700; }
-td.lesson .teacher { display: block; }
-.note { padding: 10px 14px; border-radius: var(--radius); background: var(--bg); }
-fieldset { display: grid; gap: 10px; }
-fieldset label { display: grid; gap: 4px; }
-@media print {
-  body { font-size: 11pt; }
-  .chooser, .edit, .copy, .note, button { display: none; }
-  th, td { padding: 3px 6px; }
+main { max-width: 72rem; }
+.chooser, .fields { display: grid; gap: 12px; margin: 12px 0; }
+.chooser { grid-template-columns: 2fr 3fr; }
+.chooser > :first-child { grid-column: 1 / -1; }
+@media (min-width: 640px) {
+  .chooser, .fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .chooser > :first-child { grid-column: auto; }
 }
+.plain { margin: 8px 0; padding: 0; list-style: none; }
+.rows > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 8px 0; border-bottom: 1px solid var(--divider); }
+.rows > li > :first-child { flex: 1 1 10rem; }
+.rows label .quiet, .when .quiet { display: block; }
+.rows input { width: 5.5rem; }
+.today .when { flex: 0 0 8.5rem; }
+.today > li > :last-child { flex: 1 1 9rem; }
+.actions + .actions { margin-top: 12px; }
+section.card, section.warnings, section.print, .draft-bar { margin: 16px 0; }
+.switch, .days { display: flex; gap: 6px; margin: 0 0 12px; }
+.days button { flex: 1 1 0; min-width: 0; padding: 10px 4px; }
+.switch [aria-pressed="true"], .days [aria-pressed="true"] { color: var(--brand); background: var(--brand-tint); border-color: var(--brand-soft); font-weight: 700; }
+.tick { display: flex; gap: 10px; align-items: center; min-height: var(--control); }
+.tick input { flex: none; }
+.ticks { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); }
+summary { min-height: var(--control); padding: 10px 0; cursor: pointer; }
+.inline { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+
+/* The week. */
+.week { width: 100%; background: var(--card); }
+.week th, .week td { border: 1px solid var(--border); padding: 8px; }
+.week thead th:first-child { width: 7.5rem; }
+.week .times { display: block; font-weight: 400; color: var(--muted); }
+.week td.day { padding: 4px; }
+.week .break :is(th, td) { padding: 6px 8px; color: var(--muted); font-weight: 400; }
+.week .break td { text-align: center; background: var(--bg); }
+.week .lesson { display: block; width: 100%; padding: 6px; text-align: left; border-radius: 8px; }
+.week .lesson + .lesson { margin-top: 4px; border-top: 1px solid var(--divider); }
+.week button.lesson { border-color: transparent; }
+.week .lesson span { display: block; overflow-wrap: anywhere; }
+.week .subject { font-weight: 700; }
+.week .warn { color: var(--warn); }
+.week .add { width: 100%; color: var(--muted); border-style: dashed; }
+.week .is-open { outline: 2px solid var(--brand); outline-offset: -2px; }
+.week td > .quiet { padding: 6px; }
+.lesson-form { max-width: 44rem; }
+.lesson-form h2 { margin-top: 0; }
+:is(.lesson-form, [data-panel]) h2:focus { outline: none; }
+
+/* The bell. */
+.slots .slot { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: end; padding: 12px 0; border-bottom: 1px solid var(--divider); }
+.slot label { display: grid; gap: 4px; }
+.slot input { width: 100%; }
+.slot button[data-action="remove-slot"] { grid-area: 1 / 2; }
+@media (min-width: 900px) { .slots .slot { grid-template-columns: 1.5fr 1fr 1fr auto; } .slot button[data-action="remove-slot"] { grid-area: auto; } }
+
+@media (max-width: 639.98px) {
+  .week thead { display: none; }
+  .week[data-day="1"] .day:not(.d1), .week[data-day="2"] .day:not(.d2), .week[data-day="3"] .day:not(.d3),
+  .week[data-day="4"] .day:not(.d4), .week[data-day="5"] .day:not(.d5) { display: none; }
+  .week th[scope="row"] { width: 7.25rem; }
+}
+@media (min-width: 640px) {
+  .days:not(.all) { display: none; }
+  .week { min-width: 40rem; table-layout: fixed; }
+}
+@media print { .chooser, .draft-bar, .days, .print, .msg { display: none; } }
