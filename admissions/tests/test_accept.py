@@ -4,8 +4,18 @@ from unittest import mock
 
 from academics import details
 from academics.models import ClassPlacement, StudentDetails
-from accounts.models import GuardianAccount, GuardianContact, Guardianship, Membership, MembershipStatus, Role, User
-from accounts.services import grant_membership, link_guardian
+from accounts.models import (
+    LIVE_STATUSES,
+    ContactChannel,
+    GuardianAccount,
+    GuardianContact,
+    Guardianship,
+    Membership,
+    MembershipStatus,
+    Role,
+    User,
+)
+from accounts.services import grant_membership, link_guardian, release_student
 from admissions import convert
 from admissions.models import ApplicationEvent
 from schools.tests.tenants import connected_to
@@ -201,6 +211,38 @@ class ExistingGuardianTests(AcceptSetUp):
         self.assertEqual(link.guardian, parent)
         self.assertEqual((self.guardians().count(), GuardianAccount.objects.count()), (guardians, 1))
         self.assertEqual(GuardianContact.objects.filter(value="+2348031112222").count(), 1)
+
+    def test_the_same_child_with_the_same_parent_is_linked_once(self):
+        """The usual reason to pick the existing student: both are here already."""
+        for at in self.both:
+            parent, child = self.a_parent(at, value=f"0803 111 222{2 if at is self.here else 3}")
+            a = self.offered(at, first_name="Musa", other_names="",
+                             guardian_phone=f"0803 111 222{2 if at is self.here else 3}")
+            before = self.counts()
+            said = self.accept(at, a, existing_student_id=child.pk)
+            self.assertEqual(said.status_code, 200, said.content)
+            after = self.counts()
+            # users, students, links, guardian accounts; then who is placed at each school.
+            self.assertEqual(after[:4], before[:4], "nobody new, and no second link")
+            self.assertEqual(self.placements(at), [(child.pk, "JSS 1B")], "not moved from the class they are in")
+            self.assertEqual(Guardianship.objects.get(student=child).guardian, parent)
+            # They had only a phone here, so the email typed is added, unproven (#111).
+            added, = GuardianContact.objects.filter(guardian__user=parent, channel_type=ContactChannel.EMAIL)
+            self.assertIsNone(added.verified_at)
+
+    def test_a_child_who_left_is_found_and_comes_back_as_the_same_student(self):
+        for at in self.both:
+            child = self.a_student(at, "Amina Bello", born=base.BORN, reference=f"LEFT/{at.school.pk}", group=None)
+            release_student(child)
+            a = self.offered(at)
+            refused = self.accept(at, a)
+            self.assertEqual((refused.status_code, refused.json()["duplicates"][0]["on_the_roll"]), (409, False))
+            said = self.accept(at, a, existing_student_id=child.pk)
+            self.assertEqual(said.status_code, 200, said.content)
+            back = self.students(at).get()
+            self.assertEqual((back.pk, back.reference), (child.pk, f"LEFT/{at.school.pk}"))
+            self.assertIn(back.status, LIVE_STATUSES)
+            self.assertEqual(self.placements(at), [(child.pk, "JSS 1A")])
 
     def test_a_parent_known_by_a_verified_email_is_linked(self):
         at = self.there
