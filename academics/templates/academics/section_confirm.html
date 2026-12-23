@@ -1,7 +1,6 @@
 {% extends "onboarding/layout.html" %}{% load static %}
 {% block title %}Switch a section off{% endblock %}
 {% block content %}
-      <link rel="stylesheet" href="{% static 'sections/sections.css' %}">
       <nav class="crumbs" aria-label="Breadcrumb"><a href="/setup/sections/"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg>School sections</a></nav>
       <section class="panel sec-page" data-confirm="{{ count }}">
         <h1>Switch {{ label }} off?</h1>
