@@ -51,6 +51,7 @@ FIRST_FETCH = {
     "tests": "/api/cbt/tests/",
     "website": "/api/website/",
     "national-ca": "/api/results/national-ca/",
+    "results-settings": "/api/results/settings/",
     # The tests this login is named invigilator of (`cbt.live_api.my_invigilations`).
     "invigilate": "/api/cbt/live/",
 }
@@ -62,7 +63,8 @@ TEACHER = {
 PRINCIPAL = {
     "home", "register", "marking", "comments", "timetable", "tests",
     "results", "broadsheet", "absences", "fees", "bank", "money", "setup", "teaching", "subject-teachers", "exam-slips",
-    "id-cards", "promotion", "roll", "notices-settings", "website", "national-ca", "shared",
+    "id-cards", "promotion", "roll", "notices-settings", "website", "national-ca",
+    "results-settings", "shared",
 }
 
 _SIDEBAR = re.compile(r'<nav id="sidebar".*?</nav>', re.S)

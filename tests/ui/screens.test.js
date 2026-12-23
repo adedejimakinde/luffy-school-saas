@@ -291,6 +291,12 @@ export const SCREENS = [
     url: `${SUNRISE}/broadsheet/`,
     steps: [["broadsheet-class", '[data-action="open-class"]']],
   },
+  {
+    name: "results-settings",
+    as: "sunrise.principal",
+    url: `${SUNRISE}/results/settings/`,
+    steps: [["results-settings-preview", 'main button[type="submit"]']],
+  },
   { name: "absences", as: "sunrise.principal", url: `${SUNRISE}/absences/` },
 
   // The bursar.

@@ -240,8 +240,10 @@ class ThirdTermTests(OyoSetUp):
             {FIRST: Decimal("74.50"), SECOND: Decimal("75.00"), THIRD: Decimal("75.49")}
         )
         with connected_to(self.stmarys):
-            band = cumulative.grade(line.average)
-            overall = cumulative.grade(cumulative.overall_cumulative([line, Decimal("74.99")]))
+            band = cumulative.grade(line.average, bands=grades.scale())
+            overall = cumulative.grade(
+                cumulative.overall_cumulative([line, Decimal("74.99")]), bands=grades.scale()
+            )
         self.assertEqual(cumulative.shown(line.average), Decimal("75.00"))
         self.assertLess(line.average, Decimal("75"))
         self.assertEqual(band.letter, "B2")

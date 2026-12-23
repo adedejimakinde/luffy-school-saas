@@ -61,8 +61,10 @@ so this page needs nothing a stricter policy would refuse beyond that.
 - **Blank, ABS, absent, a dash, N/A or nil is missing, never zero.** The student is
   *Incomplete*: no total, no position, no grade, listed last. Text that is not a
   number is treated the same and counted in the note. `0` is a score.
-- **Positions** are competition ranking on exact totals, with `=` for a tie:
-  89, 89, 89 is 3rd=, 3rd=, 3rd=, and the next is 6th. Ordinals: 1st, 2nd, 3rd,
+- **Positions** are ranked on exact totals, with `=` for a tie. "After a tie" chooses what
+  follows 3rd=, 3rd=, 3rd=: 6th ("Next position is skipped", the default) or 4th ("Next
+  position follows on", what Classnode itself starts a school with). The page, the print
+  and the PDF say which rule was used. Ordinals: 1st, 2nd, 3rd,
   11th, 12th, 13th, 21st, 22nd.
 - **Several subjects** adds an Average and grades on it, compared exactly (209 over
   3 is 69.67, a B). **One subject** grades the total.

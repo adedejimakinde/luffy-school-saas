@@ -230,7 +230,7 @@ class TheWordsTests(LocalSetUp):
         dates = {
             "/ibadan/": ("2026-12-22", "22 December 2026"),
             "/ibadan/cbt-software-for-schools/": ("2026-12-15", "15 December 2026"),
-            "/ibadan/result-computation-software/": ("2026-12-22", "22 December 2026"),
+            "/ibadan/result-computation-software/": ("2026-12-23", "23 December 2026"),
             "/ibadan/school-website-design/": ("2026-12-15", "15 December 2026"),
         }
         for path in PATHS.values():

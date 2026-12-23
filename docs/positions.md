@@ -16,20 +16,24 @@ among the children they were actually taught with.
 This is why `ClassGroup` and `ClassPlacement` were built first. Before them
 there was no denominator.
 
-## Dense ranking
+## What follows a tie is the school's choice
 
-    scores   88  74  74  61
-    dense     1   2   2   3      <- what this does
-    standard  1   2   2   4      <- what it deliberately does not do
+    scores          88  74  74  61
+    follows on      1   2   2   3      <- "Next position follows on", the default
+    skipped         1   2   2   4      <- "Next position is skipped"
 
-A tie does not consume the position below it. Standard Nigerian practice, and
-the practical argument is the tie at the top: a class where eleven children draw
-first would otherwise print "12th" on a card where nobody is ahead of the child
-holding it.
+Everybody on the same figure shares a position either way. Which position comes
+next is `ReportCardSettings.tie_rule`, set at `/results/settings/` by the principal
+or an administrator ([grades](grades.md#the-settings-page)). **Following on is the
+default**, as every school had before there was a choice.
 
-Hardcoded for now. It may reasonably become a per-school setting, and
-`dense_positions()` is the single place it is decided — a school switching to
-standard competition ranking changes one function and no caller.
+`positions.rank(values, tie_rule)` is the single place it is decided, for class,
+subject and third-term cumulative positions, on every broadsheet and all three
+report cards. The rule is an argument with no default, so a caller cannot rank
+without saying by which. It comes from `results/rules.py`: the school's setting while
+a class's results are open, and the copy the result sheet took once they are
+approved. No state document in this repository fixes a rule of its own, so the Ogun
+and Oyo sheets use the school's.
 
 ## Ties are an equality test, so the type matters
 
@@ -121,7 +125,7 @@ which is not a child who sat it and scored nought.
 | the family's card: that subject's total, percentage, grade | printed | "-" |
 | the card's summary (marks obtained, percentage) and Average | counts it | leaves it out, and says how many (`left_out`) |
 | rank in that subject | yes | no |
-| position in class | yes, dense as before | "not ranked" |
+| position in class | yes, by the school's tie rule | "not ranked" |
 | "of N" | N is the number ranked | |
 | the staff broadsheet | | the figure over what is in, beside "incomplete" |
 
@@ -283,20 +287,19 @@ release but the **roster does not**. A child placed into a released term (#31)
 made this page rank forty-six children while all forty-five frozen cards still
 said forty-five, and nothing in the data said which page was current.
 
-### The page derives its ranks; it does not read the frozen ones
+### The page reads the positions that went home
 
-For a released term, `current_rank` is `dense_positions()` over the cards'
-frozen `own_average` values, and `class_average` is `mean_percentage()` over
-those same numbers. Both are therefore facts about the rows being displayed.
+For a released term, `current_rank` is `ReleasedCard.position` and
+`current_subject_rank` is `ReleasedSubjectResult.subject_position`: nothing is ranked
+again. A page that ranked the frozen averages afresh would rank them by the school's
+tie rule of the day, and a released result does not follow a setting changed since.
+(`class_average` is still the mean of the averages on the page, which no setting moves.)
 
-**It is deliberately not `ReleasedCard.position`.** That field records where the
-child came *at that card's own freeze*, and a revision re-freezes one card
-against the class as it reads at that later moment. Read forty-five such numbers
-off forty-five cards and one page can show two children at rank three, or nobody
-second — the numbers were never computed against one roster.
-`TheRevisedChildTests` asserts a page rank and a stored `position` disagreeing,
-with both values written out, because they are two correct answers to two
-different questions.
+**One thing this shows that the old page hid.** A reissued card is ranked against the
+class as it stands on the day, so after a child has transferred out, two cards in one
+class can both say 1st. The page now shows what each card says, as the master
+broadsheet always has. `TheRevisedChildTests` has the case. On an Oyo third term the
+page shows the cumulative position, which is the one on the card.
 
 ### The field is named `current_rank`, not `position`
 
@@ -379,15 +382,12 @@ The method as ever: break one thing deliberately, re-run, read the failure.
 
 | Broken | Result | What it proved |
 | --- | --- | --- |
-| dense ranking → standard competition ranking | `{1: 1, 2: 2, 3: 2, 4: 4} != {1: 1, 2: 2, 3: 2, 4: 3}` | the tie rule is actually asserted, not assumed |
 | `_percentage(0, 0)` returns `Decimal(0)` instead of `None` | only **one** of four "not marked" tests failed | the first control was in the wrong place — `overall_percentages()` never calls it for a child with no rows at all. A passing control is information too. |
 | unmarked children given an average of `0` in `overall_percentages()` | three tests fail; the class average moves **80.00 → 40.00** | the plausible wrong version *is* caught, and the cost of getting it wrong is a number on every card in the class |
 | `Role.PARENT` added to `POSITION_VIEWING_ROLES` | parent gets `200` with the rank and `"class_average": "74.50"` in the body | the visibility rule is enforced where the tests say it is |
 | the released-term branch removed, so a released term keeps reading live marks | `FAILED (failures=10)` | every claim in this PR rests on that one dispatch; nothing else in the module compensates for it |
-| `current_rank` read off `ReleasedCard.position` instead of `dense_positions()` over the frozen averages | `FAILED (failures=2)`, both in `TheRevisedChildTests` | the derivation is what those two tests pin. The other eight pass either way, because a class frozen together agrees with itself — which is why the revised child is the case that had to be written |
 | `class_average` recomputed by `class_results()` from live marks | `FAILED (failures=1)` | the number beside the rows is the mean *of* the rows, not a second answer that happens to sit next to them |
 | the columns taken from `Subject.objects` instead of the cards' frozen lines | **`OK`. 28 tests, nothing broke.** After the missing tests: `FAILED (failures=2)` | the whole subject half of a released page was documented and asserted nowhere, so `TheColumnsAreTheFrozenSubjectLinesTests` had to be written before this control could say anything. Issue #55 |
-| `current_subject_rank` read off `ReleasedSubjectResult.subject_position` | `FAILED (failures=1)` | the per-subject rank is derived for the same reason `current_rank` is, and now has the revised-child case to prove it |
 
 **Two rows here passed, and both times the pass was the finding.** The
 `_percentage(0, 0)` control broke three tests fewer than it should have, which
