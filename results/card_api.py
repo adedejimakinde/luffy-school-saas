@@ -103,10 +103,11 @@ from django.shortcuts import get_object_or_404
 from django.utils.text import slugify
 from ninja import Router, Schema
 
-from academics.models import Term, TermName
+from academics.models import ClassPlacement, Term, TermName
 from accounts.models import Guardianship, Membership, Role
 from accounts.session import session_auth
 from accounts.throttling import client_address
+from schools import sections
 
 from . import cards, checker, renders, withholding
 from .withholding import CardWithheld
@@ -884,6 +885,8 @@ class ListedChildOut(Schema):
     student_membership_id: int
     student_name: str
     cards: List[ListedCardOut]
+    #: In a nursery class this term, whose report card is not made yet.
+    nursery: bool = False
 
 
 class CardIndexOut(Schema):
@@ -999,6 +1002,20 @@ def _require_may_read(actor, school, child: Membership) -> CardClaim:
     if claim is None:
         raise Http404("No such report card.")
     return claim
+
+
+def _in_nursery(school, children) -> set:
+    """Which of these children sit in a nursery class this term. Nothing is read at a
+    school with no nursery."""
+    if sections.NURSERY not in sections.running(school):
+        return set()
+    return set(
+        ClassPlacement.objects.filter(
+            term__is_current=True,
+            class_group__section=sections.NURSERY,
+            student_membership_id__in=[child.pk for child in children],
+        ).values_list("student_membership_id", flat=True)
+    )
 
 
 def _children_of(actor, school) -> List[Membership]:
@@ -1464,13 +1481,16 @@ def card_index(request):
     from timetable.publish import family_has_one
 
     school = _school_of(request)
+    mine = _children_of(request.user, school)
+    nursery = _in_nursery(school, mine)
     children = [
         ListedChildOut(
             student_membership_id=child.pk,
             student_name=child.name,
             cards=_cards_of(request.user, school, child),
+            nursery=child.pk in nursery,
         )
-        for child in _children_of(request.user, school)
+        for child in mine
     ]
     welcome = bool(children) and in_first_days(request.user)
     return CardIndexOut(

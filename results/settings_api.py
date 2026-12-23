@@ -24,6 +24,7 @@ from ninja import Field, Router, Schema
 from academics.models import ClassGroup, ClassPlacement, Term
 from accounts.session import session_auth
 from audit.models import Change
+from schools.sections import NURSERY
 
 from . import grades, positions, rules
 from .card_api import ordinal
@@ -172,7 +173,9 @@ def _open_classes() -> list:
     }
     found = [
         f"{sheet.class_group}, {sheet.term} ({labels[sheet.state]})"
-        for sheet in ResultSheet.objects.filter(state__in=labels).select_related("class_group", "term")
+        for sheet in ResultSheet.objects.filter(state__in=labels, class_group__hidden_by_section=False).select_related(
+            "class_group", "term"
+        )
     ]
     current = Term.objects.filter(is_current=True).first()
     if current is not None:
@@ -180,6 +183,8 @@ def _open_classes() -> list:
             ClassGroup.objects.filter(
                 pk__in=ClassPlacement.objects.filter(term=current).order_by().values("class_group_id")
             )
+            .exclude(section=NURSERY)  # no results there yet (`docs/sections.md`)
+            .exclude(hidden_by_section=True)
             .exclude(pk__in=ResultSheet.objects.filter(term=current).order_by().values("class_group_id"))
         )
         found += [f"{group}, {current} (draft)" for group in waiting]

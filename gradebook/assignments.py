@@ -28,6 +28,12 @@ last one was. If the last term had none, nothing is copied and nothing changes.
 principal has no marking role of their own (`services.MARK_ENTERING_ROLES`), so this
 matters only to one who also teaches, who keeps marking everything.
 
+**Where the class teacher enters every subject** (`docs/sections.md`: a section's own
+setting, on for nursery and primary), a teacher marks a class by being its class teacher
+that term, or by holding the pair as a specialist. Nobody else may, before the term's
+first assignment as after it, and the principal opening the term to every teacher does not
+reach those classes. Every other section keeps the rule above.
+
 The term is the paper's own (`Assessment.term`), never today's, so a paper from an
 earlier term is judged by that term's assignments.
 
@@ -36,11 +42,14 @@ mark on a released card is refused by `services._require_this_card_has_not_gone_
 whoever is assigned.
 """
 
+from dataclasses import dataclass
+
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from accounts.models import Membership, Role
 from accounts.staff import why_not_a_teacher_here
+from schools import sections
 
 from .models import SubjectTeacher, SubjectTeacherCarry, SubjectTeacherChange
 
@@ -103,8 +112,24 @@ OPEN = "open"
 _Kind = SubjectTeacherChange.Kind
 
 
-def marking_in(term) -> str:
-    """`NOT_YET`, `RESTRICTED` or `OPEN`: a fold over the term's log.
+def _given_in(rows, group):
+    """The assignments, or their log, for the classes of one section group.
+
+    Secondary's own rule must not change because somebody was given Music in Primary 2,
+    nor the other way round. A class in the log that is gone counts as secondary's.
+    """
+    from academics.models import ClassGroup
+
+    if group == sections.SECONDARY:
+        younger = [s for g in sections.GROUPS if g != group for s in sections.sections_in(g)]
+        return rows.exclude(class_group_id__in=ClassGroup.objects.filter(section__in=younger).values("pk"))
+    return rows.filter(
+        class_group_id__in=ClassGroup.objects.filter(section__in=sections.sections_in(group)).values("pk")
+    )
+
+
+def marking_in(term, group=sections.SECONDARY) -> str:
+    """`NOT_YET`, `RESTRICTED` or `OPEN`: a fold over the term's log, for one group.
 
     The principal's last switch, if there is one. Otherwise `RESTRICTED` once the term
     has had any assignment, and `NOT_YET` before: the term marks as it always did. A
@@ -121,14 +146,17 @@ def marking_in(term) -> str:
     )
     if switch is not None:
         return OPEN if switch == _Kind.OPENED else RESTRICTED
-    if changes.filter(kind=_Kind.ADDED).exists() or SubjectTeacher.objects.filter(term=term).exists():
+    if (
+        _given_in(changes.filter(kind=_Kind.ADDED), group).exists()
+        or _given_in(SubjectTeacher.objects.filter(term=term), group).exists()
+    ):
         return RESTRICTED
     return NOT_YET
 
 
-def in_force(term) -> bool:
+def in_force(term, group=sections.SECONDARY) -> bool:
     """Is marking in this term restricted to the teachers given each pair?"""
-    return marking_in(term) == RESTRICTED
+    return marking_in(term, group) == RESTRICTED
 
 
 def _teacher_ids(actor, school) -> list:
@@ -141,14 +169,85 @@ def _teacher_ids(actor, school) -> list:
 
 
 def narrowed(actor, school, term) -> bool:
-    """Is this actor's marking narrowed to their own pairs in `term`?"""
+    """Is this actor's marking narrowed to their own pairs in `term`?
+
+    Outside the sections whose class teacher enters every subject, which are always
+    narrowed (`scope_of()`).
+    """
     if _roles(actor, school) & UNNARROWED_ROLES:
         return False
     return in_force(term)
 
 
+def class_teacher_sections(school) -> frozenset:
+    """The sections running here whose class teacher enters every subject."""
+    return frozenset(s for s in sections.running(school) if sections.class_teacher_enters(school, s))
+
+
+@dataclass(frozen=True)
+class Scope:
+    """What one actor may mark in one term. Ask it with a subject and a class."""
+
+    #: The principal, the vice principal and the administrator: everything.
+    everything: bool = False
+    #: The groups whose teachers are narrowed to their pairs, where subject teachers enter.
+    narrowed: frozenset = frozenset()
+    pairs: frozenset = frozenset()
+    #: The classes they are class teacher of.
+    form: frozenset = frozenset()
+    by_class_teacher: frozenset = frozenset()
+
+    def covers(self, subject_id, class_group_id, section: str) -> bool:
+        if self.everything:
+            return True
+        if section in self.by_class_teacher:
+            return class_group_id in self.form or (subject_id, class_group_id) in self.pairs
+        return sections.group_of(section) not in self.narrowed or (
+            (subject_id, class_group_id) in self.pairs
+        )
+
+
+def scope_of(actor, school, term) -> Scope:
+    if _roles(actor, school) & UNNARROWED_ROLES:
+        return Scope(everything=True)
+    by = class_teacher_sections(school)
+    held = frozenset(g for g in sections.groups(school) if in_force(term, g))
+    form = _form_classes(actor, school, term) if by and term is not None else frozenset()
+    pairs = frozenset(given_pairs(actor, school, term)) if held or by else frozenset()
+    return Scope(narrowed=held, pairs=pairs, form=form, by_class_teacher=by)
+
+
 def pairs_of(actor, school, term) -> set:
-    """`{(subject_id, class_group_id)}` this actor holds in `term`."""
+    """`{(subject_id, class_group_id)}` this actor teaches in `term`: what they were given,
+    and every subject of the class they are class teacher of where the class teacher enters
+    every subject. What `cbt.access` reads too."""
+    pairs = given_pairs(actor, school, term)
+    by = class_teacher_sections(school)
+    if term is None or not by:
+        return pairs
+    from academics.models import ClassGroup
+
+    from .models import Subject
+
+    subjects = list(Subject.objects.filter(is_active=True))
+    for group in ClassGroup.objects.filter(pk__in=_form_classes(actor, school, term), section__in=by):
+        pairs |= {(s.pk, group.pk) for s in subjects if s.taken_by(group)}
+    return pairs
+
+
+def _form_classes(actor, school, term) -> frozenset:
+    """The classes this actor is class teacher of in `term`."""
+    from academics.models import ClassTeacher
+
+    return frozenset(
+        ClassTeacher.objects.filter(
+            term=term, teacher_membership_id__in=_teacher_ids(actor, school)
+        ).values_list("class_group_id", flat=True)
+    )
+
+
+def given_pairs(actor, school, term) -> set:
+    """The pairs the principal gave this actor in `term` (Who teaches what)."""
     if term is None:
         return set()
     return set(
@@ -166,6 +265,11 @@ def may_mark(actor, school, term, subject_id, class_group_id) -> bool:
     in the term has no `class_group_id` (`None`), and a narrowed teacher may not mark
     them: nothing assigns a teacher to a child who is in no class.
     """
+    if class_teacher_sections(school) and class_group_id is not None:
+        from academics.models import ClassGroup
+
+        section = ClassGroup.objects.values_list("section", flat=True).get(pk=class_group_id)
+        return scope_of(actor, school, term).covers(subject_id, class_group_id, section)
     if not narrowed(actor, school, term):
         return True
     if class_group_id is None:
@@ -179,13 +283,15 @@ def _current_term():
     return Term.objects.filter(is_current=True).first()
 
 
-def prompt_for(roles) -> bool:
+def prompt_for(roles, school) -> bool:
     """Should Home ask this login to say who teaches what?
 
     The principal's, while the current term has never had an assignment. Nothing is
-    read for anybody else.
+    read for anybody else, nor where no section here has subject teachers entering scores.
     """
-    if not set(roles) & ASSIGNING_ROLES:
+    if not set(roles) & ASSIGNING_ROLES or not (
+        sections.runs_secondary(school) and set(sections.running(school)) - class_teacher_sections(school)
+    ):
         return False
     term = _current_term()
     return term is not None and marking_in(term) == NOT_YET
@@ -244,6 +350,8 @@ def assign_as(actor, school, term, class_group, subject, membership):
         raise AssignmentRefused(f"{subject.name} is no longer taught, so nobody can be given it.")
     if not class_group.is_active:
         raise AssignmentRefused(f"{class_group.name} is closed, so nobody can be given it.")
+    if not subject.taken_by(class_group):
+        raise AssignmentRefused(f"{class_group.name} does not take {subject.name}.")
     teacher_name = _name_of_membership(membership)
     try:
         with transaction.atomic():
@@ -313,6 +421,8 @@ def _why_not_copied(row, teacher) -> str:
         return "the subject is no longer taught"
     if not row.class_group.is_active:
         return "the class is closed"
+    if not row.subject.taken_by(row.class_group):
+        return "the class does not take the subject"
     return ""
 
 
@@ -336,7 +446,9 @@ def carry_forward(school, previous, term):
     """
     if previous is None or term is None or previous.pk == term.pk:
         return None
-    if previous.starts_on >= term.starts_on or marking_in(term) != NOT_YET:
+    if previous.starts_on >= term.starts_on or any(
+        marking_in(term, group) != NOT_YET for group in sections.groups(school)
+    ):
         return None
     rows = list(
         SubjectTeacher.objects.filter(term=previous).select_related("class_group", "subject")

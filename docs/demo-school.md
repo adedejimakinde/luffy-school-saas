@@ -12,14 +12,15 @@ below is about keeping it apart from them.
 
 ## What is in it
 
-A day secondary school in Abeokuta at the end of its first term. All of it is
+A day secondary school, with a small nursery and primary beside it, in Abeokuta at the end of its first term. All of it is
 made up; any match with a real person is chance.
 
 | | |
 |---|---|
 | Classes | JSS 1A to SS 3B, two arms a year, 25 students each (300) |
+| Nursery and primary | Nursery 1, Nursery 2, Primary 1, Primary 3 and Primary 6, six pupils each, each with a class teacher who enters every subject. Registers, fees and parents for all five. Primary 3's results are released on the Standard report card with no positions, Primary 6's wait for the principal, and Primary 1's are still with the class teacher. Nursery has no report card yet (`docs/sections.md`, `schools/crestfield/young.py`) |
 | People | Yoruba, Igbo and Hausa names in plain spelling, as schools record them (no tone marks or under-dots); one guardian per family, some with two children here |
-| Staff | principal, vice principal (academic), administrator, bursar, 15 teachers; who teaches what is set per class, so marking is narrowed |
+| Staff | principal, vice principal (academic), administrator, bursar, 15 secondary teachers and 5 nursery and primary class teachers; who teaches what is set per class, so marking is narrowed |
 | Term | twelve weeks ending on the day of the reset, less two days of mid-term; a register for every school day |
 | Results | the Ogun State sheet, every paper marked, both conduct sections rated, remarks written. Released: JSS 1A, JSS 2A, SS 1A (with result-checker slips printed). Waiting on the principal: six classes. Still open with the class teacher: JSS 2B, SS 3A, SS 3B |
 | Timetable | eight periods of 40 minutes, and a Friday that ends after six; a Laboratory and an ICT Room; periods a week for every class and subject; double practicals, Biology practicals for both arms of a year together and one elective split (SS 3B, Government with Literature in English) placed by hand, the rest by "Fill the rest"; published by the vice principal, so `cfc.teacher` has My timetable and `cfc.parent` sees both children's classes |

@@ -49,6 +49,9 @@ class SignUp(models.Model):
     #: the form; blank only on rows from before it was asked, and once emptied.
     phone = models.CharField(max_length=32, blank=True)
     role = models.CharField(max_length=16, choices=Role, blank=True)
+    #: The sections they said the school runs (`schools.sections`): what the school
+    #: starts with. Empty on rows from before it was asked: junior and senior.
+    sections = models.JSONField(default=list, blank=True)
     #: Where they heard of Classnode, if they said (optional on the form).
     heard_from = models.CharField(max_length=16, choices=HeardFrom, blank=True)
     #: As typed, trimmed and in capitals. Not checked against any list yet.

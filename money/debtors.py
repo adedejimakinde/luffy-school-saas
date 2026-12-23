@@ -266,7 +266,9 @@ def build(school, term, filters=Filters(), *, terms=None, contacts=True) -> Debt
             "student_membership_id", "class_group_id"
         )
     )
-    groups = {g.pk: g for g in ClassGroup.objects.order_by("level", "name", "pk")}
+    # Not the classes of a section that is switched off (`docs/sections.md`). A child there who
+    # owes is still listed, as in no class, so the list still adds up to the ledger.
+    groups = {g.pk: g for g in ClassGroup.objects.filter(hidden_by_section=False).order_by("level", "name", "pk")}
     gone = [sid for sid in accounts if sid not in members or members[sid].status not in LIVE_STATUSES]
     last = _last_classes(gone) if gone else {}
 
@@ -276,7 +278,7 @@ def build(school, term, filters=Filters(), *, terms=None, contacts=True) -> Debt
         member = members.get(sid)
         if sid in gone:
             key, class_name = LEFT, last.get(sid, "")
-        elif sid in placed:
+        elif placed.get(sid) in groups:
             key, class_name = str(placed[sid]), groups[placed[sid]].name
         else:
             key, class_name = UNPLACED, ""

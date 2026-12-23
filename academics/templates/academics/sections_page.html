@@ -1,0 +1,26 @@
+{% extends "onboarding/layout.html" %}{% load static %}
+{% block title %}School sections{% endblock %}
+{% block content %}
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="/setup/"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg>Setup</a></nav>
+      <section class="panel sec-page">
+        <h1>School sections</h1>
+        <p>Switch on the sections your school runs. A section that is off shows nowhere, and nothing in it is ever deleted.</p>
+        {% if problem %}<p class="problem" role="alert">{{ problem }}</p>{% endif %}
+        {% if not may_switch %}<p class="msg">Only the administrator, the school's proprietor, can switch a section on or off.</p>{% endif %}
+        <ul class="sec-list">
+          {% for row in rows %}
+          <li id="{{ row.key }}">
+            <div class="sec-text"><h2>{{ row.label }}</h2>{% if row.on %}<span class="label label-ok">On</span>{% else %}<span class="label">Off</span>{% endif %}
+              <p class="quiet">{{ row.adds }}</p>
+              <p class="quiet">{% if row.classes %}{{ row.classes }} class{{ row.classes|pluralize:"es" }}{% if not row.on %}, hidden{% endif %}{% else %}No classes yet{% endif %}</p></div>
+            <div class="sec-do">
+              {% if row.on %}<a class="btn" href="/setup/sections/{{ row.key }}/">Classes and settings<span class="sr"> for {{ row.label }}</span></a>{% endif %}
+              {% if may_switch %}{% if not row.last %}<form method="post" action="/setup/sections/">{% csrf_token %}<input type="hidden" name="section" value="{{ row.key }}"><input type="hidden" name="on" value="{% if row.on %}0{% else %}1{% endif %}">
+                <button type="submit"{% if row.on %} class="sec-plain"{% endif %}>Switch {% if row.on %}off{% else %}on{% endif %}<span class="sr"> {{ row.label }}</span></button></form>{% endif %}{% endif %}
+            </div>
+          </li>
+          {% endfor %}
+        </ul>
+        <p class="quiet">Every switch is written in your school's records, with who and when.</p>
+      </section>
+{% endblock %}

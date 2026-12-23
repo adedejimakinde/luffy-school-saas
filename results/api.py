@@ -51,6 +51,7 @@ from ninja import Router, Schema
 from django.db.models import Q
 
 from academics.models import ClassGroup, ClassPlacement, Term
+from academics.sections import view_for
 from accounts.models import Membership, Role
 from accounts.session import session_auth
 from gradebook.models import Subject
@@ -383,10 +384,10 @@ def overview(request, term_id: int):
         Q(is_active=True)
         | Q(pk__in=ClassPlacement.objects.filter(term=term).values("class_group_id"))
         | Q(pk__in=ResultSheet.objects.filter(term=term).values("class_group_id"))
-    ).order_by("level", "name")
+    ).exclude(hidden_by_section=True).order_by("level", "name")
 
     classes = []
-    for group in groups:
+    for group in view_for(request).reported(groups):
         average, counted, frozen = _class_figures(group, term)
         classes.append(
             ClassFiguresOut(

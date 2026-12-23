@@ -42,6 +42,7 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404
 from ninja import Router, Schema
 
+from academics.sections import view_for
 from academics.services import SETUP_ROLES
 from academics.models import ClassGroup, Term
 from accounts.models import Membership, Role
@@ -258,6 +259,11 @@ _MAY_NOT_MARK = (
 )
 
 
+#: A teacher asking for a class in a section they do not teach in, or a nursery or primary
+#: class that is not theirs (`academics.sections.View.sees`).
+_NOT_YOUR_CLASS = "You do not teach this class this term. The school office can say whose it is."
+
+
 def _refuse_non_markers(request, school):
     """The authority check, **before** either lookup. A response, or None.
 
@@ -331,14 +337,15 @@ def where_to_mark(request):
         return refusal
 
     term = Term.objects.filter(is_current=True).first()
+    view = view_for(request)
     return WhereToMarkOut(
         term_id=term.pk if term else None,
-        term=str(term) if term else None,
+        term=view.headed(term),
         term_starts_on=term.starts_on if term else None,
         term_ends_on=term.ends_on if term else None,
         classes=[
             MarkableClassOut(id=group.pk, name=group.name, level=group.level)
-            for group in ClassGroup.objects.filter(is_active=True)
+            for group in view.classes(ClassGroup.objects.filter(is_active=True))
         ],
         user_id=request.user.pk,
         full_name=request.user.full_name,
@@ -365,6 +372,8 @@ def register(request, class_group_id: int, term_id: int, on: date):
         return refusal
 
     group = get_object_or_404(ClassGroup, pk=class_group_id)
+    if not view_for(request).sees(group):
+        return 403, MessageOut(detail=_NOT_YOUR_CLASS)
     term = get_object_or_404(Term, pk=term_id)
     roster = services.roster_ids(group, term)
     existing = services.register_for(group, on)
@@ -374,7 +383,7 @@ def register(request, class_group_id: int, term_id: int, on: date):
         class_group_id=group.pk,
         class_group=str(group),
         term_id=term.pk,
-        term=str(term),
+        term=view_for(request).headed(term, group),
         taken_on=on,
         taken=existing is not None,
         rows=_rows_for(school, roster, marks),
@@ -426,6 +435,8 @@ def take(
         return refusal
 
     group = get_object_or_404(ClassGroup, pk=class_group_id)
+    if not view_for(request).sees(group):
+        return 403, MessageOut(detail=_NOT_YOUR_CLASS)
     term = get_object_or_404(Term, pk=term_id)
 
     if payload.key is None:
@@ -518,6 +529,8 @@ def discard(request, class_group_id: int, on: date):
         return refusal
 
     group = get_object_or_404(ClassGroup, pk=class_group_id)
+    if not view_for(request).sees(group):
+        return 403, MessageOut(detail=_NOT_YOUR_CLASS)
     if not services.discard_register(group, on):
         return 404, MessageOut(detail="No register was taken for that slot.")
     return 204, None

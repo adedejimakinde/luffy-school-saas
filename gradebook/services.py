@@ -42,6 +42,7 @@ from django.utils import timezone
 from academics.services import placement_of
 from accounts.models import Role
 from accounts.students import why_not_a_student_here
+from schools import sections
 
 from . import assignments
 from .models import ClearedMark, Score, ScoreConflict
@@ -841,6 +842,20 @@ class NotAssignedToMark(NotAllowedToMark):
     """
 
 
+class NotThisClassesSubject(NotAllowedToMark):
+    """The paper's subject belongs to another section, or to levels this class is not at."""
+
+
+def _require_the_class_takes_it(assessment, class_group):
+    """A paper is marked only in a class that takes its subject (`docs/sections.md`).
+
+    Primary's Mathematics and Secondary's are two subjects with two sets of papers, so a
+    mark in the wrong one would be a subject the child's card has no business printing.
+    """
+    if not assessment.subject.taken_by(class_group):
+        raise NotThisClassesSubject(f"{class_group.name} does not take this {assessment.subject.name}.")
+
+
 def _require_assigned(actor, assessment, membership):
     """Once the paper's term is restricted, a teacher marks only their own pairs, if any.
 
@@ -852,6 +867,21 @@ def _require_assigned(actor, assessment, membership):
     """
     school = membership.school
     term = assessment.term
+    by_class_teacher = assignments.class_teacher_sections(school)
+    if by_class_teacher or not sections.only_secondary(school):
+        placement = placement_of(membership.pk, term)
+        if placement is not None:
+            group = placement.class_group
+            _require_the_class_takes_it(assessment, group)
+            if assignments.may_mark(actor, school, term, assessment.subject_id, group.pk):
+                return
+            raise NotAssignedToMark(
+                f"The class teacher of {group.name} enters its scores. You are not its class "
+                f"teacher this term, and have not been given {assessment.subject.name} there."
+                if group.section in by_class_teacher
+                else f"You are not down to teach {assessment.subject.name} to this child's class "
+                f"this term, so you cannot mark it. The principal says who teaches what."
+            )
     if not assignments.narrowed(actor, school, term):
         return
     placement = placement_of(membership.pk, term)

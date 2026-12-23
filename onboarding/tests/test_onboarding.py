@@ -621,7 +621,7 @@ class PlainWordsAboutStepOneTests(TwoSchools):
         body = self.body(self.admin_a)
 
         self.assertIn("three short steps", body)
-        self.assertIn("Step 1 is your school's JSS and SS arms and this term", body)
+        self.assertIn("Step 1 is your school's sections and classes and this term", body)
 
     def test_a_teachers_invitation_says_register_and_marks_and_nothing_about_fees(self):
         body = self.body(self.teacher_a)

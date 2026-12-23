@@ -86,9 +86,10 @@ def set_as(actor, membership, term, value):
     Returns the number of subjects written.
     """
     from results import oyo
+    from results.models import CardTemplate
 
     _require_the_class_teacher(actor, membership, term)
-    if not oyo.is_oyo_term(term):
+    if oyo.scheme_for(term, academics.placement_of(membership.pk, term).class_group) != CardTemplate.OYO:
         raise OpenDayError("Open Day is a part of the Oyo State sheet, and this term is on another.")
     if value is not None and (isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 10):
         raise services.InvalidScore("The Open Day mark is a whole number from 0 to 10.")

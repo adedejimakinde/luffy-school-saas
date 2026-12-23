@@ -36,6 +36,7 @@ from django.db import transaction
 
 from academics.models import Term
 from gradebook.models import CA_PARTS, Assessment, PaperPart, Score, Subject
+from schools.sections import SECONDARY, group_of
 
 from .models import CardTemplate, ReportCardSettings, TermScheme
 
@@ -99,8 +100,21 @@ def is_oyo_term(term) -> bool:
     return scheme_of(term) == CardTemplate.OYO
 
 
+def scheme_for(term, class_group) -> str:
+    """The template one class's cards print in: the term's, for a secondary class only.
+
+    A primary class is always on the Standard card (`docs/sections.md`), whatever the
+    school chose for JSS and SS.
+    """
+    if group_of(class_group.section) != SECONDARY:
+        return CardTemplate.STANDARD
+    return scheme_of(term)
+
+
 def _has_marks(term) -> bool:
-    return Score.objects.filter(assessment__term=term).exists()
+    # The secondary classes' marks: the state sheets are theirs, so a mark in a primary
+    # paper neither pins a term to a scheme nor stops the school changing it.
+    return Score.objects.filter(assessment__term=term, assessment__subject__section=SECONDARY).exists()
 
 
 def pin_terms(old: str, new: str, *, by=None) -> list:
@@ -143,13 +157,13 @@ def _is_oyo_set(papers) -> bool:
 
 
 def apply_assessments(term, applied):
-    """The sheet's seven papers for every active subject in `term`.
+    """The sheet's seven papers for every active secondary subject in `term`.
 
     Never over a mark, as the Ogun presets: a subject with a mark in the term keeps
     its papers (and is reported as kept unless they are already the sheet's); one
     with papers and no marks has them replaced.
     """
-    for subject in Subject.objects.filter(is_active=True).order_by("name"):
+    for subject in Subject.objects.filter(is_active=True, section=SECONDARY).order_by("name"):
         label = f"{subject.name}, {term}"
         papers = list(
             Assessment.objects.select_for_update()
@@ -333,6 +347,7 @@ __all__ = [
     "is_oyo",
     "is_oyo_term",
     "pin_terms",
+    "scheme_for",
     "scheme_of",
     "school_template",
     "split",

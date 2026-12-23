@@ -488,6 +488,10 @@ class ReportCardSettings(models.Model):
     #: `results.look` refuses a colour too light to carry white text.
     colour = models.CharField(max_length=7, default="#143D8C")
 
+    #: `show_position`, for primary classes: off until the school asks for it
+    #: (`docs/sections.md`). `show_position` itself is the secondary classes'.
+    show_position_primary = models.BooleanField(default=False)
+
     #: Which card this school prints. Standard for every school that has not
     #: chosen; `results.ogun.set_template_as()` is the one writer.
     template = models.CharField(

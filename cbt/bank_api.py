@@ -30,7 +30,9 @@ from django.utils import timezone
 from ninja import Router, Schema
 
 from academics.models import ClassGroup
+from academics.sections import view_for
 from gradebook.models import Subject
+from schools.sections import NURSERY, group_of, group_of_level
 from typography import keep_together
 
 from . import access, banks, modes, paper, setting
@@ -492,6 +494,16 @@ def _reachable_pairs(reach) -> set:
     return pairs
 
 
+def _in_view(request, pairs) -> set:
+    """The (subject id, level) pairs in the section being looked at (`docs/sections.md`).
+    Never nursery's, which has no tests."""
+    view = view_for(request)
+    if view.plain:
+        return pairs
+    looking = set(view.looking_at) - {NURSERY}
+    return {(s, level) for s, level in pairs if group_of_level(level) in looking}
+
+
 @router.get("/banks/", response={200: BanksOut, 403: MessageOut})
 def bank_list(request):
     school = _school_of(request)
@@ -500,7 +512,7 @@ def bank_list(request):
         return 403, MessageOut(detail=_NOT_BANKS)
     from django.db.models import Count, Q
 
-    pairs = _reachable_pairs(reach)
+    pairs = _in_view(request, _reachable_pairs(reach))
     subjects = dict(Subject.objects.filter(pk__in={s for s, _ in pairs}).values_list("pk", "name"))
     counts = {
         (row["subject_id"], row["level"]): row
@@ -807,16 +819,23 @@ def _visible(request, school, tests):
     return out
 
 
-def _choices(reach) -> List[ChoiceOut]:
+def _choices(request, reach) -> List[ChoiceOut]:
     if not reach.writes_any:
         return []
     from django.db.models import Count, Q
 
     groups = list(ClassGroup.objects.filter(is_active=True).order_by("level", "name"))
     if reach.writes_all:
-        pairs = {(s, g.level) for s in Subject.objects.filter(is_active=True).values_list("pk", flat=True) for g in groups}
+        # A bank is one section's: Primary's Mathematics is not Secondary's.
+        pairs = {
+            (s, g.level)
+            for s, section in Subject.objects.filter(is_active=True).values_list("pk", "section")
+            for g in groups
+            if group_of(g.section) == section
+        }
     else:
         pairs = set(reach.bank_pairs)
+    pairs = _in_view(request, pairs)
     in_use = {
         (row["subject_id"], row["level"]): row["n"]
         for row in QuestionBank.objects.values("subject_id", "level").annotate(
@@ -848,6 +867,12 @@ def test_list(request):
     term = banks.current_term()
     reach = access.reach(request.user, school, term)
     tests = _visible(request, school, Test.objects.select_related("term").order_by("-opens_at", "-id")[:200])
+    view = view_for(request)
+    if not view.plain:
+        levels = dict(
+            TestSection.objects.filter(test__in=tests, position=0).values_list("test_id", "bank__level")
+        )
+        tests = [t for t in tests if group_of_level(levels.get(t.pk, 0)) in view.looking_at]
     rows, _ = _rows(tests)
     return 200, TestsOut(
         term=_term_label(term),
@@ -855,7 +880,7 @@ def test_list(request):
         may_set=reach.writes_any,
         approves=reach.approves,
         tests=[TestRowOut(**r) for r in rows],
-        choices=_choices(reach),
+        choices=_choices(request, reach),
     )
 
 

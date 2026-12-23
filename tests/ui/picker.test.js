@@ -1002,6 +1002,12 @@ describe("a school's lists are its own", () => {
     }
   }
 
+  /** The sections this person can switch between, the one they start in last (`docs/sections.md`).
+   * None at a school with one. */
+  const sectionsOf = (page) =>
+    page.locator(".section-switch button").evaluateAll((all) =>
+      all.filter((b) => b.value !== "all").sort((a, b) => (a.ariaPressed === "true") - (b.ariaPressed === "true")).map((b) => b.value));
+
   test("the roll's class picker offers this school's classes and none of the other's", async () => {
     const own = { sunrise: await classesAt("sunrise"), harbour: await classesAt("harbour") };
     const onlySunrise = own.sunrise.filter((n) => !own.harbour.includes(n));
@@ -1010,11 +1016,22 @@ describe("a school's lists are its own", () => {
       const page = await (await signedIn(`${school}.admin`, DESK)).newPage();
       try {
         await open(page, `${SCHOOLS[school]}/roll/`);
-        const field = page.locator("#class_group_id");
-        const rows = await rowsOf(page, field);
-        assert.deepEqual(rows, await optionsOf(field), "the picker lists what the select holds");
-        assert.deepEqual(rows.slice(1).sort(), [...own[school]].sort(), `${school}'s classes`);
-        if (school === "harbour") assert.deepEqual(rows.filter((r) => onlySunrise.includes(r)), []);
+        const sections = await sectionsOf(page);
+        assert.deepEqual([...sections].sort(), school === "harbour" ? ["nursery", "primary", "secondary"] : []);
+        const offered = [];
+        for (const section of sections.length ? sections : [""]) {
+          if (section) {
+            await page.locator(`.section-switch button[value="${section}"]`).click();
+            await page.locator(`.section-switch button[value="${section}"][aria-pressed="true"]`).waitFor();
+            await open(page, `${SCHOOLS[school]}/roll/`);
+          }
+          const field = page.locator("#class_group_id");
+          const rows = await rowsOf(page, field);
+          assert.deepEqual(rows, await optionsOf(field), "the picker lists what the select holds");
+          offered.push(...rows.slice(1));
+        }
+        assert.deepEqual(offered.sort(), [...own[school]].sort(), `${school}'s classes, each in one section`);
+        if (school === "harbour") assert.deepEqual(offered.filter((r) => onlySunrise.includes(r)), []);
       } finally {
         await page.close();
       }

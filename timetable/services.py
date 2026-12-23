@@ -340,6 +340,9 @@ def _check(term, wanted):
     for thing in (*wanted.class_groups, wanted.subject, *([wanted.room] if wanted.room else [])):
         if not thing.is_active:
             raise NotUsable(f"{thing} is no longer in use at the school, so no lesson can be put there.")
+    for group in wanted.class_groups:
+        if not wanted.subject.taken_by(group):
+            raise NotUsable(f"{group.name} does not take this {wanted.subject.name}.")
     _require_periods(term, wanted.weekday, wanted.first_period, wanted.double)
 
 
@@ -464,7 +467,7 @@ def set_targets(term, class_group, periods: dict):
     """The periods a week this class should have, by subject id. Nought removes one."""
     if any(not 0 <= n <= 20 for n in periods.values()):
         raise NotUsable("Periods a week are between 0 and 20.")
-    known = set(Subject.objects.filter(pk__in=periods, is_active=True).values_list("pk", flat=True))
+    known = {s.pk for s in Subject.objects.filter(pk__in=periods, is_active=True) if s.taken_by(class_group)}
     if known != set(periods):
         raise NotUsable("Choose the school's own subjects.")
     with editing(term, moves_on=False):

@@ -48,11 +48,11 @@ async function send(act) {
 
 export const fetchOverview = ({ fetchImpl = fetch } = {}) => send(() => getJson(BASE, { fetchImpl }));
 
-export const addSubject = ({ name, code, fetchImpl = fetch }) =>
-  send(() => postJson(`${BASE}subjects/`, { name, code }, { fetchImpl }));
+export const addSubject = ({ name, code, section, fetchImpl = fetch }) =>
+  send(() => postJson(`${BASE}subjects/`, { name, code, section }, { fetchImpl }));
 
-export const changeSubject = ({ id, name, code, is_active, fetchImpl = fetch }) =>
-  send(() => putJson(`${BASE}subjects/${encodeURIComponent(id)}/`, { name, code, is_active }, { fetchImpl }));
+export const changeSubject = ({ id, name, code, is_active, levels, fetchImpl = fetch }) =>
+  send(() => putJson(`${BASE}subjects/${encodeURIComponent(id)}/`, { name, code, is_active, levels }, { fetchImpl }));
 
 export const removeSubject = ({ id, fetchImpl = fetch }) =>
   send(() => deleteJson(`${BASE}subjects/${encodeURIComponent(id)}/`, { fetchImpl }));

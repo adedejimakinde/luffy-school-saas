@@ -48,14 +48,15 @@ from django.db import connection
 from django.utils import timezone
 
 from accounts.models import STAFF_ROLES
-from fees.outstanding import OWING_SQL
+from fees.outstanding import IN_SECTION, OWING_SQL
+from schools.sections import groups, sections_in
 
 #: How long one school's facts are served from the cache.
 CACHE_SECONDS = 5 * 60
 
 #: Bumped when the shape of the facts changes, so a deploy never reads a
 #: cached copy written by the code before it.
-VERSION = 3
+VERSION = 4
 
 #: The crest is stored as a 256px square (`results.look.CREST_SIDE`). The
 #: header draws it at 56px; this is twice that, for a sharp phone screen, and a
@@ -130,9 +131,14 @@ def read(school, today: date) -> dict:
         if term is None or facts["setting_up"]:
             return facts
         start = monday_of(date.fromisoformat(term["starts_on"]))
-        facts["money"] = _one(
-            cursor, _MONEY, {"term": term["id"], "start": start, "class_group": None}
-        )
+        money = {"term": term["id"], "start": start, "class_group": None, "sections": None}
+        facts["money"] = _one(cursor, _MONEY, money)
+        # One section's money, for a school that runs more than one group
+        # (`docs/sections.md`): the accounts of the children in its classes this term.
+        here = groups(school)
+        facts["money_in"] = {
+            group: _one(cursor, _MONEY, {**money, "sections": list(sections_in(group))}) for group in here
+        } if len(here) > 1 else {}
         facts["work"] = _one(cursor, _WORK, {"term": term["id"], "week_ago": timezone.now() - timedelta(days=7)})
     return facts
 
@@ -190,7 +196,7 @@ placed AS (
 SELECT json_build_object(
     'term', (SELECT row_to_json(t) FROM t),
     'classes', (
-        SELECT coalesce(json_agg(json_build_array(g.id, g.name, coalesce(pl.n, 0))
+        SELECT coalesce(json_agg(json_build_array(g.id, g.name, coalesce(pl.n, 0), g.section)
                                  ORDER BY g.level, g.name), '[]'::json)
         FROM academics_classgroup g LEFT JOIN placed pl ON pl.class_group_id = g.id
         WHERE g.is_active
@@ -270,7 +276,10 @@ WITH e AS (
     SELECT e.student_membership_id AS sid, e.amount_kobo AS amt, e.effective_on AS d,
            coalesce(r.kind, e.kind) AS k
     FROM fees_feeledgerentry e LEFT JOIN fees_feeledgerentry r ON r.id = e.reverses_id
-    WHERE e.term_id = %(term)s
+    LEFT JOIN academics_classplacement p
+           ON p.student_membership_id = e.student_membership_id AND p.term_id = e.term_id
+    LEFT JOIN academics_classgroup g ON g.id = p.class_group_id
+    WHERE e.term_id = %(term)s AND (""" + IN_SECTION + """)
 )
 SELECT json_build_object(
     'kinds', (
@@ -293,7 +302,10 @@ SELECT json_build_object(
         SELECT coalesce(json_agg(p ORDER BY p.at DESC), '[]'::json) FROM (
             SELECT x.student_name AS name, -x.amount_kobo AS kobo, x.recorded_at AS at
             FROM fees_feeledgerentry x
-            WHERE x.term_id = %(term)s AND x.kind = 'payment'
+            LEFT JOIN academics_classplacement p
+                   ON p.student_membership_id = x.student_membership_id AND p.term_id = x.term_id
+            LEFT JOIN academics_classgroup g ON g.id = p.class_group_id
+            WHERE x.term_id = %(term)s AND x.kind = 'payment' AND (""" + IN_SECTION + """)
             ORDER BY x.recorded_at DESC LIMIT 5
         ) p
     )

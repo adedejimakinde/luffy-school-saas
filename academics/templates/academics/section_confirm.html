@@ -1,0 +1,16 @@
+{% extends "onboarding/layout.html" %}{% load static %}
+{% block title %}Switch a section off{% endblock %}
+{% block content %}
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="/setup/sections/"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg>School sections</a></nav>
+      <section class="panel sec-page" data-confirm="{{ count }}">
+        <h1>Switch {{ label }} off?</h1>
+        {% if changed %}<p class="problem" role="alert">The number of {{ word_many }} changed since you were asked. Check it and confirm again.</p>{% endif %}
+        <p><strong>{{ label }} still has {{ count }} {{ word }} in current classes.</strong></p>
+        <p>Their classes, scores, fees and records are kept and hidden. Switch {{ label }} on again and they all come back.</p>
+        <form method="post" action="/setup/sections/" class="sec-actions">{% csrf_token %}
+          <input type="hidden" name="section" value="{{ section }}"><input type="hidden" name="on" value="0"><input type="hidden" name="confirmed" value="{{ count }}">
+          <button type="submit">Switch {{ label }} off</button>
+          <a class="btn" href="/setup/sections/">Keep it on</a>
+        </form>
+      </section>
+{% endblock %}
