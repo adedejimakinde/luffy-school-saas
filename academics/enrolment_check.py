@@ -94,7 +94,7 @@ COLUMNS = ("Class", "Admission number", "Student name", "Missing")
 def write_csv(entries) -> bytes:
     """One row per child with something missing. UTF-8 with a byte-order mark,
     so Excel opens names with their accents intact."""
-    from results.national_ca import csv_cell
+    from results.national_ca import _csv_cell
 
     out = io.StringIO()
     writer = csv.writer(out, lineterminator="\r\n")
@@ -103,7 +103,7 @@ def write_csv(entries) -> bytes:
         for student in entry["students"]:
             writer.writerow(
                 [
-                    csv_cell(v)
+                    _csv_cell(v)
                     for v in (entry["name"], student["reference"], student["name"], ", ".join(student["missing"]))
                 ]
             )
