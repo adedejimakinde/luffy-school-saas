@@ -6,21 +6,17 @@ is reckoned over the **roster of the class for that term**, not over everybody
 who happens to have a mark: a child who moved from JSS 1A to JSS 1B in January
 is ranked among the children they were actually taught with.
 
-## Dense ranking
+## What follows a tie is the school's choice
 
-Two children tied at 3rd means the next one is **4th, not 5th**. A tie does not
-consume the position below it. Standard Nigerian practice, and the reason is
-practical rather than mathematical: a school with a big tie at the top would
-otherwise print "12th" on a card where eleven children are ahead of nobody.
+Two children tied at 2nd: is the next one 3rd or 4th? Both are ordinary in Nigerian
+schools, so it is a setting (`TieRule`), and `rank()` is the one place it is applied.
 
-    scores   88  74  74  61
-    dense     1   2   2   3        <- what this module does
-    standard  1   2   2   4        <- what it deliberately does not do
+    scores       88  74  74  61
+    follows on    1   2   2   3        <- what a school that has not chosen has
+    skipped       1   2   2   4
 
-Hardcoded, and it may not stay that way — a school could reasonably want
-standard competition ranking. `dense_positions()` is the one place it is
-decided, so becoming a per-school setting is a change to one function rather
-than to every caller.
+A class that is approved or released is ranked by the rule it was approved under,
+not the one the school has now (`results.rules`).
 
 ## Ties are an equality test, so the number being compared has to be exact
 
@@ -64,7 +60,7 @@ the paper and scored nothing, so:
   below children who have been marked on more, which is the one number a parent
   would take to the school.
 
-Everyone ranked is ranked as before: dense, on the average as printed. "Out of
+Everyone ranked is ranked on the average as printed. "Out of
 N" is the number ranked, not the roster, and **the class average is the mean of
 those children's averages** (labelled "Class average (ranked students)"): it
 counts the children the ranking beside it counts. A child who is not ranked has no
@@ -101,6 +97,7 @@ rather than the template, because omitting a field from a card while leaving it
 in the JSON is the same leak with an extra step.
 """
 
+from collections import Counter
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Context, Decimal, localcontext
 from typing import Mapping
@@ -110,6 +107,8 @@ from django.db.models import Count, F, OuterRef, Q, Subquery, Sum
 from academics.models import ClassGroup, ClassPlacement, Term
 from gradebook.models import Assessment, PaperPart, Score
 
+from .models import TieRule
+
 #: Two decimal places, which is what a report card prints. Ranking compares the
 #: quantised value, so what decides a tie is the number a parent can see.
 PLACES = Decimal("0.01")
@@ -118,7 +117,7 @@ PLACES = Decimal("0.01")
 #: `decimal.getcontext().rounding`, which defaults to `ROUND_HALF_EVEN` —
 #: banker's rounding, where 74.505 goes down to 74.50 and 75.505 goes down to
 #: 75.50. That is not what a Nigerian report card does, it is not explainable to
-#: a parent at a grade boundary, and because `dense_positions()` ties on the
+#: a parent at a grade boundary, and because `rank()` ties on the
 #: quantised value it would silently decide positions too.
 #:
 #: Worse, that context is thread-local and mutable: any library in the process
@@ -335,6 +334,9 @@ class ClassResults:
     placements: dict[int, ClassPlacement]
     class_group: ClassGroup
     term: Term
+    #: The tie rule both kinds of position below were reckoned by (`TieRule`), for a
+    #: caller that ranks the same children on something else (`oyo.third_term_figures()`).
+    tie_rule: str
     #: Only subjects this class was actually marked in this term — see
     #: `class_results()` for why the full `Subject` table is the wrong list.
     subject_ids: list[int]
@@ -360,7 +362,7 @@ class ClassResults:
     #: figure a family reads, nor what the year's last line is built on: both
     #: are `card_averages` (audit G-02, `sessions._lines_for()`).
     averages: dict[int, Decimal]
-    #: Only the children whole in every subject, dense on `averages`. Everyone
+    #: Only the children whole in every subject, by `averages`. Everyone
     #: else is absent, which is "not ranked", not last.
     positions: dict[int, int]
     #: The mean of the ranked children's averages, so of the same children
@@ -396,8 +398,12 @@ class ClassResults:
         return self.card_totals.get(student_id, (0, 0))
 
 
-def class_results(class_group, term) -> ClassResults:
+def class_results(class_group, term, *, tie_rule=None) -> ClassResults:
     """The whole broadsheet, from one roster read and one aggregate read.
+
+    `tie_rule` is the class's own (`rules.of(sheet).tie_rule`), handed in by a caller
+    that has read the sheet. Left out, it is looked up here: the copy on an approved
+    or released sheet, else the school's setting.
 
     `subject_ids` is drawn from the marks rather than from `Subject.objects`,
     and the difference is visible on the page. The subject table is per school
@@ -408,6 +414,10 @@ def class_results(class_group, term) -> ClassResults:
     other year groups. What a broadsheet should show is the subjects this class
     was marked in, which the aggregate already knows.
     """
+    if tie_rule is None:
+        from . import rules
+
+        tie_rule = rules.tie_rule_for(class_group, term)
     placements = roster(class_group, term)
     students = list(placements)
     counted = _subject_totals(term, students)
@@ -452,7 +462,7 @@ def class_results(class_group, term) -> ClassResults:
             for (student_id, other), value in percentages.items()
             if other == subject_id and (student_id, other) in whole
         }
-        for student_id, position in dense_positions(in_subject).items():
+        for student_id, position in rank(in_subject, tie_rule).items():
             subject_positions[(student_id, subject_id)] = position
 
     card_totals: dict[int, tuple[int, int]] = {}
@@ -470,13 +480,14 @@ def class_results(class_group, term) -> ClassResults:
         placements=placements,
         class_group=class_group,
         term=term,
+        tie_rule=tie_rule,
         subject_ids=sorted(subject_ids),
         totals=totals,
         percentages=percentages,
         subject_positions=subject_positions,
         averages=averages,
-        positions=dense_positions(
-            {student: averages[student] for student in whole_students if student in averages}
+        positions=rank(
+            {student: averages[student] for student in whole_students if student in averages}, tie_rule
         ),
         # Over the children who are ranked and nobody else: a class average that
         # counted a child's average over the papers marked so far would move when
@@ -529,19 +540,24 @@ def overall_percentages(class_group, term) -> dict[int, Decimal]:
     return class_results(class_group, term).averages
 
 
-def dense_positions(values: Mapping[int, Decimal]) -> dict[int, int]:
-    """Dense ranking, highest first: 1, 2, 2, 3.
+def rank(values: Mapping[int, Decimal], tie_rule: str) -> dict[int, int]:
+    """Positions, highest first: 1, 2, 2, 3 or 1, 2, 2, 4, by the rule given.
 
-    The single place the tie rule is decided. A school wanting standard
-    competition ranking (1, 2, 2, 4) changes this function and nothing else.
+    The single place a tie is settled. **The rule is an argument with no default**, so
+    that no caller can rank an approved class by the school's setting of the day
+    without having said so.
 
     Ties are found by equality on the `Decimal` handed in, so a caller that
-    quantises differently would get a different answer — which is why every
+    quantises differently would get a different answer, which is why every
     value this module produces goes through `round_percentage()`, and why it is
     the only place a rounding mode is named.
     """
-    ordered = sorted(set(values.values()), reverse=True)
-    position_of = {value: index + 1 for index, value in enumerate(ordered)}
+    rule = TieRule(tie_rule)
+    counts = Counter(values.values())
+    position_of, ahead = {}, 0
+    for order, value in enumerate(sorted(counts, reverse=True)):
+        position_of[value] = 1 + (ahead if rule is TieRule.SKIPPED else order)
+        ahead += counts[value]
     return {student: position_of[value] for student, value in values.items()}
 
 
@@ -591,9 +607,9 @@ __all__ = [
     "class_average",
     "class_positions",
     "class_results",
-    "dense_positions",
     "mean_percentage",
     "overall_percentages",
+    "rank",
     "round_percentage",
     "roster_ids",
     "subject_percentages",

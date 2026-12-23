@@ -1,7 +1,6 @@
 /* The class position and grade calculator's page (docs/website-tools.md).
-   Everything happens in this browser tab: no fetch, no beacon, no storage. A file is read here and
-   forgotten when the person starts again or leaves. The readers and writers for Excel, Word and PDF
-   (and pdf.js) are separate modules that load only when a file of that kind is chosen or a download is asked for. */
+   Everything happens in this browser tab: no fetch, no beacon, no storage. The readers and writers
+   for Excel, Word and PDF load only when they are asked for. */
 
 import { esc } from "../../web/html.js";
 import { SCALES, buildResults, copyText, describeScale, fileName, format, tableOf } from "./calc.js";
@@ -137,6 +136,7 @@ function options() {
   return {
     mode: document.querySelector('input[name="cp-mode"]:checked').value,
     scale: document.querySelector('input[name="cp-scale"]:checked').value,
+    ties: document.querySelector('input[name="cp-ties"]:checked').value,
     className: $("class").value.trim(),
   };
 }
@@ -161,6 +161,7 @@ function drawResults() {
   $("notes").innerHTML = notes.map((n) => `<li>${esc(n)}</li>`).join("");
   $("sheet-title").textContent = className || "Class results";
   $("date").textContent = today();
+  $("ties").textContent = `After a tie: ${document.querySelector('input[name="cp-ties"]:checked').parentElement.textContent.trim()}`;
   $("table-head").innerHTML = `<tr>${head.map((h, i) => `<th scope="col"${numeric[i] ? ' class="num"' : ""}>${esc(h)}</th>`).join("")}</tr>`;
   $("table-body").innerHTML = rows.map(({ cells }, r) => `<tr${results.students[r].incomplete ? ' class="cp-incomplete"' : ""}>${cells.map((c, i) => `<${i === 1 ? 'th scope="row"' : "td"}${numeric[i] ? ' class="num"' : ""}>${esc(c)}</${i === 1 ? "th" : "td"}>`).join("")}</tr>`).join("");
   const scaled = results.scale !== "none";
@@ -174,6 +175,7 @@ function reset() {
   $("file").value = "";
   $("paste").value = "";
   $("class").value = "";
+  document.querySelector('input[name="cp-ties"][value="skipped"]').checked = true;
   for (const id of ["preview-head", "preview-body", "table-head", "table-body", "summary", "notes"]) $(id).innerHTML = "";
   say("");
   show("add");
@@ -217,7 +219,7 @@ async function downloadPdf() {
   try {
     const { buildPdf } = await import(root.dataset.downloadPdf);
     const { head, rows, numeric } = tableOf(state.results);
-    save(buildPdf({ title: state.className || "Class results", date: today(), head, rows: rows.map((r) => r.cells), numeric, credit: $("credit").textContent }), "pdf", "application/pdf");
+    save(buildPdf({ title: state.className || "Class results", date: today(), ties: $("ties").textContent, head, rows: rows.map((r) => r.cells), numeric, credit: $("credit").textContent }), "pdf", "application/pdf");
   } finally {
     button.disabled = false;
     button.textContent = "Download PDF";

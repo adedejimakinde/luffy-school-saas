@@ -269,11 +269,11 @@ page is served from, so the omission is structural rather than repeated in a
 template; the template carries no position field; and the broadsheet — the one
 place a rank is shown at all — is behind `_require_position_authority`.
 
-**The broadsheet does not display the frozen field.** For a released term it
-derives `current_rank` from the cards' `own_average` values, deliberately named
-so that it cannot be mistaken for `ReleasedCard.position`. See issue #55: the
-frozen positions on forty-five cards need not come from one freeze, so reading
-them off the rows could put two children at the same rank on one page.
+**The staff broadsheet reads the frozen field.** For a released term `current_rank` is
+`ReleasedCard.position`, never worked out again, so a tie rule chosen since cannot move
+it. A card reissued after a child has left is ranked against the class of that day, so
+two rows can share a position; the page says what the cards say
+([positions](positions.md), issue #55).
 
 ## Staff-only, at the serializer
 

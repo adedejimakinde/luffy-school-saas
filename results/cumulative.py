@@ -40,7 +40,8 @@ from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal, localcontext
 from typing import Mapping, Optional
 
-from .positions import CONTEXT, dense_positions, round_percentage
+from .positions import CONTEXT, round_percentage
+from .positions import rank as _rank
 
 #: The places a cumulative average is kept to. See the module docstring.
 EXACT = Decimal("1E-20")
@@ -104,23 +105,26 @@ def shown(value: Optional[Decimal]) -> Optional[Decimal]:
     return None if value is None else round_percentage(value)
 
 
-def grade(value: Optional[Decimal], *, bands=None):
+def grade(value: Optional[Decimal], *, bands):
     """The grade band of a cumulative average, from the exact value and never the shown one.
 
     74.9966... shows as 75.00 and is still a B2 on the default scale. None for none.
+
+    `bands` is the class's own (`rules.of(sheet).bands`) and has no default: a figure on
+    a released sheet is never graded by the school's scale of the day.
     """
     from . import grades
 
     return None if value is None else grades.grade_for(value, bands=bands)
 
 
-def rank(overall: Mapping[int, Decimal]) -> dict:
-    """Class position on the overall cumulative average, with the school's tie rule.
+def rank(overall: Mapping[int, Decimal], tie_rule: str) -> dict:
+    """Class position on the overall cumulative average, with the class's tie rule.
 
-    `positions.dense_positions()` on the value as printed, the rule every other
+    `positions.rank()` on the value as printed, the rule every other
     position follows: two children who print the same figure share a place.
     """
-    return dense_positions({student: shown(value) for student, value in overall.items() if value is not None})
+    return _rank({student: shown(value) for student, value in overall.items() if value is not None}, tie_rule)
 
 
 __all__ = [

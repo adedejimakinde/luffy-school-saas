@@ -61,7 +61,8 @@ figure this module has to keep off the page.
   (`ReleasedCardPdf`), so the number on it is the one on record at release.
 - **"Next term begins"** is `Term.next_term_starts_on`, and the line is left
   out when the school has not set it. Parents look for it first.
-- **The grade key** is this school's own scale (`grades.scale()`), one line,
+- **The grade key** is the scale the class was approved under (`rules.of()`), so
+  it always matches the letters on the card whenever the file is made; one line,
   highest band first, so a parent can read a letter without asking.
 
 The font is the design's own Hanken Grotesk, from the same self-hosted files
@@ -82,8 +83,9 @@ from pathlib import Path
 from django.conf import settings
 from django.template.loader import render_to_string
 
-from . import grades, look
+from . import look, rules
 from .card_api import card_columns, card_payload, card_rows
+from .grades import plain
 
 #: The design's two weights, self-hosted beside `design.css`.
 FONTS = Path(settings.BASE_DIR) / "static" / "web" / "fonts"
@@ -156,16 +158,10 @@ def html_for(card, *, health=None) -> str:
             # same card.
             "admission_number": payload.admission_number,
             "next_term_begins": payload.next_term_begins,
-            "grade_key": grade_key(grades.scale()),
+            "grade_key": grade_key(rules.of(card.sheet).bands),
             "fonts": FONTS.as_uri(),
         },
     )
-
-
-def _number(value: Decimal) -> str:
-    """75 for 75.00, 74.5 for 74.50: a mark as a person writes it."""
-    text = f"{value:f}"
-    return text.rstrip("0").rstrip(".") if "." in text else text
 
 
 def grade_key(bands) -> list[str]:
@@ -182,7 +178,7 @@ def grade_key(bands) -> list[str]:
     step = Decimal(1) if whole else Decimal("0.01")
     key, top = [], Decimal(100)
     for band in bands:
-        key.append(f"{band.letter} {_number(band.minimum)} to {_number(top)}")
+        key.append(f"{band.letter} {plain(band.minimum)} to {plain(top)}")
         top = band.minimum - step
     return key
 

@@ -42,8 +42,10 @@ from .landing import SHOTS as LANDING_SHOTS, Shot, fill
 #: changed gives its own.
 PUBLISHED = "2026-12-06"
 MODIFIED = "2026-12-15"
-#: The day the hub and the result computation page gained the Oyo State report sheet.
+#: The day the hub gained the Oyo State report sheet.
 OYO_SHEET_ADDED = "2026-12-22"
+#: The day the result computation page said a school chooses what follows a tie.
+TIE_CHOICE_ADDED = "2026-12-23"
 
 #: The places the pages name. Text only: there is no office in any of them.
 CITIES = ("Ibadan", "Ogbomoso", "Oyo", "Iseyin", "Saki")
@@ -430,7 +432,7 @@ PAGES = (
                "positions and the broadsheet, then prints every report card. It is made by Classnode Edtech "
                "Limited. The first term is free, then {figure} per student, per term, with no setup fee.",
         hero=("report",),
-        modified=OYO_SHEET_ADDED,
+        modified=TIE_CHOICE_ADDED,
         twin="site-result-computation",
         sibling="site-ibadan-cbt",
         service_type="Result computation and report card software for secondary schools",
@@ -457,7 +459,7 @@ PAGES = (
                      "drops."),
                     ("Classnode does the arithmetic",
                      "Totals, averages, grades from your grading scale, subject positions and class positions. "
-                     "Students on the same average share a position, and the next position is not skipped. A "
+                     "Students on the same average share a position, and your school chooses what follows. A "
                      "paper not yet marked shows as \"-\", never as zero."),
                     ("The broadsheet builds itself",
                      "The master broadsheet for each class opens on screen, and downloads as an A3 or A4 PDF "
@@ -530,7 +532,8 @@ PAGES = (
              "first term."),
             ("Does Classnode calculate class position and subject position?",
              "Yes. Classnode works out each student's position in the class and in every subject. Students on "
-             "the same average share a position, and the next position is not skipped."),
+             "the same average share a position. The next position is not skipped, unless your school "
+             "chooses to skip it."),
             ("Can Classnode print an Oyo State report card?",
              "Yes. Classnode prints the Oyo State report sheet, as well as the Standard report card, with your "
              "crest, grading scale and the two remarks, and the Ogun State report sheet."),

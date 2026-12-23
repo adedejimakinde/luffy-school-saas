@@ -119,7 +119,9 @@ Only the Oyo State sheet prints it today.
   stored; it is shown to 2 decimal places, rounded half up; the grade is from the
   exact value.
 - **Position**: when position is on, the third-term class position ranks by the
-  overall cumulative average, with the school's tie rule (1, 2, 2, 3).
+  overall cumulative average, by the school's tie rule (1, 2, 2, 3 unless it chose
+  1, 2, 2, 4). The overall grade and the grade key use the bands the class was approved
+  under.
 
 **Promotion status** prints on the third-term sheet: Promoted, Promoted on trial,
 Repeat, or Not stated. Only the principal sets it, it is never computed, and every

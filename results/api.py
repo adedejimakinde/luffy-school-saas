@@ -97,10 +97,8 @@ class SubjectPlacingOut(Schema):
     subject_id: int
     subject: str
     percentage: Optional[str]
-    #: The child's rank in this subject **among the rows on this page**.
-    #: For a released term that is the frozen subject lines; it is **not** a
-    #: copy of `ReleasedSubjectResult.subject_position`, which records what was
-    #: true at that card's own freeze.
+    #: The child's position in this subject. For a released term it is the one
+    #: frozen on the card's own line (`ReleasedSubjectResult.subject_position`).
     current_subject_rank: Optional[int]
     #: Every paper of this subject has a mark for this child. When it is false
     #: `percentage` is over the papers that are in, the page says "incomplete"
@@ -120,19 +118,18 @@ class PlacingOut(Schema):
     papers that are in and `is_complete` is false, so the page prints it with
     "incomplete" and the rank as "not ranked".
 
-    ## `current_rank` is not `ReleasedCard.position`
+    ## For a released term `current_rank` is `ReleasedCard.position`
 
-    It is the child's rank **among the rows on this page, as this page is
-    computed now**. For a released term the rows are the frozen cards, so the
-    rank is derived from their `own_average` values.
+    A released position is never worked out again. It was reckoned by the tie rule
+    the class was approved under, and a school that changes its rule afterwards must
+    not find last term's page saying something the cards do not. So the page reads
+    the stored number, which is also what the card and the master broadsheet print.
 
-    `ReleasedCard.position` is a different number and stays a different number:
-    it records where the child came **at that card's own freeze**, which for a
-    revised card is a later moment than the rest of the class. That field is the
-    audit record and is why it is frozen at all; this one is what the page says
-    today. They agree for every card released together and can disagree for a
-    revised one — `TheRevisedChildTests` asserts exactly that, with both values
-    written out. Issue #55.
+    **What that costs, stated.** A reissued card was ranked against the class as it
+    stood on the day of the reissue. If a child had left the class by then, two rows
+    can show the same position, exactly as the two cards do. The page used to work
+    its own ranks out over the rows it shows, and could not (issue #55); it now
+    agrees with what went home instead.
 
     Percentages are strings, not floats. They are `Decimal` all the way through
     `positions` because ties are decided by equality, and handing them to JSON
@@ -284,7 +281,7 @@ def _frozen_averages(released) -> dict:
 def _ranked_averages(released) -> dict:
     """`child -> the staff's average` over the released cards whose child is ranked.
 
-    What the class average is the mean of, and what the ranks are dense over: the
+    What the class average is the mean of, and the children the cards ranked: the
     same children, so the page's average counts exactly the children it ranks.
     """
     averages = _frozen_averages(released)
@@ -501,14 +498,10 @@ def _from_the_snapshot(class_group, term, sheet):
        version, which is the `DISTINCT ON` that function was kept for. It said
        it had no caller and existed because "the rule any future batch reader
        needs" should not be rewritten from memory. This is that reader.
-    2. `current_rank` is `dense_positions()` over the cards' frozen
-       `own_average` values. **Not** a copy of `ReleasedCard.position`: those
-       are per-card facts from possibly different freezes — `revision.revise()`
-       reads the whole class inside its lock and freezes that card against the
-       class as it then stands — so reading them off forty-five cards can put
-       two children at the same rank on one page.
-       `TheRevisedChildTests.test_the_page_never_repeats_a_rank` asserts exactly
-       that: the frozen pair is `[1, 1]` where this derivation says `[1, 2]`.
+    2. `current_rank` is the card's own `position`, and a subject's rank is its
+       line's own `subject_position`. **Nothing here ranks**: a released position
+       is a stored fact, and working it out again would put this page at the mercy
+       of the school's tie rule of the day (`PlacingOut`).
     3. `class_average` is `mean_percentage()` over the **ranked** children's
        averages, still never stored, and so the mean of the numbers displayed
        beside it for exactly the children the page ranks.
@@ -520,10 +513,9 @@ def _from_the_snapshot(class_group, term, sheet):
     released = released_cards.cards_on(sheet)
 
     averages = _frozen_averages(released)
-    # Only the children whole in every subject are ranked, and the ranks are
-    # among them alone: the rule `positions` states, read off the frozen cards.
+    # The children the class average is the mean of: those whole in every subject,
+    # who are the children the cards gave a position.
     ranked = _ranked_averages(released)
-    ranks = positions.dense_positions(ranked)
 
     # Columns in the order the cards froze them — `ReleasedSubjectResult.position`
     # is *print order*, not a rank. Taken from the cards rather than from
@@ -537,19 +529,6 @@ def _from_the_snapshot(class_group, term, sheet):
         columns.items(), key=lambda item: (item[1][0], item[1][1])
     )
 
-    # One dense ranking per subject, over the frozen percentages on this page.
-    per_subject = {}  # subject_id -> {student_id: frozen percentage}
-    for card in released:
-        for line in card.subject_results.all():
-            if line.percentage is not None and line.is_complete:
-                per_subject.setdefault(line.subject_id, {})[
-                    card.student_membership_id
-                ] = line.percentage
-    subject_ranks = {
-        subject_id: positions.dense_positions(values)
-        for subject_id, values in per_subject.items()
-    }
-
     rows = []
     for card in released:
         student_id = card.student_membership_id
@@ -561,7 +540,7 @@ def _from_the_snapshot(class_group, term, sheet):
                 student_membership_id=student_id,
                 student=card.student_name,
                 average=_as_text(averages.get(student_id)),
-                current_rank=ranks.get(student_id),
+                current_rank=card.position,
                 is_complete=_row_is_whole(card),
                 subjects=[
                     SubjectPlacingOut(
@@ -572,8 +551,8 @@ def _from_the_snapshot(class_group, term, sheet):
                             if subject_id in lines
                             else None
                         ),
-                        current_subject_rank=subject_ranks.get(subject_id, {}).get(
-                            student_id
+                        current_subject_rank=(
+                            lines[subject_id].subject_position if subject_id in lines else None
                         ),
                         is_complete=(
                             lines[subject_id].is_complete if subject_id in lines else True
@@ -588,7 +567,7 @@ def _from_the_snapshot(class_group, term, sheet):
         class_group=str(class_group),
         term=str(term),
         class_average=_as_text(_mean_or_none(ranked.values())),
-        ranked=len(ranks),
+        ranked=len(ranked),
         rows=rows,
         from_snapshot=True,
     )

@@ -152,16 +152,63 @@ class DenseRankingTests(PositionSetUp):
 
         self.assertEqual(set(placed.values()), {1})
 
-    def test_the_rule_lives_in_one_function(self):
-        """`dense_positions` is where a school switching to standard ranking
-        would change one thing, so it is asserted directly as well as through
-        the query path."""
-        self.assertEqual(
-            positions.dense_positions(
-                {1: Decimal("88"), 2: Decimal("74"), 3: Decimal("74"), 4: Decimal("61")}
-            ),
-            {1: 1, 2: 2, 3: 2, 4: 3},
-        )
+    def test_both_rules_with_the_tie_at_the_top_the_middle_and_the_bottom(self):
+        """`rank()` is the one place a tie is settled, so it is asserted directly as
+        well as through the query path (`TheSchoolsTieRuleTests`)."""
+        for where, marks, follows_on, skipped in (
+            ("top", (88, 88, 74, 61), [1, 1, 2, 3], [1, 1, 3, 4]),
+            ("middle", (88, 74, 74, 61), [1, 2, 2, 3], [1, 2, 2, 4]),
+            ("bottom", (88, 74, 61, 61), [1, 2, 3, 3], [1, 2, 3, 3]),
+            ("two ties", (88, 88, 74, 74, 61), [1, 1, 2, 2, 3], [1, 1, 3, 3, 5]),
+            ("everybody", (74, 74, 74), [1, 1, 1], [1, 1, 1]),
+            ("nobody", (88, 74, 61), [1, 2, 3], [1, 2, 3]),
+        ):
+            values = {n: Decimal(mark) for n, mark in enumerate(marks)}
+            with self.subTest(tie=where):
+                self.assertEqual(list(positions.rank(values, "follows_on").values()), follows_on)
+                self.assertEqual(list(positions.rank(values, "skipped").values()), skipped)
+        self.assertEqual(positions.rank({}, "skipped"), {})
+
+    def test_no_caller_can_rank_without_saying_by_which_rule(self):
+        with self.assertRaises(TypeError):
+            positions.rank({1: Decimal("88")})
+        with self.assertRaises(ValueError):
+            positions.rank({1: Decimal("88")}, "")
+
+
+class TheSchoolsTieRuleTests(PositionSetUp):
+    """The setting, through the reads every broadsheet and card is made from. St Mary's
+    skips after a tie and Grace, with the same marks, has never chosen."""
+
+    def placed(self, school, group_id, term_id, maths_id):
+        with connected_to(school):
+            group, term = self.group_and_term(group_id, term_id)
+            return (
+                list(positions.class_positions(group, term).values()),
+                list(positions.subject_positions(group, term, maths_id).values()),
+            )
+
+    def test_class_and_subject_positions_follow_each_schools_own_rule(self):
+        from results import grades
+
+        for tag, (school, *ids) in {
+            "s": (self.stmarys, self.group_id, self.term_id, self.maths_id),
+            "g": (self.grace, self.their_group_id, self.their_term_id, self.their_maths_id),
+        }.items():
+            group_id, term_id, maths_id = ids
+            for n, value in enumerate((88, 88, 74, 61, 61)):
+                child = self.enrol(school, f"{tag}{n}", f"{tag} {n}", group_id, term_id)
+                self.mark(school, term_id, maths_id, child, value)
+        ours = (self.stmarys, self.group_id, self.term_id, self.maths_id)
+        theirs = (self.grace, self.their_group_id, self.their_term_id, self.their_maths_id)
+        follows_on, skipped = [1, 1, 2, 3, 3], [1, 1, 3, 4, 4]
+
+        self.assertEqual(self.placed(*ours), (follows_on, follows_on))
+        with connected_to(self.stmarys):
+            grades.set_tie_rule_as(self.principal, "skipped")
+
+        self.assertEqual([sorted(p) for p in self.placed(*ours)], [skipped, skipped])
+        self.assertEqual([sorted(p) for p in self.placed(*theirs)], [follows_on, follows_on])
 
 
 class TiesAreDecidedOnThePrintedNumberTests(PositionSetUp):
@@ -396,7 +443,7 @@ class RoundingIsStatedNotInheritedTests(PositionSetUp):
     `Decimal.quantize()` with no `rounding=` reads
     `decimal.getcontext().rounding`, which is `ROUND_HALF_EVEN` — banker's
     rounding, where 74.505 goes *down* to 74.50. That is not what a Nigerian
-    report card does, and because `dense_positions()` ties on the quantised
+    report card does, and because `rank()` ties on the quantised
     value it decides positions as well as printed numbers.
 
     Two properties, and the second is the one that was actually broken:
@@ -607,7 +654,7 @@ class OneReadForTheWholePageTests(PositionSetUp):
         with connected_to(self.stmarys):
             group, term = self.group_and_term(self.group_id, self.term_id)
             with CaptureQueriesContext(connection) as captured:
-                results = positions.class_results(group, term)
+                results = positions.class_results(group, term, tie_rule="follows_on")
 
         reads = self._reads(captured)
         self.assertEqual(len(results.subject_ids), 8)

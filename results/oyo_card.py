@@ -144,7 +144,7 @@ def sheet_for(card: ReleasedCard, payload, school) -> Optional[dict]:
         return None
     from academics.details import photo_of
 
-    from . import grades, look, pdf, ratings
+    from . import look, pdf, ratings, rules
 
     details = (
         StudentDetails.objects.filter(student_membership_id=card.student_membership_id)
@@ -217,7 +217,9 @@ def sheet_for(card: ReleasedCard, payload, school) -> Optional[dict]:
     term = Term.objects.filter(pk=card.term_id).first()
     place = payload.place_in_class
     overall = card.cumulative_average if third else None
-    overall_band = cumulative.grade(overall)
+    # The bands the class was approved under, never the school's of the day.
+    bands = rules.of(card.sheet).bands
+    overall_band = cumulative.grade(overall, bands=bands)
     notes = []
     for count in (2, 1):
         names = [name for terms, name in short if terms == count]
@@ -262,7 +264,7 @@ def sheet_for(card: ReleasedCard, payload, school) -> Optional[dict]:
         "promotion": promotion_words(card.promotion_status) if third and card.promotion_frozen else None,
         "traits": traits,
         "key": ratings.scale_of_card(card),
-        "grade_key": pdf.grade_key(grades.scale()),
+        "grade_key": pdf.grade_key(bands),
         "column_key": [f"{a} = {b}" for a, b in COLUMN_KEY + (THIRD_TERM_KEY if third else ())],
         "ca_note": oyo.CA_NOTE,
     }
