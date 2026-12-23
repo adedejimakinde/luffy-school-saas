@@ -3,8 +3,9 @@
 What a family owes a school and what they have paid, as an append-only book.
 
 The book, and since B1 the bursar's routes and page — see "B1" below — and
-since B2 the bills and concessions on that page ("B2"). There is no
-reporting. `fees/services.py` is the layer `fees/api.py` calls, and the rules
+since B2 the bills and concessions on that page ("B2"). The
+reports on top of it (who owes, income and expenses, the CSV files) are the `money`
+app's, in `docs/money-reports.md`, and only read this book. `fees/services.py` is the layer `fees/api.py` calls, and the rules
 live there rather than in a view so that an import and a management command get
 the same ones.
 
@@ -563,12 +564,9 @@ them the same way. A test builds a school by that real path
 - **No refund route.** `services.refund()` exists and nothing on the page calls
   it.
 - **"Received by" on a receipt is not frozen.** [Issue #143](https://github.com/adedejimakinde/luffy-school-saas/issues/143).
-- **No takings report.** What a school actually collected in a term has no home
-  yet; [issue #74](https://github.com/adedejimakinde/luffy-school-saas/issues/74)
-  holds the requirements this shape was built not to foreclose.
 - **No allocation.** A payment reduces the balance; it is not matched against
   particular charges. Schools that need "which term is this ₦50,000 against?"
   need payment allocation, which is a real feature and a bigger one.
 - **No double entry.** There is one ledger per student, not a chart of accounts.
   Correct for a school's fee book, and it does not generalise to the school's own
-  accounting.
+  accounting. What the school spends is a list of its own (`docs/money-reports.md`).

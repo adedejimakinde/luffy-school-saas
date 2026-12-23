@@ -37,6 +37,7 @@ FIRST_FETCH = {
     "absences": "/api/attendance/absences/",
     "fees": "/api/fees/classes/",
     "bank": "/api/fees/bank/",
+    "money": "/api/money/overview/",
     "setup": "/api/academics/setup/",
     "promotion": "/api/academics/promotion/",
     "roll": "/api/enrolment/roll/",
@@ -58,7 +59,7 @@ TEACHER = {
 }
 PRINCIPAL = {
     "home", "register", "marking", "comments", "timetable", "tests",
-    "results", "broadsheet", "absences", "fees", "bank", "setup", "teaching", "subject-teachers", "exam-slips",
+    "results", "broadsheet", "absences", "fees", "bank", "money", "setup", "teaching", "subject-teachers", "exam-slips",
     "id-cards", "promotion", "roll", "notices-settings", "website", "national-ca",
 }
 
@@ -81,7 +82,7 @@ class TheRulesTests(SimpleTestCase):
     def test_two_roles_see_both_sets(self):
         both = self.keys({Role.TEACHER.value, Role.BURSAR.value})
 
-        self.assertEqual(both, TEACHER | {"fees", "bank"})
+        self.assertEqual(both, TEACHER | {"fees", "bank", "money"})
 
     def test_signed_out_or_on_the_portal_is_no_menu_at_all(self):
         empty = menu.menu_for(frozenset(), "home")
@@ -110,11 +111,11 @@ class TheRulesTests(SimpleTestCase):
 
         self.assertNotIn("fees", tabs)
 
-    def test_a_bursar_has_three_tabs_and_the_timetable_in_the_sidebar_besides(self):
+    def test_a_bursar_has_four_tabs_and_the_timetable_in_the_sidebar_besides(self):
         bursar = menu.menu_for({Role.BURSAR.value}, "fees")
 
-        self.assertEqual([link.key for link in bursar.tabs], ["home", "fees", "bank"])
-        self.assertEqual([link.key for link in bursar.links], ["home", "timetable", "fees", "bank"])
+        self.assertEqual([link.key for link in bursar.tabs], ["home", "fees", "money", "bank"])
+        self.assertEqual([link.key for link in bursar.links], ["home", "timetable", "fees", "bank", "money"])
         self.assertEqual(bursar.home, "/home/")
 
     def test_the_principal_and_the_bursar_have_fees_on_the_tab_bar(self):
@@ -226,10 +227,12 @@ class EveryLinkOpensTests(ChainSetUp):
             officers.end_as(self.head.user, self.stmarys, self.two_schools_teacher.pk)
         self.assertEqual(self.assert_menu_is_exactly_what_opens(self.two_schools_teacher), TEACHER)
 
-    def test_a_bursar_gets_three_tabs(self):
+    def test_a_bursar_gets_four_tabs(self):
         sidebar, tabs = self.shown(self.bursar)
 
-        self.assertEqual((sidebar, tabs), ({"home", "timetable", "fees", "bank"}, {"home", "fees", "bank"}))
+        self.assertEqual(
+            (sidebar, tabs), ({"home", "timetable", "fees", "bank", "money"}, {"home", "fees", "money", "bank"})
+        )
 
     def test_signed_out_there_is_no_menu(self):
         self.client.logout()

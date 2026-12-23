@@ -44,6 +44,7 @@ from cbt.views import EXAM_SLIPS_MODULES, TESTS_MODULES
 from attendance.views import ABSENCE_MODULES, REGISTER_MODULES
 from fees.views import BANK_MODULES, FEES_LOG_MODULES, FEES_MODULES
 from idcards.views import ID_CARDS_MODULES
+from money.views import DEBTORS_MODULES, EXPENSES_MODULES, INCOME_MODULES, MONEY_MODULES
 from gradebook.views import MARKING_MODULES, SUBJECT_TEACHERS_MODULES, TEACHING_MODULES
 from results.views import (
     BROADSHEET_MODULES,
@@ -111,6 +112,10 @@ PAGES = {
     "fees": FEES_MODULES,
     "fees-log": FEES_LOG_MODULES,
     "bank": BANK_MODULES,
+    "money": MONEY_MODULES,
+    "money-debtors": DEBTORS_MODULES,
+    "money-expenses": EXPENSES_MODULES,
+    "money-income": INCOME_MODULES,
     "timetable": TIMETABLE_MODULES,
     "timetable-setup": TIMETABLE_SETUP_MODULES,
     "timetable-mine": TIMETABLE_MINE_MODULES,
