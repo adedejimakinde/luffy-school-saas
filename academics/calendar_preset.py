@@ -143,11 +143,9 @@ def apply(days=None) -> list:
             continue
         if term.school_days is not None:
             continue
-        ceiling = weekdays_opened(term.starts_on, term.ends_on)
-        if not 1 <= count <= ceiling:
-            raise PresetRefused(
-                f"{label}: days opened has to be from 1 to {ceiling}, the weekdays in the term."
-            )
+        # The model's own limits, said in a sentence.
+        if not 1 <= count <= term.calendar_days:
+            raise PresetRefused(f"{label}: days opened has to be from 1 to {term.calendar_days}.")
         services.set_school_days(term, count)
         done.append(f"{label}: days opened set to {count}.")
     return done
