@@ -182,7 +182,7 @@ SHUFFLER_FAQ = [
 POINTS = [
     ("Ties done right",
      "Students on the same total share a position, written with an equals sign: 3rd=, 3rd=, 3rd=. "
-     "The next student is 6th, as on a proper report card."),
+     "The next student is 6th, or 4th if you choose not to skip."),
     ("Blanks are not zeros",
      "A blank, ABS or a dash is a missing score, not nought. That student shows as Incomplete, with "
      "no position, so nobody is ranked on marks they never had."),
@@ -194,8 +194,8 @@ POINTS = [
 #: The five questions, drawn on the page and given to search engines as FAQPage data from this one list.
 FAQ = [
     ("How are students with the same total ranked?",
-     "They share a position, written with an equals sign. If two students score higher and three "
-     "score 89, all three are 3rd=, and the next student is 6th. Totals are compared exactly, so "
+     "They share a position, written with an equals sign. After three students on 3rd=, the next "
+     "is 6th, or 4th if you choose \"Next position follows on\". Totals are compared exactly, so "
      "89.4 and 89.5 are not a tie."),
     ("What happens when a score is blank or marked ABS?",
      "A blank, ABS, absent or a dash is not counted as zero. The student shows as Incomplete, gets "

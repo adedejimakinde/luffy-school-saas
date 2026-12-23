@@ -117,6 +117,13 @@ ADVANCING_STATES = frozenset(
 )
 
 
+class TieRule(models.TextChoices):
+    """What position follows two children who tie. `docs/positions.md`."""
+
+    FOLLOWS_ON = "follows_on", "Next position follows on (1st, 2nd, 2nd, 3rd)"
+    SKIPPED = "skipped", "Next position is skipped (1st, 2nd, 2nd, 4th)"
+
+
 class TransitionsAreAppendOnly(Exception):
     """Something tried to edit or delete a transition that already exists."""
 
@@ -155,12 +162,36 @@ class ResultSheet(models.Model):
     #: what makes the same-signatory index correct across a resubmission.
     cycle = models.PositiveIntegerField(default=0)
 
+    #: The grade bands and the tie rule this class was approved under, so that a
+    #: later change of either never reaches it (`results.rules`). **Written by the
+    #: database and by nothing else**: the trigger in migration 0045 copies them in
+    #: when the sheet becomes `approved`, refuses every later change, and takes them
+    #: out only for a send-back whose transition row is already written.
+    #:
+    #: `[{"minimum": "75.00", "letter": "A1", "remark": "Excellent"}, ...]`, highest
+    #: first. Null, and "", on a sheet that is not approved: it reads the live settings.
+    grade_bands = models.JSONField(null=True, blank=True, editable=False)
+    tie_rule = models.CharField(
+        max_length=16, choices=TieRule, blank=True, default="", db_default="", editable=False
+    )
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["term", "class_group"]
         constraints = [
+            models.CheckConstraint(
+                condition=(
+                    Q(state__in=["approved", "released"], grade_bands__isnull=False)
+                    & Q(tie_rule__in=["follows_on", "skipped"])
+                )
+                | (
+                    Q(state__in=["draft", "submitted", "checked"], grade_bands__isnull=True)
+                    & Q(tie_rule="")
+                ),
+                name="a_sheet_keeps_its_rules_from_approval",
+            ),
             # One chain per class per term. Two sheets for one class would mean
             # two answers to "have this term's results been released?", and the
             # snapshot frozen at release would have two things to be frozen
@@ -472,6 +503,14 @@ class ReportCardSettings(models.Model):
     #: card that has gone home.
     show_position = models.BooleanField(default=False)
 
+    #: What position follows a tie, in every position this school is shown.
+    #: "Follows on" is what every school had before it could choose. Read for a
+    #: class that is not approved yet; an approved one has its own copy
+    #: (`ResultSheet.tie_rule`, `results.rules`). `grades.set_tie_rule_as()` writes it.
+    tie_rule = models.CharField(
+        max_length=16, choices=TieRule, default=TieRule.FOLLOWS_ON, db_default=TieRule.FOLLOWS_ON.value
+    )
+
     #: Does the Ogun State card open with "Ogun State Government / Ministry of
     #: Education, Science and Technology"? **Off by default**, and choosing the
     #: Ogun template leaves it off: a private school's card is its own, and
@@ -530,6 +569,10 @@ class ReportCardSettings(models.Model):
             models.CheckConstraint(
                 condition=Q(template__in=["standard", "ogun", "oyo"]),
                 name="a_card_template_is_one_this_prints",
+            ),
+            models.CheckConstraint(
+                condition=Q(tie_rule__in=["follows_on", "skipped"]),
+                name="a_tie_rule_is_one_this_reckons",
             ),
         ]
 

@@ -1,0 +1,22 @@
+/*
+ * Results settings: the grade bands and the tie rule. The radio cards, the notes and the
+ * list of changes are `setup/setup.css`'s, which the page loads first; this is the bands.
+ */
+form.results-settings { max-width: none; margin: 0; justify-items: stretch; }
+.bands, .reached { list-style: none; margin: 8px 0; padding: 0; }
+.band { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr) auto; gap: 8px; align-items: end; padding: 12px 0; border-bottom: 1px solid var(--divider); }
+.band .field { margin: 0; align-content: end; }
+.band button { margin: 0; min-height: var(--control); }
+.results-settings .label { margin: 0; }
+.reached li { padding: 8px 0; border-bottom: 1px solid var(--divider); }
+.band-preview { width: 100%; border-collapse: collapse; }
+.band-preview th, .band-preview td { padding: 8px 8px 8px 0; text-align: left; border-bottom: 1px solid var(--divider); overflow-wrap: anywhere; }
+.state-preview h2 { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.state-preview .actions { margin-top: 16px; }
+[data-focus]:focus { outline: none; }
+/* On a phone the remark takes its own line, with Remove beneath it. */
+@media (max-width: 599.98px) {
+  .band { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .band .field:nth-child(3) { grid-column: 1 / -1; }
+  .band button { grid-column: 1 / -1; justify-self: end; }
+}

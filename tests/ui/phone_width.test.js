@@ -47,6 +47,7 @@ const KEY_PAGES = [
   ["home-bursar", "sunrise.bursar", `${SUNRISE}/home/`],
   ["home-teacher", "sunrise.teacher", `${SUNRISE}/home/`],
   ["results", "sunrise.principal", `${SUNRISE}/results/`],
+  ["results-settings", "sunrise.principal", `${SUNRISE}/results/settings/`],
   ["broadsheet", "sunrise.principal", `${SUNRISE}/broadsheet/`, ['[data-action="open-class"]']],
   ["absences", "sunrise.principal", `${SUNRISE}/absences/`],
   ["tests", "sunrise.principal", `${SUNRISE}/tests/`],

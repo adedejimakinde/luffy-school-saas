@@ -86,6 +86,11 @@ chosen or a download is pressed.
             <label class="cp-choice"><input type="radio" name="cp-scale" value="sss"> SSS: A1 to F9 (WAEC style)</label>
             <label class="cp-choice"><input type="radio" name="cp-scale" value="none"> No grades</label>
           </fieldset>
+          <fieldset>
+            <legend>After a tie</legend>
+            <label class="cp-choice"><input type="radio" name="cp-ties" value="skipped" checked> Next position is skipped (1st, 2nd, 2nd, 4th)</label>
+            <label class="cp-choice"><input type="radio" name="cp-ties" value="follows_on"> Next position follows on (1st, 2nd, 2nd, 3rd)</label>
+          </fieldset>
           <p class="cp-field"><label for="cp-class">Class name (optional)</label> <input id="cp-class" type="text" maxlength="60" autocomplete="off" placeholder="JSS 2A"></p>
         </div>
         <p class="cp-actions">
@@ -107,6 +112,7 @@ chosen or a download is pressed.
         <div class="cp-sheet">
           <h3 id="cp-sheet-title">Class results</h3>
           <p class="cp-date" id="cp-date"></p>
+          <p class="cp-date" id="cp-ties"></p>
           <div class="cp-scroll" tabindex="0" role="region" aria-labelledby="cp-sheet-title">
             <table class="cp-table cp-results">
               <thead id="cp-table-head"></thead>

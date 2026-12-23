@@ -60,6 +60,7 @@ from results.views import (
     comments_page,
     ca_ledger_page,
     national_ca_page,
+    results_settings_page,
     ogsera_page,
 )
 from sync.views import service_worker
@@ -194,6 +195,8 @@ urlpatterns = [
     # "Print without a crest", asked once before the first print (`onboarding.crest_ask`).
     path("results/national-ca/", national_ca_page, name="national-ca"),
     path("results/ca-ledger/", ca_ledger_page, name="ca-ledger"),
+    # The grade bands and what position follows a tie (`docs/grades.md`).
+    path("results/settings/", results_settings_page, name="results-settings"),
     path("results/crest-later/", crest_ask.print_without, name="results-crest-later"),
     path("broadsheet/", broadsheet_page, name="broadsheet"),
     # One class's master broadsheet: the table, and its PDF and Excel files.

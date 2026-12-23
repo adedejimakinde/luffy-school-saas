@@ -269,8 +269,8 @@ LANDINGS = (
                     "each subject's total and percentage, with the letter from your own grading scale, "
                     "A1 to F9 or whatever bands your school uses;",
                     "each student's total, average and class position, if your school prints positions;",
-                    "ties the way most schools rank them, 1st, 2nd, 2nd, 3rd, so two students on the same "
-                    "average share the position;",
+                    "ties by your school's own rule, so two students on the same average share the position "
+                    "and the next is 3rd or 4th, as you choose;",
                     "the highest, lowest and class average for every subject.",
                 ),
                 after=(
@@ -319,12 +319,16 @@ LANDINGS = (
         ),
         faq=(
             ("Can we use our own grading scale?",
-             "Yes. The default scale runs from A1 to F9, and your school can change the bands. Every "
-             "grade on the broadsheet and the report card follows your scale."),
+             "Yes. The default scale runs from A1 to F9. The principal or an administrator can change the "
+             "letters, the mark each one starts from and the remarks, and sees a preview before saving. "
+             "Every grade on the broadsheet and the report card follows your scale. Results already "
+             "approved or released keep the grades they were approved with."),
             ("How does Classnode work out class position?",
              "Students are ranked on their average across the subjects they finished. Two students on the "
-             "same average share a position, so the order reads 1st, 2nd, 2nd, 3rd. If your school does "
-             "not print positions, switch it off and no card or broadsheet shows one."),
+             "same average share a position, and your school chooses what follows a tie: the next position "
+             "follows on (1st, 2nd, 2nd, 3rd) or is skipped (1st, 2nd, 2nd, 4th). The first is the "
+             "default. The same rule is used for class, subject and cumulative positions. If your school "
+             "does not print positions, switch it off and no card or broadsheet shows one."),
             ("What happens when a teacher has not entered a score?",
              "The paper shows as \"-\" and is never counted as zero. That subject has no total for the "
              "student until it is marked, and the student is shown as not ranked until then."),

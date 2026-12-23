@@ -618,12 +618,9 @@ class AReleasedTermIsServedFromTheSnapshotTests(BroadsheetApiSetUp):
             {theirs.pk},
         )
 
-    def test_the_rank_is_derived_and_not_read_off_the_card(self):
-        """`current_rank` comes from `dense_positions()` over the frozen
-        `own_average` values, so it is a fact about the page. It happens to
-        equal `ReleasedCard.position` when every card was frozen together —
-        which is this case, and is what makes `TheRevisedChildTests` below
-        meaningful rather than a coincidence."""
+    def test_the_rank_is_the_one_on_the_card(self):
+        """`current_rank` for a released term is `ReleasedCard.position`, read and never
+        worked out again, so it cannot follow a tie rule chosen since."""
         from results.models import ReleasedCard
 
         self.release_the_term()
@@ -642,27 +639,17 @@ class AReleasedTermIsServedFromTheSnapshotTests(BroadsheetApiSetUp):
 
 
 class TheRevisedChildTests(BroadsheetApiSetUp):
-    """The page rank and the card's stored `position` disagree, on purpose.
+    """A released page shows the position each card carries, a reissued one included.
 
-    **This class is the documentation for why `current_rank` is not called
-    `position`.** They are two different numbers and both are correct:
+    `revise()` reads the whole class as it stands on the day, so a reissued card's
+    position is out of whoever is in the class then. This page used to rank the rows
+    itself, which gave a reissued child a number her card did not have (issue #55). It
+    now reads the stored positions: a released result is never worked out again, so that
+    nothing a school changes later (its tie rule, say) can move one.
 
-    - `ReleasedCard.position` records where the child came **at that card's own
-      freeze**. `revise()` reads the whole class as it stands at revision time,
-      so a revised card's position is a statement about a later moment than the
-      rest of the class.
-    - `current_rank` is where the child comes **among the cards on this page**,
-      derived from their frozen `own_average` values.
-
-    Read the frozen positions off forty-five cards and the page can put two
-    children at the same rank, because the numbers were not all computed against
-    the same roster. That is why the page derives its own.
-
-    The setup makes them differ by exactly one step: Ada transfers out after
-    release, and then Bisi's card is corrected. The revision ranks Bisi against
-    the one child left in JSS 1A; the page ranks her against the two cards that
-    exist. It does **not** inherit from the class above — that would re-run
-    every test in it under a second name for no second question asked.
+    The setup makes the cost visible: Ada transfers out after release, Bisi's card is
+    reissued against the one child left in JSS 1A, and both cards say 1st. So does the
+    page, and so does the master broadsheet.
     """
 
     def revise_the_classmate(self):
@@ -676,7 +663,7 @@ class TheRevisedChildTests(BroadsheetApiSetUp):
                 "Re-issued after a placement change.",
             )
 
-    def test_the_page_rank_and_the_cards_stored_position_disagree(self):
+    def test_the_page_says_what_each_card_says_after_a_reissue(self):
         from results.models import ReleasedCard
 
         self.release_the_term()
@@ -685,95 +672,23 @@ class TheRevisedChildTests(BroadsheetApiSetUp):
 
         with connected_to(self.stmarys):
             cards_now = {
-                card.student_membership_id: card
+                card.student_membership_id: (
+                    card.version,
+                    card.position,
+                    card.subject_results.get(subject_id=self.maths_id).subject_position,
+                )
                 for card in ReleasedCard.objects.order_by(
                     "student_membership_id", "-version"
                 ).distinct("student_membership_id")
             }
+        page = {
+            student: (row["current_rank"], row["subjects"][0]["current_subject_rank"])
+            for student, row in self.rows_of(self.signed_in(self.principal).json()).items()
+        }
 
-        rows = self.rows_of(self.signed_in(self.principal).json())
-
-        # Bisi's own card, re-frozen against the one child left in the class.
-        self.assertEqual(cards_now[self.classmate.pk].version, 2)
-        self.assertEqual(cards_now[self.classmate.pk].position, 1)
-        self.assertEqual(cards_now[self.classmate.pk].roster_size, 1)
-
-        # The page, ranking the two cards that exist.
-        self.assertEqual(rows[self.classmate.pk]["current_rank"], 2)
-
-        # Both stated together, because the point is that they differ.
-        self.assertNotEqual(
-            rows[self.classmate.pk]["current_rank"],
-            cards_now[self.classmate.pk].position,
-        )
-
-        # And Ada, unrevised, still agrees with her own card — so the divergence
-        # belongs to the revision rather than to the derivation.
-        self.assertEqual(rows[self.child.pk]["current_rank"], 1)
-        self.assertEqual(cards_now[self.child.pk].position, 1)
-
-    def test_the_page_never_repeats_a_rank(self):
-        """What reading the frozen positions off the cards would have produced
-        here: **two children at rank 1**, because each card was ranked against a
-        different roster. The derivation cannot do that, because it ranks the
-        set it displays."""
-        from results.models import ReleasedCard
-
-        self.release_the_term()
-        self.transfer_out(self.child)
-        self.revise_the_classmate()
-
-        with connected_to(self.stmarys):
-            frozen = sorted(
-                card.position
-                for card in ReleasedCard.objects.order_by(
-                    "student_membership_id", "-version"
-                ).distinct("student_membership_id")
-            )
-
-        rows = self.rows_of(self.signed_in(self.principal).json())
-        derived = sorted(row["current_rank"] for row in rows.values())
-
-        self.assertEqual(frozen, [1, 1], "the setup no longer collides two firsts")
-        self.assertEqual(derived, [1, 2])
-
-    def test_the_subject_rank_disagrees_with_the_frozen_line_too(self):
-        """The per-subject half of the same divergence, and the reason
-        `current_subject_rank` is derived rather than copied off
-        `ReleasedSubjectResult.subject_position`.
-
-        That field is frozen against the roster the card was frozen against, so
-        Bisi's revision ranks her maths mark among the one child left in JSS 1A
-        and writes `1`. The page ranks the two frozen maths lines it is showing
-        and says `2`. Both are right about different questions, exactly as with
-        `position` above.
-        """
-        from results.models import ReleasedCard
-
-        self.release_the_term()
-        self.transfer_out(self.child)
-        self.revise_the_classmate()
-
-        with connected_to(self.stmarys):
-            revised = (
-                ReleasedCard.objects.filter(student_membership_id=self.classmate.pk)
-                .order_by("-version")
-                .first()
-            )
-            frozen_line = revised.subject_results.get(subject_id=self.maths_id)
-
-        rows = self.rows_of(self.signed_in(self.principal).json())
-        served = next(
-            line
-            for line in rows[self.classmate.pk]["subjects"]
-            if line["subject_id"] == self.maths_id
-        )
-
-        self.assertEqual(frozen_line.subject_position, 1)
-        self.assertEqual(served["current_subject_rank"], 2)
-        self.assertNotEqual(
-            served["current_subject_rank"], frozen_line.subject_position
-        )
+        self.assertEqual(cards_now[self.child.pk], (1, 1, 1))
+        self.assertEqual(cards_now[self.classmate.pk], (2, 1, 1), "the setup no longer collides two firsts")
+        self.assertEqual(page, {self.child.pk: (1, 1), self.classmate.pk: (1, 1)})
 
 
 class TheColumnsAreTheFrozenSubjectLinesTests(BroadsheetApiSetUp):
