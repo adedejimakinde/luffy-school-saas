@@ -45,6 +45,7 @@ PORTAL = frozenset(
         "comments",
         "exam-slips",
         "fees",
+        "money",
         # A school's private files: photos, signatures, documents (`files.views`).
         "files",
         # "Forgot password" (`accounts.password_reset`): the page that asks for a

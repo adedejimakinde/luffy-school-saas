@@ -61,6 +61,10 @@ class Kind(models.TextChoices):
     #: on the platform's schema (`practice.pictures`), sent by the practice's own route
     #: only while a live question names them.
     QUESTION_IMAGE = "question_image", "Question picture"
+    #: An expense's receipt, photographed or as a PDF (`money`). Private, and never sent
+    #: on the generic `/files/` route: `money.api` asks who may read the money reports.
+    RECEIPT_PHOTO = "receipt_photo", "Receipt photo"
+    RECEIPT_PDF = "receipt_pdf", "Receipt PDF"
     #: What a parent sends with an online application (`admissions.uploads`): the child's
     #: passport photo, and the birth certificate or last report card as a photo or a PDF.
     #: Private, and sent only by the admissions route that asks who may see applicants.
@@ -231,6 +235,17 @@ PROFILES = {
         Profile(
             Kind.QUESTION_IMAGE, Family.QUESTION, "A picture", 5 * MB, max_pixels=40_000_000,
             formats=MARK_FORMATS, widths=(960,), readers=frozenset(), typical_bytes=80 * 1024,
+        ),
+        # An expense's receipt (`money.expenses`), at the limits photos and documents
+        # already have. Wide enough to read a till roll's small print, and only
+        # `money.api` sends it, so `readers` is empty.
+        Profile(
+            Kind.RECEIPT_PHOTO, Family.QUESTION, "A receipt photo", 15 * MB,
+            widths=(1400,), readers=frozenset(), typical_bytes=250 * 1024,
+        ),
+        Profile(
+            Kind.RECEIPT_PDF, Family.DOCUMENT, "A receipt", 20 * MB,
+            formats=frozenset(), readers=frozenset(), typical_bytes=1 * MB,
         ),
         # An online applicant's papers (`docs/admissions.md`). `readers` is empty for the
         # class print's reason: the office sees them through the admissions route, which

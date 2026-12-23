@@ -116,6 +116,8 @@ NOT_ON_THE_DESIGN = {
     "timetable/templates/timetable/print.html",
     # The CASS and BECE sheets (`results.ca_sheets`): black on white, on paper only.
     "results/templates/results/ca_sheet_print.html",
+    # The printed debtor list (`money.printing`): the same.
+    "money/templates/money/debtors_print.html",
 }
 
 #: Documents WeasyPrint draws, which are not pages a browser opens: they have no
