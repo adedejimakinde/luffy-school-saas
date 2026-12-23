@@ -23,7 +23,7 @@ from gradebook.models import Assessment, Score
 from messaging.tests.fake import SendsThroughTheFake
 from notices.models import Notice
 from schools.models import Domain, School
-from timetable.models import Period, TimetableSlot, Weekday
+from timetable.models import BellSlot, Lesson, LessonClass, Publication, Weekday
 
 SLUGS = ("sunrise-demo", "harbour-demo")
 
@@ -203,21 +203,17 @@ class SeedDemoTests(SendsThroughTheFake, TestCase):
                     )
 
                     # The week: five periods, both classes, one free period.
-                    self.assertEqual(Period.objects.count(), 5)
-                    week = TimetableSlot.objects.filter(term=term)
-                    self.assertEqual(week.count(), 5 * 5 * 2 - 1)
-                    last = Period.objects.order_by("-starts_at").first()
-                    combined = week.filter(weekday=Weekday.FRIDAY, period=last)
-                    self.assertEqual(
-                        len({(s.subject_id, s.teacher_membership_id) for s in combined}), 1,
-                        "Friday's last period is not one lesson for both classes",
-                    )
-                    self.assertEqual(combined.count(), 2)
+                    self.assertEqual(BellSlot.objects.filter(term=term, weekday=1, number__isnull=False).count(), 5)
+                    booked = LessonClass.objects.filter(term=term)
+                    self.assertEqual(sum(b.last_period - b.first_period + 1 for b in booked), 5 * 5 * 2 - 1)
+                    combined = Lesson.objects.get(term=term, weekday=Weekday.FRIDAY, first_period=5)
+                    self.assertEqual(combined.bookings.count(), 2, "Friday's last period is not one lesson for both classes")
+                    self.assertFalse(Publication.objects.get(term=term).staff_only)
                     self.assertTrue(
                         Term.objects.filter(starts_on__gt=term.starts_on).exists(),
                         "no next term to copy the timetable into",
                     )
-                    self.assertFalse(TimetableSlot.objects.exclude(term=term).exists())
+                    self.assertFalse(Lesson.objects.exclude(term=term).exists())
         self.assertIn("Every password:", out)
         self.assertIn("sunrise.bursar", out)
 

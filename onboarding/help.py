@@ -42,9 +42,9 @@ TIPS = {
         ("You can change it until release", "Once results are released the remark is fixed."),
     )),
     "timetable": ("Timetable", (
-        ("Your week at a glance", "Each row is a period, each column a day."),
-        ("A clash is shown, not hidden", "Tell the office if two classes land on you at once."),
-        ("The office keeps it up to date", "Changes show here as soon as they are saved."),
+        ("Look by class, teacher or room", "Each row is a period, each column a day. On a phone, swipe between days."),
+        ("Draft first, then publish", "Teachers and parents see only what has been published."),
+        ("Fill the rest", "Set the periods a week for each subject, place what must be fixed, and let Classnode place the others."),
     )),
     "results": ("Results", (
         ("Each class goes step by step", "The class teacher submits, the vice principal checks, the principal approves and releases."),

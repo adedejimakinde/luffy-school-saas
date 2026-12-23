@@ -17,6 +17,10 @@ school in Abeokuta at the end of its first term:
 - **Results at every stage**: JSS 1A, JSS 2A and SS 1A released; six classes
   submitted and checked, waiting on the principal; JSS 2B, SS 3A and SS 3B
   still with their class teachers, so the teacher's marking sheet is open.
+- **The timetable**: eight periods a day and a Friday that ends after six, a
+  Laboratory and an ICT Room, periods a week for every class, combined and double
+  practicals and one elective split placed by hand, the rest filled, and published
+  by the vice principal, so teachers have their week and the parent their children's.
 - **Fees**: each class billed, about half the families paid in full, a third
   part-paid, the rest owing.
 - **CBT**: the vice principal named exam officer and JSS 3A's exam slips
@@ -478,6 +482,8 @@ def _school(school, staff, children, parents, by_class, rng, write):
             teacher = SUBJECT_TEACHERS[code][stage]
             assignments.assign_as(principal, school, term, group, subjects[code], staff[teacher])
 
+    write("  the timetable ...")
+    _timetable(school, term, groups, subjects, staff)
     _learners(by_class, children, admin, rng)
     write("  registers ...")
     _registers(groups, placed, term, days, staff, keeps, rng)
@@ -493,6 +499,58 @@ def _school(school, staff, children, parents, by_class, rng, write):
     write("  question banks and a test ...")
     _cbt(school, staff, groups, subjects, write)
     site.publish(principal, school)
+
+
+#: Periods a week, by subject: 30 for a junior class and 27 for a senior, of a week of 38,
+#: and nobody teaches more than 30.
+PERIODS = {
+    "ENG": 5, "MTH": 5, "BSC": 4, "BTE": 3, "SOS": 3, "CVE": 2, "YOR": 3, "BUS": 2, "CMP": 3,
+    "BIO": 4, "ECO": 3, "PHY": 4, "CHM": 4, "GOV": 4, "LIT": 4,
+}
+LABORATORY, ICT_ROOM = "Laboratory", "ICT Room"
+#: Placed by hand, before the rest is filled: `(weekday, first period, classes, subject,
+#: room, double, elective split)`.
+BY_HAND = (
+    # A practical for both arms of a year together: one booking for the teacher.
+    (1, 4, ("SS 1A", "SS 1B"), "BIO", LABORATORY, True, False),
+    (2, 4, ("SS 2A", "SS 2B"), "BIO", LABORATORY, True, False),
+    (3, 4, ("SS 3A", "SS 3B"), "BIO", LABORATORY, True, False),
+    (4, 4, ("SS 1A",), "CHM", LABORATORY, True, False),
+    (4, 7, ("SS 2A",), "CHM", LABORATORY, True, False),
+    (5, 4, ("SS 3A",), "CHM", LABORATORY, True, False),
+    (1, 7, ("JSS 1A",), "CMP", ICT_ROOM, True, False),
+    (2, 7, ("JSS 2A",), "CMP", ICT_ROOM, True, False),
+    (3, 7, ("JSS 3A",), "CMP", ICT_ROOM, True, False),
+    # SS 3B divides: Government and Literature in English in the same period.
+    (1, 3, ("SS 3B",), "GOV", None, False, True),
+    (1, 3, ("SS 3B",), "LIT", None, False, True),
+)
+
+
+def _timetable(school, term, groups, subjects, staff):
+    """The week of twelve classes: a Friday that ends early, practicals and an elective
+    split by hand, the rest by "Fill the rest", published by the vice principal."""
+    from timetable import bell, filling, publish
+    from timetable import services as timetable
+
+    by = staff["vp"].user
+    week = bell.default_week()
+    week[5] = week[5][:8]  # Friday ends after period 6
+    bell.change(term, week)
+    rooms = {name: timetable.save_room(name) for name in (LABORATORY, ICT_ROOM)}
+    for name, group in groups.items():
+        timetable.set_targets(term, group, {subjects[code].pk: PERIODS[code] for code in subjects_of(name)})
+    for weekday, period, names, code, room, double, split in BY_HAND:
+        teacher = SUBJECT_TEACHERS[code][0 if names[0].startswith("JSS") else 1]
+        timetable.place_lesson(term, timetable.Wanted(
+            weekday=weekday, first_period=period, double=double, is_split=split, subject=subjects[code],
+            class_groups=tuple(groups[name] for name in names), teacher=staff[teacher], room=rooms.get(room),
+        ), by=by)
+    shown = filling.preview(term, school)
+    filling.confirm(term, shown.revision, [
+        filling.Proposed(v.weekday, v.first_period, v.class_ids[0], v.subject_id, v.teacher_id) for v in shown.placed
+    ], by=by)
+    publish.publish(term, school, timetable.revision_of(term), by=by)
 
 
 def _learners(by_class, children, by, rng):

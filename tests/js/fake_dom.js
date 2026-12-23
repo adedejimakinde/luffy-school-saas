@@ -130,8 +130,8 @@ export function fakeRoot(dataset = {}) {
     async error(target) {
       for (const handler of listeners.error || []) await handler({ target });
     },
-    async submit(formFields = {}, dataset = undefined) {
-      const form = {};
+    async submit(formFields = {}, dataset = undefined, extra = {}) {
+      const form = { ...extra }; // what a real form carries besides its fields: `querySelectorAll`
       if (dataset) form.dataset = dataset;
       // A string is a typed value; an object is the field itself, for the
       // fields a string cannot stand in for (a file input's `files`).

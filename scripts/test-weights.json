@@ -98,5 +98,12 @@
  "tests.test_refusals_are_constraints": 0.1,
  "tests.test_shard_tests": 0.7,
  "tests.test_test_db_drop_race": 10.2,
- "timetable.tests.test_timetable": 224.4
+ "timetable.tests.test_bell": 8.5,
+ "timetable.tests.test_carried_over": 3.3,
+ "timetable.tests.test_fill": 0.2,
+ "timetable.tests.test_filling": 13.8,
+ "timetable.tests.test_printing": 14.3,
+ "timetable.tests.test_publish": 12.8,
+ "timetable.tests.test_races": 124.4,
+ "timetable.tests.test_timetable": 44.4
 }

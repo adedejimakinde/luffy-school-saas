@@ -90,6 +90,10 @@ SCHOOL_PAGES = (
     "/fees/log/",
     "/bank/",
     "/timetable/",
+    "/timetable/setup/",
+    "/timetable/mine/",
+    # A parent's: their children's class weeks, with no staff menu.
+    "/timetable/family/",
     "/cards/",
     "/cards/1/1/",
     "/check/",
@@ -166,7 +170,7 @@ QUERIES["/help/"] = 14
 #: administrator and a parent are never asked, and cost what they did; nor are the pages with no staff
 #: menu (the public page, the cards, the result checker and the exam door).
 for _path in SCHOOL_PAGES:
-    if _path not in ("/", "/cards/", "/cards/1/1/", "/check/", "/sit/", "/test-scores/"):
+    if _path not in ("/", "/cards/", "/cards/1/1/", "/check/", "/sit/", "/test-scores/", "/timetable/family/"):
         QUERIES[_path] += 2
 #: Every page drawn for a member of the school on its host wears the school's
 #: crest, name and colour (`schools/brand.py`): one statement and its search

@@ -1,624 +1,664 @@
-"""The bell schedule and the timetable. T1, decided 2026-09-24.
+"""Lessons, the clash rules, warnings and who may do what. `docs/timetable.md`.
 
-Two schools throughout. St Mary's is under test; Grace Academy has its own
-teacher and its own class, so a lookup that forgot `school=` would find them.
+Two schools throughout: St Mary's is under test, and Grace Academy has its own classes,
+teachers and rooms of the same names, so a lookup that forgot whose they are finds them.
 
-Claims, each with the test that fails without it:
+`TimetableSetUp` is shared by the other modules here, which import this module and
+never the class (`from . import test_timetable as t`), so it runs once.
 
-1. A teacher in two classes at once is refused — at the database — unless it is
-   the same subject.
-2. The same subject in two classes at once is allowed: a combined lesson.
-3. Periods do not overlap, at the database; a period may start the minute the
-   last one ends.
-4. Copying last term fills an empty term and never writes over one.
-5. Admin and the vice principal (academic) edit; the principal and every
-   teacher read and are told they may not edit; everybody else gets a flat 404.
-   Only a membership that grants access counts: an invited or suspended one
-   reads nothing and edits nothing.
-6. Another school's teacher cannot be put on this school's timetable, and is
-   not named in the refusal.
-7. A cloned test schema carries both exclusion constraints
-   (`schools.tests.test_tenant_template`, which compares every constraint).
+The controls are in `docs/timetable.md`, "Controls".
 """
 
+import contextlib
 import json
-from datetime import date, time
+from datetime import date
 
-from django.db import connection
+from django.db import connection, transaction
 from django.test import TestCase
 
 from academics.models import ClassGroup, Term, TermName
 from accounts.models import Membership, MembershipStatus, Role, User
 from accounts.services import grant_membership
-from gradebook.models import Subject
+from gradebook.models import Subject, SubjectTeacher
 from schools.models import Domain, School
 from schools.tests.tenants import connected_to, make_school
 from tests.refusals import RefusalAssertions
-from timetable import services
-from timetable.models import Period, TimetableSlot, Weekday
+from timetable import bell, services
+from timetable.models import BellSlot, Lesson, LessonClass, PeriodTarget, Room, Weekday
 
 PASSWORD = "correct-horse-battery"
 HOST = "st-marys.testserver"
 GRACE_HOST = "grace.testserver"
 API = "/api/timetable/"
+MON, TUE, WED, THU, FRI = Weekday.values
 NOBODY = 10**9
 
 
 class TimetableSetUp(RefusalAssertions, TestCase):
-    def setUp(self):
-        self.stmarys = make_school("St Mary's", "st-marys", "st_marys")
-        self.grace = make_school("Grace Academy", "grace", "grace")
-        Domain.objects.create(tenant=self.stmarys, domain=HOST, is_primary=True)
+    """Two schools, a term each with the default bell, and nothing placed."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.stmarys = make_school("St Mary's", "st-marys", "st_marys")
+        cls.grace = make_school("Grace Academy", "grace", "grace")
+        Domain.objects.create(tenant=cls.stmarys, domain=HOST, is_primary=True)
+        Domain.objects.create(tenant=cls.grace, domain=GRACE_HOST, is_primary=True)
         portal = School(name="Portal", slug="portal", schema_name="public")
         portal.auto_create_schema = False
         portal.save()
         Domain.objects.create(tenant=portal, domain="testserver", is_primary=True)
 
-        def person(username, name, role, school=None):
-            user = User.objects.create_user(username, PASSWORD, full_name=name)
-            return grant_membership(user, school or self.stmarys, role)
+        cls.admin = cls.person("ade", "Ade Admin", Role.ADMIN)
+        cls.vp = cls.person("vera", "Vera Vp", Role.VICE_PRINCIPAL_ACADEMIC)
+        cls.principal = cls.person("ngozi", "Ngozi Head", Role.PRINCIPAL)
+        cls.kemi = cls.person("kemi", "Kemi Maths", Role.TEACHER)
+        cls.tunde = cls.person("tunde", "Tunde English", Role.TEACHER)
+        cls.bursar = cls.person("bola", "Bola Bursar", Role.BURSAR)
+        cls.parent = cls.person("uche", "Uche Parent", Role.PARENT)
+        cls.student = cls.person("ada", "Ada Obi", Role.STUDENT)
+        cls.their_teacher = cls.person("zara", "Zara Grace", Role.TEACHER, cls.grace)
+        cls.their_admin = cls.person("gani", "Gani Admin", Role.ADMIN, cls.grace)
 
-        self.admin = person("ade", "Ade Admin", Role.ADMIN)
-        self.vp = person("vera", "Vera Vp", Role.VICE_PRINCIPAL_ACADEMIC)
-        self.principal = person("ngozi", "Ngozi Head", Role.PRINCIPAL)
-        self.kemi = person("kemi", "Kemi Maths", Role.TEACHER)
-        self.tunde = person("tunde", "Tunde English", Role.TEACHER)
-        self.bursar = person("bola", "Bola Bursar", Role.BURSAR)
-        self.parent = person("uche", "Uche Parent", Role.PARENT)
-        self.student = person("ada", "Ada Obi", Role.STUDENT)
-        self.their_teacher = person("zara", "Zara Grace", Role.TEACHER, school=self.grace)
-
-        with connected_to(self.stmarys):
-            self.first = Term.objects.create(
-                session="2025/2026", name=TermName.FIRST,
-                starts_on=date(2025, 9, 15), ends_on=date(2025, 12, 12), is_current=True,
-            )
-            self.second = Term.objects.create(
-                session="2025/2026", name=TermName.SECOND,
-                starts_on=date(2026, 1, 5), ends_on=date(2026, 4, 2),
-            )
-            self.jss1a = ClassGroup.objects.create(name="JSS 1A", level=1)
-            self.jss1b = ClassGroup.objects.create(name="JSS 1B", level=1)
-            self.maths = Subject.objects.create(name="Mathematics", code="MTH")
-            self.english = Subject.objects.create(name="English", code="ENG")
-            self.p1 = Period.objects.create(starts_at=time(8, 0), ends_at=time(8, 40), label="Period 1")
-            # A five-minute changeover, so that nothing but the one test
-            # about it depends on back-to-back periods being allowed.
-            self.p2 = Period.objects.create(starts_at=time(8, 45), ends_at=time(9, 25), label="Period 2")
-        with connected_to(self.grace):
-            self.their_class = ClassGroup.objects.create(name="JSS 1A", level=1)
+        for school in (cls.stmarys, cls.grace):
+            with connected_to(school):
+                first = Term.objects.create(
+                    session="2026/2027", name=TermName.FIRST,
+                    starts_on=date(2026, 9, 14), ends_on=date(2026, 12, 11), is_current=True,
+                )
+                second = Term.objects.create(
+                    session="2026/2027", name=TermName.SECOND,
+                    starts_on=date(2027, 1, 4), ends_on=date(2027, 4, 1),
+                )
+                rows = dict(
+                    first=first, second=second,
+                    a=ClassGroup.objects.create(name="SS 2A", level=5),
+                    b=ClassGroup.objects.create(name="SS 2B", level=5),
+                    maths=Subject.objects.create(name="Mathematics", code="MTH"),
+                    english=Subject.objects.create(name="English", code="ENG"),
+                    biology=Subject.objects.create(name="Biology", code="BIO"),
+                    lab=Room.objects.create(name="Laboratory"),
+                )
+                bell.change(first, bell.default_week())
+            if school is cls.stmarys:
+                for name, row in rows.items():
+                    setattr(cls, name, row)
+            else:
+                cls.theirs = rows
 
     def tearDown(self):
         connection.set_schema_to_public()
 
     # -- helpers --------------------------------------------------------------
 
-    def lesson(self, group, subject, teacher, *, weekday=Weekday.MONDAY, period=None, term=None):
-        """A row straight into the table, past every service: what the
-        database alone allows."""
-        return TimetableSlot.objects.create(
-            term=term or self.first,
-            class_group=group,
-            weekday=weekday,
-            period=period or self.p1,
-            subject=subject,
-            teacher_membership_id=teacher.pk,
+    @contextlib.contextmanager
+    def assertRefusedBy(self, name):
+        """In a savepoint, so the test can go on after the refusal."""
+        with super().assertRefusedBy(name), transaction.atomic():
+            yield
+
+    @classmethod
+    def person(cls, username, name, role, school=None):
+        user = User.objects.create_user(username, PASSWORD, full_name=name)
+        return grant_membership(user, school or cls.stmarys, role)
+
+    def place(self, *groups, subject=None, teacher=None, day=MON, period=1, term=None, **more):
+        """A lesson through the service, in St Mary's schema."""
+        with connected_to(self.stmarys):
+            return services.place_lesson(
+                term or self.first,
+                services.Wanted(
+                    weekday=day, first_period=period, class_groups=groups or (self.a,),
+                    subject=subject or self.maths, teacher=teacher or self.kemi, **more,
+                ),
+                by=self.admin.user,
+            )
+
+    def raw(self, *groups, subject=None, teacher=None, day=MON, first=1, last=None, room=None, split=False):
+        """Rows straight into the tables, past every service: what the database alone allows."""
+        when = dict(weekday=day, first_period=first, last_period=last or first, is_split=split)
+        lesson = Lesson.objects.create(
+            term=self.first, subject=subject or self.maths, room=room,
+            teacher_membership_id=(teacher or self.kemi).pk, **when,
         )
+        for group in groups:
+            LessonClass.objects.create(lesson=lesson, class_group=group, term=self.first, **when)
+        return lesson
 
-    def get(self, member, path, host=HOST):
-        self.client.force_login(member.user)
-        return self.client.get(f"{API}{path}", HTTP_HOST=host)
-
-    def put(self, member, path, body, host=HOST):
-        self.client.force_login(member.user)
-        return self.client.put(
-            f"{API}{path}", data=json.dumps(body), content_type="application/json", HTTP_HOST=host
-        )
-
-    def put_lesson(self, member, group=None, **overrides):
-        body = {
-            "term_id": self.first.pk,
-            "weekday": Weekday.MONDAY,
-            "period_id": self.p1.pk,
-            "subject_id": self.maths.pk,
-            "teacher_membership_id": self.kemi.pk,
-        }
-        body.update(overrides)
-        return self.put(member, f"classes/{(group or self.jss1a).pk}/lessons/", body)
-
-    def missing(self):
-        """The body an administrator gets for a class that does not exist."""
-        answer = self.get(self.admin, f"classes/{NOBODY}/?term_id={self.first.pk}")
-        self.assertEqual(answer.status_code, 404, "the fixture's refusal moved")
-        return answer.content
-
-    def slots(self, school=None):
+    def lessons(self, school=None):
         with connected_to(school or self.stmarys):
-            return list(TimetableSlot.objects.order_by("pk"))
+            return list(Lesson.objects.order_by("pk").values_list("pk", "weekday", "first_period", "last_period"))
 
-
-class TheClashRuleTests(TimetableSetUp):
-    """Claims 1 and 2, at the database: rows written straight into the table."""
-
-    def test_a_teacher_in_two_classes_at_once_is_refused(self):
-        """CONTROL 1: dropping the exclusion constraint makes this red."""
+    def assign(self, *rows):
+        """Who teaches what: `(class, subject, teacher)` rows, straight in."""
         with connected_to(self.stmarys):
-            self.lesson(self.jss1a, self.maths, self.kemi)
-
-            with self.assertRefusedBy("a_teacher_teaches_one_subject_at_a_time"):
-                self.lesson(self.jss1b, self.english, self.kemi)
-
-    def test_the_same_subject_in_two_classes_at_once_is_one_combined_lesson(self):
-        """CONTROL 2: an exclusion constraint without `subject WITH <>` — a
-        teacher in one room at a time, full stop — makes this red."""
-        with connected_to(self.stmarys):
-            self.lesson(self.jss1a, self.maths, self.kemi)
-            self.lesson(self.jss1b, self.maths, self.kemi)
-
-            self.assertEqual(TimetableSlot.objects.filter(teacher_membership_id=self.kemi.pk).count(), 2)
-
-    def test_the_clash_is_per_slot(self):
-        """The rule does not reach past its own slot: the next period, another
-        day and another term are all free for the same teacher."""
-        with connected_to(self.stmarys):
-            self.lesson(self.jss1a, self.maths, self.kemi)
-            self.lesson(self.jss1b, self.english, self.kemi, period=self.p2)
-            self.lesson(self.jss1b, self.english, self.kemi, weekday=Weekday.TUESDAY)
-            self.lesson(self.jss1b, self.english, self.kemi, term=self.second)
-
-            self.assertEqual(TimetableSlot.objects.count(), 4)
-
-    def test_a_class_has_one_lesson_at_a_time(self):
-        with connected_to(self.stmarys):
-            self.lesson(self.jss1a, self.maths, self.kemi)
-
-            with self.assertRefusedBy("one_lesson_per_class_per_slot"):
-                self.lesson(self.jss1a, self.english, self.tunde)
-
-    def test_a_double_period_is_two_slots_and_a_free_period_is_none(self):
-        with connected_to(self.stmarys):
-            self.lesson(self.jss1a, self.maths, self.kemi, period=self.p1)
-            self.lesson(self.jss1a, self.maths, self.kemi, period=self.p2)
-
-            self.assertEqual(TimetableSlot.objects.filter(weekday=Weekday.MONDAY).count(), 2)
-            self.assertFalse(TimetableSlot.objects.filter(weekday=Weekday.TUESDAY).exists())
-
-    def test_saturday_is_not_a_school_day(self):
-        with connected_to(self.stmarys):
-            with self.assertRefusedBy("a_weekday_is_a_school_day"):
-                self.lesson(self.jss1a, self.maths, self.kemi, weekday=6)
-
-
-class TheBellScheduleTests(TimetableSetUp):
-    """Claim 3."""
-
-    def test_two_periods_at_once_are_refused(self):
-        with connected_to(self.stmarys):
-            with self.assertRefusedBy("periods_do_not_overlap"):
-                Period.objects.create(starts_at=time(8, 20), ends_at=time(9, 0))
-
-    def test_a_period_may_start_the_minute_the_last_one_ends(self):
-        """`[)`: 08:45–09:25 and 09:25–10:05 share an instant and no time.
-
-        CONTROL 3: a closed range (`[]`) makes this red — every school's
-        back-to-back periods would be refused as overlapping.
-        """
-        with connected_to(self.stmarys):
-            Period.objects.create(starts_at=time(9, 25), ends_at=time(10, 5))
-
-            self.assertEqual(Period.objects.count(), 3)
-
-    def test_a_period_ends_after_it_starts(self):
-        with connected_to(self.stmarys):
-            with self.assertRefusedBy("a_period_ends_after_it_starts"):
-                Period.objects.create(starts_at=time(11, 0), ends_at=time(10, 0))
-
-    def test_the_service_says_so_in_a_sentence(self):
-        with connected_to(self.stmarys):
-            with self.assertRaises(services.PeriodsOverlap):
-                services.add_period(time(8, 30), time(9, 0))
-
-    def test_a_period_with_lessons_in_it_is_not_removed(self):
-        with connected_to(self.stmarys):
-            self.lesson(self.jss1a, self.maths, self.kemi)
-
-            with self.assertRaises(services.PeriodInUse):
-                services.remove_period(self.p1)
-            services.remove_period(self.p2)
-
-            self.assertEqual(list(Period.objects.all()), [self.p1])
-
-    def test_each_school_keeps_its_own_bell(self):
-        with connected_to(self.grace):
-            Period.objects.create(starts_at=time(8, 20), ends_at=time(9, 0))
-
-            self.assertEqual(Period.objects.count(), 1)
-
-
-class SettingALessonTests(TimetableSetUp):
-    def test_a_clash_is_a_sentence_naming_what_it_clashed_with(self):
-        with connected_to(self.stmarys):
-            services.set_lesson(self.first, self.jss1a, Weekday.MONDAY, self.p1, self.maths, self.kemi)
-
-            with self.assertRaises(services.TeacherIsElsewhere) as refused:
-                services.set_lesson(self.first, self.jss1b, Weekday.MONDAY, self.p1, self.english, self.kemi)
-
-        self.assertIn("Mathematics to JSS 1A", str(refused.exception))
-        self.assertEqual(len(self.slots()), 1)
-
-    def test_a_combined_lesson_is_set_like_any_other(self):
-        with connected_to(self.stmarys):
-            services.set_lesson(self.first, self.jss1a, Weekday.MONDAY, self.p1, self.maths, self.kemi)
-            _, created = services.set_lesson(
-                self.first, self.jss1b, Weekday.MONDAY, self.p1, self.maths, self.kemi
-            )
-
-        self.assertTrue(created)
-        self.assertEqual(len(self.slots()), 2)
-
-    def test_setting_a_slot_again_replaces_it(self):
-        with connected_to(self.stmarys):
-            services.set_lesson(self.first, self.jss1a, Weekday.MONDAY, self.p1, self.maths, self.kemi)
-            slot, created = services.set_lesson(
-                self.first, self.jss1a, Weekday.MONDAY, self.p1, self.english, self.tunde
-            )
-
-        self.assertFalse(created)
-        [only] = self.slots()
-        self.assertEqual((only.subject_id, only.teacher_membership_id), (self.english.pk, self.tunde.pk))
-
-    def test_a_teacher_who_has_left_is_not_timetabled(self):
-        self.kemi.end()
-        with connected_to(self.stmarys):
-            with self.assertRaises(services.NotThisSchoolsTeacher):
-                services.set_lesson(self.first, self.jss1a, Weekday.MONDAY, self.p1, self.maths, self.kemi)
-
-    def test_a_bursar_is_not_a_teacher(self):
-        with connected_to(self.stmarys):
-            with self.assertRaises(services.NotThisSchoolsTeacher):
-                services.set_lesson(self.first, self.jss1a, Weekday.MONDAY, self.p1, self.maths, self.bursar)
-
-    def test_another_schools_teacher_is_refused_by_the_service(self):
-        with connected_to(self.stmarys):
-            with self.assertRaises(services.NotThisSchoolsTeacher):
-                services.set_lesson(
-                    self.first, self.jss1a, Weekday.MONDAY, self.p1, self.maths, self.their_teacher
+            for group, subject, teacher in rows:
+                SubjectTeacher.objects.create(
+                    term=self.first, class_group=group, subject=subject, teacher_membership_id=teacher.pk
                 )
 
-
-class CopyingLastTermTests(TimetableSetUp):
-    """Claim 4."""
-
-    def fill_first_term(self):
+    def target(self, *rows):
         with connected_to(self.stmarys):
-            self.lesson(self.jss1a, self.maths, self.kemi)
-            self.lesson(self.jss1a, self.maths, self.kemi, period=self.p2)
-            self.lesson(self.jss1b, self.english, self.tunde)
+            for group, subject, periods in rows:
+                PeriodTarget.objects.create(term=self.first, class_group=group, subject=subject, periods=periods)
 
-    def test_an_empty_term_is_filled_from_the_last(self):
-        self.fill_first_term()
+    def call(self, method, member, path, body=None, host=HOST):
+        self.client.force_login(member.user)
+        send = getattr(self.client, method)
+        if body is None:
+            return send(f"{API}{path}", HTTP_HOST=host)
+        return send(f"{API}{path}", data=json.dumps(body), content_type="application/json", HTTP_HOST=host)
+
+    def assertNotAMember(self, answer):
+        """The platform's own refusal of a login with no role at this school: the same page
+        whatever was asked for, before any route here runs (`accounts.middleware`)."""
+        self.assertEqual(answer.status_code, 403, answer.content[:200])
+        self.assertIn(b"<title>Not allowed</title>", answer.content)
+
+    def body(self, *groups, **changes):
+        return {
+            "term_id": self.first.pk, "weekday": MON, "first_period": 1, "double": False,
+            "class_group_ids": [g.pk for g in groups or (self.a,)], "subject_id": self.maths.pk,
+            "teacher_membership_id": self.kemi.pk, "room_id": None, "split": False, **changes,
+        }
+
+    def warnings(self):
         with connected_to(self.stmarys):
-            done = services.copy_last_term(self.second, by=self.admin.user)
+            views = services.draft_lessons(self.first, self.stmarys)
+            return [(w.kind, w.text) for w in services.warnings_for(self.first, views)]
 
-            copied = list(TimetableSlot.objects.filter(term=self.second).order_by("class_group", "period__starts_at"))
-            self.assertEqual(done.from_term, self.first)
-        self.assertEqual(done.copied, 3)
-        self.assertEqual(
-            [(s.class_group_id, s.weekday, s.period_id, s.subject_id, s.teacher_membership_id) for s in copied],
-            [
-                (self.jss1a.pk, Weekday.MONDAY, self.p1.pk, self.maths.pk, self.kemi.pk),
-                (self.jss1a.pk, Weekday.MONDAY, self.p2.pk, self.maths.pk, self.kemi.pk),
-                (self.jss1b.pk, Weekday.MONDAY, self.p1.pk, self.english.pk, self.tunde.pk),
-            ],
-        )
-        self.assertEqual(len(self.slots()), 6, "the first term's own lessons moved")
 
-    def test_a_term_with_lessons_is_never_written_over(self):
-        """CONTROL 4: dropping the emptiness check makes this red."""
-        self.fill_first_term()
+class TheDatabaseHoldsTheRulesTests(TimetableSetUp):
+    """Rows written straight into the tables: what stops a clash if every service is wrong."""
+
+    def refused(self, name, **second):
+        with connected_to(self.stmarys), self.assertRefusedBy(name):
+            groups = second.pop("groups")
+            self.raw(*groups, **second)
+
+    def test_a_teacher_in_two_places_at_once(self):
         with connected_to(self.stmarys):
-            self.lesson(self.jss1a, self.english, self.tunde, term=self.second)
+            self.raw(self.a)
+        self.refused("a_teacher_has_one_lesson_at_a_time", groups=[self.b])
+        self.refused("a_teacher_has_one_lesson_at_a_time", groups=[self.b], subject=self.english)
 
-            with self.assertRaises(services.TimetableNotEmpty):
-                services.copy_last_term(self.second)
-
-            self.assertEqual(TimetableSlot.objects.filter(term=self.second).count(), 1)
-
-    def test_what_has_gone_is_left_behind_and_counted(self):
-        self.fill_first_term()
-        self.tunde.end()
+    def test_a_double_holds_its_second_period_too(self):
         with connected_to(self.stmarys):
-            Subject.objects.filter(pk=self.maths.pk).update(is_active=False)
+            self.raw(self.a, first=1, last=2)
+        self.refused("a_teacher_has_one_lesson_at_a_time", groups=[self.b], first=2)
+        self.refused("a_class_has_one_lesson_at_a_time", groups=[self.a], first=2, teacher=self.tunde)
 
-            done = services.copy_last_term(self.second)
-
-        self.assertEqual((done.copied, done.skipped_subject, done.skipped_teacher), (0, 2, 1))
-
-    def test_a_lesson_naming_another_schools_teacher_is_not_carried_forward(self):
-        """The copy's teacher read is scoped to the schema being written. A row
-        naming Grace's teacher could only be here by a write that went round
-        the service, and the copy must not make a second one.
-
-        CONTROL 8: the read losing `school__schema_name=` makes this red."""
+    def test_a_combined_lesson_is_one_booking(self):
         with connected_to(self.stmarys):
-            self.lesson(self.jss1a, self.maths, self.their_teacher)
+            self.raw(self.a, self.b)
+            self.assertEqual(Lesson.objects.count(), 1)
 
-            done = services.copy_last_term(self.second)
-
-            self.assertFalse(TimetableSlot.objects.filter(term=self.second).exists())
-        self.assertEqual((done.copied, done.skipped_teacher), (0, 1))
-
-    def test_the_first_term_there_is_has_nothing_to_copy(self):
+    def test_a_class_in_two_lessons_at_once(self):
         with connected_to(self.stmarys):
-            with self.assertRaises(services.NoEarlierTerm):
-                services.copy_last_term(self.first)
+            self.raw(self.a)
+        self.refused("a_class_has_one_lesson_at_a_time", groups=[self.a], teacher=self.tunde)
 
-
-class WhoMayReadTests(TimetableSetUp):
-    """Claim 5, the reading half."""
-
-    def test_every_teacher_and_the_people_who_run_the_school_read_it(self):
-        for member in (self.kemi, self.tunde, self.principal, self.vp, self.admin):
-            with self.subTest(member=member.user.username):
-                self.assertEqual(self.get(member, "").status_code, 200)
-                self.assertEqual(
-                    self.get(member, f"classes/{self.jss1a.pk}/?term_id={self.first.pk}").status_code, 200
-                )
-
-    def test_everybody_else_gets_the_flat_404(self):
-        """CONTROL 5: the routes skipping the read check make this red."""
-        missing = self.missing()
-
-        for member in (self.bursar, self.parent, self.student):
-            with self.subTest(member=member.user.username):
-                for path in ("", f"classes/{self.jss1a.pk}/?term_id={self.first.pk}"):
-                    answer = self.get(member, path)
-
-                    self.assertEqual(answer.status_code, 404)
-                    self.assertEqual(answer.content, missing)
-
-    def test_a_teacher_membership_that_grants_no_access_reads_nothing(self):
-        """`may_read()` counts only memberships that grant access. The bursar
-        is active at St Mary's, so the middleware lets them through to the
-        route, and they also hold a teacher membership there — suspended, then
-        invited. Neither opens the timetable: the flat 404.
-
-        Two schools, because the refusal must come from this school's
-        membership and not from the login: at Grace the same login is an
-        active teacher, and reads Grace's timetable.
-
-        CONTROL 9: `may_read()` counting every membership at the school rather
-        than `roles_at()`'s access-scoped ones makes this red.
-        """
-        Domain.objects.create(tenant=self.grace, domain=GRACE_HOST, is_primary=True)
-        grant_membership(self.bursar.user, self.grace, Role.TEACHER)
-        dormant = grant_membership(self.bursar.user, self.stmarys, Role.TEACHER)
-        missing = self.missing()
-
-        for status in (MembershipStatus.SUSPENDED, MembershipStatus.INVITED):
-            with self.subTest(status=status):
-                Membership.objects.filter(pk=dormant.pk).update(status=status)
-
-                answer = self.get(self.bursar, "")
-
-                self.assertEqual(answer.status_code, 404)
-                self.assertEqual(answer.content, missing)
-        self.assertEqual(self.get(self.bursar, "", host=GRACE_HOST).status_code, 200)
-
-    def test_there_is_no_timetable_on_the_portal(self):
-        self.assertEqual(self.get(self.admin, "", host="testserver").status_code, 404)
-
-    def test_a_week_is_every_lesson_with_its_teacher(self):
+    def test_a_class_divides_only_when_both_lessons_are_marked(self):
         with connected_to(self.stmarys):
-            self.lesson(self.jss1a, self.maths, self.kemi)
-            self.lesson(self.jss1a, self.english, self.tunde, weekday=Weekday.FRIDAY, period=self.p2)
+            self.raw(self.a, split=True)
+            self.raw(self.a, teacher=self.tunde, split=True)
+        self.refused("a_class_has_one_lesson_at_a_time", groups=[self.a], teacher=self.vp, split=False)
 
-        body = self.get(self.tunde, f"classes/{self.jss1a.pk}/?term_id={self.first.pk}").json()
+    def test_a_room_with_two_lessons_at_once(self):
+        with connected_to(self.stmarys):
+            self.raw(self.a, room=self.lab)
+        self.refused("a_room_has_one_lesson_at_a_time", groups=[self.b], teacher=self.tunde, room=self.lab)
+
+    def test_no_room_is_not_a_room(self):
+        with connected_to(self.stmarys):
+            self.raw(self.a)
+            self.raw(self.b, teacher=self.tunde)
+            self.assertEqual(Lesson.objects.count(), 2)
+
+    def test_the_rules_are_per_period_day_and_term(self):
+        with connected_to(self.stmarys):
+            self.raw(self.a, room=self.lab)
+            self.raw(self.a, first=2, room=self.lab)
+            self.raw(self.a, day=TUE, room=self.lab)
+            self.assertEqual(Lesson.objects.count(), 3)
+        self.place(self.a, period=5)
+        with connected_to(self.stmarys):
+            bell.change(self.second, bell.default_week())
+        self.place(self.a, period=5, term=self.second)
+
+    def test_a_lesson_is_in_a_period_the_day_has(self):
+        with connected_to(self.stmarys), self.assertRefusedBy("a_lesson_starts_in_a_period_of_the_day"):
+            self.raw(self.a, first=9)
+            # The foreign keys are checked at commit; this is the commit, asked for now.
+            with connection.cursor() as cursor:
+                cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
+
+    def test_a_lesson_is_one_period_or_two(self):
+        self.refused("a_lesson_is_one_period_or_two", groups=[self.a], first=1, last=3)
+
+    def test_a_booking_cannot_disagree_with_its_lesson(self):
+        with connected_to(self.stmarys):
+            lesson = self.raw(self.a)
+            with self.assertRefusedBy("a_class_booking_matches_its_lesson"):
+                LessonClass.objects.filter(lesson=lesson).update(first_period=4, last_period=4)
+            Lesson.objects.filter(pk=lesson.pk).update(first_period=4, last_period=4)
+            self.assertEqual(LessonClass.objects.get(lesson=lesson).first_period, 4)
+
+    def test_moving_a_lesson_asks_the_class_rule_again(self):
+        with connected_to(self.stmarys):
+            lesson = self.raw(self.a)
+            self.raw(self.a, teacher=self.tunde, first=2)
+            with self.assertRefusedBy("a_class_has_one_lesson_at_a_time"):
+                Lesson.objects.filter(pk=lesson.pk).update(first_period=2, last_period=2)
+
+    def test_two_slots_of_a_day_do_not_overlap(self):
+        with connected_to(self.stmarys), self.assertRefusedBy("bell_slots_do_not_overlap"):
+            BellSlot.objects.create(
+                term=self.first, weekday=MON, kind="other", label="Prep", starts_at="08:10", ends_at="08:20"
+            )
+
+
+class ARefusalSaysWhatItClashedWithTests(TimetableSetUp):
+    def refused(self, *groups, **more):
+        before = self.lessons()
+        with self.assertRaises(services.Clash) as caught:
+            self.place(*groups, **more)
+        self.assertEqual(self.lessons(), before, "a refused lesson left something behind")
+        return str(caught.exception)
+
+    def test_the_teacher(self):
+        self.place(self.a, self.b, subject=self.biology)
 
         self.assertEqual(
-            [(l["weekday"], l["period_id"], l["code"], l["teacher"]) for l in body["lessons"]],
-            [(1, self.p1.pk, "MTH", "Kemi Maths"), (5, self.p2.pk, "ENG", "Tunde English")],
+            self.refused(self.b, is_split=True),
+            "Kemi Maths is already teaching Biology to SS 2A and SS 2B on Monday, period 1.",
         )
 
-    def test_a_reader_gets_no_list_of_teachers_to_choose_from(self):
-        body = self.get(self.kemi, "").json()
+    def test_the_class(self):
+        self.place(self.a, double=True)
 
-        self.assertFalse(body["may_edit"])
-        self.assertEqual((body["subjects"], body["teachers"]), ([], []))
+        self.assertEqual(
+            self.refused(self.a, period=2, teacher=self.tunde, subject=self.english),
+            "SS 2A already has Mathematics with Kemi Maths on Monday, periods 1 and 2. "
+            "If the class divides between the two, mark this as an elective split.",
+        )
+
+    def test_the_room(self):
+        self.place(self.a, room=self.lab)
+
+        self.assertEqual(
+            self.refused(self.b, teacher=self.tunde, room=self.lab),
+            "Laboratory is already taken by SS 2A for Mathematics on Monday, period 1.",
+        )
+
+    def test_everything_at_once_is_said_at_once(self):
+        self.place(self.a, room=self.lab)
+
+        said = self.refused(self.a, subject=self.english, room=self.lab)
+        for part in ("Kemi Maths is already", "Laboratory is already", "SS 2A already has"):
+            self.assertIn(part, said)
+
+    def test_a_double_does_not_cross_a_break_or_the_end_of_the_day(self):
+        for period, why in ((3, "a break follows it"), (8, "the last period of the day"), (9, "has no period 9")):
+            with self.subTest(period=period), self.assertRaisesMessage(services.NotUsable, why):
+                self.place(self.a, period=period, double=True)
+
+    def test_what_is_no_longer_in_use(self):
+        with connected_to(self.stmarys):
+            Room.objects.filter(pk=self.lab.pk).update(is_active=False)
+            self.lab.refresh_from_db()
+        with self.assertRaisesMessage(services.NotUsable, "Laboratory is no longer in use"):
+            self.place(self.a, room=self.lab)
+
+    def test_a_teacher_who_has_left_or_never_taught_here(self):
+        Membership.objects.filter(pk=self.tunde.pk).update(status=MembershipStatus.ENDED)
+        self.tunde.refresh_from_db()
+        for who in (self.tunde, self.their_teacher, self.bursar):
+            with self.subTest(who=who.name), self.assertRaises(services.NotThisSchoolsTeacher):
+                self.place(self.a, teacher=who)
 
 
-class WhoMayEditTests(TimetableSetUp):
-    """Claim 5, the writing half, and claim 6."""
+class ElectiveSplitTests(TimetableSetUp):
+    def splits(self):
+        with connected_to(self.stmarys):
+            return list(Lesson.objects.order_by("pk").values_list("is_split", flat=True))
 
-    def test_the_administrator_and_the_vp_set_lessons(self):
-        for member, group in ((self.admin, self.jss1a), (self.vp, self.jss1b)):
-            with self.subTest(member=member.user.username):
-                answer = self.put_lesson(member, group, subject_id=self.maths.pk)
+    def test_marking_one_marks_the_other(self):
+        self.place(self.a, subject=self.biology)
+        self.place(self.a, subject=self.english, teacher=self.tunde, is_split=True)
 
-                self.assertEqual(answer.status_code, 201, answer.content)
-        self.assertEqual(len(self.slots()), 2, "a combined lesson was refused")
+        self.assertEqual(self.splits(), [True, True])
 
-    def test_the_principal_and_a_teacher_are_told_they_may_not(self):
-        """CONTROL 6: the write routes skipping the edit check makes this red."""
-        for member in (self.principal, self.kemi):
-            with self.subTest(member=member.user.username):
-                answer = self.put_lesson(member)
+    def test_a_third_subject_may_join(self):
+        self.place(self.a, subject=self.biology, is_split=True)
+        self.place(self.a, subject=self.english, teacher=self.tunde, is_split=True)
+        third = self.person("ola", "Ola Third", Role.TEACHER)
+        self.place(self.a, teacher=third, is_split=True)
 
-                self.assertEqual(answer.status_code, 403)
-                self.assertEqual(
-                    answer.json(),
-                    {"detail": "The timetable is set by an administrator or the vice principal (academic)."},
-                )
-        self.assertEqual(self.slots(), [])
+        self.assertEqual(self.splits(), [True] * 3)
 
-    def test_a_vp_membership_that_grants_no_access_edits_nothing(self):
-        """A teacher who also holds a vice principal (academic) membership at
-        St Mary's — suspended, then invited — reads as a teacher and is told
-        they may not edit. At Grace the same login is an active vice
-        principal and sets a lesson, so the refusal is this school's
-        membership and not the login.
+    def test_a_split_is_no_way_round_the_teacher_rule(self):
+        self.place(self.a, is_split=True)
+        with self.assertRaises(services.Clash):
+            self.place(self.b, is_split=True)
 
-        CONTROL 10: `may_edit()` counting every membership at the school rather
-        than `roles_at()`'s access-scoped ones makes this red.
-        """
-        Domain.objects.create(tenant=self.grace, domain=GRACE_HOST, is_primary=True)
-        dormant = grant_membership(self.kemi.user, self.stmarys, Role.VICE_PRINCIPAL_ACADEMIC)
-        grant_membership(self.kemi.user, self.grace, Role.VICE_PRINCIPAL_ACADEMIC)
-        with connected_to(self.grace):
-            their_term = Term.objects.create(
-                session="2025/2026", name=TermName.FIRST,
-                starts_on=date(2025, 9, 15), ends_on=date(2025, 12, 12), is_current=True,
+    def test_a_refused_split_marks_nothing(self):
+        self.place(self.a)
+        with self.assertRaises(services.Clash):
+            self.place(self.a, subject=self.english, is_split=True)
+
+        self.assertEqual(self.splits(), [False])
+
+    def test_the_one_left_alone_is_ordinary_again(self):
+        self.place(self.a, subject=self.biology)
+        other = self.place(self.a, subject=self.english, teacher=self.tunde, is_split=True)
+        with connected_to(self.stmarys):
+            services.clear_lesson(self.first, other.pk)
+
+        self.assertEqual(self.splits(), [False])
+
+
+class ChangingALessonTests(TimetableSetUp):
+    def change(self, lesson, *groups, **more):
+        wanted = dict(weekday=MON, first_period=1, subject=self.maths, teacher=self.kemi)
+        wanted.update(more)
+        with connected_to(self.stmarys):
+            return services.change_lesson(
+                self.first, lesson.pk, services.Wanted(class_groups=groups or (self.a,), **wanted), by=self.vp.user
             )
-            their_maths = Subject.objects.create(name="Mathematics", code="MTH")
-            their_period = Period.objects.create(starts_at=time(8, 0), ends_at=time(8, 40))
 
-        for status in (MembershipStatus.SUSPENDED, MembershipStatus.INVITED):
-            with self.subTest(status=status):
-                Membership.objects.filter(pk=dormant.pk).update(status=status)
+    def test_it_moves_with_its_classes(self):
+        lesson = self.place(self.a)
+        self.change(lesson, self.a, self.b, weekday=FRI, first_period=4, double=True)
 
-                answer = self.put_lesson(self.kemi)
-
-                self.assertEqual(answer.status_code, 403)
-        self.assertEqual(self.slots(), [])
-
-        at_grace = self.put(
-            self.kemi,
-            f"classes/{self.their_class.pk}/lessons/",
-            {
-                "term_id": their_term.pk,
-                "weekday": Weekday.MONDAY,
-                "period_id": their_period.pk,
-                "subject_id": their_maths.pk,
-                "teacher_membership_id": self.their_teacher.pk,
-            },
-            host=GRACE_HOST,
+        with connected_to(self.stmarys):
+            views = services.draft_lessons(self.first, self.stmarys)
+        self.assertEqual(
+            [(v.weekday, v.first_period, v.last_period, v.classes) for v in views], [(FRI, 4, 5, ("SS 2A", "SS 2B"))]
         )
-        self.assertEqual(at_grace.status_code, 201, at_grace.content)
 
-    def test_a_bursar_editing_gets_the_flat_404(self):
-        missing = self.missing()
+    def test_it_does_not_clash_with_itself(self):
+        lesson = self.place(self.a, room=self.lab)
+        self.change(lesson, double=True, room=self.lab)
 
-        answer = self.put_lesson(self.bursar)
+        self.assertEqual(self.lessons(), [(lesson.pk, MON, 1, 2)])
 
-        self.assertEqual(answer.status_code, 404)
-        self.assertEqual(answer.content, missing)
-        self.assertEqual(self.slots(), [])
+    def test_a_refused_move_leaves_it_where_it_was(self):
+        self.place(self.b, period=2)
+        lesson = self.place(self.a)
+        before = self.lessons()
+        with self.assertRaises(services.Clash):
+            self.change(lesson, first_period=2)
 
-    def test_a_clash_is_a_409_that_names_the_other_lesson(self):
-        self.put_lesson(self.admin, self.jss1a)
+        self.assertEqual(self.lessons(), before)
+        with connected_to(self.stmarys):
+            self.assertEqual(LessonClass.objects.count(), 2, "its class booking went with the refusal")
 
-        answer = self.put_lesson(self.admin, self.jss1b, subject_id=self.english.pk)
 
-        self.assertEqual(answer.status_code, 409)
-        self.assertIn("Mathematics to JSS 1A", answer.json()["detail"])
-        self.assertEqual(len(self.slots()), 1)
+class WarningsDoNotBlockTests(TimetableSetUp):
+    def test_a_teacher_over_the_daily_maximum(self):
+        with connected_to(self.stmarys):
+            services.set_daily_maximum(2)
+        self.place(self.a, period=1, double=True)
+        self.assertNotIn("daily-maximum", dict(self.warnings()))
+        self.place(self.a, self.b, period=4)
+
+        self.assertEqual(
+            dict(self.warnings())["daily-maximum"],
+            "Kemi Maths has 3 periods on Monday. The school's daily maximum is 2.",
+        )
+
+    def test_the_default_maximum_is_six(self):
+        with connected_to(self.stmarys):
+            self.assertEqual(services.settings_here().daily_maximum, 6)
+
+    def test_a_subject_twice_on_a_day_but_not_a_double(self):
+        self.place(self.a, double=True)
+        self.assertNotIn("twice-a-day", dict(self.warnings()))
+        self.place(self.a, period=5)
+
+        self.assertEqual(dict(self.warnings())["twice-a-day"], "SS 2A has Mathematics 2 times on Monday.")
+
+    def test_over_and_under_target(self):
+        self.target((self.a, self.maths, 1), (self.a, self.english, 3))
+        self.place(self.a, double=True)
+
+        found = dict(self.warnings())
+        self.assertEqual(found["over-target"], "SS 2A has 2 periods of Mathematics. The target is 1.")
+        self.assertEqual(found["under-target"], "SS 2A has 0 periods of English. The target is 3.")
+
+    def test_a_teacher_not_on_who_teaches_what(self):
+        self.assign((self.a, self.maths, self.kemi))
+        self.place(self.a, self.b)
+
+        self.assertEqual(
+            dict(self.warnings())["not-assigned"],
+            "Kemi Maths is not down to teach Mathematics to SS 2B on Who teaches what.",
+        )
+
+    def test_a_term_with_nobody_assigned_says_so_once(self):
+        self.place(self.a)
+        self.place(self.b, period=2)
+
+        self.assertEqual([kind for kind, _ in self.warnings()], ["nobody-assigned"])
+
+
+class ThroughTheApiTests(TimetableSetUp):
+    def test_each_hard_clash_is_a_409_with_a_sentence(self):
+        self.assertEqual(self.call("post", self.admin, "lessons/", self.body(room_id=self.lab.pk)).status_code, 201)
+        for name, body in {
+            "teacher": self.body(self.b, subject_id=self.english.pk),
+            "class": self.body(teacher_membership_id=self.tunde.pk),
+            "room": self.body(self.b, teacher_membership_id=self.tunde.pk, room_id=self.lab.pk),
+        }.items():
+            with self.subTest(clash=name):
+                answer = self.call("post", self.admin, "lessons/", body)
+                self.assertEqual(answer.status_code, 409, answer.content)
+                self.assertIn("already", answer.json()["detail"])
+        self.assertEqual(len(self.lessons()), 1)
+
+    def test_a_combined_lesson_and_a_marked_split_are_allowed(self):
+        both = self.call("post", self.admin, "lessons/", self.body(self.a, self.b))
+        split = self.call(
+            "post", self.admin, "lessons/", self.body(teacher_membership_id=self.tunde.pk, split=True)
+        )
+
+        self.assertEqual((both.status_code, split.status_code), (201, 201))
+        week = self.call("get", self.admin, f"week/?term_id={self.first.pk}&by=class&key={self.a.pk}&draft=true")
+        self.assertEqual(week.json()["elective_note"], services.ELECTIVE_NOTE)
+
+    def test_changing_and_removing(self):
+        made = self.call("post", self.admin, "lessons/", self.body()).json()["lesson_id"]
+        moved = self.call("put", self.admin, f"lessons/{made}/", self.body(weekday=TUE, first_period=4, double=True))
+        self.assertEqual(moved.status_code, 200, moved.content)
+        self.assertEqual(self.lessons(), [(made, TUE, 4, 5)])
+
+        for _ in range(2):
+            gone = self.call("delete", self.admin, f"lessons/{made}/?term_id={self.first.pk}")
+            self.assertEqual(gone.status_code, 204)
+        self.assertEqual(self.lessons(), [])
+        self.assertEqual(self.call("put", self.admin, f"lessons/{made}/", self.body()).status_code, 409)
+
+    def test_bad_input_is_a_sentence(self):
+        for changes in (
+            {"subject_id": NOBODY}, {"teacher_membership_id": NOBODY}, {"room_id": NOBODY},
+            {"class_group_ids": []}, {"class_group_ids": [NOBODY]}, {"weekday": 6}, {"first_period": 9},
+        ):
+            with self.subTest(changes=changes):
+                answer = self.call("post", self.admin, "lessons/", self.body(**changes))
+                self.assertEqual(answer.status_code, 422, answer.content)
+                self.assertTrue(answer.json()["detail"].endswith("."))
 
     def test_another_schools_teacher_is_not_found_and_not_named(self):
-        """Claim 6. CONTROL 7: the teacher lookup losing `school=` makes this
-        red — the service would refuse them, but by naming their school."""
-        answer = self.put_lesson(self.admin, teacher_membership_id=self.their_teacher.pk)
+        answer = self.call("post", self.admin, "lessons/", self.body(teacher_membership_id=self.their_teacher.pk))
 
         self.assertEqual(answer.status_code, 422)
-        self.assertEqual(answer.json(), {"detail": "Choose one of the school's teachers."})
-        self.assertNotIn(b"Zara", answer.content)
-        self.assertNotIn(b"Grace", answer.content)
-        self.assertEqual(self.slots(), [])
-        self.assertEqual(self.slots(school=self.grace), [])
+        self.assertNotIn("Zara", answer.content.decode())
 
-    def test_a_class_that_is_not_ours_is_the_flat_404(self):
-        """A class id is a row in this school's own table, so another school's
-        class is simply an id this school does not have."""
-        missing = self.missing()
+    def test_the_week_by_class_teacher_and_room(self):
+        self.place(self.a, self.b, subject=self.biology, room=self.lab)
+        for by, key, title in (
+            ("class", self.b.pk, "SS 2B"), ("teacher", self.kemi.pk, "Kemi Maths"), ("room", "Laboratory", "Laboratory"),
+        ):
+            with self.subTest(by=by):
+                body = self.call("get", self.vp, f"week/?term_id={self.first.pk}&by={by}&key={key}&draft=true").json()
+                self.assertEqual(body["title"], title)
+                row = next(r for r in body["rows"] if r["period"] == 1)
+                self.assertEqual(row["cells"][0]["lessons"][0]["classes"], ["SS 2A", "SS 2B"])
 
-        answer = self.put_lesson(self.admin, ClassGroup(pk=NOBODY))
+    def test_rooms_and_the_daily_maximum(self):
+        made = self.call("post", self.admin, "rooms/", {"name": " ICT  room "})
+        self.assertEqual((made.status_code, made.json()["name"]), (201, "ICT room"))
+        again = self.call("post", self.admin, "rooms/", {"name": "ict ROOM"})
+        self.assertEqual((again.status_code, again.json()["detail"]), (422, "There is already a room called ict ROOM."))
+        self.assertEqual(self.call("put", self.admin, "settings/", {"daily_maximum": 0}).status_code, 422)
+        self.assertEqual(self.call("put", self.admin, "settings/", {"daily_maximum": 5}).status_code, 200)
+        self.assertEqual(self.call("get", self.admin, "").json()["daily_maximum"], 5)
 
-        self.assertEqual(answer.status_code, 404)
-        self.assertEqual(answer.content, missing)
-        self.assertEqual(self.slots(), [])
+    def test_targets_for_several_classes_show_placed_against_target(self):
+        self.place(self.a, double=True)
+        saved = self.call("put", self.admin, "targets/", {
+            "term_id": self.first.pk, "class_group_ids": [self.a.pk, self.b.pk],
+            "targets": [{"subject_id": self.maths.pk, "periods": 5}, {"subject_id": self.english.pk, "periods": 0}],
+        })
+        self.assertEqual((saved.status_code, saved.json()["count"]), (200, 2))
 
-    def test_clearing_a_slot_makes_it_a_free_period(self):
-        self.put_lesson(self.admin)
-        self.client.force_login(self.admin.user)
-
-        answer = self.client.delete(
-            f"{API}classes/{self.jss1a.pk}/lessons/?term_id={self.first.pk}&weekday=1&period_id={self.p1.pk}",
-            HTTP_HOST=HOST,
+        rows = self.call(
+            "get", self.admin, f"targets/?term_id={self.first.pk}&class_group_id={self.a.pk}"
+        ).json()["rows"]
+        self.assertEqual(
+            {r["subject"]: (r["placed"], r["target"]) for r in rows},
+            {"Biology": (0, 0), "English": (0, 0), "Mathematics": (2, 5)},
         )
 
-        self.assertEqual(answer.status_code, 204)
-        self.assertEqual(self.slots(), [])
 
-    def test_copying_is_offered_only_into_an_empty_term_and_says_what_it_did(self):
-        self.put_lesson(self.admin)
-        self.assertTrue(self.get(self.admin, f"?term_id={self.second.pk}").json()["term_is_empty"])
-        self.client.force_login(self.admin.user)
-
-        done = self.client.post(f"{API}terms/{self.second.pk}/copy/", HTTP_HOST=HOST)
-        again = self.client.post(f"{API}terms/{self.second.pk}/copy/", HTTP_HOST=HOST)
-
-        self.assertEqual(done.status_code, 201)
-        self.assertEqual(done.json()["copied"], 1)
-        self.assertEqual(again.status_code, 409)
-        self.assertFalse(self.get(self.admin, f"?term_id={self.second.pk}").json()["term_is_empty"])
-
-    def test_the_bell_is_set_by_the_same_people(self):
-        answer = self.client.post(
-            f"{API}periods/",
-            data=json.dumps({"starts_at": "09:30", "ends_at": "10:10", "label": "Period 3"}),
-            content_type="application/json",
-            HTTP_HOST=HOST,
-        )
-        self.assertEqual(answer.status_code, 401)
-
-        self.client.force_login(self.principal.user)
-        refused = self.client.post(
-            f"{API}periods/",
-            data=json.dumps({"starts_at": "09:30", "ends_at": "10:10"}),
-            content_type="application/json",
-            HTTP_HOST=HOST,
-        )
-        self.client.force_login(self.vp.user)
-        added = self.client.post(
-            f"{API}periods/",
-            data=json.dumps({"starts_at": "09:30", "ends_at": "10:10", "label": "Period 3"}),
-            content_type="application/json",
-            HTTP_HOST=HOST,
-        )
-        overlapping = self.client.post(
-            f"{API}periods/",
-            data=json.dumps({"starts_at": "09:00", "ends_at": "09:30"}),
-            content_type="application/json",
-            HTTP_HOST=HOST,
+class WhoMayDoWhatTests(TimetableSetUp):
+    def writes(self):
+        term = self.first.pk
+        return (
+            ("post", "lessons/", self.body()), ("put", f"lessons/{NOBODY}/", self.body()),
+            ("delete", f"lessons/{NOBODY}/?term_id={term}", None),
+            ("put", "bell/", {"term_id": term, "days": []}), ("post", "rooms/", {"name": "Hall"}),
+            ("put", f"rooms/{self.lab.pk}/", {"name": "Hall"}), ("put", "settings/", {"daily_maximum": 3}),
+            ("put", "targets/", {"term_id": term, "class_group_ids": [self.a.pk], "targets": []}),
+            ("post", f"terms/{term}/copy/", {}), ("post", f"terms/{term}/fill/preview/", {}),
+            ("post", f"terms/{term}/fill/confirm/", {"revision": 0, "lessons": []}),
+            ("post", f"terms/{term}/fill/undo/", {}), ("post", f"terms/{term}/publish/", {"revision": 0}),
         )
 
-        self.assertEqual(refused.status_code, 403)
-        self.assertEqual(added.status_code, 201)
-        self.assertEqual(added.json()["starts_at"], "09:30")
-        self.assertEqual(overlapping.status_code, 422)
+    def drafts(self):
+        term = self.first.pk
+        return (
+            f"week/?term_id={term}&by=class&key={self.a.pk}&draft=true",
+            f"week/?term_id={term}&by=class&key={self.a.pk}&version=1",
+            f"print/?term_id={term}&by=class&draft=true", f"versions/?term_id={term}", f"bell/?term_id={term}",
+            f"targets/?term_id={term}&class_group_id={self.a.pk}",
+        )
+
+    def test_the_three_roles_edit(self):
+        for period, member in enumerate((self.admin, self.vp, self.principal), start=1):
+            with self.subTest(role=member.role):
+                self.assertEqual(
+                    self.call("post", member, "lessons/", self.body(first_period=period)).status_code, 201
+                )
+                self.assertTrue(self.call("get", member, "").json()["may_edit"])
+
+    def test_a_teacher_and_the_bursar_read_and_are_told_they_may_not_edit(self):
+        for member in (self.kemi, self.bursar):
+            self.assertFalse(self.call("get", member, "").json()["may_edit"])
+            for method, path, body in (*self.writes(), *(("get", p, None) for p in self.drafts())):
+                with self.subTest(role=member.role, path=path):
+                    answer = self.call(method, member, path, body)
+                    self.assertEqual(answer.status_code, 403, answer.content)
+                    self.assertIn("principal, the vice principal (academic) or an administrator", answer.json()["detail"])
+        self.assertEqual(self.lessons(), [])
+
+    def test_everybody_else_gets_a_flat_404(self):
+        missing = self.call("get", self.admin, f"week/?term_id={NOBODY}&by=class&key=1&draft=true")
+        self.assertEqual(missing.status_code, 404)
+        # An administrator at the other school who is a parent here is a parent here.
+        grant_membership(self.their_admin.user, self.stmarys, Role.PARENT)
+        for member in (self.parent, self.student, self.their_admin):
+            for method, path, body in (("get", "", None), *self.writes(), *(("get", p, None) for p in self.drafts())):
+                with self.subTest(who=member.name, path=path):
+                    answer = self.call(method, member, path, body)
+                    self.assertEqual(answer.status_code, 404, answer.content)
+                    self.assertEqual(answer.content, missing.content, "the refusal tells the two apart")
+        for method, path, body in (("get", "", None), *self.writes()):
+            self.assertNotAMember(self.call(method, self.admin, path, body, host=GRACE_HOST))
+        for school in (self.stmarys, self.grace):
+            self.assertEqual(self.lessons(school), [])
+
+    def test_a_suspended_or_invited_login_reads_and_edits_nothing(self):
+        # A parent here too, or the platform would refuse the login before this is asked.
+        grant_membership(self.admin.user, self.stmarys, Role.PARENT)
+        for status in (MembershipStatus.SUSPENDED, MembershipStatus.INVITED):
+            Membership.objects.filter(pk=self.admin.pk).update(status=status)
+            with self.subTest(status=status):
+                self.assertEqual(self.call("get", self.admin, "").status_code, 404)
+                self.assertEqual(self.call("post", self.admin, "lessons/", self.body()).status_code, 404)
+
+    def test_nobody_signed_in_is_a_401(self):
+        self.assertEqual(self.client.get(API, HTTP_HOST=HOST).status_code, 401)
+
+    def test_a_write_at_one_school_is_not_at_the_other(self):
+        self.call("post", self.admin, "lessons/", self.body())
+
+        self.assertEqual(len(self.lessons()), 1)
+        self.assertEqual(self.lessons(self.grace), [])
 
 
-class TheFrameTests(TimetableSetUp):
-    def test_the_frame_names_no_lesson(self):
+class CopyLastTermTests(TimetableSetUp):
+    def copy(self, term=None):
         with connected_to(self.stmarys):
-            self.lesson(self.jss1a, self.maths, self.kemi)
-        self.client.force_login(self.kemi.user)
+            return services.copy_last_term(term or self.second, by=self.admin.user)
 
-        page = self.client.get("/timetable/", HTTP_HOST=HOST).content.decode()
+    def test_it_brings_the_bell_the_targets_and_the_lessons(self):
+        self.target((self.a, self.maths, 5))
+        self.place(self.a, self.b, double=True, room=self.lab)
+        done = self.copy()
 
-        self.assertIn('id="timetable"', page)
-        self.assertIn('data-on-school="yes"', page)
-        # The page's own content. The shell around it names the signed-in
-        # member's own school and name (`tests/test_menu.py` holds where).
-        main = page[page.index("<main"):page.index("</main>")]
-        for absent in ("Mathematics", "JSS 1A", "Kemi", "St Mary"):
-            with self.subTest(absent=absent):
-                self.assertNotIn(absent, main)
-        # Not `}}`: the import map is JSON and ends in two braces.
-        for delimiter in ("{#", "#}", "{%"):
-            with self.subTest(delimiter=delimiter):
-                self.assertNotIn(delimiter, page)
+        self.assertEqual(done.copied, 1)
+        with connected_to(self.stmarys):
+            view, = services.draft_lessons(self.second, self.stmarys)
+            self.assertEqual((view.length, view.classes, view.room), (2, ("SS 2A", "SS 2B"), "Laboratory"))
+            self.assertEqual(bell.week_of(self.second), bell.week_of(self.first))
+            self.assertEqual(services.targets_of(self.second), {(self.a.pk, self.maths.pk): 5})
 
-    def test_the_portal_frame_says_it_is_not_a_school(self):
-        page = self.client.get("/timetable/", HTTP_HOST="testserver").content.decode()
+    def test_it_never_writes_over_a_lesson(self):
+        self.place(self.a)
+        self.copy()
+        with self.assertRaises(services.TimetableNotEmpty):
+            self.copy()
 
-        self.assertIn('data-on-school=""', page)
+    def test_what_no_longer_exists_is_left_behind_and_counted(self):
+        self.place(self.a)
+        self.place(self.b, period=2, subject=self.english)
+        self.place(self.b, period=3, teacher=self.tunde)
+        self.place(self.b, period=8)
+        with connected_to(self.stmarys):
+            ClassGroup.objects.filter(pk=self.a.pk).update(is_active=False)
+            Subject.objects.filter(pk=self.english.pk).update(is_active=False)
+            short = {day: slots[:-1] for day, slots in bell.default_week().items()}
+            bell.change(self.second, short)
+        Membership.objects.filter(pk=self.tunde.pk).update(status=MembershipStatus.ENDED)
+        done = self.copy()
+
+        self.assertEqual(
+            (done.copied, done.skipped_class, done.skipped_subject, done.skipped_teacher, done.skipped_period),
+            (0, 1, 1, 1, 1),
+        )
+
+    def test_the_first_term_of_all_has_nothing_to_copy(self):
+        with self.assertRaises(services.NoEarlierTerm):
+            self.copy(self.first)
+
+
+class TheRevisionTests(TimetableSetUp):
+    def test_a_refused_change_does_not_move_it_and_a_saved_one_does(self):
+        with connected_to(self.stmarys):
+            start = services.revision_of(self.first)
+        self.place(self.a)
+        with self.assertRaises(services.Clash):
+            self.place(self.b)
+        with connected_to(self.stmarys), transaction.atomic():
+            self.assertEqual(services.revision_of(self.first), start + 1)

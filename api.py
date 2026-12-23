@@ -352,9 +352,7 @@ class SchoolOut(Schema):
     may_see_fees: bool = False
 
     #: May this login read the timetable here? `timetable.services.may_read()`'s
-    #: question — every teacher, the principal, the vice principal (academic)
-    #: and the administrator — so a bursar is not sent to a page that answers
-    #: with a 404.
+    #: question: every member of the school's staff, and nobody else.
     may_see_timetable: bool = False
 
     #: Has this login a child at this school — their own card, or one they are

@@ -59,7 +59,7 @@ from results.views import (
     ogsera_page,
 )
 from sync.views import service_worker
-from timetable.views import timetable_page
+from timetable.views import family_page, mine_page, timetable_page, timetable_setup_page
 
 urlpatterns = [
     # The school's public website (`schoolsite.views`, `docs/school-sites.md`):
@@ -193,8 +193,12 @@ urlpatterns = [
     path("fees/", fees_page, name="fees"),
     path("fees/log/", fees_log_page, name="fees-log"),
     path("bank/", bank_page, name="bank"),
-    # Who teaches what, when: every teacher reads it, on the same terms.
+    # Who teaches what, when: every member of staff reads what is published.
     path("timetable/", timetable_page, name="timetable"),
+    path("timetable/setup/", timetable_setup_page, name="timetable-setup"),
+    path("timetable/mine/", mine_page, name="my-timetable"),
+    # A parent's: their own children's classes.
+    path("timetable/family/", family_page, name="family-timetable"),
     path("cards/", card_index_page, name="report-card-index"),
     path(
         "cards/<int:student_membership_id>/<int:term_id>/",
