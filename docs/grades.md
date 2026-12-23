@@ -4,7 +4,8 @@ What letter a percentage prints as. School configuration, the same class of
 thing as the trait list in [conduct](ratings.md) — a school edits its scale
 without a deploy, and the letter goes on a card a parent keeps.
 
-Code: `results/grades.py`, `results.models.GradeBand`, migration `0015`.
+Code: `results/grades.py`, `results/rules.py`, `results.models.GradeBand`, migrations
+`0015` and `0044`.
 
 ## A band stores where it starts
 
@@ -88,6 +89,48 @@ and `sessions.CONFIGURING_ROLES`. A school's grading scale, its trait list and
 its averaging convention are the same kind of act by the same people. Note this
 is wider than `sessions.DECIDING_ROLES`, which is the principal alone: setting a
 scale is an office act, deciding that a child repeats a year is not.
+
+## The settings page
+
+`/results/settings/`, "Grades and positions" in the menu, for the same two roles
+(`results/settings_api.py`, `static/results-settings/`). It has the bands and what
+position follows a tie ([positions](positions.md)). Two steps, always: **Preview
+changes** checks what was typed and says what it would do, and only the preview has the
+button that saves. The bands and the tie rule are saved together or not at all.
+
+- A mistake is answered in plain words on the form, with everything typed still there.
+- `version` is a mark of the settings the page was drawn from. If somebody else has
+  changed them since, the preview and the save answer 409 and nothing is written.
+- Who changed what, and when, is in the audit log (`grade-bands`, `tie-rule`) and under
+  "Recent changes". Saving what is already so records nothing.
+
+## Which rules a class is read by
+
+`results/rules.py` is the one place that chooses, and nothing that shows a class asks
+for the live bands itself (a test reads the modules for it).
+
+| the class's results are | bands and tie rule |
+| --- | --- |
+| draft, submitted, checked, or not started | the school's, as they are now |
+| approved or released | the copy its `ResultSheet` took at approval |
+
+The copy is `ResultSheet.grade_bands` and `ResultSheet.tie_rule`, and **the database
+keeps it** (migration `0044`), not only the model:
+
+- a trigger takes it from the school's settings as the sheet is approved, whatever the
+  writer sent;
+- the trigger refuses any change to it on an approved or released sheet;
+- the only way to clear it is a send-back from approved to draft that has its
+  `ResultSheetTransition` row, which says who and when. The bands and rule let go are
+  written to the audit log as `result-rules`. Approved again, the class takes the
+  settings of that day.
+
+So a change of settings reaches no approved class, no released card, no grade key on a
+PDF made later, and no reissue: a card corrected for a name keeps the grades, positions
+and key of the first. `0044` gave every sheet already approved or released its school's
+bands of that day and "follows on", which is what they were being read by.
+`results/tests/test_rules.py` changes the settings after approval and after release for
+the Standard, Ogun and Oyo third-term cards and compares everything a school is shown.
 
 ## The seed
 

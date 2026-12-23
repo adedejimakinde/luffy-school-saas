@@ -12,9 +12,10 @@ the two things done to it: reading a grade, and replacing the scale.
 the whole scale in a transaction — see below for why it is wholesale rather
 than per band.
 
-**A released card is not yet protected from a scale change.** The protection is
-the copy task 3's snapshot will take at release, and it does not exist here —
-`set_scale()` has that written out rather than implied.
+**An approved or released class is not reached by a change of scale.** Its sheet
+carries the bands it was approved under, copied and kept by the database, and
+everything that shows the class reads those (`results.rules`). `scale()` is the
+answer for a class that is not approved yet.
 
 ## Why the scale is replaced whole
 
@@ -41,9 +42,10 @@ not zero, and it is not an F either.
 from decimal import Decimal, InvalidOperation
 
 from accounts.models import Role
+from audit import log
 from django.db import transaction
 
-from .models import GradeBand
+from .models import GradeBand, ReportCardSettings, TieRule
 from .services import ResultsError, school_on_this_connection
 
 
@@ -65,7 +67,11 @@ class InvalidGradeScale(GradesError):
     """The scale offered is not a set of bands that covers every mark."""
 
 
-#: Who may change the scale. The pair that already decides what the card prints
+class InvalidTieRule(GradesError):
+    """Not one of the two things that can follow a tie."""
+
+
+#: Who may change the scale, and what follows a tie. The pair that already decides what the card prints
 #: — matching `ratings.CONFIGURING_ROLES` and `sessions.CONFIGURING_ROLES` on
 #: purpose: a school's grading scale, its trait list and its averaging
 #: convention are the same kind of act by the same people.
@@ -135,7 +141,7 @@ def grade_for(percentage, *, bands=None) -> GradeBand | None:
     return max(qualifying, key=lambda band: band.minimum, default=None)
 
 
-def _require_a_scale(bands):
+def checked_scale(bands):
     """A list of `(minimum, letter, remark)`, covering every mark, or a refusal.
 
     Every check here is also a database constraint except the last, and that is
@@ -149,8 +155,7 @@ def _require_a_scale(bands):
     """
     if not bands:
         raise InvalidGradeScale(
-            "A grading scale needs at least one band. An empty scale prints no "
-            "letter on any card."
+            "Add at least one grade. With none, no letter would print on any card."
         )
 
     cleaned, seen_minima, seen_letters = [], set(), set()
@@ -162,45 +167,49 @@ def _require_a_scale(bands):
                 f"A band is (minimum, letter, remark). Got {band!r}."
             ) from None
 
+        typed = minimum
         try:
-            minimum = Decimal(str(minimum)).quantize(PLACES)
+            minimum = Decimal(str(typed).strip()).quantize(PLACES)
+            if not minimum.is_finite():
+                raise InvalidOperation
         except (TypeError, ValueError, ArithmeticError, InvalidOperation):
+            who = f"Grade {str(letter).strip()}" if str(letter or "").strip() else "A grade with no letter"
             raise InvalidGradeScale(
-                f"A band starts at a percentage. Got {minimum!r} for {letter!r}."
+                f"{who} needs a mark to start from: a number from 0 to 100."
+                + (f' "{str(typed).strip()[:20]}" is not one.' if str(typed or "").strip() else "")
             ) from None
 
         if not (BOTTOM <= minimum <= FULL_MARKS):
             raise InvalidGradeScale(
-                f"A band starts between 0 and 100. {letter!r} starts at {minimum}."
+                f"Grade {letter} starts from {plain(minimum)}. A grade starts from 0 to 100."
             )
 
-        letter = str(letter).strip()
+        letter = str(letter or "").strip()
         if not letter:
             raise InvalidGradeScale(
-                f"A band needs a letter. The one starting at {minimum} has none."
+                f"The grade that starts from {plain(minimum)} has no letter. Give it one, such as A1."
             )
         if len(letter) > MAX_LETTER:
             raise InvalidGradeScale(
-                f"A grade letter fits {MAX_LETTER} characters and {letter!r} is "
-                f"{len(letter)}. A band is labelled, not described. The words go "
-                f"in the remark."
+                f"A grade letter fits {MAX_LETTER} characters and \"{letter}\" has "
+                f"{len(letter)}. Put a short letter here and the words in the remark."
             )
 
         remark = str(remark or "").strip()
         if len(remark) > MAX_REMARK:
             raise InvalidGradeScale(
-                f"A remark fits {MAX_REMARK} characters and {letter!r}'s is "
+                f"A remark fits {MAX_REMARK} characters and the one for {letter} has "
                 f"{len(remark)}."
             )
 
         if minimum in seen_minima:
             raise InvalidGradeScale(
-                f"Two bands start at {minimum}. A mark can only earn one grade."
+                f"Two grades start from {plain(minimum)}. A mark can only earn one grade."
             )
         if letter in seen_letters:
             raise InvalidGradeScale(
-                f"The letter {letter!r} is used twice. A scale that prints one "
-                f"letter for two bands is one a parent cannot read."
+                f"The letter {letter} is used twice. Give each grade its own letter, so a "
+                f"parent can tell them apart."
             )
         seen_minima.add(minimum)
         seen_letters.add(letter)
@@ -209,13 +218,18 @@ def _require_a_scale(bands):
     if BOTTOM not in seen_minima:
         lowest = min(seen_minima)
         raise InvalidGradeScale(
-            f"A grading scale has to start at 0. This one starts at {lowest}, so "
-            f"a mark below {lowest} would earn no grade at all and print blank, "
-            f"which on a card is indistinguishable from a subject nobody marked."
+            f"The lowest grade has to start at 0. Yours starts from {plain(lowest)}, so a "
+            f"mark below {plain(lowest)} would have no grade and would print blank."
         )
 
     cleaned.sort(key=lambda band: band[0], reverse=True)
     return cleaned
+
+
+def locked_settings() -> ReportCardSettings:
+    """The school's settings row under a lock, written if it is missing."""
+    ReportCardSettings.objects.get_or_create(pk=1)
+    return ReportCardSettings.objects.select_for_update().get(pk=1)
 
 
 def set_scale(bands) -> list[GradeBand]:
@@ -231,23 +245,16 @@ def set_scale(bands) -> list[GradeBand]:
     replacing "B2 at 70" with "B at 70" has replaced one — and guessing which
     produces a scale nobody asked for.
 
-    ## Nothing points at a band yet, and released cards are **not** protected yet
+    ## Classes already approved
 
-    `GradeBand` is deliberately not the target of any foreign key, so that task
-    3's snapshot can **copy** the letter and remark at release the way
-    `ReleasedTraitRating` copies a trait's name.
-
-    Until that snapshot exists, this is a plan and not a guarantee, and it is
-    written as one on purpose: there is no released-grade table, nothing in the
-    repo calls `grade_for()`, and `set_scale()` deletes every band with no check
-    for released usage. **The moment a renderer grades a frozen percentage
-    live, replacing the scale silently rewrites the letters on cards already in
-    parents' hands** — precisely the failure `ReleasedTraitRating`'s docstring
-    table enumerates for trait names. Task 3 closes it by copying; anything
-    reaching for `grade_for()` before then is reaching past a hole.
+    Nothing points at a band: a card copies its letters at release, and a sheet
+    copies the whole scale at approval (`results.rules`, migration 0044). The
+    settings row is locked while the bands are replaced, because the approval's copy
+    locks it too: an approval landing now gets all of one scale or all of the other.
     """
-    cleaned = _require_a_scale(bands)
+    cleaned = checked_scale(bands)
     with transaction.atomic():
+        locked_settings()
         GradeBand.objects.all().delete()
         GradeBand.objects.bulk_create(
             [
@@ -284,9 +291,59 @@ def _require_configuring_authority(actor):
 
 
 def set_scale_as(actor, bands) -> list[GradeBand]:
-    """`set_scale()` for a caller with a request behind it."""
-    _require_configuring_authority(actor)
-    return set_scale(bands)
+    """`set_scale()` for a caller with a request behind it. Written to the log."""
+    school = _require_configuring_authority(actor)
+    with transaction.atomic():
+        locked_settings()
+        before = scale()
+        after = set_scale(bands)
+        if as_kept(before) != as_kept(after):
+            log.record(
+                actor, school, action="changed", kind="grade-bands", item_name="Grade bands",
+                summary=f"Changed the grade bands to {in_words(after)}.",
+                before=as_kept(before), after=as_kept(after),
+            )
+    return after
+
+
+def set_tie_rule_as(actor, rule) -> str:
+    """What position follows a tie at this school from now on. Written to the log.
+
+    Reaches every class that is not approved yet. An approved or released one keeps
+    the rule it was approved under.
+    """
+    school = _require_configuring_authority(actor)
+    if rule not in TieRule.values:
+        raise InvalidTieRule("Choose what position follows a tie: it follows on, or it is skipped.")
+    rule = TieRule(rule)
+    with transaction.atomic():
+        row = locked_settings()
+        before = TieRule(row.tie_rule)
+        if before != rule:
+            row.tie_rule = rule.value
+            row.save(update_fields=["tie_rule", "updated_at"])
+            log.record(
+                actor, school, action="changed", kind="tie-rule", item_name="After a tie",
+                summary=f'Changed "After a tie" from "{before.label}" to "{rule.label}".',
+                before=before.value, after=rule.value,
+            )
+    return rule.value
+
+
+def as_kept(bands) -> list[dict]:
+    """The bands as a sheet and the log keep them."""
+    return [{"minimum": str(b.minimum), "letter": b.letter, "remark": b.remark} for b in bands]
+
+
+def in_words(bands) -> str:
+    """"A1 from 75, B2 from 70": short enough for one line of the log."""
+    return ", ".join(f"{b.letter} from {plain(b.minimum)}" for b in bands)
+
+
+def plain(value: Decimal) -> str:
+    """75 for 75.00, 74.5 for 74.50: a mark as a person writes it."""
+    text = f"{value:f}"
+    return text.rstrip("0").rstrip(".") if "." in text else text
 
 
 __all__ = [
@@ -294,10 +351,17 @@ __all__ = [
     "CONFIGURING_ROLES",
     "GradesError",
     "InvalidGradeScale",
+    "InvalidTieRule",
     "NotAllowedToConfigureGrades",
+    "as_kept",
     "can_configure_grades",
+    "checked_scale",
     "grade_for",
+    "in_words",
+    "locked_settings",
+    "plain",
     "scale",
     "set_scale",
     "set_scale_as",
+    "set_tie_rule_as",
 ]

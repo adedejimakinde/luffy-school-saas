@@ -79,6 +79,7 @@ from results.ogsera_api import router as ogsera_router
 from results.national_ca_api import router as national_ca_router
 from results.health_api import router as health_router
 from results.broadsheet_api import router as broadsheet_router
+from results.settings_api import router as results_settings_router
 from results.print_api import router as print_router
 from results.withholding import CardWithheld
 from schools import invitations as invitation_service
@@ -174,6 +175,8 @@ api.add_router("/results/", ogsera_router, tags=["results"])
 api.add_router("/results/", national_ca_router, tags=["results"])
 # The conduct and skills sections: switches, traits and scale (the setup page).
 api.add_router("/results/", conduct_router, tags=["results"])
+# The grade bands and what position follows a tie (`docs/grades.md`).
+api.add_router("/results/", results_settings_router, tags=["results"])
 # How the year is reckoned: the term weighting and the pass mark (audit G-04).
 api.add_router("/results/", year_settings_router, tags=["results"])
 # "Print report cards": a class's cards as one PDF, made off the request

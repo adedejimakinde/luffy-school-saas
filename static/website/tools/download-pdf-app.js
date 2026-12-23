@@ -33,8 +33,8 @@ export function wrap(text, max, size, bold) {
 const num = (n) => (Math.round(n * 100) / 100).toString();
 const str = (s) => `(${s.replace(/[\\()]/g, "\\$&")})`;
 
-/** {title, date, head, rows, numeric} to bytes. `rows` are arrays of display text, `numeric` flags the right-aligned columns. */
-export function buildPdf({ title, date, head, rows, numeric, credit }) {
+/** {title, date, ties, head, rows, numeric} to bytes. `ties` is the line that says what follows a tie. `rows` are arrays of display text, `numeric` flags the right-aligned columns. */
+export function buildPdf({ title, date, ties, head, rows, numeric, credit }) {
   const wide = head.length > 8;
   const [W, H] = wide ? [841.89, 595.28] : [595.28, 841.89];
   const M = 36, size = 9, lead = 12, pad = 4;
@@ -68,6 +68,10 @@ export function buildPdf({ title, date, head, rows, numeric, credit }) {
   out.push(`BT /F2 16 Tf 0.05 0.09 0.15 rg ${M} ${num(y - 16)} Td ${str(plain(title))} Tj ET`);
   y -= 24;
   out.push(`BT /F1 10 Tf 0.36 0.39 0.46 rg ${M} ${num(y - 10)} Td ${str(plain(date))} Tj ET`);
+  if (ties) {
+    y -= 14;
+    out.push(`BT /F1 10 Tf 0.36 0.39 0.46 rg ${M} ${num(y - 10)} Td ${str(plain(ties))} Tj ET`);
+  }
   y -= 22;
   header();
   rows.forEach((cells, n) => {

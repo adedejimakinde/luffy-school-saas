@@ -47,6 +47,7 @@ from idcards.access import PRINTING_ROLES as ID_CARD_ROLES
 from notices.services import SETTINGS_ROLES as NOTICES_ROLES
 from results.api import POSITION_VIEWING_ROLES
 from results.comments_api import VIEWING_ROLES as REMARK_ROLES
+from results.grades import CONFIGURING_ROLES as RESULTS_SETTINGS_ROLES
 from results.national_ca import USING_ROLES as NATIONAL_CA_ROLES
 from results.services import OPENING_ROLES as CHAIN_ROLES
 from schoolsite.access import READING_ROLES as WEBSITE_ROLES
@@ -86,6 +87,7 @@ LINKS = (
     Link("absences", "/absences/", "i-absent", "Absences", ABSENCE_ROLES, "Results"),
     # The EMIS officer's too, by naming (`named_keys()`, as `academics.national.menu_keys()`).
     Link("national-ca", "/results/national-ca/", "i-flag", "National CA", NATIONAL_CA_ROLES, "Results"),
+    Link("results-settings", "/results/settings/", "i-settings", "Grades and positions", RESULTS_SETTINGS_ROLES, "Results"),
     Link("fees", "/fees/", "i-fees", "Fees", FEES_ROLES, "Office"),
     Link("bank", "/bank/", "i-bank", "Bank", FEES_ROLES, "Office"),
     Link("setup", "/setup/", "i-settings", "Setup", SETUP_ROLES, "Office"),

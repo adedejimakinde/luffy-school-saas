@@ -101,6 +101,7 @@ SCHOOL_PAGES = (
     "/promotion/",
     "/ogsera/",
     "/results/national-ca/",
+    "/results/settings/",
     "/teaching/",
     "/subject-teachers/",
     "/exam-slips/",

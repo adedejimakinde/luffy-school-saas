@@ -254,8 +254,8 @@ def third_term_figures(term, results) -> Optional[ThirdTerm]:
     third term's total is the one being released.
 
     **Ranked on the overall cumulative average**, among the children the term ranks
-    (`results.positions`: whole in every subject this term), with the tie rule every
-    position follows (`cumulative.rank()`).
+    (`results.positions`: whole in every subject this term), by the tie rule those
+    positions were reckoned by (`results.tie_rule`).
     """
     from academics.models import TermName
 
@@ -297,7 +297,8 @@ def third_term_figures(term, results) -> Optional[ThirdTerm]:
         if value is not None:
             overall[student_id] = value
     positions = cumulative.rank(
-        {student_id: value for student_id, value in overall.items() if student_id in results.positions}
+        {student_id: value for student_id, value in overall.items() if student_id in results.positions},
+        results.tie_rule,
     )
     return ThirdTerm(subjects=subjects, overall=overall, positions=positions)
 

@@ -96,6 +96,11 @@ TIPS = {
         ("Pick the right role", "Teacher, bursar, vice principal or principal. A person can hold more than one."),
         ("Invitation not arrived?", "Resend it from this page, or check the address."),
     )),
+    "results-settings": ("Grades and positions", (
+        ("Set your own grades", "Change the letter, the mark it starts from and the remark, then preview before you save."),
+        ("Choose what follows a tie", "After two students are 2nd, the next is 3rd or 4th. Your school decides."),
+        ("Approved results stay as they are", "A change reaches only results that are not approved yet."),
+    )),
     "notices-settings": ("Notices", (
         ("Tell parents what matters", "Choose which messages go out by SMS or email."),
         ("Each message costs a little", "Keep the ones parents need."),

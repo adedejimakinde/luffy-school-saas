@@ -199,6 +199,28 @@ def national_ca_page(request):
     )
 
 
+#: The results settings' own modules (`docs/grades.md`).
+RESULTS_SETTINGS_MODULES = (
+    "web/html.js",
+    "web/http.js",
+    "results-settings/api.js",
+    "results-settings/states.js",
+    "results-settings/app.js",
+)
+
+
+def results_settings_page(request):
+    """The frame for the grade bands and the tie rule. Holds neither.
+
+    A shell: who may read or change them is `settings_api`'s answer to the first fetch.
+    """
+    return render(
+        request,
+        "results/settings_page.html",
+        {"import_map": pages.import_map(*RESULTS_SETTINGS_MODULES), "portal_host": sign_in_host(request)},
+    )
+
+
 def comments_page(request):
     """The frame for writing the two remarks. Reads one row, holds no remark.
 

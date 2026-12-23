@@ -381,7 +381,7 @@ class _OldRulesResults:
         self.student_ids = results.student_ids
         self.subject_ids = results.subject_ids
         self.averages = results.averages
-        self.positions = positions.dense_positions(results.averages)
+        self.positions = positions.rank(results.averages, "follows_on")
 
     def scored_and_available(self, student_id, subject_id):
         return self._r.scored_and_available(student_id, subject_id)
@@ -390,8 +390,8 @@ class _OldRulesResults:
         return self._r.percentage(student_id, subject_id)
 
     def subject_position(self, student_id, subject_id):
-        return positions.dense_positions(
-            {s: v for (s, sub), v in self._r.percentages.items() if sub == subject_id}
+        return positions.rank(
+            {s: v for (s, sub), v in self._r.percentages.items() if sub == subject_id}, "follows_on"
         ).get(student_id)
 
 

@@ -71,7 +71,7 @@ from django.db import transaction
 
 from academics.models import ClassPlacement, Term, TermName
 
-from . import cards, comments, positions, ratings, renders, sessions
+from . import cards, comments, positions, ratings, renders, rules, sessions
 from .models import CardRevision, ResultSheet, SheetState
 # `_locked` and `_require_authority` are private to `services`, and are
 # imported rather than reimplemented on purpose: the lock carries a load-bearing
@@ -176,7 +176,11 @@ def _reissue(student_id, term, actor, reason, by_platform_staff):
     # One read of the class inside this lock, and everything below is
     # decided against it — the guard, the freeze and the session line.
     # Issue #60; `_require_still_on_this_roster()` says what two reads cost.
-    results = positions.class_results(locked.class_group, locked.term)
+    # By the rules the class was approved under, so a reissue that corrects a
+    # name cannot move a grade or a position (`results.rules`).
+    results = positions.class_results(
+        locked.class_group, locked.term, tie_rule=rules.of(locked).tie_rule
+    )
     _require_still_on_this_roster(locked, results, student_id)
 
     # D7. `previous` is the card this revision supersedes, and its three

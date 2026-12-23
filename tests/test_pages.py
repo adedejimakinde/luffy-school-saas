@@ -55,6 +55,7 @@ from results.views import (
     INDEX_MODULES,
     MASTER_BROADSHEET_MODULES,
     NATIONAL_CA_MODULES,
+    RESULTS_SETTINGS_MODULES,
     OGSERA_MODULES,
 )
 from notices.views import SETTINGS_MODULES
@@ -118,6 +119,7 @@ PAGES = {
     "notices-settings": SETTINGS_MODULES,
     "ogsera": OGSERA_MODULES,
     "national-ca": NATIONAL_CA_MODULES,
+    "results-settings": RESULTS_SETTINGS_MODULES,
     "teaching": TEACHING_MODULES,
     "subject-teachers": SUBJECT_TEACHERS_MODULES,
     "exam-slips": EXAM_SLIPS_MODULES,
