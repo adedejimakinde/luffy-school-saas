@@ -157,6 +157,10 @@ than a signed-in page.
 | Uploads waiting to be sent, per person | 10, for 24 hours |
 | Reminders | one per share per day |
 
+The web server gives a request 60 seconds (`Dockerfile`, gunicorn's `--timeout`), so a
+20 MB file needs about 3 Mbps to arrive in time. A phone's photo is made smaller first
+and is far under that. Raising it is a deployment change and is not made here.
+
 ## Screens
 
 - `/shared/` for staff: "Shared with me", "Sent", and "Share a file". On a phone "Take a
