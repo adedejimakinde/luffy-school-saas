@@ -334,7 +334,7 @@ class DemoSchoolTests(OwnFilesRoot, TestCase):
             self.assertTrue(all(is_fictional_phone(a.guardian_phone) for a in kept))
             self.assertTrue(all(a.guardian_email.endswith("@example.com") for a in kept))
             self.assertFalse([a for a in kept if a.student_membership_id], "the roll stays as it is")
-            self.assertEqual([level.name for level in services.open_levels(school)], list(applicants.OPEN))
+            self.assertEqual([level.name for level in services.open_levels(self.school)], list(applicants.OPEN))
             self.assertTrue(all(ApplicationEvent.objects.filter(application=a).exists() for a in kept))
         self.assertContains(self.client.get("/apply/", HTTP_HOST=DEMO), "Apply for a place")
         with schema_context(self.other.schema_name):
