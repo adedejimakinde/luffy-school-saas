@@ -20,7 +20,10 @@ from urllib.robotparser import RobotFileParser
 from django.conf import settings
 from django.test import override_settings
 from django.urls import reverse
+from django.utils import timezone
 
+from accounts.models import User
+from blog.models import Post, Status
 from website import local
 from website.crawlers import AI_CRAWLERS
 from website.tests.sitemaps import sitemap_xml
@@ -99,7 +102,8 @@ class TheFourPagesTests(LocalSetUp):
             with self.subTest(path=path):
                 entry = f"<loc>https://{SITE}{path}</loc>"
                 self.assertEqual(sitemap.count(entry), 1)
-                self.assertIn(f"{entry}<lastmod>{local.MODIFIED}</lastmod>", re.sub(r"\s+", "", sitemap))
+                modified = local.BY_PATH[path].modified
+                self.assertIn(f"{entry}<lastmod>{modified}</lastmod>", re.sub(r"\s+", "", sitemap))
 
     def test_none_is_served_on_a_school_subdomain_or_the_portal(self):
         for path in PATHS.values():
@@ -223,13 +227,19 @@ class TheWordsTests(LocalSetUp):
                     self.assertIn("Classnode", question + answer, question)
 
     def test_the_last_updated_date_is_the_webpages_date_modified(self):
+        dates = {
+            "/ibadan/": ("2026-12-22", "22 December 2026"),
+            "/ibadan/cbt-software-for-schools/": ("2026-12-15", "15 December 2026"),
+            "/ibadan/result-computation-software/": ("2026-12-22", "22 December 2026"),
+            "/ibadan/school-website-design/": ("2026-12-15", "15 December 2026"),
+        }
         for path in PATHS.values():
             text = self.page(path)
             (stamp,) = re.findall(r'Last updated <time datetime="([^"]+)">([^<]+)</time>', text)
             (webpage,) = by_type(text)["WebPage"]
             with self.subTest(path=path):
-                self.assertEqual(stamp, (local.MODIFIED, "15 December 2026"))
-                self.assertEqual(webpage["dateModified"], local.MODIFIED)
+                self.assertEqual(stamp, dates[path])
+                self.assertEqual(webpage["dateModified"], dates[path][0])
 
     def test_the_price_is_the_settings(self):
         with override_settings(PRICE_PER_STUDENT_NAIRA=2000):
@@ -250,6 +260,48 @@ class TheWordsTests(LocalSetUp):
         for city in local.CITIES:
             self.assertIn(city, visible_text(text))
         self.assertNotRegex(text, r'href="[^"]*(ogbomoso|iseyin|saki)')
+
+
+class TheOyoSheetTests(LocalSetUp):
+    PAGES = ("/ibadan/", "/ibadan/result-computation-software/")
+    SLUG = "oyo-state-continuous-assessment-ca-60-to-30"
+
+    def section(self, path):
+        text = self.page(path)
+        return re.search(
+            r'<section class="lp-part[^"]*" id="oyo-state-report-sheet".*?</section>', text, flags=re.S
+        ).group(0)
+
+    def test_the_hub_and_the_results_page_say_what_the_sheet_is(self):
+        for path in self.PAGES:
+            shown = words(self.section(path))
+            with self.subTest(path=path):
+                for needed in (
+                    "Oyo State report sheet", "six scores of 10", "attendance", "notebooks", "Open Day", "textbooks",
+                    "school test", "teacher test", "halved to 30", "half marks kept exactly", "out of 70",
+                    "class teacher enters the Open Day mark once", "from the register", "cumulative average",
+                    "promotion status, which the principal sets",
+                ):
+                    self.assertIn(needed, shown)
+
+    def test_no_page_says_there_is_no_oyo_template(self):
+        for path in PATHS.values():
+            with self.subTest(path=path):
+                self.assertNotIn("does not have an Oyo State", self.page(path))
+
+    def test_the_blog_post_is_linked_only_while_it_is_published(self):
+        link = f'href="/blog/{self.SLUG}/"'
+        for path in self.PAGES:
+            with self.subTest(path=path):
+                self.assertNotIn(link, self.section(path))
+        author = User.objects.create_user("writer@blog.example", "a-long-password-1", full_name="Kemi Oladipo")
+        Post.objects.create(
+            author=author, title="Oyo State continuous assessment", slug=self.SLUG, status=Status.PUBLISHED,
+            published_at=timezone.now(),
+        )
+        for path in self.PAGES:
+            with self.subTest(path=path):
+                self.assertIn(link, self.section(path))
 
 
 class TheLinksTests(LocalSetUp):

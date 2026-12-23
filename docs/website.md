@@ -376,9 +376,11 @@ Four pages for schools in Ibadan and the rest of Oyo State, under one hub:
 - **Search.** Each page carries WebPage, BreadcrumbList (Home, Ibadan, the page) and
   FAQPage, the FAQ word for word the visible questions; the three pages under the hub
   add a Service (provider Classnode Edtech Limited; areaServed Ibadan, Oyo State and
-  Nigeria). There is no LocalBusiness and no address in Ibadan. "Last updated" on the
-  page is `local.MODIFIED`, the same day as `dateModified` and the sitemap's lastmod:
-  change it when the words change.
+  Nigeria). There is no LocalBusiness and no address in Ibadan. "Last updated" on a
+  page is its `modified` (`local.MODIFIED` until it gives its own), the same day as
+  `dateModified` and the sitemap's lastmod: change it when the words change.
+- **The Oyo State report sheet** (`local.OYO_SHEET`) has a section on the hub and the
+  results page. Its blog link is drawn only while that post is published.
 - **The case study** is off (`IBADAN_CASE_STUDY` in `settings.py`). Off, or with no
   quote, the page has no trace of it. To show one, fill in the quote, name, role,
   school and photos there and set `IBADAN_CASE_STUDY_ENABLED=1`, only with the
