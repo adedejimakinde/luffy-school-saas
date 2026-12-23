@@ -46,6 +46,7 @@ FIRST_FETCH = {
     "subject-teachers": "/api/subject-teachers/",
     "exam-slips": "/api/cbt/slips/",
     "id-cards": "/api/id-cards/",
+    "shared": "/api/shared/",
     "tests": "/api/cbt/tests/",
     "website": "/api/website/",
     "national-ca": "/api/results/national-ca/",
@@ -55,11 +56,12 @@ FIRST_FETCH = {
 
 TEACHER = {
     "home", "register", "marking", "comments", "timetable", "my-timetable", "tests", "results", "broadsheet",
+    "shared",
 }
 PRINCIPAL = {
     "home", "register", "marking", "comments", "timetable", "tests",
     "results", "broadsheet", "absences", "fees", "bank", "setup", "teaching", "subject-teachers", "exam-slips",
-    "id-cards", "promotion", "roll", "notices-settings", "website", "national-ca",
+    "id-cards", "promotion", "roll", "notices-settings", "website", "national-ca", "shared",
 }
 
 _SIDEBAR = re.compile(r'<nav id="sidebar".*?</nav>', re.S)
@@ -110,11 +112,11 @@ class TheRulesTests(SimpleTestCase):
 
         self.assertNotIn("fees", tabs)
 
-    def test_a_bursar_has_three_tabs_and_the_timetable_in_the_sidebar_besides(self):
+    def test_a_bursar_has_three_tabs_and_the_timetable_and_shared_files_in_the_sidebar_besides(self):
         bursar = menu.menu_for({Role.BURSAR.value}, "fees")
 
         self.assertEqual([link.key for link in bursar.tabs], ["home", "fees", "bank"])
-        self.assertEqual([link.key for link in bursar.links], ["home", "timetable", "fees", "bank"])
+        self.assertEqual([link.key for link in bursar.links], ["home", "timetable", "shared", "fees", "bank"])
         self.assertEqual(bursar.home, "/home/")
 
     def test_the_principal_and_the_bursar_have_fees_on_the_tab_bar(self):
@@ -229,7 +231,7 @@ class EveryLinkOpensTests(ChainSetUp):
     def test_a_bursar_gets_three_tabs(self):
         sidebar, tabs = self.shown(self.bursar)
 
-        self.assertEqual((sidebar, tabs), ({"home", "timetable", "fees", "bank"}, {"home", "fees", "bank"}))
+        self.assertEqual((sidebar, tabs), ({"home", "timetable", "shared", "fees", "bank"}, {"home", "fees", "bank"}))
 
     def test_signed_out_there_is_no_menu(self):
         self.client.logout()

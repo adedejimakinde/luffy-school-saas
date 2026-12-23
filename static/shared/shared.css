@@ -1,0 +1,49 @@
+/*
+ * Shared files: the layout. Colour, type, buttons and labels are `web/design.css`'s.
+ * Drawn for a phone first: every row wraps, and every control is a thumb wide.
+ */
+main { max-width: 44rem; }
+.hint { color: var(--muted); font-size: var(--small); font-weight: 400; }
+.note { color: var(--stop); font-size: var(--small); }
+.sf-shares, .sf-files, .sf-lines, .sf-people, .sf-plain, .sf-picked { list-style: none; margin: 0; padding: 0; }
+.sf-name { font-weight: 700; overflow-wrap: anywhere; }
+.sf-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+.sf-tabs button { color: var(--muted); }
+.sf-tabs button[aria-pressed="true"] { color: var(--brand); background: var(--brand-tint); border-color: var(--brand-soft); font-weight: 700; }
+.sf-storage { margin: 24px 0 0; }
+.sf-back { padding-left: 0; }
+
+.sf-shares { display: grid; gap: 12px; }
+.sf-share h2 { margin: 0 0 4px; overflow-wrap: anywhere; }
+.sf-message { white-space: pre-line; overflow-wrap: anywhere; }
+.sf-files { display: grid; gap: 8px; }
+.sf-file { display: grid; justify-content: start; justify-items: start; gap: 2px; width: 100%; text-align: left; }
+
+.sf-lines > li + li, .sf-people > li + li, .sf-plain > li + li { border-top: 1px solid var(--divider); }
+.sf-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; width: 100%; padding: 12px 0; text-align: left; background: none; border: 0; border-radius: 0; }
+.sf-line-text { display: grid; flex: 1 1 14rem; gap: 2px; min-width: 0; }
+.sf-people > li, .sf-plain > li { padding: 8px 0; }
+.sf-when { display: block; }
+.scorebar { margin: 0 0 16px; }
+
+.sf-form { display: grid; gap: 16px; }
+.sf-form p { margin: 0; }
+.sf-form [data-part="files"] { display: grid; gap: 8px; }
+.sf-pick { position: relative; flex: 1 1 9rem; min-height: var(--control-lg); font-weight: 700; }
+/* Over the whole button and unseen, so a finger anywhere on it opens the camera. */
+.sf-pick input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.sf-pick:first-child { color: var(--card); background: var(--brand); border-color: var(--brand); }
+.sf-pick:focus-within { outline: 2px solid var(--brand); outline-offset: 2px; }
+.sf-chosen { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0 8px 14px; border: 1px solid var(--border); border-radius: var(--radius); }
+.sf-chosen + .sf-chosen { margin-top: 8px; }
+.sf-chosen-text { display: grid; gap: 2px; min-width: 0; }
+.sf-ticks { margin: 0; padding: 0; border: 0; min-width: 0; }
+.sf-ticks legend { padding: 0; }
+.sf-tick { display: flex; align-items: center; gap: 12px; min-height: var(--control); overflow-wrap: anywhere; }
+.sf-tick input { flex: none; margin: 0; }
+.sf-tick .hint { display: block; }
+.sf-form button[type="submit"] { flex: 1 1 100%; }
+@media (min-width: 640px) {
+  .sf-form button[type="submit"], .sf-pick { flex: 0 0 auto; }
+  [data-part="who"] .sf-ticks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+}

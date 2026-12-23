@@ -106,6 +106,9 @@ SCHOOL_PAGES = (
     "/subject-teachers/",
     "/exam-slips/",
     "/id-cards/",
+    # Files staff share (docs/file-share.md), and a parent's own list, with no staff menu.
+    "/shared/",
+    "/shared/family/",
     "/tests/",
     "/tests/results/",
     "/tests/sitting/",
@@ -171,7 +174,7 @@ QUERIES["/help/"] = 14
 #: administrator and a parent are never asked, and cost what they did; nor are the pages with no staff
 #: menu (the public page, the cards, the result checker and the exam door).
 for _path in SCHOOL_PAGES:
-    if _path not in ("/", "/cards/", "/cards/1/1/", "/check/", "/sit/", "/test-scores/", "/timetable/family/"):
+    if _path not in ("/", "/cards/", "/cards/1/1/", "/check/", "/sit/", "/test-scores/", "/timetable/family/", "/shared/family/"):
         QUERIES[_path] += 2
 #: Every page drawn for a member of the school on its host wears the school's
 #: crest, name and colour (`schools/brand.py`): one statement and its search

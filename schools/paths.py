@@ -72,6 +72,8 @@ PORTAL = frozenset(
         "setup",
         "sign-in",
         "sign-out",
+        # Files staff share with staff and parents (`docs/file-share.md`).
+        "shared",
         # This host's manifest (`schools.pwa`): a school's name and crest on its host.
         "site.webmanifest",
         # The exam door and screen (`docs/cbt.md`, step 4): no account, a test code and

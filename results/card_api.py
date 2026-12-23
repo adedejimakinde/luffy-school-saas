@@ -901,6 +901,9 @@ class CardIndexOut(Schema):
     children: List[ListedChildOut]
     #: Their class timetable is published to families: the page links to it.
     has_timetable: bool = False
+    #: Files the school has shared with this parent and they have not opened
+    #: (`fileshare`): the page's link to them says how many.
+    unread_files: int = 0
     #: Within fourteen days of this login's first sign-in
     #: (`onboarding.first.in_first_days()`): the page opens with a short
     #: welcome that says what this family can see. Read off the user row the
@@ -1459,6 +1462,7 @@ def card_index(request):
     digits — and a page parameter here would be a knob nobody turns standing in
     for a limit nobody needs.
     """
+    from fileshare.shares import unread_by
     from home.dashboard import first_name
     from onboarding.first import in_first_days
     from timetable.publish import family_has_one
@@ -1476,6 +1480,7 @@ def card_index(request):
     return CardIndexOut(
         children=children,
         has_timetable=bool(children) and family_has_one(request.user, school),
+        unread_files=unread_by(request.user, school) if children else 0,
         first_days=welcome,
         first_name=first_name(request.user) if welcome else "",
     )

@@ -59,6 +59,8 @@ from results.views import (
     OGSERA_MODULES,
 )
 from notices.views import SETTINGS_MODULES
+from fileshare.views import FAMILY_MODULES as SHARED_FAMILY_MODULES
+from fileshare.views import SHARED_MODULES
 from schoolsite.editor import EDITOR_MODULES as WEBSITE_EDITOR_MODULES
 from schoolsite.editor import PHOTOS_MODULES as WEBSITE_PHOTOS_MODULES
 from schoolsite.editor import LOOK_MODULES as WEBSITE_LOOK_MODULES
@@ -124,6 +126,8 @@ PAGES = {
     "subject-teachers": SUBJECT_TEACHERS_MODULES,
     "exam-slips": EXAM_SLIPS_MODULES,
     "id-cards": ID_CARDS_MODULES,
+    "shared": SHARED_MODULES,
+    "shared-family": SHARED_FAMILY_MODULES,
     "tests": TESTS_MODULES,
     # The exam door and screen (CBT step 4), kept by its own worker at `/sit/sw.js`.
     # The practice questions' staged import, in Django's admin (`practice.admin`, `practice.staging`).
