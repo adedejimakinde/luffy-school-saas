@@ -16,7 +16,6 @@ LETTERS = "CFC"
 FEE = "5,000"
 OPEN = ("Nursery 1", "Primary 3", "JSS 1", "SS 1")
 AGES = {"Nursery 1": 3, "Primary 3": 7, "JSS 1": 11, "SS 1": 14}
-VENUE = "Crestfield College hall"
 
 #: `(first, other names, surname, sex, class, previous school, state, LGA,
 #:   guardian, relationship, how far it has gone)`
@@ -81,7 +80,7 @@ def add(school, *, principal, vp, admin, resumes_on, letters=LETTERS, years=OPEN
             services.note_fee_as(admin, school, pk, received=True, method="transfer", reference=f"CFC-FORM-{n + 1:02d}")
         if stage == "new":
             continue
-        services.invite_as(vp, school, pk, on=test_on, at=time(9, 0), venue=VENUE)
+        services.invite_as(vp, school, pk, on=test_on, at=time(9, 0), venue=f"{school.name} hall")
         if stage in SCORES:
             services.score_as(vp, school, pk, score=SCORES[stage])
         if stage in ("offered", "declined"):
