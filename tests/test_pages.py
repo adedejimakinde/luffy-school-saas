@@ -47,6 +47,7 @@ from idcards.views import ID_CARDS_MODULES
 from gradebook.views import MARKING_MODULES, SUBJECT_TEACHERS_MODULES, TEACHING_MODULES
 from results.views import (
     BROADSHEET_MODULES,
+    CA_LEDGER_MODULES,
     CARD_MODULES,
     CHAIN_MODULES,
     CREST_MODULES,
@@ -118,6 +119,7 @@ PAGES = {
     "notices-settings": SETTINGS_MODULES,
     "ogsera": OGSERA_MODULES,
     "national-ca": NATIONAL_CA_MODULES,
+    "ca-ledger": CA_LEDGER_MODULES,
     "teaching": TEACHING_MODULES,
     "subject-teachers": SUBJECT_TEACHERS_MODULES,
     "exam-slips": EXAM_SLIPS_MODULES,

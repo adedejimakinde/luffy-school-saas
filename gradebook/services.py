@@ -333,6 +333,30 @@ def _require_not_uploaded_nationally(assessment, membership, value=None):
     )
 
 
+def _require_not_on_a_ca_sheet(assessment, membership, value=None):
+    """A CA mark a submitted CASS or BECE sheet carried stays as it went, until reopened.
+
+    `docs/ca-ledger.md`. The same shape as the national upload above, asked of what the
+    sheet carried (`results.ca_ledger.covering_submission()`). The database holds it too
+    (`gradebook_scores_stop_at_ca_sheet`).
+    """
+    from results.ca_ledger import REOPEN_HOW, covering_submission
+
+    sheet = covering_submission(assessment, membership.pk)
+    if sheet is None:
+        return
+    if value is not None:
+        current = _current(assessment, membership.pk)
+        if current is not None and current.value == value:
+            return
+    raise MarksLocked(
+        f"{assessment.subject.name} {assessment.name} for {membership.name} is on "
+        f"{sheet.class_group_name}'s {sheet.get_exam_display()} sheet for {sheet.session}, marked as "
+        f"submitted on {sheet.at:%d %B %Y} by {sheet.marked_by_name}, so it cannot be changed. {REOPEN_HOW}",
+        state="ca-sheet",
+    )
+
+
 def _require_a_mark_this_assessment_can_hold(assessment, value):
     if not isinstance(value, int) or isinstance(value, bool):
         raise InvalidScore(
@@ -444,6 +468,7 @@ def set_score(assessment, membership, value, *, expected_version=None, by=None):
         _require_this_card_has_not_gone_home(assessment, membership)
         _require_the_sheet_is_open(assessment, membership)
         _require_not_uploaded_nationally(assessment, membership, value)
+        _require_not_on_a_ca_sheet(assessment, membership, value)
 
         if expected_version is ANY_VERSION:
             return _write_regardless(assessment, membership.pk, value, by)
@@ -658,6 +683,7 @@ def clear_score(assessment, membership, *, expected_version, by=None):
         _require_this_card_has_not_gone_home(assessment, membership)
         _require_the_sheet_is_open(assessment, membership)
         _require_not_uploaded_nationally(assessment, membership)
+        _require_not_on_a_ca_sheet(assessment, membership)
 
         rows = Score.objects.filter(
             assessment=assessment, student_membership_id=membership.pk
