@@ -56,6 +56,7 @@ is no trace of it in the page.
       {% endfor %}
       {% if part.sources %}<p class="lp-sources">Sources:
         {% for title, outlet, href in part.sources %}<a href="{{ href }}" rel="noopener">{{ outlet }}: {{ title }}</a>{% if not forloop.last %}; {% endif %}{% endfor %}.</p>{% endif %}
+      {% if part.post %}<p><a href="{{ part.post.0 }}">{{ part.post.1 }}</a></p>{% endif %}
     </div>
     {% if part.roles %}<div class="lp-roles">
       {% for heading, line in part.roles %}<div class="lp-role">
