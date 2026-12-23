@@ -2,7 +2,7 @@
 
 One product, one school, one address. A school says which sections it runs, and
 Classnode shows it those and nothing else. This page is the design, written before
-the code. Where the code and this page disagree, one of them is a bug.
+the code, and kept up with it since. Where the two disagree, one of them is a bug.
 
 ## Words
 
@@ -63,7 +63,7 @@ Primary and nursery sit below them, under nought, so no school has to be renumbe
 | --- | --- |
 | Nursery | -100 plus its place in the school's own list (Creche is -99) |
 | Primary | -50 plus the year (Primary 1 is -49, Primary 6 is -44) |
-| Junior and senior | as today: JSS 1 to SS 3 are 1 to 6 for a school set up here |
+| Junior and senior | as today: JSS 1 to SS 3 are 1 to 6 for a school set up here, and 0 and up for any school |
 
 Nobody sees these numbers. A nursery or primary class is added by choosing its level by name.
 
@@ -74,11 +74,16 @@ Nobody sees these numbers. A nursery or primary class is added by choosing its l
 - At least one section stays on.
 - **On**: the section's classes, menus and dashboard appear. Classes hidden by an earlier
   switch off come back exactly as they were. A class the school had itself closed stays closed.
+  A section with no class yet says so on Home with one button ("Add Primary 1").
 - **Off**: nothing is deleted. Its classes are marked closed and `hidden_by_section`, so every
   list that offers classes stops offering them. Pupils, placements, scores, cards, fees and
   records are not touched.
 - **Off with pupils in current classes**: the page says how many and asks again. The confirm
   carries the number that was shown; if it has changed, it asks again.
+- Its pupils stay on the roll and keep their class. While it is off they are left out of the
+  dashboard's counts, of promotion and of the fee totals of a chosen section, and no list
+  offers their class for a register or marks. What a family
+  can already see stays: a released report card and a receipt are the family's.
 - Each switch is one row in the audit trail (`audit.Change`): who, when, which section, on or off.
 
 ## Levels and classes
@@ -92,6 +97,15 @@ Nobody sees these numbers. A nursery or primary class is added by choosing its l
 
 Arms work as today. `schools.sections.levels_offered(school)` is the one list of the levels a
 school offers, for sign-up, setup and any page that asks for a "class applying for".
+
+**Subjects.** "Add the usual subjects" on a section's page (and the setup steps, for a new
+school) adds that section's usual list and, where the section has marks, its papers for this
+term. Primary's list is thirteen, no longer than the Standard card prints on one page with
+room for remarks. A school renames, removes and adds to it on Subjects and teachers.
+
+**Signing up and setting up.** The sign-up form asks which sections the school runs, with at
+least one ticked. The first setup step asks for the arms of each of them, and what it makes is
+the classes, subjects and papers of those sections only.
 
 ## Promotion
 
@@ -122,11 +136,17 @@ in this class", now per section:
 - **Subject teachers enter their subjects** (junior and senior by default): exactly today's rule.
 - **Class teacher enters every subject** (nursery and primary by default): the class teacher of
   the arm marks every subject for that arm and no other. A specialist given a subject in that
-  arm (Who teaches what) marks that subject there too. Any other teacher is refused, before the
-  term's first assignment as after it.
+  arm (Who teaches what) marks that subject there too, and the class teacher still can. Any
+  other teacher is refused, before the term's first assignment as after it.
 - The principal and the administrator mark as today.
 
 Submitting results was already the class teacher's, for every subject, and is unchanged.
+
+**On the Marks page** a class teacher under this rule is sent one entry per paper of their own
+class, as a teacher narrowed by assignments is. Somebody who may mark every class picks the
+paper first and is then offered only the classes that take its subject, so a primary score
+cannot be put against a secondary class by picking the wrong pair. The page's head names the
+section, the class and the term.
 
 ## Primary report card
 
@@ -138,7 +158,9 @@ Submitting results was already the class teacher's, for every subject, and is un
 ## Nursery in this change
 
 Registers, fees, parents, the timetable and ID cards work. There are no papers, marks or report
-cards. Where the report card would be, the page says **Nursery report coming soon**.
+cards. Where the report card would be, the page says **Nursery report coming soon**: on
+Results, on the section's own page and on a family's list of cards. A nursery teacher's Home
+asks for a register and not for marks.
 
 ## What each section shows
 
@@ -168,7 +190,9 @@ No new roles.
   gets it.
 - **The pages kept on a phone for no signal** (Marks and Register) carry nothing personal in
   their frame, so they have no switcher there. Their class lists come with the section named.
-- The frame of a school that runs only junior and senior secondary is what it was, byte for byte.
+- **The School sections pages** set up the whole school, so they carry no switcher.
+- A school that runs only junior and senior secondary is sent the pages it always was. The one
+  difference is a "School sections" link on Setup, which is how its administrator adds one.
 
 ## National CA, the CA ledger and the state templates
 
@@ -184,3 +208,23 @@ with neither section on is told the page is for secondary classes, and the menu 
 - Grade bands per section. All sections use the school's own scale.
 - New roles, such as a head of primary.
 - Marketing pages.
+
+## The demo schools
+
+- **Crestfield** (`schools/crestfield/young.py`): Nursery 1 and 2, Primary 1, 3 and 6, six
+  pupils each. Primary 3's results are released, Primary 6's wait for the principal, Primary 1's
+  are with the class teacher. `docs/demo-school.md`.
+- **Harbour** (`manage.py seed_ui`): one nursery and one primary class beside its secondary, and
+  a teacher who teaches only Primary 3. Sunrise stays secondary only.
+- `docs/samples/primary-standard-card-sample.pdf` is a Primary 3 card from Crestfield.
+
+## Tests and controls
+
+Two schools or three in every test: Hilltop runs every section, Stars primary only, Marys junior
+and senior secondary (`academics/tests/test_sections.py`, whose `SectionsSetUp` the others
+import by module). `gradebook/tests/test_class_teacher_enters.py` holds the scores,
+`results/tests/test_primary_results.py` the cards and the secondary-only exports,
+`tests/js/sections.test.js` what each page draws, `tests/ui/screens.test.js` the phone screens,
+and `tests/test_budget.py` the page weights with every section on.
+
+CONTROLS_HERE

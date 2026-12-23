@@ -444,6 +444,19 @@ class WhoSeesWhatTests(SectionsSetUp):
             connection.set_schema_to_public()
             self.assertEqual([c["nursery"] for c in answer.json()["children"]], [nursery], name)
 
+    def test_a_nursery_teachers_first_steps_do_not_ask_for_marks(self):
+        school = self.schools["hilltop"]
+        with connected_to(school):
+            academics.assign_class_teacher(
+                self.groups["hilltop", "Nursery 2"], self.terms["hilltop"], self.staff["hilltop", "subject"]
+            )
+        connection.set_schema_to_public()
+        for key, marks in (("subject", False), ("form", True)):
+            page = self.get("hilltop", key, "/home/").content.decode()
+            self.assertIn("tap each pupil present or absent", page, key)
+            (self.assertIn if marks else self.assertNotIn)("Pick a class and a paper", page)
+        self.assertIn("tap each student present or absent", self.get("marys", "form", "/home/").content.decode())
+
 
 class PromotionBetweenSectionsTests(SectionsSetUp):
     TERM = TermName.THIRD
