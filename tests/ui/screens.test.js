@@ -309,6 +309,12 @@ export const SCREENS = [
     url: `${SUNRISE}/broadsheet/`,
     steps: [["broadsheet-class", '[data-action="open-class"]']],
   },
+  {
+    name: "results-settings",
+    as: "sunrise.principal",
+    url: `${SUNRISE}/results/settings/`,
+    steps: [["results-settings-preview", 'main button[type="submit"]']],
+  },
   { name: "absences", as: "sunrise.principal", url: `${SUNRISE}/absences/` },
 
   // The bursar.
@@ -331,6 +337,19 @@ export const SCREENS = [
   },
 
   { name: "bank", as: "sunrise.bursar", url: `${SUNRISE}/bank/` },
+  // The money pages (docs/money-reports.md): one expense waits for approval at Sunrise.
+  { name: "money", as: "sunrise.admin", url: `${SUNRISE}/money/` },
+  { name: "money-debtors", as: "sunrise.principal", url: `${SUNRISE}/money/debtors/` },
+  {
+    name: "money-expenses",
+    as: "sunrise.bursar",
+    url: `${SUNRISE}/money/expenses/`,
+    steps: [
+      ["money-expense-reverse", '[data-action="reverse"]'],
+      ["money-expense-form", '[data-action="record"]'],
+    ],
+  },
+  { name: "money-income", as: "sunrise.admin", url: `${SUNRISE}/money/income/` },
 
   // The office.
   { name: "setup", as: "sunrise.admin", url: `${SUNRISE}/setup/` },

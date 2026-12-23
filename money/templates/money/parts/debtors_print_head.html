@@ -1,0 +1,5 @@
+<div class="head">
+  <div class="crest">{% if crest %}<img src="{{ crest }}" alt="">{% else %}<div class="initials">{{ initials }}</div>{% endif %}</div>
+  <div><h1>{{ school_name }}</h1><p>Debtor list, {{ term }}{% if narrowed %}. {{ narrowed }}{% endif %}</p></div>
+  <div class="which"><h2>{{ title }}</h2><p>Printed {{ today }}</p></div>
+</div>

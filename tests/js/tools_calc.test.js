@@ -23,6 +23,30 @@ describe("positions", () => {
     assert.deepEqual(ranks.map((r) => `${ordinal(r.rank)}${r.tied ? "=" : ""}`), ["1st", "2nd", "3rd=", "3rd=", "3rd=", "6th"]);
   });
 
+  test("both rules, with the tie at the top, the middle and the bottom", () => {
+    for (const [where, totals, skipped, followsOn] of [
+      ["top", [88, 88, 61, 50], [1, 1, 3, 4], [1, 1, 2, 3]],
+      ["middle", [88, 61, 61, 50], [1, 2, 2, 4], [1, 2, 2, 3]],
+      ["bottom", [88, 61, 50, 50], [1, 2, 3, 3], [1, 2, 3, 3]],
+      ["two ties", [88, 88, 61, 61, 50], [1, 1, 3, 3, 5], [1, 1, 2, 2, 3]],
+    ]) {
+      const ranks = (ties) => rankTotals(totals.map(U), ties).map((r) => r.rank);
+      assert.deepEqual(ranks("skipped"), skipped, where);
+      assert.deepEqual(ranks("follows_on"), followsOn, where);
+      assert.deepEqual(ranks(undefined), skipped, `${where}: skipped unless chosen`);
+    }
+  });
+
+  test("the choice reaches the results and the copied text", () => {
+    const rows = [["A", "40", "48"], ["B", "30", "31"], ["C", "31", "30"], ["D", "20", "30"]];
+    const position = (ties) => run(rows, ties ? { ties } : {}).students.map((s) => s.position);
+    assert.deepEqual(position(), ["1st", "2nd=", "2nd=", "4th"]);
+    assert.deepEqual(position("skipped"), ["1st", "2nd=", "2nd=", "4th"]);
+    assert.deepEqual(position("follows_on"), ["1st", "2nd=", "2nd=", "3rd"]);
+    assert.match(copyText(run(rows, { ties: "follows_on" })), /^3rd {2}D/m);
+    assert.equal(run(rows, { ties: "follows_on" }).summary.sharedPositions, 1);
+  });
+
   test("a student with no total has no position and does not push anyone down", () => {
     const ranks = rankTotals([U(50), null, U(70)]);
     assert.deepEqual(ranks, [{ rank: 2, tied: false }, null, { rank: 1, tied: false }]);

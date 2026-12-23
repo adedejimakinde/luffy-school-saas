@@ -76,9 +76,11 @@ in name order, because rows in rank order would print the position anyway.
 When it is on, rows are in rank order (ties by name, the unranked last) and the
 position is the card's.
 
-The tie rule is `positions.dense_positions()` (1, 2, 2, 3): the one place it is
-decided, so the sheet and the card cannot break a tie two ways. There is no
-per-school tie setting yet. When there is, it is that function that reads it.
+What follows a tie is the school's setting, `positions.rank()` applies it, and it is the
+one place that does, so the sheet and the card cannot break a tie two ways
+([positions](positions.md)). From approval the sheet uses the rule and the grade bands
+the class was approved under (`results/rules.py`), and the letters counted on the right
+are those bands'.
 
 ## Who
 

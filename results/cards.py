@@ -48,8 +48,10 @@ replacing its scale is an ordinary act, and re-deriving would silently rewrite
 the letters on every card already in a parent's hand while the percentages
 beside them stayed put — a card that said B2 quietly beginning to say B3.
 
-The scale is read **once per release**, not once per child, which is what makes
-a class's cards internally consistent with each other.
+The bands are the ones the class was **approved** under (`rules.of(sheet)`), read
+once per release and not once per child, which is what makes a class's cards
+internally consistent with each other. A reissued card is graded by the same ones,
+so correcting a name never moves a grade.
 
 ## What is not frozen
 
@@ -64,7 +66,7 @@ from dataclasses import dataclass
 
 from django.db.models import Prefetch
 
-from . import grades
+from . import grades, rules
 from .models import (
     CardTemplate,
     ReleasedAssessmentScore,
@@ -422,7 +424,7 @@ def _freeze(
     names = _student_names(whose)
     # Once per release, not once per child: a class's cards have to agree with
     # each other about what 72.00 is worth.
-    bands = grades.scale()
+    bands = rules.of(sheet).bands
 
     subjects = _subjects_in_print_order(results.subject_ids)
     assessments = _assessments_for(term, results.subject_ids)

@@ -58,9 +58,11 @@ from results.views import (
     comments_page,
     ca_ledger_page,
     national_ca_page,
+    results_settings_page,
     ogsera_page,
 )
 from sync.views import service_worker
+from money.views import debtors_page, expenses_page, income_page, money_page
 from timetable.views import family_page, mine_page, timetable_page, timetable_setup_page
 
 urlpatterns = [
@@ -186,6 +188,8 @@ urlpatterns = [
     # "Print without a crest", asked once before the first print (`onboarding.crest_ask`).
     path("results/national-ca/", national_ca_page, name="national-ca"),
     path("results/ca-ledger/", ca_ledger_page, name="ca-ledger"),
+    # The grade bands and what position follows a tie (`docs/grades.md`).
+    path("results/settings/", results_settings_page, name="results-settings"),
     path("results/crest-later/", crest_ask.print_without, name="results-crest-later"),
     path("broadsheet/", broadsheet_page, name="broadsheet"),
     # One class's master broadsheet: the table, and its PDF and Excel files.
@@ -201,6 +205,11 @@ urlpatterns = [
     path("fees/", fees_page, name="fees"),
     path("fees/log/", fees_log_page, name="fees-log"),
     path("bank/", bank_page, name="bank"),
+    # What came in, what was spent and who owes (`docs/money-reports.md`).
+    path("money/", money_page, name="money"),
+    path("money/debtors/", debtors_page, name="money-debtors"),
+    path("money/expenses/", expenses_page, name="money-expenses"),
+    path("money/income/", income_page, name="money-income"),
     # Who teaches what, when: every member of staff reads what is published.
     path("timetable/", timetable_page, name="timetable"),
     path("timetable/setup/", timetable_setup_page, name="timetable-setup"),

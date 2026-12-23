@@ -117,6 +117,10 @@ _BLOCKERS = (
         "fees have been charged, paid, excused or given an account number",
     ),
     (
+        "SELECT (SELECT count(*) FROM money_expense) + (SELECT count(*) FROM money_moneyexport)",
+        "the school's expenses have been recorded, or a money report taken away",
+    ),
+    (
         "SELECT (SELECT count(*) FROM results_releasedcard)"
         " + (SELECT count(*) FROM results_resultsheet WHERE state = 'released')"
         " + (SELECT count(*) FROM results_releasedsessionresult)"

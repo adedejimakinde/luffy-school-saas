@@ -223,7 +223,30 @@ describe("the full flow on a phone", () => {
       assert.equal(bytes.subarray(0, 5).toString(), "%PDF-");
       assert.match(bytes.toString("latin1"), /\/MediaBox \[0 0 595\.28 841\.89\]/);
       const text = (await readPdf(buffer(path), PDFJS)).flat().join(" | ");
-      for (const want of ["JSS 2A", "Position", "Damilola Ojo", "2nd=", "Incomplete", "Made with the free calculator at www.classnode.co", "Page 1 of 1"]) assert.ok(text.includes(want), `${want} in ${text}`);
+      for (const want of ["JSS 2A", "Position", "Damilola Ojo", "2nd=", "Incomplete", "After a tie: Next position is skipped (1st, 2nd, 2nd, 4th)", "Made with the free calculator at www.classnode.co", "Page 1 of 1"]) assert.ok(text.includes(want), `${want} in ${text}`);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("After a tie: skipped is chosen already, and the other choice changes the table, the PDF and nothing else", async () => {
+    const { context, page } = await phone();
+    try {
+      await sample(page);
+      const positions = () => page.locator("#cp-table-body tr td:first-child").allTextContents();
+      const first = await positions();
+      assert.deepEqual(first.slice(0, 5), ["1st", "2nd=", "2nd=", "2nd=", "5th"]);
+      await page.getByRole("button", { name: "Change columns" }).click();
+      assert.equal(await page.getByLabel("Next position is skipped (1st, 2nd, 2nd, 4th)").isChecked(), true);
+      await page.getByLabel("Next position follows on (1st, 2nd, 2nd, 3rd)").check();
+      await page.getByRole("button", { name: "Show results" }).click();
+      assert.deepEqual((await positions()).slice(0, 5), ["1st", "2nd=", "2nd=", "2nd=", "3rd"]);
+      assert.equal(await page.locator("#cp-ties").textContent(), "After a tie: Next position follows on (1st, 2nd, 2nd, 3rd)");
+      const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download PDF" }).click()]);
+      const path = join(OUT, "downloaded-follows-on.pdf");
+      await download.saveAs(path);
+      const text = (await readPdf(buffer(path), PDFJS)).flat().join(" | ");
+      assert.ok(text.includes("After a tie: Next position follows on (1st, 2nd, 2nd, 3rd)"), text);
     } finally {
       await context.close();
     }
@@ -235,7 +258,7 @@ describe("the full flow on a phone", () => {
       await sample(page);
       await page.emulateMedia({ media: "print" });
       const visible = (selector) => page.locator(selector).first().isVisible();
-      for (const shown of ["#cp-sheet-title", "#cp-date", "#cp-table-body", "#cp-credit"]) assert.equal(await visible(shown), true, `${shown} prints`);
+      for (const shown of ["#cp-sheet-title", "#cp-date", "#cp-ties", "#cp-table-body", "#cp-credit"]) assert.equal(await visible(shown), true, `${shown} prints`);
       for (const hidden of [".site-head", ".site-foot", "#cp-add", "#cp-check", "#cp-summary", "#cp-excel", "#cp-promo", "#cp-scale", ".cp-privacy", ".cp-steps", "#faq-title", ".cta"]) {
         assert.equal(await visible(hidden), false, `${hidden} stays off the paper`);
       }

@@ -80,6 +80,7 @@ from results.ca_ledger_api import router as ca_ledger_router
 from results.national_ca_api import router as national_ca_router
 from results.health_api import router as health_router
 from results.broadsheet_api import router as broadsheet_router
+from results.settings_api import router as results_settings_router
 from results.print_api import router as print_router
 from results.withholding import CardWithheld
 from schools import invitations as invitation_service
@@ -100,6 +101,7 @@ from schools.models import (
     WeakPassword,
 )
 from schools.quiet import SwitchedOff
+from money.api import router as money_router
 from timetable.api import router as timetable_router
 from timetable.services import READING_ROLES as TIMETABLE_READING_ROLES
 
@@ -149,6 +151,10 @@ api.add_router("/platform/", platform_router, tags=["platform"])
 api.add_router("/fees/bank/", fees_bank_router, tags=["fees"])
 api.add_router("/fees/virtual/", fees_virtual_router, tags=["fees"])
 api.add_router("/fees/", fees_router, tags=["fees"])
+
+# The money reports and the school's expenses (`docs/money-reports.md`). Tenant-host only,
+# and a flat 404 to anybody who may not read them: see `money.api`.
+api.add_router("/money/", money_router, tags=["money"])
 # Tenant-scoped like the gradebook, so no `{slug}` in its paths either — the
 # schema is already chosen from the hostname before any of it runs.
 api.add_router("/results/", results_router, tags=["results"])
@@ -177,6 +183,8 @@ api.add_router("/results/", national_ca_router, tags=["results"])
 api.add_router("/results/", ca_ledger_router, tags=["results"])
 # The conduct and skills sections: switches, traits and scale (the setup page).
 api.add_router("/results/", conduct_router, tags=["results"])
+# The grade bands and what position follows a tie (`docs/grades.md`).
+api.add_router("/results/", results_settings_router, tags=["results"])
 # How the year is reckoned: the term weighting and the pass mark (audit G-04).
 api.add_router("/results/", year_settings_router, tags=["results"])
 # "Print report cards": a class's cards as one PDF, made off the request

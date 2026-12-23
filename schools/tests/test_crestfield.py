@@ -263,6 +263,33 @@ class DemoSchoolTests(OwnFilesRoot, TestCase):
             pupils = Membership.objects.filter(school=self.school, reference__isnull=False, role=Role.STUDENT)
             self.assertTrue(all(name.isascii() for name in pupils.values_list("user__full_name", flat=True)))
 
+    def test_the_money_pages_have_something_to_show(self):
+        """A balance from last session, a student who left owing, two terms of expenses and
+        one reversed: and the list still adds up to what the ledger says."""
+        from django.db.models import Sum
+
+        from fees.models import FeeLedgerEntry
+        from money import debtors, income, periods
+        from money.models import Expense
+
+        with schema_context(self.school.schema_name):
+            terms = periods.in_order()
+            term = Term.objects.get(is_current=True)
+            found = debtors.build(self.school, term, terms=terms)
+            ledger = FeeLedgerEntry.objects.aggregate(kobo=Sum("amount_kobo"))["kobo"]
+            report = income.build(self.school, periods.of_term(terms, term), terms)
+            [reversal] = Expense.objects.filter(reverses__isnull=False)
+        self.assertEqual(found.totals["owed_kobo"] - found.working.credit_kobo, ledger)
+        self.assertTrue(any(row.brought_forward_kobo > 0 for row in found.rows))
+        [gone] = [section for section in found.sections if section.key == debtors.LEFT]
+        self.assertEqual([(r.student, r.guardian, r.class_name) for r in gone.rows],
+                         [("Tunde Oyelaran", "Mr Femi Oyelaran", "SS 3B")])
+        self.assertTrue(gone.rows[0].phone.startswith("+1"), "a number reserved for fiction")
+        self.assertGreater(report.now.received_kobo, 0)
+        self.assertEqual(report.now.payments_reversed_kobo, crestfield.money.KEYED_TWICE[1] * 100)
+        self.assertTrue(report.previous.received_kobo and report.previous.spent_kobo)
+        self.assertEqual(reversal.reason, crestfield.money.MISTAKE_REASON)
+
     def test_a_reset_prints_a_code_and_pins_that_open_the_test_at_sit(self):
         """`crestfield reset` prints the test code and three JSS 2A students' PINs (two
         here, where a class has two), and they open the door once the test opens."""
@@ -300,7 +327,7 @@ class DemoSchoolTests(OwnFilesRoot, TestCase):
         from timetable.models import Lesson, LessonClass, Publication, Room
 
         with schema_context(self.school.schema_name):
-            term = Term.objects.get()
+            term = Term.objects.get(is_current=True)
             live = Publication.objects.get(term=term)
             self.assertFalse(live.staff_only)
             self.assertFalse(timetable.has_unpublished_changes(term))
@@ -791,6 +818,9 @@ class TheDemoDataTests(SimpleTestCase):
                                                                site.ADMISSIONS, site.ABOUT, site.CONTACT, site.FOOTER)]
         names += [line for lines in (crestfield.TEACHER_SAYS, crestfield.PRINCIPAL_SAYS)
                   for _, said in lines for line in (said if isinstance(said, tuple) else (said,))]
+        names += [*people.LEFT, crestfield.money.LEFT_REASON, crestfield.money.KEYED_TWICE[2], crestfield.money.MISTAKE_REASON]
+        names += [part for line in (*crestfield.money.SPENT[0], *crestfield.money.SPENT[1], crestfield.money.MISTAKE)
+                  for part in line if isinstance(part, str)]
         for text in names:
             self.assertTrue(text.isascii(), text)
         allowed = set("₦−°×")

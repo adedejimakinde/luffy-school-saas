@@ -24,8 +24,7 @@ menu.
 gets the tabs of the role that leads (`_LEADING`), with the page being looked
 at swapped in for the last when it is not among them: the tab bar never loses
 the page you are on.
-A bursar has three main screens and gets three tabs. The sidebar, behind the
-menu button, still lists everything.
+The sidebar, behind the menu button, still lists everything.
 """
 
 from dataclasses import dataclass
@@ -44,10 +43,12 @@ from fees.authority import READING_ROLES as FEES_ROLES
 from gradebook.assignments import VIEWING_ROLES as SUBJECT_TEACHER_ROLES
 from gradebook.services import MARK_ENTERING_ROLES
 from home.dashboard import HOME_ROLES
+from money.authority import READING_ROLES as MONEY_ROLES
 from idcards.access import PRINTING_ROLES as ID_CARD_ROLES
 from notices.services import SETTINGS_ROLES as NOTICES_ROLES
 from results.api import POSITION_VIEWING_ROLES
 from results.comments_api import VIEWING_ROLES as REMARK_ROLES
+from results.grades import CONFIGURING_ROLES as RESULTS_SETTINGS_ROLES
 from results.national_ca import USING_ROLES as NATIONAL_CA_ROLES
 from results.services import OPENING_ROLES as CHAIN_ROLES
 from schools.sections import NURSERY, PRIMARY
@@ -88,8 +89,12 @@ LINKS = (
     Link("absences", "/absences/", "i-absent", "Absences", ABSENCE_ROLES, "Results"),
     # The EMIS officer's too, by naming (`named_keys()`, as `academics.national.menu_keys()`).
     Link("national-ca", "/results/national-ca/", "i-flag", "National CA", NATIONAL_CA_ROLES, "Results"),
+    Link("results-settings", "/results/settings/", "i-settings", "Grades and positions", RESULTS_SETTINGS_ROLES, "Results"),
     Link("fees", "/fees/", "i-fees", "Fees", FEES_ROLES, "Office"),
     Link("bank", "/bank/", "i-bank", "Bank", FEES_ROLES, "Office"),
+    # Money in, money out and who owes: the bursar, the administrator and the principal
+    # (`money.authority`). Never the vice principal, who keeps the fee pages.
+    Link("money", "/money/", "i-money", "Money", MONEY_ROLES, "Office"),
     Link("setup", "/setup/", "i-settings", "Setup", SETUP_ROLES, "Office"),
     Link("teaching", "/teaching/", "i-book", "Subjects", SETUP_ROLES, "Office"),
     Link("subject-teachers", "/subject-teachers/", "i-staff", "Who teaches what", SUBJECT_TEACHER_ROLES, "Office"),
@@ -119,7 +124,7 @@ TABS = {
     Role.VICE_PRINCIPAL_ACADEMIC.value: ("home", "results", "broadsheet", "absences"),
     Role.ADMIN.value: ("home", "roll", "staff", "fees"),
     Role.TEACHER.value: ("home", "register", "marking", "my-timetable"),
-    Role.BURSAR.value: ("home", "fees", "bank"),
+    Role.BURSAR.value: ("home", "fees", "money", "bank"),
 }
 
 #: Whose four a login with several roles gets. The one that sees the most of
@@ -183,7 +188,13 @@ NOT_IN = {
     "tests": frozenset({NURSERY}),
     "exam-slips": frozenset({NURSERY}),
     "broadsheet": frozenset({NURSERY}),
+    "results-settings": frozenset({NURSERY}),
 }
+
+
+#: Pages about the whole school, where a section chosen at the top would say something untrue:
+#: School sections (each names its own), the money reports, and the one grade scale.
+WHOLE_SCHOOL = ("/setup/sections/", "/money/", "/results/settings/")
 
 
 def hidden_in(view) -> frozenset:
@@ -417,9 +428,7 @@ def shell_open(context, current):
     sections = None
     if personal and school is not None:
         view = view_for(request)
-        # Not on the School sections pages, which set the whole school up and name a section
-        # of their own.
-        sections = None if view.plain or path.startswith("/setup/sections/") else view
+        sections = None if view.plain or path.startswith(WHOLE_SCHOOL) else view
     # The setup chip: an administrator's, until the school's setup is first
     # finished, and never on the offline pages, which carry nothing personal.
     # `onboarding.progress.for_request()` reads nothing for anybody else.

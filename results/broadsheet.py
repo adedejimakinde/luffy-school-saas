@@ -15,7 +15,8 @@ against the other. So:
   letters, and each paper's mark.
 - **Not released**: the same figures from `positions.class_results()`, which is
   what `cards.freeze_for_release()` itself freezes, through the same helpers
-  (`cards._assessments_for`, `cards._scores_for`, `grades.grade_for`). The
+  (`cards._assessments_for`, `cards._scores_for`, `grades.grade_for`), under the
+  same bands and tie rule (`results.rules`). The
   test that holds this releases the class and compares every cell with the
   card it wrote.
 
@@ -59,9 +60,9 @@ ranks only whole subjects.
 sheet has **no position column and no position in any payload**, and the rows
 are put in name order, because rows in rank order would print the position
 without printing it. When it is on, the position is the card's own, and rows are
-in rank order with the unranked last. Ties are `positions.dense_positions()`'s
-(1, 2, 2, 3): the one place the school's tie rule is decided, so the sheet and
-the card cannot break a tie two ways.
+in rank order with the unranked last. A tie is settled by `positions.rank()`
+under the class's own rule (`results.rules`), so the sheet and the card cannot
+break a tie two ways.
 
 ## Who
 
@@ -81,7 +82,7 @@ from django.db.models import prefetch_related_objects
 
 from schools.sections import SECONDARY, group_of
 
-from . import class_print, grades, ogun_card, oyo, positions
+from . import class_print, grades, ogun_card, oyo, positions, rules
 from .models import CardTemplate
 
 #: Who may see a class's broadsheet: who may print its cards.
@@ -248,7 +249,7 @@ def build(class_group, term) -> Sheet:
     show_position = prints_position(class_group)
     if released:
         return _from_the_cards(class_group, term, sheet, show_position)
-    return _from_the_marks(class_group, term, show_position)
+    return _from_the_marks(class_group, term, show_position, rules.of(sheet))
 
 
 def _is_exam(name) -> bool:
@@ -355,17 +356,17 @@ def _letters(bands, used):
     return letters
 
 
-def _from_the_marks(class_group, term, show_position):
+def _from_the_marks(class_group, term, show_position, kept):
     """An unreleased class: live marks, through the helpers a release freezes with."""
     from . import cards
 
-    results = positions.class_results(class_group, term)
+    results = positions.class_results(class_group, term, tie_rule=kept.tie_rule)
     ids = results.student_ids
     names = cards._student_names(ids)
     subjects = cards._subjects_in_print_order(results.subject_ids)
     assessments = cards._assessments_for(term, results.subject_ids)
     scores = cards._scores_for(assessments, ids)
-    bands = grades.scale()
+    bands = kept.bands
     if oyo.scheme_for(term, class_group) == CardTemplate.OYO:
         return _oyo_from_the_marks(class_group, term, show_position, results, names, subjects, assessments, scores, bands)
     ogun = ogun_card.is_ogun() and group_of(class_group.section) == SECONDARY
@@ -426,7 +427,7 @@ def _from_the_cards(class_group, term, sheet, show_position):
     chosen = class_print.released_cards(sheet)
     prefetch_related_objects(chosen, "subject_results", "assessment_scores")
     if chosen and chosen[0].template == "oyo":
-        return _oyo_from_the_cards(class_group, term, chosen, show_position)
+        return _oyo_from_the_cards(class_group, term, sheet, chosen, show_position)
     ogun = bool(chosen) and ogun_card.prints_ogun(chosen[0])
 
     # The columns, in the order the cards froze them. A subject retired since
@@ -479,7 +480,7 @@ def _from_the_cards(class_group, term, sheet, show_position):
                 promotion=_promotion(card),
             )
         )
-    return _finish(class_group, term, rows, columns, _letters(grades.scale(), used), False, ogun, show_position)
+    return _finish(class_group, term, rows, columns, _letters(rules.of(sheet).bands, used), False, ogun, show_position)
 
 
 def _oyo_promotion_live(term, student_id, decisions):
@@ -553,7 +554,7 @@ def _oyo_from_the_marks(class_group, term, show_position, results, names, subjec
     )
 
 
-def _oyo_from_the_cards(class_group, term, chosen, show_position):
+def _oyo_from_the_cards(class_group, term, sheet, chosen, show_position):
     """A released Oyo class: each figure is the one frozen on the card that went home."""
     from academics.models import TermName
 
@@ -611,7 +612,7 @@ def _oyo_from_the_cards(class_group, term, chosen, show_position):
             )
         )
     return _finish(
-        class_group, term, rows, columns, _letters(grades.scale(), used), False, False, show_position,
+        class_group, term, rows, columns, _letters(rules.of(sheet).bands, used), False, False, show_position,
         is_oyo=True, cumulative=third,
     )
 

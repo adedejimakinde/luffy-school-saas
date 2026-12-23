@@ -623,6 +623,7 @@ def _move(
         if count_unmarked:
             unmarked_papers = _require_unmarked_acknowledged(locked, step, unmarked)
 
+        was = locked.state
         recorded = ResultSheetTransition.objects.create(
             sheet=locked,
             from_state=locked.state,
@@ -641,7 +642,23 @@ def _move(
             # after it is written, not before.
             locked.cycle += 1
             fields.append("cycle")
+        kept = {"grade_bands": locked.grade_bands, "tie_rule": locked.tie_rule}
         locked.save(update_fields=fields)
+        if SheetState.APPROVED in (was, to_state):
+            # The database copied the class's bands and tie rule in as it was
+            # approved, or took them out as it was sent back (migration 0045).
+            locked.refresh_from_db(fields=["grade_bands", "tie_rule"])
+        if was == SheetState.APPROVED and to_state == SheetState.DRAFT:
+            from audit import log
+
+            log.record(
+                actor, school, action="cleared", kind="result-rules", item=locked,
+                summary=(
+                    f"Sent {locked.class_group}, {locked.term} back after approval, so the grade "
+                    f"bands and tie rule kept at that approval were cleared."
+                ),
+                before=kept,
+            )
 
         if freeze is not None:
             # After the state is written, so anything frozen here can rely on
@@ -764,7 +781,7 @@ def release(sheet, actor):
     `locked_sheet_for()` and `ResultsError`, which are the chain's own — and a
     module-level import here would close the circle.
     """
-    from . import cards, comments, omissions, ratings, renders, sessions
+    from . import cards, comments, omissions, ratings, renders, rules, sessions
 
     # `attendance` does not import this module, so this one could sit at the top
     # of the file. It is here beside the other four so that "what a release
@@ -845,7 +862,9 @@ def release(sheet, actor):
         reads as "nobody was left out". `results.omissions` argues it in full;
         issue #47 and `docs/cards.md` have the history.
         """
-        results = positions.class_results(locked.class_group, locked.term)
+        results = positions.class_results(
+            locked.class_group, locked.term, tie_rule=rules.of(locked).tie_rule
+        )
         # One read of the term's registers for the whole class, inside the same
         # locked block and at the same instant as `class_results()` above. The
         # three columns it fills live on `ReleasedCard`, which is append-only at

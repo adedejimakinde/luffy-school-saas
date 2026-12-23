@@ -1,0 +1,30 @@
+/* The money pages: layout only; colours and controls are design.css's (docs/money-reports.md) */
+main { max-width: 72rem; }
+.chooser { display: flex; flex-wrap: wrap; gap: var(--sp-12); align-items: end; margin: var(--sp-16) 0; }
+.chooser .field { flex: 1 1 11rem; }
+.tick { display: flex; align-items: center; gap: var(--sp-8); min-height: var(--control); }
+.money-cards { display: grid; gap: var(--sp-16); margin: var(--sp-16) 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+a.money-card { display: grid; gap: var(--sp-4); color: var(--text); text-decoration: none; }
+.money-card .figure { font-size: 1.5rem; }
+.money-card .figure, .standing .figure { white-space: nowrap; }
+.money-row { grid-template-columns: minmax(0, 1fr) auto; }
+.money-row b { color: var(--text); font-variant-numeric: tabular-nums; }
+.standing .figure { font-size: 1.25rem; }
+.debtors { margin: var(--sp-24) 0; }
+.debtors .card-head p { margin: 0; }
+.under { display: block; font-weight: 400; }
+.working { margin: var(--sp-24) 0; }
+.working table { margin-top: var(--sp-12); }
+.total td { font-weight: 700; }
+.money-table { width: 100%; margin: var(--sp-12) 0; }
+.money-table th { white-space: normal; }
+.part h2 { margin: var(--sp-8) 0 0; font-size: 1.1rem; }
+.expenses { display: grid; gap: var(--sp-12); margin: var(--sp-16) 0; padding: 0; list-style: none; }
+.expense p { margin: var(--sp-4) 0; }
+.expense h3 { margin: 0; overflow-wrap: anywhere; }
+.expense-form { display: grid; gap: var(--sp-12); max-width: 34rem; }
+.expense-form p { margin: 0; }
+.how { display: flex; flex-wrap: wrap; gap: 0 var(--sp-20); margin: 0; padding: 0; border: 0; }
+.how legend { padding: 0; font-weight: 700; }
+.choices { margin: var(--sp-24) 0; }
+summary { min-height: var(--control); display: flex; align-items: center; cursor: pointer; }

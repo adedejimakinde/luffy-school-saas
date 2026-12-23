@@ -171,3 +171,55 @@ class SecondaryOnlyTests(ResultsSetUp):
         self.assertIn("Mathematics", listed)
         self.assertNotIn("Rhymes", listed)
         self.assertEqual(self.get("stars", "head", "/api/cbt/banks/").json()["banks"], [])
+
+
+class TheWholeSchoolsPagesTests(ResultsSetUp):
+    """Money reports and the grade scale are the school's, not a section's."""
+
+    def switch_primary_off(self):
+        self.assertEqual(
+            self.post(
+                "hilltop", "admin", "/setup/sections/", {"section": PRIMARY, "on": "", "confirmed": "8"}
+            ).status_code,
+            302,
+        )
+
+    def test_a_debt_in_a_section_that_is_off_is_still_counted_and_its_class_is_not_named(self):
+        from fees import services as fees
+
+        for slug, name in (("hilltop", "Primary 3A"), ("stars", "Primary 1")):
+            with connected_to(self.schools[slug]):
+                fees.charge(
+                    self.children[slug, name][0], self.terms[slug], 500_00, narration="School fees",
+                    effective_on=self.terms[slug].starts_on,
+                )
+            connection.set_schema_to_public()
+        before = self.get("hilltop", "admin", "/api/money/debtors/").json()
+        self.assertEqual([s["title"] for s in before["sections"]], ["Primary 3A"])
+        self.switch_primary_off()
+        after = self.get("hilltop", "admin", "/api/money/debtors/").json()
+        self.assertEqual(after["totals"]["owed_kobo"], before["totals"]["owed_kobo"])
+        self.assertEqual([s["key"] for s in after["sections"]], ["none"])
+        self.assertFalse([c for c in after["classes"] if c["name"].startswith("Primary")])
+        self.assertEqual(
+            [s["title"] for s in self.get("stars", "admin", "/api/money/debtors/").json()["sections"]], ["Primary 1"]
+        )
+
+    def test_the_grade_settings_name_no_nursery_class_and_none_that_is_off(self):
+        from results.settings_api import _open_classes
+
+        def named(slug):
+            with connected_to(self.schools[slug]):
+                return " ".join(_open_classes())
+
+        self.assertIn("Primary 3A", named("hilltop"))
+        self.assertNotIn("Nursery", named("hilltop"))
+        self.switch_primary_off()
+        self.assertNotIn("Primary", named("hilltop"))
+        self.assertIn("JSS 1", named("hilltop"))
+        self.assertIn("Primary 1", named("stars"))
+
+    def test_they_carry_no_switcher(self):
+        for path in ("/money/", "/results/settings/"):
+            self.assertNotIn("section-switch", self.get("hilltop", "admin", path).content.decode(), path)
+        self.assertIn("section-switch", self.get("hilltop", "admin", "/home/").content.decode())

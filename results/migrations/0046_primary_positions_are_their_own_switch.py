@@ -4,7 +4,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("results", "0044_the_ca_ledger"),
+        ("results", "0045_a_sheet_keeps_the_rules_it_was_approved_under"),
     ]
 
     operations = [

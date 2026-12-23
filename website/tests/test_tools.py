@@ -112,6 +112,14 @@ class StructuredDataTests(SchoolSetUp):
         self.assertEqual(len(tools.FAQ), 5)
 
 
+    def test_the_tie_choice_starts_on_skipped_and_the_answer_gives_both(self):
+        page = self.get(PATH).content.decode()
+        self.assertEqual(re.findall(r'name="cp-ties" value="(\w+)"( checked)?', page), [("skipped", " checked"), ("follows_on", "")])
+        answer = dict(tools.FAQ)["How are students with the same total ranked?"]
+        for words in ("the next is 6th", "or 4th if you choose \"Next position follows on\""):
+            self.assertIn(words, answer)
+
+
 class SitemapAndLlmsTests(SchoolSetUp):
     def test_both_pages_are_in_the_sitemap_once(self):
         sitemap = sitemap_xml(self.get)
@@ -140,6 +148,7 @@ class TheWordsTests(SchoolSetUp):
         for phrase in (
             "Tap to choose a file", "Try a sample class", "Use pasted scores", "Check the columns", "Show results",
             "Download Excel", "Download PDF", "Copy results", "Print broadsheet", "Start again",
+            "After a tie", "Next position is skipped (1st, 2nd, 2nd, 4th)", "Next position follows on (1st, 2nd, 2nd, 3rd)",
             "One subject (CA and exam)", "Several subjects (one score each)", "JSS: A to F", "SSS: A1 to F9 (WAEC style)",
             "Class name (optional)", "Check these against your school's own scale",
             "Ties done right", "Blanks are not zeros", "Private by design",
@@ -197,8 +206,8 @@ class AccessibleMarkupTests(SchoolSetUp):
                 self.assertRegex(self.page, rf'<label\b[^>]*\bfor="{tag}"|<label\b[^>]*>[^<]*<input\b[^>]*\bid="{tag}"')
 
     def test_the_radios_are_in_labelled_fieldsets(self):
-        self.assertEqual(len(re.findall(r'<fieldset>\s*<legend>', self.page)), 2)
-        self.assertEqual(len(re.findall(r'<label class="cp-choice"><input type="radio"', self.page)), 5)
+        self.assertEqual(len(re.findall(r'<fieldset>\s*<legend>', self.page)), 3)
+        self.assertEqual(len(re.findall(r'<label class="cp-choice"><input type="radio"', self.page)), 7)
 
     def test_the_drop_zone_is_a_real_file_input_inside_its_label(self):
         self.assertRegex(self.page, r'<label class="cp-drop" id="cp-drop" for="cp-file">\s*<input class="cp-file" id="cp-file" type="file"')

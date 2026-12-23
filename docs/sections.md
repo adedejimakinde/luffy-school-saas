@@ -193,7 +193,10 @@ No new roles.
   gets it.
 - **The pages kept on a phone for no signal** (Marks and Register) carry nothing personal in
   their frame, so they have no switcher there. Their class lists come with the section named.
-- **The School sections pages** set up the whole school, so they carry no switcher.
+- **Pages about the whole school** carry no switcher: School sections, the money reports
+  (`docs/money-reports.md`) and Grades and positions. The money reports add up to the ledger, so
+  a pupil in a section that is off who still owes is listed under "Not in a class this term",
+  and the section's classes are not named or offered.
 - A school that runs only junior and senior secondary is sent the pages it always was. The one
   difference is a "School sections" link on Setup, which is how its administrator adds one.
 
@@ -258,3 +261,6 @@ and `tests/test_budget.py` the page weights with every section on.
 | A mark stays in its own section | take any subject | `test_a_level_takes_only_its_own_subjects` |
 | A school that once ran primary is still filtered | count it as secondary only | `test_a_school_left_with_secondary_only_is_shown_nothing_of_the_others` |
 | Nursery has no question banks | list them | `test_the_question_bank_lists_primary_and_never_nursery` |
+| A debt outlives its section, unnamed | read the hidden classes too | `test_a_debt_in_a_section_that_is_off_is_still_counted_and_its_class_is_not_named` |
+| Grades and positions names only classes with results | name every class | `test_the_grade_settings_name_no_nursery_class_and_none_that_is_off` |
+| No switcher on whole-school pages | draw it everywhere | `test_they_carry_no_switcher` |

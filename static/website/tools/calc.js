@@ -1,6 +1,4 @@
-/* Class position and grade calculator: the sums. No page, no network, no storage.
-   Scores are whole numbers of millionths, so 0.1 + 0.2 is exactly 0.3 and two
-   totals are equal only when they are. See docs/website-tools.md. */
+/* The calculator's sums (docs/website-tools.md). Scores are whole millionths, so 0.1 + 0.2 is exactly 0.3. */
 
 export const UNIT = 1e6;
 
@@ -16,7 +14,7 @@ export const SCALES = {
 const MISSING = new Set(["abs", "absent", "ab", "a", "-", "--", "---", "\u2013", "\u2014", "n/a", "na", "nil", "x", "nr"]);
 const NUMBER = /^(\d+(\.\d*)?|\.\d+)%?$/;
 
-/** One score cell: a number (in units), a missing score (blank, ABS, a dash) or text that is neither. */
+/** One score cell: a number (in units), missing (blank, ABS, a dash) or invalid. */
 export function parseScore(cell) {
   const text = cell == null ? "" : String(cell).trim();
   if (text === "" || MISSING.has(text.toLowerCase())) return { kind: "missing", text };
@@ -34,36 +32,39 @@ export function format(units, dp = 2) {
   return text.includes(".") ? text.replace(/\.?0+$/, "") : text;
 }
 
-/** 1st, 2nd, 3rd, 4th, 11th, 12th, 13th, 21st, 22nd, 101st, 111th. */
+/** 1st, 2nd, 11th, 21st, 111th. */
 export function ordinal(n) {
   const tail = n % 100;
   if (tail >= 11 && tail <= 13) return `${n}th`;
   return `${n}${["th", "st", "nd", "rd"][n % 10] || "th"}`;
 }
 
-/** The grade for a plain number on a scale ("jss", "sss" or "none"). */
+/** The grade for a plain number on a scale. */
 export function gradeFor(value, scale) {
   const bands = (SCALES[scale] || SCALES.none).bands;
   if (!bands.length || !Number.isFinite(value)) return "";
   return bands.find(([, from]) => value >= from)[0];
 }
 
-/** The grade for `units / count`, compared exactly: 209 over 3 subjects is 69.67, a B, never rounded up to an A. */
+/** The grade for `units / count`, compared exactly: 209 over 3 is a B, never rounded up. */
 export function gradeForRatio(units, count, scale) {
   const bands = (SCALES[scale] || SCALES.none).bands;
   if (!bands.length) return "";
   return bands.find(([, from]) => units >= from * UNIT * count)[0];
 }
 
-/** Competition ranking: [{rank, tied}] for each total, `null` for a student with no total. 89, 89, 89, 70 is 1, 1, 1, 4. */
-export function rankTotals(totals) {
+/** [{rank, tied}] for each total, `null` for no total. After 1, 1, 1 comes 4 ("skipped") or 2 ("follows_on"). */
+export function rankTotals(totals, ties = "skipped") {
   const result = totals.map(() => null);
   const order = totals.map((_, i) => i).filter((i) => totals[i] != null).sort((a, b) => totals[b] - totals[a]);
   let start = 0;
+  let groups = 0;
   while (start < order.length) {
     let end = start;
     while (end + 1 < order.length && totals[order[end + 1]] === totals[order[start]]) end++;
-    for (let k = start; k <= end; k++) result[order[k]] = { rank: start + 1, tied: end > start };
+    groups++;
+    const rank = ties === "follows_on" ? groups : start + 1;
+    for (let k = start; k <= end; k++) result[order[k]] = { rank, tied: end > start };
     start = end + 1;
   }
   return result;
@@ -76,11 +77,10 @@ export function positionLabel({ rank, tied }) {
 const SUMMARY_ROW = /^(class\s+)?(average|total|mean|highest|lowest|maximum|minimum|max|min)\b/i;
 
 /**
- * Totals, grades and positions.
- * `table` is {headers, rows}; `roles` says what each column is: "name", "admission", "score", "total" or "ignore";
- * `options` is {mode: "one" | "many", scale: "jss" | "sss" | "none"}.
+ * Totals, grades and positions. `table` is {headers, rows}; `roles` is each column's: "name", "admission", "score", "total" or "ignore".
+ * `mode` is "one" or "many", `scale` a key of `SCALES`, `ties` "skipped" or "follows_on".
  */
-export function buildResults(table, roles, { mode = "one", scale = "none" } = {}) {
+export function buildResults(table, roles, { mode = "one", scale = "none", ties = "skipped" } = {}) {
   const at = (role) => roles.map((r, i) => (r === role ? i : -1)).filter((i) => i >= 0);
   const [nameCol] = at("name");
   const [admissionCol] = at("admission");
@@ -115,7 +115,7 @@ export function buildResults(table, roles, { mode = "one", scale = "none" } = {}
   }
   if (skipped) notes.push(`${skipped} summary row${skipped === 1 ? "" : "s"} (such as Total or Average) left out.`);
 
-  const ranks = rankTotals(students.map((s) => s.total));
+  const ranks = rankTotals(students.map((s) => s.total), ties);
   students.forEach((s, i) => {
     s.rank = ranks[i] && ranks[i].rank;
     s.tied = !!(ranks[i] && ranks[i].tied);
@@ -143,7 +143,7 @@ export function buildResults(table, roles, { mode = "one", scale = "none" } = {}
   };
 }
 
-/** One line per scale for the page, such as "A 70 and above, B 60, ...". */
+/** "A 70 and above, B 60, ...". */
 export function describeScale(scale) {
   const bands = SCALES[scale].bands;
   const last = bands.length - 1;
@@ -152,7 +152,7 @@ export function describeScale(scale) {
 
 const shown = (s) => (s.kind === "number" ? format(s.units, 4) : s.text);
 
-/** The results as columns and rows for a sheet or a page: `cells` are display text, `values` are numbers where there are numbers. */
+/** Columns and rows for a sheet or a page: `cells` are text, `values` numbers where there are numbers. */
 export function tableOf(results) {
   const { students, scoreHeaders, many, scale, givenTotal } = results;
   const withAdmission = students.some((s) => s.admission);
@@ -168,7 +168,7 @@ export function tableOf(results) {
   return { head, rows, numeric: head.map((h, i) => i >= first && h !== "Grade") };
 }
 
-/** One student per line, for WhatsApp, Word or Docs: "1st  Damilola Ojo  94  A". */
+/** One student per line: "1st  Damilola Ojo  94  A". */
 export function copyText(results) {
   return results.students.map((s) => {
     if (s.incomplete) return `Incomplete  ${s.name}`;
@@ -179,7 +179,7 @@ export function copyText(results) {
   }).join("\n");
 }
 
-/** A file name from the class name: "JSS 2A" becomes "jss-2a-results.xlsx". */
+/** "JSS 2A" becomes "jss-2a-results.xlsx". */
 export function fileName(className, extension) {
   const slug = String(className || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
   return `${slug || "class"}-results.${extension}`;

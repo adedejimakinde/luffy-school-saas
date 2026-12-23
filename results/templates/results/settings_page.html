@@ -1,0 +1,27 @@
+{% load static shell %}
+{% include "design/doc_open.html" %}
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grades and positions</title>
+
+{% comment %}
+The frame for the results settings (`docs/grades.md`): the grade bands and what
+position follows a tie. Who may use it is the API's answer to the first fetch.
+{% endcomment %}
+
+{% include "design/head.html" %}
+<link rel="stylesheet" href="{% static 'setup/setup.css' %}">
+<link rel="stylesheet" href="{% static 'results-settings/results-settings.css' %}">
+<script type="importmap">{{ import_map|safe }}</script>
+<script type="module" defer src="{% static 'results-settings/app.js' %}"></script>
+
+{% shell_open "results-settings" %}
+    <main id="results-settings" data-portal="{{ portal_host }}">
+      <noscript>
+        <h1>Grades and positions</h1>
+        <p>This page needs JavaScript. Please turn it on, or ask whoever set
+        up this system for you.</p>
+      </noscript>
+      <p class="state state-loading">Loading&hellip;</p>
+    </main>
+{% shell_close "results-settings" %}
