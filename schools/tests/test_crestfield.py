@@ -263,6 +263,26 @@ class DemoSchoolTests(OwnFilesRoot, TestCase):
                     self.assertEqual(response.json()["student"]["class_name"], crestfield.SIT_DEMO_CLASS)
                     self.assertTrue(response.json()["test"]["calculator"])
 
+    def test_its_applicants_are_at_every_stage_but_accepted_and_the_form_is_open(self):
+        from admissions import services
+        from admissions.models import Application, ApplicationEvent
+        from messaging.reserved import is_fictional_phone
+        from schools.crestfield import applicants
+
+        year = timezone.localdate().year
+        with schema_context(self.school.schema_name):
+            kept = list(Application.objects.order_by("pk"))
+            self.assertEqual([a.reference for a in kept], [f"CFC-APP-{year}-{n:04d}" for n in range(1, 9)])
+            self.assertEqual([a.status for a in kept], [row[-1] for row in applicants.APPLICANTS])
+            self.assertTrue(all(is_fictional_phone(a.guardian_phone) for a in kept))
+            self.assertTrue(all(a.guardian_email.endswith("@example.com") for a in kept))
+            self.assertFalse([a for a in kept if a.student_membership_id], "the roll stays as it is")
+            self.assertEqual(services.open_classes(), list(applicants.OPEN))
+            self.assertTrue(all(ApplicationEvent.objects.filter(application=a).exists() for a in kept))
+        self.assertContains(self.client.get("/apply/", HTTP_HOST=DEMO), "Apply for a place")
+        with schema_context(self.other.schema_name):
+            self.assertFalse(Application.objects.exists())
+
     def test_the_timetable_is_whole_published_and_shows_what_the_brochure_shows(self):
         from django.db.models import F, Sum
 
@@ -749,7 +769,7 @@ class TheDemoDataTests(SimpleTestCase):
         Money keeps its naira sign and the questions their maths signs; nothing
         else in the demo's data is outside plain ASCII.
         """
-        from schools.crestfield import site
+        from schools.crestfield import applicants, site
 
         names = [n for pool in people.FIRST.values() for n in pool]
         names += [n for pool in people.SURNAMES.values() for n in pool]
@@ -757,6 +777,7 @@ class TheDemoDataTests(SimpleTestCase):
         names += [people.PARENT] + [n for _, n, _ in people.PARENT_CHILDREN]
         names += [crestfield.NAME, crestfield.ABOUT, crestfield.ADDRESS, crestfield.LGA]
         names += [name for name, _ in crestfield.SUBJECTS]
+        names += [json.dumps(applicants.APPLICANTS, ensure_ascii=False), applicants.VENUE]
         names += [json.dumps(v, ensure_ascii=False) for v in (site.HERO, site.MOTTO, site.MESSAGE, site.FACTS,
                                                                site.ADMISSIONS, site.ABOUT, site.CONTACT, site.FOOTER)]
         names += [line for lines in (crestfield.TEACHER_SAYS, crestfield.PRINCIPAL_SAYS)
