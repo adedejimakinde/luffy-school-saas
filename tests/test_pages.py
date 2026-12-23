@@ -134,7 +134,7 @@ PAGES = {
     "id-cards": ID_CARDS_MODULES,
     "applicants": APPLICANTS_MODULES,
     # The parent's application form (`admissions.public`): one module, no import map.
-    "apply": ("apply/app.js",),
+    "apply": ("apply/form-app.js",),
     "tests": TESTS_MODULES,
     # The exam door and screen (CBT step 4), kept by its own worker at `/sit/sw.js`.
     # The practice questions' staged import, in Django's admin (`practice.admin`, `practice.staging`).

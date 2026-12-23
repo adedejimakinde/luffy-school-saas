@@ -10,7 +10,7 @@ script makes a photo smaller before it is sent, and nothing needs it.
 {% include "design/head.html" %}
 <link rel="stylesheet" href="{% static 'web/form-scale.css' %}">
 <link rel="stylesheet" href="{% static 'apply/apply.css' %}">
-{% if state == "form" %}<script type="module" src="{% static 'apply/app.js' %}"></script>
+{% if state == "form" %}<script type="module" src="{% static 'apply/form-app.js' %}"></script>
 {% if turnstile_key %}<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>{% endif %}{% endif %}
 <body class="apply">
 <header class="school-head"><span class="crest" aria-hidden="true">{% if brand.crest_url %}<img src="{{ brand.crest_url }}" alt="" width="44" height="44">{% else %}{{ brand.initials }}{% endif %}</span><p>{{ school_name }}</p></header>

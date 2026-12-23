@@ -7,7 +7,7 @@ CSRF cookie: the `Origin` header and a signed token stand in for it
 the privacy notice on the page and a number of its own, so that a form sent twice
 is one application and the consent kept is to the words that were shown.
 
-The page is plain HTML. Its script (`static/apply/app.js`) makes a photo
+The page is plain HTML. Its script (`static/apply/form-app.js`) makes a photo
 smaller before it is sent and stops a second press; without it everything works.
 """
 
