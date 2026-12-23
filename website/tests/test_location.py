@@ -38,7 +38,7 @@ class TheBaseAndTheMarketTests(SiteSetUp):
             with self.subTest(path=path):
                 self.assertNotIn("Abeokuta", text)
                 # Ogun State is only ever the name of a report card or sheet.
-                for found in re.finditer(r"Ogun State(?! (report|template))", text):
+                for found in re.finditer(r"Ogun State(?! (report|template|and Oyo State report))", text):
                     self.fail(f"{found.group(0)!r} in {text[max(0, found.start() - 60):found.end() + 40]!r}")
 
     def test_structured_data_serves_nigeria_from_the_location(self):

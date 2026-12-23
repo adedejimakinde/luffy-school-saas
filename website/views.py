@@ -504,7 +504,7 @@ def local_page(request):
     description = titles[page.name][1]
     nodes = [
         schema.webpage(site, path=page.path, name=titles[page.name][0], description=description,
-                       published=local.PUBLISHED, modified=local.MODIFIED, breadcrumb=True),
+                       published=local.PUBLISHED, modified=page.modified, breadcrumb=True),
         schema.breadcrumbs(site, trail),
         schema.faq_page(faq),
     ]
@@ -527,6 +527,14 @@ def local_page(request):
             ("/pricing/", "Classnode pricing: the first term free, then one price per student"),
         )
     ]
+    parts = [local.drawn(part, index) for index, part in enumerate(page.parts)]
+    for part, shown in zip(page.parts, parts):
+        if part.post:
+            from blog.models import Post
+
+            slug, words = part.post
+            if Post.objects.published().filter(slug=slug).exists():
+                shown["post"] = (reverse("blog-post", args=[slug]), words)
     return site_page(
         request,
         "website/local.html",
@@ -534,13 +542,13 @@ def local_page(request):
             "page": page,
             "answer": local.answer(page),
             "hero": local.hero(page),
-            "parts": [local.drawn(part, index) for index, part in enumerate(page.parts)],
+            "parts": parts,
             "statement": page.statement,
             "faq": faq,
             "case_study": local.case_study(),
             "trail": trail,
-            "updated": local.updated(),
-            "modified": local.MODIFIED,
+            "updated": local.updated(page),
+            "modified": page.modified,
             "links": links,
             "whatsapp": solutions.whatsapp(),
             "stylesheets": ["website/local.css"],
@@ -671,9 +679,9 @@ def terms(request):
 #: when that is later.
 LASTMOD = {
     "site-home": "2026-12-15",
-    "site-faq": "2026-12-11",
+    "site-faq": "2026-12-22",
     "site-about": "2026-12-11",
-    "site-facts": "2026-12-11",
+    "site-facts": "2026-12-22",
     "site-privacy": "2026-11-30",
     "site-terms": "2026-11-30",
     "site-blog": "2026-12-11",
@@ -683,17 +691,17 @@ LASTMOD = {
     "site-cbt-practice": "2026-12-11",
     "site-cbt-practice-mock": "2026-12-11",
     **{subject.route: "2026-12-11" for subject in practice.SUBJECTS},
-    "site-pricing": "2026-12-11",
-    "site-result-computation": "2026-12-11",
+    "site-pricing": "2026-12-22",
+    "site-result-computation": "2026-12-22",
     "site-cbt": "2026-12-18",
     "site-school-result-checker": "2026-12-22",
     "site-fees": "2026-12-11",
     "site-school-website": "2026-12-11",
     "site-lagos": "2026-12-11",
-    "site-excel-vs-software": "2026-12-11",
+    "site-excel-vs-software": "2026-12-22",
     "site-cbt-centre": cbt_centre.MODIFIED,
     # The day each page's "Last updated" line and its WebPage's `dateModified` say.
-    **{page.name: local.MODIFIED for page in local.PAGES},
+    **{page.name: page.modified for page in local.PAGES},
 }
 
 

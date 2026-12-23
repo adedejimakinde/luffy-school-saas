@@ -446,7 +446,7 @@ class FaqPageTests(SiteSetUp):
 
     def test_the_answers_say_what_the_product_does(self):
         answers = self.answers()
-        self.assertIn("Standard and Ogun State report cards", answers[QUESTIONS[2]])
+        self.assertIn("Standard, Ogun State and Oyo State report cards", answers[QUESTIONS[2]])
         self.assertIn("whole class printed as one PDF", answers[QUESTIONS[2]])
         self.assertIn(PRICE, answers[QUESTIONS[3]])
         self.assertIn("first term is free", answers[QUESTIONS[4]])
