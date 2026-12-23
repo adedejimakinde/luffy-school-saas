@@ -513,8 +513,16 @@ def _roster(class_group, session):
     return ids, gone
 
 
-def _notes(ledger, student_id, entries, slots) -> list:
-    """What a sheet says beside a line: transfer-in CA and its school, then a repeat."""
+def _other_session(ledger, subject_id, student_id, year, session) -> str:
+    """`"In 2023/2024: first term 11/40, second term 12/40"`: the time round a sheet does not use."""
+    own = ledger.entries.get((student_id, subject_id), {})
+    some = [e for name in TERMS if (e := own.get((year, session, name))) and e.score is not None]
+    words = [f"{TermName(e.term_name).label.lower()} {plain(e.score)}/{plain(e.maximum)}" for e in some]
+    return f"In {session}: {_list(words) or 'no approved CA'}"
+
+
+def _notes(ledger, subject_id, student_id, entries, slots) -> list:
+    """What a sheet says beside a line: transfer-in CA and its school, then a repeat, both sessions."""
     by_school = OrderedDict()
     for e in entries:
         if e.source_school:
@@ -524,8 +532,10 @@ def _notes(ledger, student_id, entries, slots) -> list:
         for (school, nsin), words in by_school.items()
     ]
     for year in OrderedDict.fromkeys(y for y, _ in slots):
-        if len(ledger.sessions.get(student_id, {}).get(year, [])) > 1:
-            notes.append(f"Repeated {year_label(year)}: {ledger.session_used(student_id, year)} used")
+        sessions, used = ledger.sessions.get(student_id, {}).get(year, []), ledger.session_used(student_id, year)
+        if len(sessions) > 1:
+            others = [_other_session(ledger, subject_id, student_id, year, s) for s in sessions if s != used]
+            notes.append(". ".join([f"Repeated {year_label(year)}: {used} used", *others]))
     return notes
 
 
@@ -545,7 +555,7 @@ def _line(ledger, subject_id, student_id, slots, about) -> Optional[Line]:
     return Line(
         student_id=student_id, terms=terms, entries=read_here, years=years,
         overall=mean(e.percentage for e in terms.values()),
-        notes=_notes(ledger, student_id, terms.values(), slots), **about,
+        notes=_notes(ledger, subject_id, student_id, terms.values(), slots), **about,
     )
 
 
@@ -630,8 +640,10 @@ def _missing(sheets: ClassSheets) -> list:
                 else:
                     unapproved[(session, TERM_INDEX[term_name], seat.class_name, seat.state)].append(pk)
             elif seat is not None and seat.year == year:
-                if not here:
+                # Away for the whole term is one gap to see to, not one a subject.
+                if not here or len(here) == len(offers[pk]) > 1:
                     nothing[pk].append(term_words(year, term_name))
+                    continue
                 for s in here:
                     unmarked[(s.subject_name, session, TERM_INDEX[term_name], year)].append(sheets.names[pk])
             else:

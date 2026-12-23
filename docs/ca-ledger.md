@@ -85,7 +85,8 @@ as the Oyo cumulative average.
 ## A repeated year
 
 Both sessions are in the ledger. A sheet uses the latest session at that level and never
-mixes terms from two. The check lists every repeat with the session used. The principal
+mixes terms from two. The note beside the student gives the other session's CA in that
+subject, so both can be read on the sheet. The check lists every repeat with the session used. The principal
 or the EMIS officer can choose the other session, with a reason; the choice is
 append-only (`CaYearChoice`) and goes to the setup log. It cannot change while a sheet
 that uses it is marked as submitted.
@@ -157,6 +158,14 @@ sheet can be marked again; the new record covers it and the earlier ones stay in
 Only the principal reopens it, with a reason, which goes to the setup log
 (`CaSheetReopen`). Reopening releases every record in force for that sheet. A mark also
 covered by a termly "Mark as uploaded" stays locked until that is reopened too.
+
+## Samples
+
+`docs/samples/waec-cass-sample` (SS 3A) and `docs/samples/neco-bece-sample` (JSS 3A, with the
+JSS 3 first term), each as `.xlsx`, `.csv` and `.pdf`, are made from Crestfield, the demo
+school (`docs/demo-school.md`): its roll, subjects and first term, with made-up CA for the
+earlier sessions. Each has a student who came from another school, one who repeated a
+year and one away for a term. The NSIN, NLINs and centre numbers are placeholders.
 
 ## Out of scope
 

@@ -417,7 +417,10 @@ class ArmsAndRepeatsTests(LedgerSetUp):
         # The latest session, and its missing third term is not filled from the first time round.
         self.assertEqual(self.scores(line), {("jss1", FIRST): "24/40", ("jss1", SECOND): "25/40"})
         self.assertEqual([(r.sessions, r.used) for r in found], [([S1, S2], S2)])
-        self.assertIn(f"Repeated JSS 1: {S2} used", line.notes)
+        self.assertEqual(
+            line.notes,
+            [f"Repeated JSS 1: {S2} used. In {S1}: first term 11/40, second term 12/40, third term 13/40"],
+        )
         self.assertIn(f"{S1} and {S2}", self.items(sheets, "repeated")[0])
 
     def test_the_school_chooses_the_other_session_with_a_reason_that_is_logged(self):
@@ -510,6 +513,21 @@ class MissingTermsTests(LedgerSetUp):
         self.assertEqual(self.scores(self.line(self.ada, sheets=sheets)), {})
         self.assertEqual(self.scores(self.line(self.emeka, sheets=sheets)), {("jss1", FIRST): "30/40"})
         self.assertIn("approved with no full CA for Ada Obi", " ".join(self.items(sheets, "missing-terms")))
+
+    def test_a_term_with_no_mark_in_any_subject_is_said_once_and_not_once_a_subject(self):
+        self.seat([self.ada], "JSS 1A", S1, FIRST, SECOND)
+        for subject in (self.maths, self.english):
+            self.ca(S1, FIRST, {self.ada: 21}, subject=subject)
+            with connected_to(self.stmarys):
+                self.paper(S1, SECOND, subject)
+        self.approved("JSS 1A", S1, FIRST, SECOND)
+
+        items = self.items(self.built("JSS 1A", S1), "missing-terms")
+
+        self.assertEqual(
+            items, ["Ada Obi: approved with no CA in any subject for JSS 1 second term.",
+                    "Ada Obi: no record for JSS 1 third term. If they were at another school, add that CA on their record."],
+        )
 
     def test_a_class_not_yet_approved_is_said_once_and_a_term_not_reached_is_not_said(self):
         self.two_years()
