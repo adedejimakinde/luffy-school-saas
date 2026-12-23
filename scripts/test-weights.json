@@ -32,6 +32,7 @@
  "admissions.tests.test_apply": 95.0,
  "admissions.tests.test_office": 95.0,
  "admissions.tests.test_races": 92.1,
+ "admissions.tests.test_sections": 34.1,
  "attendance.tests.test_absences": 94.5,
  "attendance.tests.test_api": 128.8,
  "attendance.tests.test_register": 55.8,
