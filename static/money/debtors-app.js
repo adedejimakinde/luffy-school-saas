@@ -12,6 +12,9 @@ const SUMS = [
   ["owed_kobo", "Total owed"],
 ];
 
+/** On a phone these lines are left out when they are nothing, so a debtor is a short card. */
+const QUIET = new Set(["brought_forward_kobo", "discounts_kobo"]);
+
 const phone = (value) => (value ? `<a href="tel:${esc(String(value).replace(/[^\d+]/g, ""))}">${esc(value)}</a>` : "");
 
 function debtorRow(d) {
@@ -19,7 +22,7 @@ function debtorRow(d) {
   return (
     `<tr data-student="${esc(d.student_membership_id)}"><td class="stack-head"><span>${esc(d.student)}${under ? `<small class="under">${under}</small>` : ""}</span></td>` +
     `<td data-label="Guardian"><span>${esc(d.guardian) || "Not recorded"}${d.phone ? `<br>${phone(d.phone)}` : ""}</span></td>` +
-    SUMS.map(([name, label]) => `<td class="num" data-label="${label}">${name === "owed_kobo" ? `<b>${esc(money(d[name]))}</b>` : esc(money(d[name]))}</td>`).join("") +
+    SUMS.map(([name, label]) => `<td class="num${QUIET.has(name) && !d[name] ? " stack-hide" : ""}" data-label="${label}">${name === "owed_kobo" ? `<b>${esc(money(d[name]))}</b>` : esc(money(d[name]))}</td>`).join("") +
     `<td data-label="Last payment">${day(d.last_payment_on) || "None"}</td></tr>`
   );
 }

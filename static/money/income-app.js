@@ -2,7 +2,10 @@
 
 import { emptyState, esc } from "../web/html.js";
 import { REFUSAL, fileUrl, incomeUrl, read } from "./api.js";
-import { back, count, files, money, note, periodAsked, periodChooser, refusal, saveFile } from "./states.js";
+import { back, count, days, files, money, note, periodAsked, periodChooser, refusal, saveFile } from "./states.js";
+
+/** One column of figures fits beside its words on a phone; two are stacked. */
+const stacked = (before) => (before ? "stack " : "");
 
 function table(now, before, categories) {
   const cell = (value, label) => `<td class="num" data-label="${esc(label)}">${esc(money(value))}</td>`;
@@ -25,7 +28,7 @@ function table(now, before, categories) {
     row("Money in minus money out", (c) => c.left_kobo, true),
   ];
   return (
-    `<table class="stack money-table"><thead><tr><th></th><th class="num">${esc(now.label)}</th>${before ? `<th class="num">${esc(before.label)}</th>` : ""}</tr></thead>` +
+    `<table class="${stacked(before)}money-table"><thead><tr><th></th><th class="num">${esc(now.label)}</th>${before ? `<th class="num">${esc(before.label)}</th>` : ""}</tr></thead>` +
     `<tbody>${lines.join("")}</tbody></table>`
   );
 }
@@ -33,7 +36,7 @@ function table(now, before, categories) {
 const billed = (now, before) => {
   const cell = (c, name) => `<td class="num" data-label="${esc(c.label)}">${esc(money(c[name]))}</td>`;
   const row = (title, name) => `<tr><td class="stack-head">${title}</td>${cell(now, name)}${before ? cell(before, name) : ""}</tr>`;
-  return `<table class="stack money-table" data-billed><tbody>${row("Total billed", "billed_kobo")}${row("Total still owed", "owed_kobo")}</tbody></table>`;
+  return `<table class="${stacked(before)}money-table" data-billed><tbody>${row("Total billed", "billed_kobo")}${row("Total still owed", "owed_kobo")}</tbody></table>`;
 };
 
 export function income({ report = {}, asked = {}, dates = false, note: said = "", problem = "" } = {}) {
@@ -52,7 +55,7 @@ export function income({ report = {}, asked = {}, dates = false, note: said = ""
     `<section class="state" data-state="income">${back()}<h1>Income and expenses</h1>`,
     periodChooser({ terms, termId, asked, dates }),
     note({ note: said, problem }),
-    `<p class="quiet">${esc(now.days)}. The holiday after a term counts in that term.</p>`,
+    `<p class="quiet">${days(now.days)}. The holiday after a term counts in that term.</p>`,
     `<p class="standing"><b>${esc(label)}</b></p>`,
     table(now, previous, categories),
     uncounted.length ? `<div class="msg" data-uncounted><span class="label label-warn">Not counted yet</span><p>${uncounted.join("<br>")}</p></div>` : "",

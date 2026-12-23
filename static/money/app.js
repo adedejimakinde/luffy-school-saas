@@ -3,7 +3,7 @@
 
 import { emptyState, esc } from "../web/html.js";
 import { REFUSAL, overviewUrl, read } from "./api.js";
-import { count, money, refusal } from "./states.js";
+import { count, days, money, refusal } from "./states.js";
 
 const card = (key, href, label, kobo, sub) =>
   `<a class="card money-card" href="${href}" data-figure="${key}"><span class="eyebrow">${label}</span>` +
@@ -30,7 +30,7 @@ export function overview(o = {}) {
   ].join("");
   return [
     '<section class="state" data-state="overview">',
-    `<header class="page-head"><div><h1>Money</h1><p>${esc(o.term)}, ${esc(o.days)}</p></div>${record}</header>`,
+    `<header class="page-head"><div><h1>Money</h1><p>${esc(o.term)}, ${days(o.days)}</p></div>${record}</header>`,
     o.waiting
       ? `<a class="card card-action money-card" href="/money/expenses/?waiting=1" data-figure="waiting"><span class="eyebrow">Waiting for approval</span>` +
         `<span class="figure">${esc(money(o.waiting_kobo))}</span><span class="quiet">${count(o.waiting, "expense")}, not counted yet</span></a>`

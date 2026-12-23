@@ -100,5 +100,8 @@ export async function saveFile(button, asked, { fetchImpl = fetch } = {}) {
   return { note: `Saved ${answer.name}. Who took it and when is recorded.` };
 }
 
+/** A period in words, each date kept on one line. */
+export const days = (text) => esc(text).replace(/(\d{1,2}) (\w{3}) (\d{4})/g, "$1&nbsp;$2&nbsp;$3");
+
 export const day = (iso) => (iso ? esc(dayFirst(iso)) : "");
 

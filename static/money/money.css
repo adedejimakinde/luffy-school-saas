@@ -4,8 +4,9 @@ main { max-width: 72rem; }
 .chooser .field { flex: 1 1 11rem; }
 .tick { display: flex; align-items: center; gap: var(--sp-8); min-height: var(--control); }
 .money-cards { display: grid; gap: var(--sp-16); margin: var(--sp-16) 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
-.money-card { display: grid; gap: var(--sp-4); color: var(--text); text-decoration: none; }
-.money-card .figure { font-size: 1.5rem; overflow-wrap: anywhere; }
+a.money-card { display: grid; gap: var(--sp-4); color: var(--text); text-decoration: none; }
+.money-card .figure { font-size: 1.5rem; }
+.money-card .figure, .standing .figure { white-space: nowrap; }
 .money-row { grid-template-columns: minmax(0, 1fr) auto; }
 .money-row b { color: var(--text); font-variant-numeric: tabular-nums; }
 .standing .figure { font-size: 1.25rem; }

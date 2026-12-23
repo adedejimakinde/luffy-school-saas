@@ -57,7 +57,7 @@ For one term, normally the current one, each child who owes:
 | Discounts | this term's discounts, less discounts reversed |
 | Paid | this term's payments, less payments reversed and refunds given |
 | Total owed | brought forward + billed - discounts - paid |
-| Last payment | the day of the latest payment, any term, that was not reversed |
+| Last payment | the day of the latest payment for this term or an earlier one that was not reversed |
 
 - **Earlier** is by the date a term starts. Entries for a term **after** the one
   chosen are not in the list: choose the later term to see them.
@@ -103,7 +103,7 @@ An expense has a date, a category, a description, an amount, who was paid, how
   (`money_expense_append_only`, a trigger). A mistake is corrected with a
   **reversal**: a new row, the exact opposite, once, with a reason and the name
   of who did it (`money_reversal_is_exact`, `an_expense_reversal_says_why`,
-  `an_expense_reversal_says_who`, `an_expense_is_reversed_at_most_once`).
+  `an_expense_says_who_recorded_it`, `an_expense_is_reversed_at_most_once`).
 - The recorder's name and the category's name are kept as they were that day.
   Reports group by category under its present name.
 - A receipt is attached when the expense is recorded and cannot be swapped later.

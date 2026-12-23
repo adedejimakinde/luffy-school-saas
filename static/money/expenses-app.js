@@ -5,7 +5,7 @@ import { esc } from "../web/html.js";
 import {
   REFUSAL, approveUrl, categoryUrl, expensesUrl, fileUrl, read, receiptUrl, reverseUrl, sendExpense, settingsUrl, write,
 } from "./api.js";
-import { back, count, day, files, money, note, options, periodAsked, periodChooser, refusal, saveFile } from "./states.js";
+import { back, count, day, days, files, money, note, options, periodAsked, periodChooser, refusal, saveFile } from "./states.js";
 
 const MONTHS = "January February March April May June July August September October November December".split(" ");
 /** A photo is drawn this wide before it is sent, so it goes up in seconds on a slow line. */
@@ -107,7 +107,7 @@ function choices({ categories = [], may_record: record, may_approve: approve, ex
 }
 
 export function expenses({ list = {}, asked = {}, waiting = false, dates = false, recording = false, reversing = null, key = "", today = "", note: said = "", problem = "" } = {}) {
-  const { terms = [], term_id: termId, rows = [], spent_kobo: spent = 0, days = "", may_record: record = false } = list;
+  const { terms = [], term_id: termId, rows = [], spent_kobo: spent = 0, days: when = "", may_record: record = false } = list;
   return [
     `<section class="state" data-state="expenses">${back()}<header class="page-head"><h1>${waiting ? "Expenses waiting for approval" : "Expenses"}</h1>`,
     record && !recording ? '<button type="button" class="btn-primary" data-action="record">Record an expense</button>' : "",
@@ -117,7 +117,7 @@ export function expenses({ list = {}, asked = {}, waiting = false, dates = false
     waiting
       ? '<p><a href="/money/expenses/">All expenses</a></p>'
       : periodChooser({ terms, termId, asked, dates }) +
-        `<p class="standing" data-total><b class="figure">${esc(money(spent))}</b> spent${days ? `, ${esc(days)}` : ""}</p>`,
+        `<p class="standing" data-total><b class="figure">${esc(money(spent))}</b> spent${when ? `, ${days(when)}` : ""}</p>`,
     rows.length
       ? `<ul class="expenses">${rows.map((e) => expenseRow(e, reversing)).join("")}</ul>`
       : `<p class="blank">${waiting ? "Nothing is waiting." : "No expense is recorded here yet."}</p>`,
@@ -234,7 +234,7 @@ export async function mount(root, { fetchImpl = fetch, search = "", today = toda
       const asked = state.asked.start ? state.asked : { term_id: state.list.term_id };
       const result = await saveFile(button, asked, { fetchImpl });
       state = result.step ? result : { ...state, note: "", problem: "", ...result };
-    } else if (action === "record") state = { ...state, ...recording(), note: "", problem: "" };
+    } else if (action === "record") state = { ...state, ...recording(), reversing: null, note: "", problem: "" };
     else if (action === "close") state = { ...state, recording: false };
     else if (action === "reverse") state = { ...state, reversing: Number(id), note: "", problem: "" };
     else if (action === "keep") state = { ...state, reversing: null };
