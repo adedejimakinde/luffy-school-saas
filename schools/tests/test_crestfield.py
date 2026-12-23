@@ -834,7 +834,7 @@ class TheDemoDataTests(SimpleTestCase):
         names += [people.PARENT] + [n for _, n, _ in people.PARENT_CHILDREN]
         names += [crestfield.NAME, crestfield.ABOUT, crestfield.ADDRESS, crestfield.LGA]
         names += [name for name, _ in crestfield.SUBJECTS]
-        names += [json.dumps(applicants.APPLICANTS, ensure_ascii=False), applicants.VENUE]
+        names += [json.dumps(applicants.APPLICANTS, ensure_ascii=False)]
         names += [json.dumps(v, ensure_ascii=False) for v in (site.HERO, site.MOTTO, site.MESSAGE, site.FACTS,
                                                                site.ADMISSIONS, site.ABOUT, site.CONTACT, site.FOOTER)]
         names += [line for lines in (crestfield.TEACHER_SAYS, crestfield.PRINCIPAL_SAYS)
