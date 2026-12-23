@@ -15,6 +15,7 @@ function head() {
     "<h1>National CA upload</h1>",
     "<p>Check each term&#39;s CA, download it, and upload it to the exam body&#39;s portal. ",
     "No file format has been published yet, so this is a file to upload by hand, not a link to the portal.</p>",
+    '<p><a href="/results/ca-ledger/">CA ledger</a>: each student&#39;s CA across JSS 1 to SS 3, for WAEC CASS and NECO BECE.</p>',
     "</div></div>",
   ].join("");
 }

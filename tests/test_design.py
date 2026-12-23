@@ -112,6 +112,8 @@ NOT_ON_THE_DESIGN = {
     "idcards/templates/idcards/sheet.html",
     # The printed timetables (`timetable.printing`): black on white, on paper only.
     "timetable/templates/timetable/print.html",
+    # The CASS and BECE sheets (`results.ca_sheets`): black on white, on paper only.
+    "results/templates/results/ca_sheet_print.html",
 }
 
 #: Documents WeasyPrint draws, which are not pages a browser opens: they have no
@@ -123,6 +125,7 @@ WEASYPRINT_DOCUMENTS = {
     "results/templates/results/checker_slips.html",
     "cbt/templates/cbt/exam_slips.html",
     "idcards/templates/idcards/sheet.html",
+    "results/templates/results/ca_sheet_print.html",
 }
 
 #: The stylesheets that set a figure at 800, each shipping Hanken's 800 face itself

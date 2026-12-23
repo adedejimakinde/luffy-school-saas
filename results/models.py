@@ -3650,6 +3650,17 @@ class NationalCaReopen(_AppendOnly):
         return f"reopened by {self.by_name}"
 
 
+class ClassYear(models.TextChoices):
+    """The six years of secondary school, in order. What the CA ledger keys a term on."""
+
+    JSS1 = "jss1", "JSS 1"
+    JSS2 = "jss2", "JSS 2"
+    JSS3 = "jss3", "JSS 3"
+    SS1 = "ss1", "SS 1"
+    SS2 = "ss2", "SS 2"
+    SS3 = "ss3", "SS 3"
+
+
 class PriorSchoolCa(_AppendOnly):
     """CA a child earned at the school they transferred from. Read-only history.
 
@@ -3669,6 +3680,9 @@ class PriorSchoolCa(_AppendOnly):
     term_name = models.CharField(max_length=16, choices=TermName)
     subject_id = models.PositiveBigIntegerField(null=True, blank=True)
     subject_name = models.CharField(max_length=100)
+    #: The class they were in there that year, for the CA ledger. Blank on a row
+    #: added before it was asked: the ledger then counts back and says so.
+    class_year = models.CharField(max_length=4, choices=ClassYear, blank=True, default="", db_default="")
     ca_total = models.PositiveSmallIntegerField()
     ca_maximum = models.PositiveSmallIntegerField()
     previous_school_name = models.CharField(max_length=200)
@@ -3687,7 +3701,122 @@ class PriorSchoolCa(_AppendOnly):
             models.CheckConstraint(condition=Q(ca_total__lte=F("ca_maximum")), name="a_prior_ca_fits_its_maximum"),
             models.CheckConstraint(condition=Q(previous_school_name__regex=r"\S"), name="a_prior_ca_names_its_school"),
             models.CheckConstraint(condition=Q(subject_name__regex=r"\S"), name="a_prior_ca_names_its_subject"),
+            models.CheckConstraint(condition=Q(class_year__in=["", *ClassYear.values]), name="a_prior_ca_year_is_a_class_year"),
         ]
 
     def __str__(self):
         return f"{self.student_name}: {self.subject_name} {self.term_name} {self.session} at {self.previous_school_name}"
+
+
+# -- The CA ledger (`docs/ca-ledger.md`) -------------------------------------------
+
+
+class CaExam(models.TextChoices):
+    """Which sheet: SS 1 to SS 3 for WAEC, JSS 1 to JSS 3 for NECO."""
+
+    WAEC = "waec", "WAEC CASS"
+    NECO = "neco", "NECO BECE"
+
+
+class CaSheetSubmission(_AppendOnly):
+    """One subject's CASS or BECE sheet for one class was submitted. Append-only.
+
+    What went is written down term by term (`CaSheetTerm`), and those rows are what
+    the lock asks, never a student's class today. In force until a `CaSheetReopen`.
+    Marked again when a later term is approved: the new row covers it, and the
+    earlier ones stay in force. Names are copied.
+    """
+
+    exam = models.CharField(max_length=8, choices=CaExam)
+    class_group = models.ForeignKey("academics.ClassGroup", related_name="+", on_delete=models.PROTECT)
+    class_group_name = models.CharField(max_length=64)
+    session = models.CharField(max_length=9)
+    subject = models.ForeignKey("gradebook.Subject", related_name="+", on_delete=models.PROTECT)
+    subject_name = models.CharField(max_length=100)
+    marked_by_id = models.PositiveBigIntegerField()
+    marked_by_name = models.CharField(max_length=255)
+    at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-at", "-id"]
+        indexes = [models.Index(fields=["class_group", "session", "exam"], name="ca_sheet_of_a_class")]
+        constraints = [
+            models.CheckConstraint(condition=Q(exam__in=CaExam.values), name="a_ca_sheet_is_waec_or_neco"),
+        ]
+
+    def __str__(self):
+        return f"{self.subject_name}, {self.class_group_name} {self.session} ({self.get_exam_display()})"
+
+
+class CaSheetTerm(_AppendOnly):
+    """One student's CA for one term, as a submitted sheet carried it. Append-only.
+
+    The score and maximum are blank where the term was approved with a CA mark
+    missing: the sheet showed it missing, and it stays so until reopened. `term_id`
+    is blank for CA from a previous school, which `source_school` then names.
+    """
+
+    submission = models.ForeignKey(CaSheetSubmission, related_name="terms", on_delete=models.PROTECT)
+    student_membership_id = models.PositiveBigIntegerField()
+    student_name = models.CharField(max_length=255)
+    class_year = models.CharField(max_length=4, choices=ClassYear)
+    session = models.CharField(max_length=9)
+    term_name = models.CharField(max_length=16, choices=TermName)
+    #: A bare id: the record outlives anything done to the term.
+    term_id = models.PositiveBigIntegerField(null=True, blank=True)
+    score = models.DecimalField(max_digits=7, decimal_places=2, null=True, blank=True)
+    maximum = models.DecimalField(max_digits=7, decimal_places=2, null=True, blank=True)
+    source_school = models.CharField(max_length=200, blank=True, default="")
+
+    class Meta:
+        indexes = [models.Index(fields=["student_membership_id", "term_id"], name="ca_sheet_term_of_a_student")]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["submission", "student_membership_id", "session", "term_name"],
+                name="a_ca_sheet_carries_a_term_once",
+            ),
+            models.CheckConstraint(
+                condition=Q(score__isnull=True, maximum__isnull=True) | Q(score__isnull=False, maximum__gt=0),
+                name="a_submitted_ca_is_out_of_something",
+            ),
+        ]
+
+
+class CaSheetReopen(_AppendOnly):
+    """The principal reopened a submitted sheet, and why. One per submission."""
+
+    submission = models.OneToOneField(CaSheetSubmission, related_name="reopen", on_delete=models.PROTECT)
+    by_id = models.PositiveBigIntegerField()
+    by_name = models.CharField(max_length=255)
+    reason = models.TextField()
+    at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(reason__regex=r"\S"), name="a_ca_sheet_reopen_says_why"),
+        ]
+
+
+class CaYearChoice(_AppendOnly):
+    """Which session of a repeated year a student's sheets use, and why. Append-only.
+
+    The latest row for a student and year is the one in use. With none, the sheets
+    use the latest session at that year.
+    """
+
+    student_membership_id = models.PositiveBigIntegerField()
+    student_name = models.CharField(max_length=255)
+    class_year = models.CharField(max_length=4, choices=ClassYear)
+    session = models.CharField(max_length=9)
+    reason = models.TextField()
+    by_id = models.PositiveBigIntegerField()
+    by_name = models.CharField(max_length=255)
+    at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-at", "-id"]
+        indexes = [models.Index(fields=["student_membership_id", "class_year"], name="ca_year_choice_of_a_student")]
+        constraints = [
+            models.CheckConstraint(condition=Q(reason__regex=r"\S"), name="a_ca_year_choice_says_why"),
+            models.CheckConstraint(condition=Q(class_year__in=ClassYear.values), name="a_ca_year_choice_is_a_class_year"),
+        ]
