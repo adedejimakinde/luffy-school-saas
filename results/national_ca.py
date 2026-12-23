@@ -61,6 +61,7 @@ from academics.models import ClassGroup, ClassPlacement, StudentDetails, Term, T
 from accounts.models import Membership, Role
 
 from .models import (
+    ClassYear,
     NationalCaReopen,
     NationalCaUpload,
     NationalCaUploadCell,
@@ -457,16 +458,32 @@ def _children(n, singular="has", plural="have") -> str:
     return f"child {singular}" if n == 1 else f"children {plural}"
 
 
-def _ca_total(read, student_id, subject_id):
-    """`(total or None, maximum, last entered or None, [mark or None per paper])`.
+def ca_figures(papers, marks, exam_marked=False):
+    """`(CA total or None, CA maximum, [mark or None per paper])` for one child in one subject.
 
-    On the Oyo State sheet the total is CA /30, exact, out of 30, and a child whose
-    only mark in the subject is the Open Day copy has no CA marks in it at all.
+    `papers` are the subject's CA papers, anything with `.part` and `.max_score`;
+    `marks` the child's mark on each, None where unmarked; `exam_marked` whether they
+    have one on its exam. The one place CA is added up, for the termly file and the CA
+    ledger (`results.ca_ledger`). On the Oyo State sheet the total is CA /30, exact,
+    out of 30, and a child whose only mark in the subject is the Open Day copy has no
+    CA marks in it at all. Anywhere else a total over a missing paper is None.
     """
     from gradebook.models import PaperPart
 
     from . import oyo
 
+    if papers and all(p.part for p in papers):
+        own = exam_marked or any(m is not None for p, m in zip(papers, marks) if p.part != PaperPart.OPEN_DAY)
+        if not own:
+            return None, 30, [None] * len(papers)
+        return oyo.split(oyo.Cell(p.part, m) for p, m in zip(papers, marks)).ca_30, 30, marks
+    whole = bool(papers) and all(m is not None for m in marks)
+    return (sum(marks) if whole else None), sum(p.max_score for p in papers), marks
+
+
+def _ca_total(read, student_id, subject_id):
+    """`(total or None, maximum, last entered or None, [mark or None per paper])`: `ca_figures()`
+    on this child's stored marks."""
     papers = read.papers.get(subject_id, [])
     marks, last = [], None
     for paper in papers:
@@ -474,20 +491,11 @@ def _ca_total(read, student_id, subject_id):
         marks.append(score.value if score else None)
         if score is not None and (last is None or score.updated_at > last):
             last = score.updated_at
-    if papers and all(p.part for p in papers):
-        own = any(
-            m is not None for p, m in zip(papers, marks) if p.part != PaperPart.OPEN_DAY
-        ) or any(
-            (student_id, a.pk) in read.scores
-            for a in read.exams.get(subject_id, [])
-        )
-        if not own:
-            return None, 30, None, [None] * len(papers)
-        figures = oyo.split(oyo.Cell(p.part, m) for p, m in zip(papers, marks))
-        return figures.ca_30, 30, last, marks
-    maximum = sum(p.max_score for p in papers)
-    whole = bool(papers) and all(m is not None for m in marks)
-    return (sum(marks) if whole else None), maximum, last, marks
+    exam_marked = any((student_id, a.pk) in read.scores for a in read.exams.get(subject_id, []))
+    total, maximum, shown = ca_figures(papers, marks, exam_marked)
+    if papers and all(m is None for m in shown):
+        last = None
+    return total, maximum, last, shown
 
 
 # -- the file -------------------------------------------------------------------------------
@@ -861,7 +869,7 @@ def _whole(value, what) -> int:
 
 def add_prior_ca_as(
     actor, school, membership, *, session, term_name, subject_id=None, subject_name="",
-    ca_total, ca_maximum, previous_school_name, previous_school_nsin="", teacher_name="",
+    ca_total, ca_maximum, previous_school_name, previous_school_nsin="", teacher_name="", class_year="",
 ) -> PriorSchoolCa:
     """Record CA a child earned at their previous school. Kept as it is written, for good."""
     from audit import log
@@ -873,6 +881,9 @@ def add_prior_ca_as(
     session = _session(session)
     if term_name not in TermName.values:
         raise NationalCaRefused("Choose the first, second or third term.")
+    class_year = str(class_year or "").strip().lower()
+    if class_year and class_year not in ClassYear.values:
+        raise NationalCaRefused("Choose the class they were in that year, JSS 1 to SS 3.")
     subject = None
     if subject_id:
         subject = Subject.objects.filter(pk=subject_id).first()
@@ -900,11 +911,14 @@ def add_prior_ca_as(
         raise NationalCaRefused(f"An NSIN is at most {MAX_NSIN} characters.")
     teacher = " ".join(str(teacher_name or "").split())[:MAX_TEACHER]
 
+    from . import ca_ledger
+
     with transaction.atomic():
+        ca_ledger.require_prior_ca_open(membership, subject.pk if subject else None, subject_name, class_year)
         row = PriorSchoolCa.objects.create(
             student_membership_id=membership.pk,
             student_name=(membership.display_name or membership.user.full_name or "")[:255],
-            session=session, term_name=term_name,
+            session=session, term_name=term_name, class_year=class_year,
             subject_id=subject.pk if subject else None, subject_name=subject_name,
             ca_total=total, ca_maximum=maximum,
             previous_school_name=school_name, previous_school_nsin=nsin, teacher_name=teacher,

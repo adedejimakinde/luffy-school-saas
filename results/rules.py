@@ -9,7 +9,7 @@ the one place that chooses between them:
   A class that is not approved yet is read by these.
 - **the copy on the sheet** (`ResultSheet.grade_bands`, `ResultSheet.tie_rule`):
   taken by the database when the sheet is approved, and kept from then on
-  (migration `0044`). An approved or released class is read by this, for its
+  (migration `0045`). An approved or released class is read by this, for its
   broadsheets, its cards, their PDFs and any card reissued later.
 
 Nothing that shows an approved or released class may ask `grades.scale()`.

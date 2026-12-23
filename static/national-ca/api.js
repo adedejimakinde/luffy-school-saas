@@ -21,6 +21,30 @@ export const CHECK_URL = `${BASE}check/`;
 export const EXPORT_URL = `${BASE}export/`;
 export const UPLOADED_URL = `${BASE}uploaded/`;
 export const REOPEN_URL = `${BASE}reopen/`;
+/** The enrolment details check (`academics.enrolment_check`), for the office alone. */
+const ENROLMENT_URL = "/api/academics/enrolment-details/";
+
+const chosen = ({ termId, classGroupId }) => {
+  const query = new URLSearchParams({ term_id: String(termId) });
+  if (classGroupId) query.set("class_group_id", String(classGroupId));
+  return query;
+};
+
+export const enrolmentExportUrl = (picked) => `${ENROLMENT_URL}export/?${chosen(picked)}`;
+
+/**
+ * Who still lacks an enrolment detail, or null: anybody the check is not for
+ * (an EMIS officer who is not the office) is simply not shown it.
+ */
+export async function fetchEnrolment({ termId, classGroupId, fetchImpl = fetch }) {
+  try {
+    const { status, body } = await getJson(`${ENROLMENT_URL}?${chosen({ termId, classGroupId })}`, { fetchImpl });
+    return status === 200 && body ? body : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The school's national numbers are the school's settings (`academics/api.py`). */
 export const NUMBERS_URL = "/api/academics/national/";
 

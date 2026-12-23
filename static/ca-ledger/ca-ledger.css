@@ -1,0 +1,8 @@
+/* The CA ledger page, on top of `national-ca/national-ca.css`, whose cards and lists it uses. */
+@media (min-width: 40rem) {
+  #ca-ledger form.chooser { grid-template-columns: 1fr 1fr; }
+}
+.sheet-view table { border-collapse: collapse; font-size: .875rem; }
+.sheet-view th, .sheet-view td { border: 1px solid var(--divider); padding: 6px 8px; text-align: left; min-width: 4.5rem; vertical-align: top; }
+.sheet-view th:first-child { min-width: 10rem; }
+.sheet-view td:last-child { min-width: 14rem; }

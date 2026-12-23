@@ -735,6 +735,11 @@ def set_open_day_as(actor, term, day, *, school):
     (`the_open_day_is_a_day_of_the_term`), and `full_clean()` says so in words.
     """
     _require_term_length_authority(actor, school)
+    return set_open_day(term, day)
+
+
+def set_open_day(term, day):
+    """`set_open_day_as()` without asking who: for a caller that already has."""
     with transaction.atomic():
         locked = Term.objects.select_for_update().get(pk=term.pk)
         locked.open_day = day

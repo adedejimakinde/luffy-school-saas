@@ -1,6 +1,6 @@
 """Results that are approved or released do not move when the school's settings do.
 
-`results/rules.py`, migration 0044, `docs/grades.md`. One class, 88, 61, 61 and 50, on
+`results/rules.py`, migration 0045, `docs/grades.md`. One class, 88, 61, 61 and 50, on
 each report card: Standard, Ogun State and an Oyo State third term. The bands go from
 A1 to F9 to A, B and C, and what follows a tie from 3rd to 4th.
 
@@ -14,6 +14,7 @@ it is read by the live settings throughout: a change that leaked would show ther
 
 import re
 from decimal import Decimal
+from pathlib import Path
 
 from django.db import IntegrityError, connection, transaction
 from django.db.migrations.executor import MigrationExecutor
@@ -214,7 +215,7 @@ class _KeptRules(_FourChildren):
         self.assertEqual(self.broadsheets(self.grace, FIRST), grace)
 
     def test_the_migration_moves_no_released_card(self):
-        """Back to 0043, where a released class was read by the live bands and the one
+        """Back to 0044, where a released class was read by the live bands and the one
         rule there was, and forward again: nothing a family or the school reads moves.
 
         St Mary's has bands of its own by then, set before anything was approved, so the
@@ -240,8 +241,8 @@ class _KeptRules(_FourChildren):
         was = {}
         for school in (self.stmarys, self.grace):
             with connected_to(school):
-                self.migrate("0043_the_oyo_state_sheet")
-                # As the code before 0044 read a released card: its own stored figures,
+                self.migrate("0044_the_ca_ledger")
+                # As the code before 0045 read a released card: its own stored figures,
                 # and the key and the year's grade from the school's bands of the day.
                 was[school.pk] = [
                     (
@@ -252,7 +253,7 @@ class _KeptRules(_FourChildren):
                     )
                     for card in ReleasedCard.objects.order_by("pk")
                 ]
-                self.migrate("0044_a_sheet_keeps_the_rules_it_was_approved_under")
+                self.migrate("0045_a_sheet_keeps_the_rules_it_was_approved_under")
 
         with connected_to(self.stmarys):
             kept = {s.pk: ([b["letter"] for b in s.grade_bands or []], s.tie_rule) for s in ResultSheet.objects.all()}
@@ -350,7 +351,7 @@ class CumulativePositionTests(card_api.ReportCardApiSetUp):
 
 
 class TheDatabaseKeepsTheCopyTests(_FourChildren, card_api.ReportCardApiSetUp):
-    """Migration 0044's trigger, met without going through the service."""
+    """Migration 0045's trigger, met without going through the service."""
 
     def assertRefused(self, **changes):
         with self.assertRaisesMessage(IntegrityError, "the_rules_stay_with_the_sheet"):
@@ -450,13 +451,17 @@ class TheDatabaseKeepsTheCopyTests(_FourChildren, card_api.ReportCardApiSetUp):
 
 
 class NothingReleasedReadsTheLiveSettingsTests(card_api.ReportCardApiSetUp):
-    def test_no_module_that_shows_a_released_class_asks_for_the_live_bands(self):
-        """The scale has three readers: the rules module, the settings and its own."""
-        from pathlib import Path
+    def test_no_module_in_any_app_asks_for_the_live_bands_itself(self):
+        """The scale has two readers, the rules module and its own, in the whole project.
 
+        Every app is read and not only this one, so a new page elsewhere (the CA ledger
+        was the first) cannot grade by the live settings without failing here.
+        """
+        root = Path(grades.__file__).parent.parent
         found = {
-            path.name
-            for path in Path(grades.__file__).parent.glob("*.py")
-            if re.search(r"grades\.scale\(|GradeBand\.objects", path.read_text(encoding="utf-8"))
+            str(path.relative_to(root))
+            for path in root.glob("*/**/*.py")
+            if not {"tests", "migrations", "node_modules"} & set(path.relative_to(root).parts)
+            and re.search(r"grades\.scale\(|GradeBand\.objects", path.read_text(encoding="utf-8"))
         }
-        self.assertEqual(found, {"grades.py", "rules.py"})
+        self.assertEqual(found, {"results/grades.py", "results/rules.py"})

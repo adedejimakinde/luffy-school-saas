@@ -6,7 +6,17 @@
  * redrawn from the answer rather than from what was clicked.
  */
 
-import { REFUSAL, exportFile, fetchCheck, fetchDoor, markUploaded, reopen, saveNumbers } from "./api.js";
+import {
+  REFUSAL,
+  enrolmentExportUrl,
+  exportFile,
+  fetchCheck,
+  fetchDoor,
+  fetchEnrolment,
+  markUploaded,
+  reopen,
+  saveNumbers,
+} from "./api.js";
 import * as states from "./states.js";
 
 export function htmlFor(state, { portal = "" } = {}) {
@@ -53,8 +63,13 @@ export async function mount(root, { fetchImpl = fetch, makeUrl = (blob) => URL.c
       draw();
       return;
     }
-    if (!answer.ok) return page({ check: null, note: answer.body.detail });
-    page({ check: answer.body, ...more });
+    if (!answer.ok) return page({ check: null, enrolment: null, note: answer.body.detail });
+    const enrolment = await fetchEnrolment({ ...state.picked, fetchImpl });
+    page({
+      check: answer.body,
+      enrolment: enrolment && { ...enrolment, exportUrl: enrolmentExportUrl(state.picked) },
+      ...more,
+    });
   };
 
   const first = await fetchDoor({ fetchImpl });

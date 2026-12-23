@@ -440,3 +440,22 @@ async function conductWrite(send, url, body, fetchImpl) {
   }
   return classify(answer, 200);
 }
+
+async function calendar(send) {
+  try {
+    const answer = await send();
+    // 409: the school is no longer on the Oyo State template.
+    if (answer.status === 409) return { ok: false, outcome: SAVE.REJECTED, body: answer.body || {} };
+    return classify(answer, 200);
+  } catch (error) {
+    return { ok: false, refusal: REFUSAL.BROKEN, body: { detail: String(error) } };
+  }
+}
+
+const CALENDAR_URL = "/api/academics/calendar-preset/";
+
+/** What the Oyo State calendar would fill in. Writes nothing. */
+export const fetchCalendar = ({ fetchImpl = fetch } = {}) => calendar(() => getJson(CALENDAR_URL, { fetchImpl }));
+
+/** Fill it in, with the days opened the school ticked. */
+export const confirmCalendar = ({ days, fetchImpl = fetch }) => calendar(() => postJson(CALENDAR_URL, { days }, { fetchImpl }));

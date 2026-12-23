@@ -369,6 +369,8 @@ export function detailsPanel({
     date_of_birth = null,
     state_of_origin = "",
     lga_of_origin = "",
+    name_as_on_birth_certificate: certificate = "",
+    photo_flags = [],
     has_photo = false,
     photo_version = null,
     photo_processing = false,
@@ -382,13 +384,20 @@ export function detailsPanel({
       `alt="Photo of ${esc(student)}" width="140" height="180">`
     : '<p class="blank">No photo yet.</p>';
   const sexLabel = { female: "Female", male: "Male" };
+  const flags = photo_processing
+    ? ""
+    : photo_flags.map((f) => `<p class="note" role="status">${esc(f)}</p>`).join("");
   return [
     '<section class="details" data-panel="details">',
     `<h2>Details of ${esc(student)}</h2>`,
     `<div class="photo-box">${photo}</div>`,
+    flags,
     may_edit
       ? [
           `<form class="child-details${note && note.form === "details" ? ` ${esc(note.kind)}` : ""}" data-form="details">`,
+          '<label for="name_as_on_birth_certificate">Name as on birth certificate (optional)</label>',
+          `<input id="name_as_on_birth_certificate" name="name_as_on_birth_certificate" value="${esc(shown("name_as_on_birth_certificate", certificate))}" maxlength="200" autocomplete="off">`,
+          `<span class="hint">Type it exactly as written. Usual name: ${esc(student)}.</span>`,
           '<label for="learner_id">Learner ID (optional)</label>',
           `<input id="learner_id" name="learner_id" value="${esc(shown("learner_id", learner_id))}" maxlength="32" autocomplete="off">`,
           '<label for="sex">Sex</label>',
@@ -413,6 +422,7 @@ export function detailsPanel({
           "</form>",
           `<form class="child-photo${note && note.form === "photo" ? ` ${esc(note.kind)}` : ""}" data-form="photo" enctype="multipart/form-data">`,
           '<label for="photo">Passport photo</label>',
+          '<span class="hint">Plain light background, face centred, no cap.</span>',
           '<input id="photo" name="photo" type="file" accept="image/png,image/jpeg,image/webp,image/heic,image/heif" required>',
           '<span class="hint">JPG, PNG, WebP or iPhone HEIC, up to 15 MB. It is cropped to a passport frame, ' +
             "and its location and camera details are removed.</span>",
@@ -431,6 +441,7 @@ export function detailsPanel({
         ].join("")
       : [
           '<dl class="facts">',
+          `<dt>Name as on birth certificate</dt><dd>${esc(certificate) || "-"}</dd>`,
           `<dt>Learner ID</dt><dd>${esc(learner_id) || "-"}</dd>`,
           `<dt>Sex</dt><dd>${esc(sexLabel[sex] || "") || "-"}</dd>`,
           `<dt>Date of birth</dt><dd>${esc(dayFirst(date_of_birth)) || "-"}</dd>`,
@@ -500,6 +511,8 @@ const TERMS = [
   ["third", "Third term"],
 ];
 
+const CLASS_YEARS = ["JSS 1", "JSS 2", "JSS 3", "SS 1", "SS 2", "SS 3"];
+
 /**
  * CA from the school the child came from: history, shown and added to, never
  * changed or removed. A later row for the same subject and term is the one the
@@ -512,7 +525,7 @@ export function priorSection({ rows = [], may_add = false, subjects = [] } = {},
     ? `<ul class="prior-rows stack-list">${rows
         .map(
           (r) =>
-            `<li${r.replaced ? ' class="replaced"' : ""}><strong>${esc(r.subject)}</strong>, ${esc(r.term)} ${esc(r.session)}: ` +
+            `<li${r.replaced ? ' class="replaced"' : ""}><strong>${esc(r.subject)}</strong>, ${r.class_year ? `${esc(r.class_year)}, ` : ""}${esc(r.term)} ${esc(r.session)}: ` +
             `${esc(r.ca_total)} of ${esc(r.ca_maximum)}. ${esc(r.previous_school_name)}` +
             `${r.previous_school_nsin ? ` (NSIN ${esc(r.previous_school_nsin)})` : ""}` +
             `${r.teacher_name ? `, taught by ${esc(r.teacher_name)}` : ""}. ` +
@@ -532,6 +545,11 @@ export function priorSection({ rows = [], may_add = false, subjects = [] } = {},
         `<select id="prior-term" name="term_name">${TERMS.map(
           ([v, l]) => `<option value="${v}"${typed.term_name === v ? " selected" : ""}>${l}</option>`,
         ).join("")}</select>`,
+        '<label for="prior-year">Class that year</label>',
+        `<select id="prior-year" name="class_year" required><option value="">Choose</option>${CLASS_YEARS.map((l) => {
+          const v = l.replace(" ", "").toLowerCase();
+          return `<option value="${v}"${typed.class_year === v ? " selected" : ""}>${l}</option>`;
+        }).join("")}</select>`,
         '<label for="prior-subject">Subject</label>',
         `<select id="prior-subject" name="subject_id" required>${subjects
           .map(

@@ -248,7 +248,7 @@ def set_scale(bands) -> list[GradeBand]:
     ## Classes already approved
 
     Nothing points at a band: a card copies its letters at release, and a sheet
-    copies the whole scale at approval (`results.rules`, migration 0044). The
+    copies the whole scale at approval (`results.rules`, migration 0045). The
     settings row is locked while the bands are replaced, because the approval's copy
     locks it too: an approval landing now gets all of one scale or all of the other.
     """

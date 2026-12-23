@@ -117,6 +117,8 @@ class PriorIn(Schema):
     previous_school_name: str
     previous_school_nsin: str = ""
     teacher_name: str = ""
+    #: "jss1" to "ss3": the class they were in there that year (`docs/ca-ledger.md`).
+    class_year: str = ""
 
 
 class PriorRowOut(Schema):
@@ -130,6 +132,8 @@ class PriorRowOut(Schema):
     previous_school_name: str
     previous_school_nsin: str
     teacher_name: str
+    #: "SS 1", or "" on a row that does not say.
+    class_year: str
     recorded_by: str
     recorded_on: str
     #: A later row for the same session, term and subject is the one the file carries.
@@ -325,6 +329,7 @@ def _prior_out(request, school, child) -> PriorOut:
                 prior_id=r.pk, session=r.session, term=TermName(r.term_name).label, subject=r.subject_name,
                 ca_total=r.ca_total, ca_maximum=r.ca_maximum, previous_school_name=r.previous_school_name,
                 previous_school_nsin=r.previous_school_nsin, teacher_name=r.teacher_name,
+                class_year=r.get_class_year_display() if r.class_year else "",
                 recorded_by=r.recorded_by_name, recorded_on=_when(r.at), replaced=r.replaced,
             )
             for r in national_ca.prior_ca_for(child.pk)

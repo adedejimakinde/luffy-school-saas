@@ -646,7 +646,7 @@ def _move(
         locked.save(update_fields=fields)
         if SheetState.APPROVED in (was, to_state):
             # The database copied the class's bands and tie rule in as it was
-            # approved, or took them out as it was sent back (migration 0044).
+            # approved, or took them out as it was sent back (migration 0045).
             locked.refresh_from_db(fields=["grade_bands", "tie_rule"])
         if was == SheetState.APPROVED and to_state == SheetState.DRAFT:
             from audit import log

@@ -31,6 +31,32 @@ All of it is on the setup page, under **Report card**.
    student form, the admin and the student import. A blank prints as a blank line.
 8. **The school's motto** is the one on its published website (Crest and motto).
 
+## The Oyo State calendar
+
+A school on this template is offered **Load Oyo State 2026/2027 calendar** under
+Terms on the setup page, with "Check these dates against the Ministry's circular."
+The dates and their sources are data in one file, `academics/oyo_calendar.py`:
+next session's calendar is a change to that file alone.
+
+| Term | First day | Last day | Open Day | Mid-term break |
+| --- | --- | --- | --- | --- |
+| Second | Mon 4 January 2027 | Fri 2 April 2027 | Wed 17 February 2027 | Thu 18 and Fri 19 February 2027 |
+| Third | Mon 26 April 2027 | Fri 30 July 2027 | Wed 9 June 2027 | none |
+
+The button shows what it would fill, and writes nothing until the school
+confirms (`academics.calendar_preset`).
+
+- A term the school has not opened is opened with these dates and its Open Day.
+  It is not made current.
+- On a term it has opened, the first and last day are never changed. The Open Day
+  is filled only when blank, and only when it falls inside the term.
+- **Days opened** is suggested as the weekdays from the term's first day to its
+  last, less the mid-term break. Public holidays are not in it: the school takes
+  them off, checks the number and ticks to save it. A term that already has a
+  number keeps it.
+- The mid-term break is not stored; no field holds it.
+- "Next term begins" is not filled.
+
 ## Who enters what
 
 | part | entered by |

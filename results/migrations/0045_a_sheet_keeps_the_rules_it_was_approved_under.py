@@ -107,7 +107,7 @@ RULES = [
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("results", "0043_the_oyo_state_sheet"),
+        ("results", "0044_the_ca_ledger"),
     ]
 
     operations = [

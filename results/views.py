@@ -186,6 +186,26 @@ NATIONAL_CA_MODULES = (
 )
 
 
+#: The CA ledger page's own modules.
+CA_LEDGER_MODULES = (
+    "web/html.js",
+    "web/http.js",
+    "web/picker.js",
+    "ca-ledger/api.js",
+    "ca-ledger/states.js",
+    "ca-ledger/app.js",
+)
+
+
+def ca_ledger_page(request):
+    """The frame for the CA ledger (`docs/ca-ledger.md`). Holds no student and no score."""
+    return render(
+        request,
+        "results/ca_ledger_page.html",
+        {"import_map": pages.import_map(*CA_LEDGER_MODULES), "portal_host": sign_in_host(request)},
+    )
+
+
 def national_ca_page(request):
     """The frame for the national CA readiness check and export (`docs/national-ca.md`).
 

@@ -152,8 +152,8 @@ Uploads, cells and reopens are append-only (model and trigger).
 ## CA from a previous school
 
 On a child's record (the roll, Details), the principal or the EMIS officer adds
-CA the child brought from a previous school: session, term, subject, CA total and
-maximum, the previous school's name and NSIN, and the subject teacher there.
+CA the child brought from a previous school: session, term, the class they were in
+that year (for the CA ledger, `docs/ca-ledger.md`), subject, CA total and maximum, the previous school's name and NSIN, and the subject teacher there.
 It is history: shown, added to, never changed or deleted
 (`results.PriorSchoolCa`, append-only by model and trigger). A later row for the
 same session, term and subject is the one the file carries; the earlier stays,
@@ -165,5 +165,5 @@ paper, because papers differ between schools.
 
 ## Not changed
 
-Report cards, marking and the approval chain work as before. No WAEC CASS, NECO
-or Oyo-specific sheets.
+Report cards, marking and the approval chain work as before. The WAEC CASS and
+NECO BECE sheets are the CA ledger's (`docs/ca-ledger.md`).

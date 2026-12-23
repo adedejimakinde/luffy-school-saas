@@ -5,7 +5,7 @@ thing as the trait list in [conduct](ratings.md) — a school edits its scale
 without a deploy, and the letter goes on a card a parent keeps.
 
 Code: `results/grades.py`, `results/rules.py`, `results.models.GradeBand`, migrations
-`0015` and `0044`.
+`0015` and `0045`.
 
 ## A band stores where it starts
 
@@ -115,7 +115,7 @@ for the live bands itself (a test reads the modules for it).
 | approved or released | the copy its `ResultSheet` took at approval |
 
 The copy is `ResultSheet.grade_bands` and `ResultSheet.tie_rule`, and **the database
-keeps it** (migration `0044`), not only the model:
+keeps it** (migration `0045`), not only the model:
 
 - a trigger takes it from the school's settings as the sheet is approved, whatever the
   writer sent;
@@ -127,7 +127,7 @@ keeps it** (migration `0044`), not only the model:
 
 So a change of settings reaches no approved class, no released card, no grade key on a
 PDF made later, and no reissue: a card corrected for a name keeps the grades, positions
-and key of the first. `0044` gave every sheet already approved or released its school's
+and key of the first. `0045` gave every sheet already approved or released its school's
 bands of that day and "follows on", which is what they were being read by.
 `results/tests/test_rules.py` changes the settings after approval and after release for
 the Standard, Ogun and Oyo third-term cards and compares everything a school is shown.

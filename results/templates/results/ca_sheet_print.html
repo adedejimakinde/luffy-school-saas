@@ -1,0 +1,57 @@
+{% comment %}
+The printed CASS and BECE sheets, a new A4 landscape page for each subject
+(`results/ca_sheets.py`). Black on white, thin black rules, no fills. The columns come
+from the module's layout; nothing here says what order they are in.
+{% endcomment %}
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>{{ title }}: {{ about.class_name }}, {{ about.session }}</title>
+<style>
+  @font-face { font-family: "Hanken Grotesk"; font-weight: 400; src: url("{{ fonts }}/hanken-grotesk-400.woff2") format("woff2"); }
+  @font-face { font-family: "Hanken Grotesk"; font-weight: 700; src: url("{{ fonts }}/hanken-grotesk-700.woff2") format("woff2"); }
+  @page {
+    size: A4 landscape;
+    margin: 9mm 9mm 12mm;
+    @bottom-left { content: "{{ title }}"; font: 7pt "Hanken Grotesk", "DejaVu Sans", sans-serif; }
+    @bottom-center { content: "www.classnode.co"; font: 7pt "Hanken Grotesk", "DejaVu Sans", sans-serif; }
+    @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 7pt "Hanken Grotesk", "DejaVu Sans", sans-serif; }
+  }
+  body { margin: 0; font: 7.5pt/1.25 "Hanken Grotesk", "DejaVu Sans", sans-serif; color: #000; background: #fff; }
+  .sheet { break-after: page; }
+  .sheet:last-child { break-after: auto; }
+  h1 { margin: 0 0 1.5mm; font-size: 12pt; }
+  .about { margin: 0 0 2.5mm; }
+  .about span { display: inline-block; margin-right: 6mm; }
+  table { width: 100%; border-collapse: collapse; }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; }
+  th, td { border: .5px solid #000; padding: .7mm .8mm; text-align: center; vertical-align: middle; }
+  .name { text-align: left; width: 42mm; }
+  .nlin, .admission { text-align: left; width: 19mm; overflow-wrap: anywhere; }
+  .percentage, .overall { font-weight: 700; }
+  .notes { margin: 2mm 0 0; }
+  .notes p { margin: 0 0 .5mm; }
+</style>
+{% for page in pages %}
+<section class="sheet">
+  <h1>{{ title }}</h1>
+  <p class="about">{% for key, value in page.header %}<span><b>{{ key }}:</b> {{ value }}</span> {% endfor %}</p>
+  <table>
+    <thead>
+      <tr>{% for g in groups %}<th colspan="{{ g.span }}">{{ g.label }}</th>{% endfor %}</tr>
+      <tr>{% for c in columns %}<th class="{{ c.key }}">{{ c.heading }}</th>{% endfor %}</tr>
+    </thead>
+    <tbody>
+    {% for row in page.rows %}<tr>{% for cell in row %}<td class="{{ cell.key }}">{{ cell.text }}</td>{% endfor %}</tr>
+    {% endfor %}</tbody>
+  </table>
+  <div class="notes">
+    <p>{{ note }}</p>
+    <p>{{ blank_note }}</p>
+    {% if page.transfers %}<p>* CA from a previous school.</p>{% endif %}
+    {% for name, text in page.notes %}<p><b>{{ name }}:</b> {{ text }}</p>{% endfor %}
+  </div>
+</section>
+{% endfor %}
+</html>
