@@ -311,6 +311,7 @@ export async function mount(root, { fetchImpl = fetch, search = typeof location 
       const typed = {
         session: form.session.value.trim(),
         term_name: form.term_name.value,
+        class_year: form.class_year ? form.class_year.value : "",
         subject_id: form.subject_id.value ? Number(form.subject_id.value) : null,
         ca_total: form.ca_total.value.trim(),
         ca_maximum: form.ca_maximum.value.trim(),

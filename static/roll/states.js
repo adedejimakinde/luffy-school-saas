@@ -511,6 +511,8 @@ const TERMS = [
   ["third", "Third term"],
 ];
 
+const CLASS_YEARS = ["JSS 1", "JSS 2", "JSS 3", "SS 1", "SS 2", "SS 3"];
+
 /**
  * CA from the school the child came from: history, shown and added to, never
  * changed or removed. A later row for the same subject and term is the one the
@@ -523,7 +525,7 @@ export function priorSection({ rows = [], may_add = false, subjects = [] } = {},
     ? `<ul class="prior-rows stack-list">${rows
         .map(
           (r) =>
-            `<li${r.replaced ? ' class="replaced"' : ""}><strong>${esc(r.subject)}</strong>, ${esc(r.term)} ${esc(r.session)}: ` +
+            `<li${r.replaced ? ' class="replaced"' : ""}><strong>${esc(r.subject)}</strong>, ${r.class_year ? `${esc(r.class_year)}, ` : ""}${esc(r.term)} ${esc(r.session)}: ` +
             `${esc(r.ca_total)} of ${esc(r.ca_maximum)}. ${esc(r.previous_school_name)}` +
             `${r.previous_school_nsin ? ` (NSIN ${esc(r.previous_school_nsin)})` : ""}` +
             `${r.teacher_name ? `, taught by ${esc(r.teacher_name)}` : ""}. ` +
@@ -543,6 +545,11 @@ export function priorSection({ rows = [], may_add = false, subjects = [] } = {},
         `<select id="prior-term" name="term_name">${TERMS.map(
           ([v, l]) => `<option value="${v}"${typed.term_name === v ? " selected" : ""}>${l}</option>`,
         ).join("")}</select>`,
+        '<label for="prior-year">Class that year</label>',
+        `<select id="prior-year" name="class_year" required><option value="">Choose</option>${CLASS_YEARS.map((l) => {
+          const v = l.replace(" ", "").toLowerCase();
+          return `<option value="${v}"${typed.class_year === v ? " selected" : ""}>${l}</option>`;
+        }).join("")}</select>`,
         '<label for="prior-subject">Subject</label>',
         `<select id="prior-subject" name="subject_id" required>${subjects
           .map(

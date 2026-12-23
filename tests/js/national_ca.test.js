@@ -267,6 +267,26 @@ test("a previous school's CA is history: listed, added to, and never an edit or 
   assert.doesNotMatch(priorSection({ rows: [], may_add: false }), /data-form="prior-ca"/);
 });
 
+test("adding a previous school's CA asks which class they were in that year", () => {
+  const html = priorSection({
+    rows: [
+      {
+        prior_id: 1, session: "2024/2025", term: "First term", subject: "Mathematics", ca_total: 31, ca_maximum: 40,
+        previous_school_name: "Hope College", previous_school_nsin: "", teacher_name: "", class_year: "JSS 1",
+        recorded_by: "Mrs Bello", recorded_on: "2027-01-05", replaced: false,
+      },
+    ],
+    may_add: true,
+    subjects: [{ subject_id: 4, name: "Mathematics" }],
+  });
+
+  assert.match(html, /name="class_year"/);
+  for (const [value, label] of [["jss1", "JSS 1"], ["ss3", "SS 3"]]) {
+    assert.ok(html.includes(`<option value="${value}"`) && html.includes(label), label);
+  }
+  assert.match(html, /JSS 1/);
+});
+
 test("the readiness check's link opens that child's record", () => {
   assert.equal(childAsked("?child=12"), 12);
   assert.equal(childAsked("?child=x"), null);
