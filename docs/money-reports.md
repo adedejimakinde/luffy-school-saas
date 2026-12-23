@@ -200,3 +200,34 @@ reversals and approvals), and income and expenses. The debtor list as PDF too.
 - Income that is not school fees (uniform sales, donations, hall hire).
 - Adding a receipt to an expense after it is recorded.
 - Changing anything in the fee ledger: these pages only read it.
+
+## The tests, and what proves them
+
+`money/tests/`: two schools in every test, with the figures worked out by hand at the top
+of `schools.py`. `tests/js/money.test.js` holds what each page draws, and
+`tests/ui/money_expense.test.js` records an expense with a 12 megapixel receipt photo on a
+360px phone.
+
+Each rule was broken on purpose, its test seen to fail, and the rule put back:
+
+| Broken | What failed |
+|---|---|
+| Reversals left out of the ledger sum | `test_the_total_is_billed_less_discounts_less_payments_plus_reversals` |
+| Earlier terms left out of it | the same |
+| Students who left dropped from the list | `test_a_student_who_left_and_owes_is_in_their_own_section` |
+| Credit set against families who owe | `test_a_family_in_credit_is_not_listed_and_not_set_against_the_rest` |
+| The model lets an expense be changed | `test_the_app_refuses_every_way_of_changing_one` |
+| The trigger on expenses taken away | `test_postgres_refuses_what_goes_around_the_app` |
+| A reversal needs no reason | `test_it_needs_a_reason_at_the_route_and_at_the_database` |
+| A waiting expense counts | `test_a_waiting_expense_does_not_count_and_an_approved_one_does` |
+| An administrator may approve their own (app, then database) | `test_nobody_approves_their_own`, both times |
+| Discounts counted as money received | `test_only_money_received_and_approved_spending_count_and_match_the_ledger` |
+| A payment's reversal not taken off | `test_a_payment_reversed_comes_off_on_the_day_it_was_reversed` |
+| Holiday money left out of the term | `test_every_naira_lands_in_exactly_one_term_the_holiday_in_the_one_that_ended` |
+| Reports open to every member of the school | `test_nobody_else_opens_any` |
+
+The first two rounds found two tests that could not fail: Ada's two reversals were the same
+amount and cancelled out, and the credit test never looked at the total. Both were mended
+and broken again.
+
+`docs/samples/money-*` are Crestfield's own files, as its principal downloads them.

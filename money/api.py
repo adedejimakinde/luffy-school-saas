@@ -290,7 +290,7 @@ def _filters(asked) -> debtors.Filters:
         except NotAnAmount as exc:
             raise _Refused(str(exc))
     if asked.section and asked.section not in (debtors.LEFT, debtors.UNPLACED):
-        if not asked.section.isdigit() or not ClassGroup.objects.filter(pk=int(asked.section)).exists():
+        if not asked.section.isdecimal() or not ClassGroup.objects.filter(pk=int(asked.section)).exists():
             raise Http404(_NOT_HERE)
     return debtors.Filters(section=asked.section, least_kobo=least, earlier_only=asked.earlier_only)
 
