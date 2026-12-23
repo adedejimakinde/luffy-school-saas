@@ -28,11 +28,11 @@ class TheListAddsUpTests(schools.MoneySetUp):
         self.assertEqual(sum(row.owed_kobo for row in found.rows), schools.OWED)
         # The second term's own rows, gross, as the ledger holds them.
         self.assertEqual(w.brought_forward_kobo, 160_000 * N)  # Ada 40,000 and Bisi 120,000
-        self.assertEqual(w.billed_kobo, 375_000 * N)
+        self.assertEqual(w.billed_kobo, 373_000 * N)
         self.assertEqual(w.discounts_kobo, 20_000 * N)
         self.assertEqual(w.payments_kobo, 210_000_50)
         self.assertEqual(w.refunds_kobo, 2_000 * N)
-        self.assertEqual(w.reversals_kobo, -5_000 * N)
+        self.assertEqual(w.reversals_kobo, -3_000 * N)
         self.assertEqual(w.credit_kobo, schools.CHIDI_CREDIT)
         balance = (
             w.brought_forward_kobo + w.billed_kobo - w.discounts_kobo - w.payments_kobo
@@ -80,7 +80,12 @@ class TheListAddsUpTests(schools.MoneySetUp):
         self.assertEqual(found.working.owed_kobo - found.working.credit_kobo, self.ledger())
 
     def test_a_family_in_credit_is_not_listed_and_not_set_against_the_rest(self):
-        self.assertNotIn("Chidi Okafor", [r.student for r in self.listed().rows])
+        found = self.listed()
+
+        self.assertNotIn("Chidi Okafor", [r.student for r in found.rows])
+        self.assertEqual((found.working.owed_kobo, found.working.credit_kobo), (schools.OWED, schools.CHIDI_CREDIT))
+        with connected_to(self.stmarys):
+            self.assertEqual(debtors.total_owed(self.second, periods.in_order()), schools.OWED)
 
     # -- nobody is dropped -----------------------------------------------------
 

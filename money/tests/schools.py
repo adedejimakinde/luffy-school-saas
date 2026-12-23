@@ -7,7 +7,8 @@ St Mary's, in naira, by hand:
               => 40,000 brought forward
       Bisi    billed 150,000, paid 30,000, then left                  => 120,000 owed
     Second term 2025/2026 (from 12 Jan 2026, current)
-      Ada     billed 160,000 and 5,000 more, the 5,000 reversed; paid 60,000.50
+      Ada     billed 160,000 and 3,000 more, the 3,000 reversed; paid 60,000.50
+              (not 5,000: two reversals that cancel out hide a total that forgets them)
               => 40,000 + 160,000 - 60,000.50 = 139,999.50 owed
       Chidi   billed 160,000, discount 20,000, paid 150,000, refunded 2,000
               => 8,000 in credit
@@ -93,7 +94,7 @@ class MoneySetUp(fee_books.FeesApiSetUp):
             fees.charge(self.bisi, self.first, 150_000 * N, narration="Tuition", effective_on=one)
             paid(self.bisi, self.first, 30_000, one)
             fees.charge(self.ada, self.second, 160_000 * N, narration="Tuition", effective_on=two)
-            bus = fees.charge(self.ada, self.second, 5_000 * N, narration="Bus", effective_on=two)
+            bus = fees.charge(self.ada, self.second, 3_000 * N, narration="Bus", effective_on=two)
             fees.reverse_entry(bus, reason="Does not take the bus", recorded_by=self.bursar, effective_on=two)
             self.ada_paid = paid(self.ada, self.second, 60_000.5, two)
             fees.charge(self.chidi, self.second, 160_000 * N, narration="Tuition", effective_on=two)
