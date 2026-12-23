@@ -3,7 +3,7 @@
 A school that signed itself up (`signup`, `docs/signup.md`) lands here, and so
 does one the platform made: one setup flow for both.
 
-1. **Your school**: its state, web address, JSS and SS arms, session and term.
+1. **Your school**: its state, web address, sections and arms, session and term.
    Continue makes the classes, the term, the subjects and the report card
    (`onboarding.build`).
 2. **Add students**: the Excel roll (`accounts.bulk`), or "Add them later".
@@ -89,7 +89,7 @@ STEPS = (
     Step(
         key="school",
         title="Your school",
-        detail="Your JSS and SS arms, this term and your subjects",
+        detail="Your sections and classes, this term and your subjects",
         icon="i-calendar",
         why="We make your classes, this term and your subjects from it, and set up the report card for your state.",
         href="/start/school/",

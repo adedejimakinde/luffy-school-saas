@@ -18,6 +18,7 @@ from django.shortcuts import redirect, render
 from django.utils import timezone
 
 from academics.models import ClassGroup, Term
+from academics.sections import SectionError
 from accounts import bulk
 from accounts.models import LIVE_STATUSES, Membership, MembershipStatus, Role
 from schools.hosts import school_host
@@ -105,7 +106,7 @@ def school_step(request):
         if request.POST.get("autosave") or request.POST.get("adjust"):
             build.save(school, answers)
             if request.POST.get("autosave"):
-                return JsonResponse({"saved": True, **_summary_json(build.summary(answers))})
+                return JsonResponse({"saved": True, **_summary_json(build.summary(answers, school))})
             return redirect("/start/school/")
         errors = build.problems(school, answers, today)
         if not errors:
@@ -113,6 +114,10 @@ def school_step(request):
                 built = build.build_as(request.user, school, answers)
             except build.NotAllowed:
                 return render(request, FLOW, {"state": "not-yours", "current": "start"}, status=403)
+            except SectionError as exc:
+                errors = {"sections": str(exc)}
+                built = None
+        if not errors:
             if built.moved_to:
                 # The school answers on its new address now; the portal's session
                 # goes with the person (`schools.sessions`).
@@ -127,7 +132,8 @@ def school_step(request):
     context = _base(request, progress, "school")
     context.update({
         "answers": answers,
-        "summary": build.summary(answers),
+        "summary": build.summary(answers, school),
+        "sections": build.section_rows(answers),
         "errors": errors,
         "states": nigeria.STATES,
         "ogun": nigeria.OGUN,
@@ -158,6 +164,7 @@ def _summary_json(summary):
         "session": summary.session,
         "term": summary.term,
         "report_card": summary.report_card,
+        "subject_list": summary.subject_list,
     }
 
 

@@ -35,6 +35,7 @@ from django.utils import timezone
 from ninja import Query, Router, Schema
 
 from academics.models import ClassGroup, ClassPlacement, Term
+from academics.sections import view_for
 from accounts.models import Membership, Role, User
 from accounts.session import session_auth
 
@@ -499,13 +500,17 @@ def books(request, term_id: Optional[int] = None):
     classes = []
     school_owes = outstanding.total([])
     if term is not None:
-        groups = list(
+        view = view_for(request)
+        groups = list(view.classes(
             ClassGroup.objects.annotate(children=Count("placements", filter=Q(placements__term=term)))
-            .filter(children__gt=0)
+            .filter(children__gt=0, hidden_by_section=False)
             .order_by("level", "name")
-        )
+        ))
         money = _class_money(term)
         owing_rows = outstanding.owing(term)
+        if not view.plain:
+            shown = {g.pk for g in groups}
+            owing_rows = {sid: row for sid, row in owing_rows.items() if row.class_group_id in shown}
         school_owes = outstanding.total(owing_rows)
         owes = outstanding.by_class(owing_rows)
         nothing = outstanding.total([])
@@ -1084,7 +1089,7 @@ def bills(request, term_id: Optional[int] = None):
                 lines=bills_here[g.pk].line_count if g.pk in bills_here else 0,
                 total_kobo=(bills_here[g.pk].total or 0) if g.pk in bills_here else 0,
             )
-            for g in ClassGroup.objects.filter(is_active=True)
+            for g in view_for(request).classes(ClassGroup.objects.filter(is_active=True))
             .annotate(children=Count("placements", filter=Q(placements__term=term)))
             .order_by("level", "name")
         ]

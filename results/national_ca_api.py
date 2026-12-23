@@ -14,6 +14,7 @@ from ninja import Router, Schema
 from academics import national
 from academics.models import ClassGroup, ClassPlacement, Term, TermName
 from accounts.session import session_auth
+from schools.sections import SECONDARY, runs_secondary
 
 from . import national_ca
 from .models import ResultSheet
@@ -163,6 +164,8 @@ def _gate(request):
     school = _school_of(request)
     if not national_ca.may_use(request.user, school):
         return school, (403, MessageOut(detail=national_ca.MAY_NOT_USE))
+    if not runs_secondary(school):
+        return school, (403, MessageOut(detail=national_ca.NOT_SECONDARY))
     return school, None
 
 
@@ -184,7 +187,7 @@ def door(request):
             TermOut(term_id=t.pk, session=t.session, name=t.name, label=TermName(t.name).label, is_current=t.is_current)
             for t in national_ca.terms_offered()
         ],
-        classes=[ClassOut(class_group_id=g.pk, name=g.name) for g in ClassGroup.objects.filter(is_active=True)],
+        classes=[ClassOut(class_group_id=g.pk, name=g.name) for g in national_ca.classes_for()],
         may_mark_uploaded=national_ca.may_mark_uploaded(request.user, school),
         may_reopen=national_ca.may_reopen(request.user, school),
         numbers=national.numbers_payload(school, with_staff=keeps),
@@ -335,7 +338,7 @@ def _prior_out(request, school, child) -> PriorOut:
             for r in national_ca.prior_ca_for(child.pk)
         ],
         may_add=national_ca.may_add_prior_ca(request.user, school),
-        subjects=[SubjectOut(subject_id=s.pk, name=s.name) for s in Subject.objects.filter(is_active=True)],
+        subjects=[SubjectOut(subject_id=s.pk, name=s.name) for s in Subject.objects.filter(is_active=True, section=SECONDARY)],
     )
 
 

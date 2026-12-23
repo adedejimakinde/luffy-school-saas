@@ -11,7 +11,7 @@ const note = (n) => (n ? `<p class="note" role="alert">${esc(n.detail)}</p>` : "
 const formClass = (base, n) => `${base}${n ? ` ${esc(n.kind)}` : ""}`;
 
 /** The first screen: who is class teacher of each class, and the subjects. */
-export function overview({ term = null, subjects = [], classes = [], teachers = [], notes = {} } = {}) {
+export function overview({ term = null, subjects = [], classes = [], teachers = [], sections = [], notes = {} } = {}) {
   return [
     '<section class="state state-teaching" data-state="teaching">',
     "<h1>Subjects and teachers</h1>",
@@ -23,12 +23,12 @@ export function overview({ term = null, subjects = [], classes = [], teachers = 
     '<p class="hint">The class teacher submits the class&#39;s results and signs its report cards.</p>',
     classes.length
       ? `<ul class="classes">${classes.map((c) => classTeacherRow(c, teachers, notes["class" + c.class_group_id])).join("")}</ul>`
-      : '<p class="blank">No classes yet. Open them on the Setup page.</p>',
+      : `<p class="blank">No classes yet. ${sections.length ? '<a href="/setup/sections/">Add them under School sections</a>' : "Open them on the Setup page"}.</p>`,
     teachers.length ? "" : '<p class="hint">No teachers yet. Invite them on the Staff page.</p>',
 
     '<h2 id="subjects">Subjects</h2>',
     subjects.length
-      ? `<ul class="subjects-list">${subjects.map(subjectRow).join("")}</ul>`
+      ? `<ul class="subjects-list">${subjects.map((s) => subjectRow(s, sections)).join("")}</ul>`
       : '<p class="blank">No subjects yet.</p>',
     `<form class="${formClass("new-subject", notes.subject)}" data-form="subject">`,
     "<h3>Add a subject</h3>",
@@ -36,6 +36,9 @@ export function overview({ term = null, subjects = [], classes = [], teachers = 
     '<input id="subject_name" name="name" placeholder="Mathematics" maxlength="100" required>',
     '<label for="subject_code">Short code</label>',
     '<input id="subject_code" name="code" placeholder="MTH" maxlength="16" required>',
+    sections.length > 1
+      ? `<label for="subject_section">Section</label><select id="subject_section" name="section">${sections.map((x) => `<option value="${esc(x.key)}">${esc(x.label)}</option>`).join("")}</select>`
+      : "",
     '<button type="submit">Add the subject</button>',
     note(notes.subject),
     "</form>",
@@ -61,11 +64,34 @@ function classTeacherRow(c, teachers, n) {
   ].join("");
 }
 
-function subjectRow(s) {
+/** The section a subject is taught in, as the school sent it; none in a secondary school. */
+const sectionOf = (s, sections) => (sections || []).find((x) => x.key === s.section);
+
+/** "Primary 1 and Primary 2", or "Every level": which levels take a subject. */
+function takenBy(s, section) {
+  const names = section.levels.filter((l) => (s.levels || []).includes(l.number)).map((l) => l.name);
+  return names.length ? names.join(", ") : "Every level";
+}
+
+/** The levels that take it, a box each. All ticked is every level, now and later. */
+function levelBoxes(s, section) {
+  const some = (s.levels || []).length > 0;
+  return [
+    `<fieldset><legend>Which levels in ${esc(section.label)} take it</legend>`,
+    section.levels
+      .map((l) => `<label class="choice"><input type="checkbox" name="level" value="${esc(l.number)}"${!some || s.levels.includes(l.number) ? " checked" : ""}> <span>${esc(l.name)}</span></label>`)
+      .join(""),
+    "</fieldset>",
+  ].join("");
+}
+
+function subjectRow(s, sections) {
+  const section = sectionOf(s, sections);
   return [
     `<li class="group${s.is_active ? "" : " inactive"}">`,
     `<span class="name">${esc(s.name)}</span>`,
     `<span class="level">${esc(s.code)} &middot; ${esc(s.papers.length)} ${s.papers.length === 1 ? "paper" : "papers"} this term</span>`,
+    section ? `<span class="level">${sections.length > 1 ? `${esc(section.label)}: ` : ""}${esc(takenBy(s, section))}</span>` : "",
     s.is_active ? "" : '<span class="standing">No longer taught</span>',
     `<button type="button" data-action="open-subject" data-subject="${esc(s.subject_id)}">Open</button>`,
     "</li>",
@@ -73,10 +99,12 @@ function subjectRow(s) {
 }
 
 /** One subject: its details, this term's papers, and the ways to remove it. */
-export function subject(s, { editing = null, confirming = null, notes = {} } = {}) {
+export function subject(s, { editing = null, confirming = null, sections = [], notes = {} } = {}) {
+  const section = sectionOf(s, sections);
   return [
     '<section class="state state-subject" data-state="subject">',
     '<button type="button" class="again" data-action="back">All subjects</button>',
+    section ? `<p class="hint">${esc(section.label)}</p>` : "",
     `<h1>${esc(s.name)}</h1>`,
     `<form class="${formClass("edit-subject", notes.subject)}" data-form="subject-edit" data-subject="${esc(s.subject_id)}">`,
     '<label for="name">Name</label>',
@@ -84,10 +112,23 @@ export function subject(s, { editing = null, confirming = null, notes = {} } = {
     '<label for="code">Short code</label>',
     `<input id="code" name="code" value="${esc(s.code)}" maxlength="16" required>`,
     `<label class="choice"><input type="checkbox" name="retired"${s.is_active ? "" : " checked"}> <span>No longer taught</span></label>`,
+    section ? levelBoxes(s, section) : "",
     '<button type="submit">Save</button>',
     note(notes.subject),
     "</form>",
 
+    section && !section.papers
+      ? '<h2 id="papers">Papers this term</h2><p class="blank">Nursery report coming soon. Its subjects are for the timetable until then.</p>'
+      : papers(s, editing, confirming, notes),
+
+    "<h2>Remove</h2>",
+    removeSubject(s, confirming, notes.remove),
+    "</section>",
+  ].join("");
+}
+
+function papers(s, editing, confirming, notes) {
+  return [
     '<h2 id="papers">Papers this term</h2>',
     s.papers.length
       ? `<ul class="classes">${s.papers.map((p) => paperRow(p, editing, confirming, notes["paper" + p.assessment_id])).join("")}</ul>`
@@ -101,10 +142,6 @@ export function subject(s, { editing = null, confirming = null, notes = {} } = {
     '<button type="submit">Add the paper</button>',
     note(notes.paper),
     "</form>",
-
-    "<h2>Remove</h2>",
-    removeSubject(s, confirming, notes.remove),
-    "</section>",
   ].join("");
 }
 

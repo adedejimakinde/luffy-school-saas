@@ -49,7 +49,7 @@ from messaging.models import CodeDeliveryOutcome, FakeMessage, Outcome
 from messaging.providers import Outbound, Refused
 from messaging.tests.fake import SendsThroughTheFake
 from schools import crestfield, demo_slugs, quiet
-from schools.crestfield import people, questions
+from schools.crestfield import people, questions, young
 from schools.models import Domain, School
 from schools.tests.tenants import connected_to, make_school
 
@@ -158,8 +158,8 @@ class DemoSchoolTests(OwnFilesRoot, TestCase):
         self.assertTrue(school.sales_demo)
         self.assertEqual(list(Domain.objects.filter(tenant=school).values_list("domain", flat=True)), [DEMO])
         roles = list(Membership.objects.filter(school=school, status=MembershipStatus.ACTIVE).values_list("role", flat=True))
-        self.assertEqual(roles.count(Role.STUDENT), 12 * PER_CLASS)
-        self.assertEqual(roles.count(Role.TEACHER), 15)
+        self.assertEqual(roles.count(Role.STUDENT), (12 + len(young.CLASSES)) * PER_CLASS)
+        self.assertEqual(roles.count(Role.TEACHER), 15 + len(young.TEACHERS))
         for role in (Role.PRINCIPAL, Role.VICE_PRINCIPAL_ACADEMIC, Role.ADMIN, Role.BURSAR):
             self.assertEqual(roles.count(role), 1, role)
         self.assertIsNotNone(school.setup_completed_at, "every setup step holds, so it is written down")
@@ -169,15 +169,20 @@ class DemoSchoolTests(OwnFilesRoot, TestCase):
         from schoolsite.services import live_revision
 
         with schema_context(school.schema_name):
-            states = dict(ResultSheet.objects.values_list("class_group__name", "state"))
+            secondary = {name for name, _ in crestfield.CLASSES}
+            states = dict(
+                ResultSheet.objects.filter(class_group__name__in=secondary).values_list("class_group__name", "state")
+            )
             self.assertEqual(sorted(n for n, s in states.items() if s == "released"), sorted(crestfield.RELEASED))
             self.assertEqual(sorted(n for n, s in states.items() if s == "draft"), sorted(crestfield.OPEN))
-            self.assertEqual(ReleasedCard.objects.count(), len(crestfield.RELEASED) * PER_CLASS)
-            self.assertEqual({c.template for c in ReleasedCard.objects.all()}, {"ogun"})
+            cards = ReleasedCard.objects.filter(class_group_name__in=secondary)
+            self.assertEqual(cards.count(), len(crestfield.RELEASED) * PER_CLASS)
+            self.assertEqual({c.template for c in cards}, {"ogun"})
             # Every paper of every subject each child's class takes.
             papers = sum(len(crestfield.subjects_of(name)) * 4 for name, _ in crestfield.CLASSES)
-            self.assertEqual(Score.objects.count(), papers * PER_CLASS)
-            self.assertEqual(Register.objects.count(), 12 * len(crestfield.term_dates(timezone.localdate())[3]))
+            marks = Score.objects.exclude(assessment__subject__section="primary")
+            self.assertEqual(marks.count(), papers * PER_CLASS)
+            self.assertEqual(Register.objects.count(), (12 + len(young.CLASSES)) * len(crestfield.term_dates(timezone.localdate())[3]))
             self.assertTrue(FeeLedgerEntry.objects.filter(kind="payment").exists())
             self.assertIsNotNone(live_revision(school), "the website is published")
             from cbt.models import ExamPin
@@ -232,6 +237,31 @@ class DemoSchoolTests(OwnFilesRoot, TestCase):
                 ],
             )
             self.assertFalse(TestRelease.objects.exists())
+
+    def test_its_nursery_and_primary_are_marked_by_their_class_teachers(self):
+        """`schools.crestfield.young`: one primary class released on the Standard card, one
+        waiting for the principal, one still open, and nursery with registers and no results."""
+        from results.models import ReleasedCard, ResultSheet
+
+        self.assertEqual(self.school.sections, ["nursery", "primary", "junior", "senior"])
+        with schema_context(self.school.schema_name):
+            states = dict(
+                ResultSheet.objects.filter(class_group__section__in=["nursery", "primary"]).values_list(
+                    "class_group__name", "state"
+                )
+            )
+            self.assertEqual(sorted(states), ["Primary 1", "Primary 3", "Primary 6"])
+            self.assertEqual([n for n, s in states.items() if s == "released"], list(young.RELEASED))
+            self.assertEqual([n for n, s in states.items() if s == "draft"], list(young.OPEN))
+            cards = list(ReleasedCard.objects.filter(class_group_name__in=young.RELEASED))
+            self.assertEqual(len(cards), PER_CLASS)
+            self.assertEqual({(c.template, c.position_printed) for c in cards}, {("standard", False)})
+            keepers = {self.member(key).user_id for key in ("p1", "p3", "p6")}
+            marks = Score.objects.filter(assessment__subject__section="primary")
+            self.assertEqual(set(marks.values_list("recorded_by_id", flat=True)), keepers)
+            self.assertFalse(Score.objects.filter(assessment__subject__section="nursery").exists())
+            pupils = Membership.objects.filter(school=self.school, reference__isnull=False, role=Role.STUDENT)
+            self.assertTrue(all(name.isascii() for name in pupils.values_list("user__full_name", flat=True)))
 
     def test_the_money_pages_have_something_to_show(self):
         """A balance from last session, a student who left owing, two terms of expenses and

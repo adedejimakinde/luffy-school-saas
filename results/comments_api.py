@@ -41,12 +41,13 @@ from django.shortcuts import get_object_or_404
 from ninja import Router, Schema
 
 from academics.models import ClassGroup, ClassPlacement, Term
+from academics.sections import view_for
 from accounts.models import Membership, Role
 from accounts.session import session_auth
 
 from . import comments as comments_service
 from . import ratings as ratings_service
-from .models import CommentAuthor, Trait, TraitGroup
+from .models import CardTemplate, CommentAuthor, Trait, TraitGroup
 
 router = Router(auth=session_auth)
 
@@ -256,8 +257,8 @@ def classes(request):
         term=str(term) if term else None,
         classes=[
             ClassChoiceOut(class_group_id=group.pk, class_group=group.name)
-            for group in ClassGroup.objects.filter(is_active=True).order_by(
-                "level", "name"
+            for group in view_for(request).reported(
+                ClassGroup.objects.filter(is_active=True).order_by("level", "name")
             )
         ],
     )
@@ -409,7 +410,7 @@ def child(request, student_membership_id: int):
     from . import oyo
 
     open_day = None
-    if oyo.is_oyo_term(term):
+    if oyo.scheme_for(term, group) == CardTemplate.OYO:
         open_day = OpenDayOut(
             value=open_day_service.mark_of(membership, term),
             may_edit=theirs,

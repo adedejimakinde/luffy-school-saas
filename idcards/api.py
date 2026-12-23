@@ -28,6 +28,7 @@ from django.utils import timezone
 from ninja import Router, Schema
 
 from academics.models import ClassGroup, ClassPlacement, Term
+from academics.sections import view_for
 from accounts.models import LIVE_STATUSES, Membership, Role
 from accounts.session import session_auth
 from typography import keep_together
@@ -178,7 +179,7 @@ def overview(request, term_id: Optional[int] = None):
         counts = _counts(school, term)
         classes = [
             ClassOut(id=g.pk, name=g.name, students=counts.get(g.pk, 0))
-            for g in ClassGroup.objects.filter(is_active=True)
+            for g in view_for(request).classes(ClassGroup.objects.filter(is_active=True))
         ]
     prints = [_line(p, request.user) for p in IdCardPrint.objects.all()[:LOG_LENGTH]]
     ends = cards.session_ends_on(term.session) if term is not None else None

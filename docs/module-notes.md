@@ -381,3 +381,110 @@ neither shows.
   same here as on the child's account: marked Reversed, with the reason, who
   and when. It reads only; nothing on it changes the books. A child's name
   links to their account on `/fees/`.
+
+## `tests/app.js`
+
+**`checked`**
+
+The ticked boxes called `name`. A form without `querySelectorAll` (a test's) gives "1,2".
+
+**`withOptionPicture`**
+
+`values` with option `i`'s picture set to `picture` (the upload's answer) or taken away.
+
+**`formValues`**
+
+What the form holds, with every picture it shows: the question's and the options'.
+
+**`optionPicturesFrom`**
+
+Each option's picture as the form holds it, `{ image_key, image_alt }` in the order of
+the options; `[]` when no option has one, which is what the school reads as "none".
+
+**`shownOptionPictures`**
+
+The options' pictures the form shows now (each the upload's answer, or null): kept in
+`values.option_shown` while the form is open, so a redraw keeps every preview.
+
+## `tests/states.js`
+
+**`chosen`**
+
+How its questions are chosen, for who writes it; on a draft, the way to change it.
+
+**`optionPicture`**
+
+An option's picture where a page lists options: its own `<img>`, its description its `alt`.
+
+**`optionPicturesOf`**
+
+Each option's picture as the form shows it: `{ picture, image_alt }`, where `picture` is
+the upload's answer (`key`, `url`, `state`, `error`) or null. From the bank's question,
+or from what the form holds (`option_shown`, beside the typed `option_pictures`).
+
+## `tests/tests.css`
+
+**`.option-picture`**
+
+An option's picture: its own line under the option's words, never wider than the column.
+
+Tests: the layout `setup/setup.css` does not already give. Colours, type and
+controls are `web/design.css`'s tokens; nothing here declares a colour of its own.
+
+Every row wraps rather than squeezes, so a 320px phone and text at 200% keep each
+question, option and button on its own line.
+
+## `setup/states.js`
+
+**`shape`**
+
+The school's shape: its terms and its class groups.
+
+**Exactly one term is marked current, and the others offer to become it.**
+The constraint behind that is `one_current_term`, and the server clears the
+old one in the same transaction, so the screen never has to ask anybody to
+unset a term first, and never shows two as current.
+
+**`termRow`**
+
+One term.
+
+`school_days` is `numberOrBlank()` and not `||` with a dash: a term declared as
+having nought teaching days is a real (if odd) statement, and one nobody has
+declared yet is a different one. Truthiness cannot tell them apart, which is
+the same care the card page takes with attendance.
+
+**`oyoSetup`**
+
+The Oyo State template's own setup, in one section drawn only while the
+school prints that sheet: the register fill, the Ministry approval no., and
+the day of each term's Open Day.
+
+**`termChange`**
+
+The review before a term is made current (audit G-01): each class, how many
+children are carried into the new term with it, and by name everyone who is
+not. Nothing has been changed when this is on the screen; the two buttons
+under it are the only way on.
+
+A term of another session carries nothing (that is Promotion, a separate
+step) and the panel says so in the server's words before it offers the switch.
+
+**`newTermForm`**
+
+Opening a term's record.
+
+It does **not** offer "and make it current" as a checkbox. Those are two
+decisions, and a school opening next term's record while this one is still
+being taught is the ordinary case: a checkbox defaulting either way would
+be wrong for somebody.
+
+**`cardLook`**
+
+The report card's look: the school's crest and its one colour. Both optional.
+
+The preview is the card's own header in miniature: on white, the crest or,
+with none, the initials in a circle of the colour, the name in the colour,
+and the colour's rule under it. The colour is the school's, from the API,
+which is why it may be written into a `style`: it is data here, not a
+design choice.

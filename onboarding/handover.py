@@ -126,7 +126,7 @@ def welcome_message(*, admin_name: str, school_name: str, host: Optional[str], s
     )
     sign_in = f" at https://{portal}/staff-sign-in/" if portal else ""
     lines.append(f"2. Sign in{sign_in}. Classnode opens your setup at the step you are on.")
-    lines.append("3. Step 1 of 3 is your school: your JSS and SS arms and this term. It takes about three minutes.")
+    lines.append("3. Step 1 of 3 is your school: your sections, their classes and this term. It takes about three minutes.")
     lines.append("")
     lines.append("Each step says what to do, and you can stop and come back at any time.")
     lines.append("")

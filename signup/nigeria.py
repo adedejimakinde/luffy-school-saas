@@ -1,4 +1,4 @@
-"""What setup step 1 knows about a Nigerian secondary school before it is told.
+"""What setup step 1 knows about a Nigerian school before it is told.
 
 The states, the term a date falls in, the classes a choice of arms makes, and
 the usual subjects. All plain data and pure functions, so every rule is tested
@@ -8,6 +8,8 @@ from and what a school can change afterwards.
 
 from dataclasses import dataclass
 from datetime import date, timedelta
+
+from schools.sections import JUNIOR, NURSERY, PRIMARY, SECONDARY, SENIOR, levels
 
 #: The 36 states and the Federal Capital Territory, as a school writes them.
 STATES = (
@@ -115,39 +117,52 @@ def session_choices(today: date) -> list:
 
 # -- classes ---------------------------------------------------------------------
 
-#: The two sections a secondary school runs, in order: (key, name, years).
+#: The sections a school may run, in order: (key, name, years).
 SECTIONS = (
+    ("nursery", "Nursery", ("Creche", "Pre-nursery", "Nursery 1", "Nursery 2")),
+    ("primary", "Primary", tuple(f"Primary {n}" for n in range(1, 7))),
     ("jss", "Junior secondary", ("JSS 1", "JSS 2", "JSS 3")),
     ("ss", "Senior secondary", ("SS 1", "SS 2", "SS 3")),
 )
+#: Step 1's key for each section, and the section itself (`schools.sections`).
+SECTION_OF = {"nursery": NURSERY, "primary": PRIMARY, "jss": JUNIOR, "ss": SENIOR}
 MAX_ARMS = 8
 ARM_LETTERS = "ABCDEFGH"
 
 
-def class_names(arms: dict) -> list:
+def _years(school) -> dict:
+    """`{key: [(name, level)]}`: each section's levels, in the school's own words."""
+    return {
+        key: [(lv.name, lv.number) for lv in levels(school, section) if lv.on]
+        for key, section in SECTION_OF.items()
+    }
+
+
+def class_names(arms: dict, school=None) -> list:
     """`[(name, level)]` for `{"jss": 3, "ss": 2}`: JSS 1A, JSS 1B, JSS 1C, ...
 
     One arm is the year's own name ("JSS 1"); two or more take letters. The
     level orders the years, JSS 1 first, so the roll and the registers list the
-    classes as a school reads them."""
+    classes as a school reads them. Nursery and primary come before JSS 1
+    (`schools.sections`, "level numbers"), under the names `school` has given them."""
     out = []
-    level = 0
-    for key, _name, years in SECTIONS:
+    years = _years(school)
+    for key, _name, _usual in SECTIONS:
         n = int(arms.get(key) or 0)
-        for year in years:
-            level += 1
+        for year, level in years[key]:
             if n <= 0:
                 continue
             if n == 1:
                 out.append((year, level))
             else:
-                out.extend((f"{year}{ARM_LETTERS[i]}", level) for i in range(min(n, MAX_ARMS)))
+                gap = "" if year[-1].isdigit() else " "
+                out.extend((f"{year}{gap}{ARM_LETTERS[i]}", level) for i in range(min(n, MAX_ARMS)))
     return out
 
 
-def class_range(arms: dict) -> str:
+def class_range(arms: dict, school=None) -> str:
     """"JSS 1A to SS 3B", the first and last class, or "" for none."""
-    names = [name for name, _ in class_names(arms)]
+    names = [name for name, _ in class_names(arms, school)]
     if not names:
         return ""
     return names[0] if len(names) == 1 else f"{names[0]} to {names[-1]}"
@@ -183,12 +198,37 @@ SUBJECTS = (
     ("Literature in English", "LIT", "humanities", {"ss"}),
     ("Geography", "GEO", "humanities", {"ss"}),
 )
+#: Primary's own list, with its own papers: Primary's Mathematics is not JSS's.
+PRIMARY_SUBJECTS = (
+    ("English Language", "ENG"),
+    ("Mathematics", "MTH"),
+    ("Basic Science and Technology", "BST"),
+    ("Social Studies", "SOS"),
+    ("Civic Education", "CVE"),
+    ("Cultural and Creative Arts", "CCA"),
+    ("Physical and Health Education", "PHE"),
+    ("Computer Studies", "CMP"),
+    ("Pre-vocational Studies", "PVS"),
+    ("Christian Religious Studies", "CRS"),
+    ("Islamic Religious Studies", "IRS"),
+    ("Verbal Reasoning", "VRE"),
+    ("Quantitative Reasoning", "QRE"),
+)
+#: Nursery's, for its timetable. They have no papers: nursery's report is not made yet.
+NURSERY_SUBJECTS = (
+    ("Number Work", "NUM"),
+    ("Letter Work", "LET"),
+    ("Rhymes and Songs", "RHY"),
+    ("Social Habits", "SHB"),
+    ("Health Habits", "HHB"),
+    ("Creative Arts", "CRA"),
+)
 _LANGUAGE_CODES = {"Yoruba": "YOR", "Igbo": "IGB", "Hausa": "HAU"}
 
 
 def subjects_for(arms: dict, state: str) -> list:
-    """`[(name, code, department)]` for the sections chosen, with the state's language."""
-    chosen = {key for key, _n, _y in SECTIONS if int(arms.get(key) or 0) > 0}
+    """`[(name, code, department)]` for JSS and SS as chosen, with the state's language."""
+    chosen = {key for key in ("jss", "ss") if int(arms.get(key) or 0) > 0}
     out = [(n, c, d) for n, c, d, sections in SUBJECTS if sections & chosen]
     language = language_of(state)
     if chosen and language:
@@ -196,15 +236,27 @@ def subjects_for(arms: dict, state: str) -> list:
     return out
 
 
+def usual_subjects(group: str, state: str, arms: dict = None) -> list:
+    """`[(name, code, department)]` for one section group (`schools.sections.GROUPS`)."""
+    if group == SECONDARY:
+        return subjects_for(arms or {"jss": 1, "ss": 1}, state)
+    if group == NURSERY:
+        return [(n, c, "") for n, c in NURSERY_SUBJECTS]
+    language = language_of(state)
+    named = PRIMARY_SUBJECTS + (((language, _LANGUAGE_CODES[language]),) if language else ())
+    return [(n, c, "") for n, c in named]
+
+
 #: The Standard card's papers for a new school: two tests and the exam, the
 #: 40 and 60 most Nigerian secondary schools use. The Ogun card brings its own
-#: four (`results.ogun.ASSESSMENTS`). A school changes either under Teaching.
+#: four (`results.ogun.ASSESSMENTS`). Primary starts with the same three. A school changes either under Teaching.
 STANDARD_PAPERS = (("1st Test", 20), ("2nd Test", 20), ("Exam", 60))
 
 
 __all__ = [
     "OGUN",
     "SECTIONS",
+    "SECTION_OF",
     "STANDARD_PAPERS",
     "STATES",
     "SUBJECTS",
@@ -217,4 +269,5 @@ __all__ = [
     "session_choices",
     "subjects_for",
     "term_for",
+    "usual_subjects",
 ]

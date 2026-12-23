@@ -141,7 +141,7 @@ class Guardian:
     children: list
 
 
-def _people(rng):
+def pick_people(rng):
     roll = rng.randrange(100)
     for people, weight in PEOPLES:
         if roll < weight:
@@ -180,7 +180,7 @@ def roll(class_names, per_class, seed):
                 people, surname = sibling_of.people, sibling_of.surname
             else:
                 sibling_of = None
-                people = _people(rng)
+                people = pick_people(rng)
                 surname = rng.choice(SURNAMES[people])
             sex = rng.choice(("female", "male"))
             first = rng.choice(FIRST[(people, sex)])
@@ -212,6 +212,7 @@ __all__ = [
     "PARENT_CHILDREN",
     "TEACHERS",
     "guardian_phone",
+    "pick_people",
     "roll",
     "staff_email",
 ]

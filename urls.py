@@ -18,6 +18,7 @@ routing rather than by a check inside a view somebody could forget to add.
 from django.urls import path
 
 from api import api
+from academics.section_views import choose_section, section_page, sections_page
 from academics.views import promotion_page, setup_page
 from accounts.password_views import forgot_password_page, reset_password_page
 from accounts.views import (
@@ -140,6 +141,11 @@ urlpatterns = [
     path("welcome/<str:token>/", signup_handoff, name="signup-handoff"),
     path("help/", help_page, name="help"),
     path("setup/", setup_page, name="school-setup"),
+    # School sections (docs/sections.md): what the school runs, one section's own
+    # settings, and the switcher's form.
+    path("setup/sections/", sections_page, name="school-sections"),
+    path("setup/sections/<slug:section>/", section_page, name="school-section"),
+    path("section/", choose_section, name="choose-section"),
     # Subjects, this term's papers and the class teachers: the office's, beside setup.
     path("teaching/", teaching_page, name="teaching"),
     # Who teaches which subject to which class: the principal's, read by the office too.

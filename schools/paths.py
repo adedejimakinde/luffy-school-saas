@@ -70,6 +70,8 @@ PORTAL = frozenset(
         "reset-password",
         "results",
         "roll",
+        # Where the section switcher sends its choice (`academics.section_views`). A post only.
+        "section",
         "setup",
         "sign-in",
         "sign-out",

@@ -15,6 +15,7 @@ from ninja import Router, Schema
 from academics.models import ClassGroup, Term
 from accounts.session import session_auth
 from gradebook.models import Subject
+from schools.sections import SECONDARY, sections_in
 
 from . import ogsera
 
@@ -119,8 +120,8 @@ def door(request):
         term=str(term) if term else None,
         fields=[ChoiceOut(key=k, label=v) for k, v in ogsera.field_choices()],
         mapping=[MappedOut(heading=saved.headings.get(k, k), field=v) for k, v in saved.columns.items()],
-        classes=[PickOut(id=g.pk, name=g.name) for g in ClassGroup.objects.filter(is_active=True)],
-        subjects=[PickOut(id=s.pk, name=s.name) for s in Subject.objects.filter(is_active=True)],
+        classes=[PickOut(id=g.pk, name=g.name) for g in ClassGroup.objects.filter(is_active=True, section__in=sections_in(SECONDARY))],
+        subjects=[PickOut(id=s.pk, name=s.name) for s in Subject.objects.filter(is_active=True, section=SECONDARY)],
     )
 
 
@@ -157,9 +158,11 @@ def _run(request, *, fill):
     upload, problem = _file(request)
     if problem:
         return problem
-    group = get_object_or_404(ClassGroup, pk=request.POST.get("class_group_id") or 0)
+    group = get_object_or_404(
+        ClassGroup, pk=request.POST.get("class_group_id") or 0, section__in=sections_in(SECONDARY)
+    )
     subject_id = request.POST.get("subject_id") or None
-    subject = get_object_or_404(Subject, pk=subject_id) if subject_id else None
+    subject = get_object_or_404(Subject, pk=subject_id, section=SECONDARY) if subject_id else None
     replace = request.POST.get("replace") in ("1", "true", "on")
     try:
         check, content = ogsera.run(

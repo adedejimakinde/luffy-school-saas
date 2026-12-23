@@ -21,9 +21,11 @@ from django.utils.text import slugify
 from ninja import Field, Router, Schema
 
 from academics.models import ClassGroup, Term
+from academics.sections import view_for
 from accounts.models import Membership, Role
 from accounts.session import session_auth
 from gradebook.models import Subject, SubjectTeacher
+from schools.sections import group_of
 
 from . import bell, filling, grid, printing, publish, services
 from .models import Lesson, Publication, Room, Weekday
@@ -449,22 +451,24 @@ def index(request, term_id: Optional[int] = None):
     )
     if term is None:
         return out
+    view = view_for(request)
     if not editing:
         if live is not None:
             views = publish.lessons_of(live)
-            out.classes = [NamedOut(**row) for row in live.classes]
+            shown = view.shown_ids()
+            out.classes = [NamedOut(**row) for row in live.classes if shown is None or row["id"] in shown]
             out.teachers = _by_name({v.teacher_id: v.teacher for v in views})
             out.rooms = sorted({v.room for v in views if v.room})
         return out
 
     rooms = list(Room.objects.all())
-    out.classes = [NamedOut(id=g.pk, name=g.name) for g in ClassGroup.objects.filter(is_active=True)]
+    out.classes = [NamedOut(id=g.pk, name=g.name) for g in view.classes(ClassGroup.objects.filter(is_active=True))]
     out.teachers = _by_name(services.live_teachers())
     out.rooms = [r.name for r in rooms if r.is_active]
     out.all_rooms = [RoomOut(id=r.pk, name=r.name, is_active=r.is_active) for r in rooms]
     out.subjects = [
-        SubjectOut(id=s.pk, name=s.name, code=s.code)
-        for s in Subject.objects.filter(is_active=True).order_by("name")
+        SubjectOut(id=s.pk, name=view.subject_name(s), code=s.code)
+        for s in view.subjects(Subject.objects.filter(is_active=True).order_by("name"))
     ]
     out.revision = services.revision_of(term)
     out.has_bell = publish.draft_bell_exists(term)
@@ -707,7 +711,8 @@ def read_targets(request, term_id: int, class_group_id: int):
             subject_id=s.pk, subject=s.name, target=targets.get((group.pk, s.pk), 0),
             placed=placed[(group.pk, s.pk)], teachers=sorted(teachers.get(s.pk, [])),
         )
-        for s in Subject.objects.filter(is_active=True).order_by("name")
+        for s in Subject.objects.filter(is_active=True, section=group_of(group.section)).order_by("name")
+        if s.taken_by(group)
     ])
 
 
@@ -856,7 +861,11 @@ def print_sheets(
             version.classes if version is not None
             else [{"id": g.pk, "name": g.name} for g in ClassGroup.objects.filter(is_active=True)]
         )
-        sheets = [printing.Sheet(r["name"], [v for v in views if r["id"] in v.class_ids], by) for r in rows]
+        shown = view_for(request).shown_ids()
+        sheets = [printing.Sheet(r["name"], [v for v in views if r["id"] in v.class_ids], by)
+            for r in rows
+            if shown is None or r["id"] in shown
+        ]
     else:
         sheets = [
             printing.Sheet(row.name, [v for v in views if v.teacher_id == row.id], by)

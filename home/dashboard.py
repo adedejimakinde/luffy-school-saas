@@ -33,6 +33,7 @@ from typing import Optional
 from django.utils import timezone
 
 from academics.services import PLACEMENT_ROLES, SETUP_ROLES
+from academics.sections import PLAIN
 from accounts.models import MEMBERSHIP_GRANTING_ROLES, STAFF_ROLES, Role
 from attendance.absences import VIEWING_ROLES as SCHOOL_ATTENDANCE_ROLES
 from attendance.services import MARKING_ROLES as REGISTER_ROLES
@@ -41,6 +42,7 @@ from fees.authority import WRITING_ROLES as FEE_KEEPING_ROLES
 from gradebook.services import MARK_ENTERING_ROLES
 from results import services as chain
 from results.comments_api import VIEWING_ROLES as REMARK_ROLES
+from schools.sections import ALL, NURSERY, SECONDARY, child_word, group_of, levels
 from typography import NBSP, keep_together
 
 from . import charts
@@ -156,6 +158,8 @@ class Scope:
     classes: frozenset
     whole_school: bool
     names: dict = field(default_factory=dict)
+    #: "student", or "pupil" where the classes in view are nursery or primary.
+    child: str = "student"
 
     def may(self, allowed) -> bool:
         return bool(self.roles & allowed)
@@ -169,15 +173,15 @@ class Scope:
         return f"your {len(self.classes)} classes"
 
 
-def scope_for(facts: dict, roles, user_id: int) -> Scope:
+def scope_for(facts: dict, roles, user_id: int, child: str = "student") -> Scope:
     people = facts["people"]
-    names = {cid: name for cid, name, _ in people["classes"]}
+    names = {cid: name for cid, name, *_ in people["classes"]}
     whole = bool(set(roles) & WHOLE_SCHOOL_ROLES)
     if whole:
         classes = frozenset(names)
     else:
         classes = frozenset(cid for cid, uid in people["form"] if uid == user_id and cid in names)
-    return Scope(frozenset(roles), user_id, classes, whole, names)
+    return Scope(frozenset(roles), user_id, classes, whole, names, child)
 
 
 # -- the page -----------------------------------------------------------------
@@ -237,13 +241,48 @@ def term_block(term: Optional[dict], today: date) -> Optional[dict]:
     }
 
 
-def build(facts: dict, *, school, user, roles, now: Optional[datetime] = None) -> dict:
-    """The template's `dash`: everything this login may see, and nothing else."""
+def narrow(facts: dict, view) -> dict:
+    """The same facts, for the section the reader is looking at (`docs/sections.md`).
+
+    The classes first: everything counted by class is counted over `Scope.classes`, which
+    is built from them. Then the money, which `home.facts` read for each section apart.
+    """
+    if view.plain:
+        return facts
+    classes = [row for row in facts["people"]["classes"] if group_of(row[3]) in view.looking_at]
+    money = facts["money"]
+    if view.chosen != ALL and money is not None:
+        money = facts["money_in"].get(view.chosen, money)
+    return {**facts, "people": {**facts["people"], "classes": classes}, "money": money}
+
+
+def empty_section(school, view, may_add: bool) -> dict:
+    """A section that is on and has no class: what to do next, with one button."""
+    section = next(s for s in view.running if group_of(s) == view.chosen)
+    first = next((lv.name for lv in levels(school, section) if lv.on), "")
+    return {
+        "title": f"No classes in {view.label} yet",
+        "text": f"Add {first} and the rest of its classes. Registers, fees and {child_word(view.chosen, 2)} "
+        "all belong to a class."
+        if may_add
+        else "The school office adds them. This page fills in once they are there.",
+        "label": f"Add {first}" if may_add else "",
+        "href": f"/setup/sections/{section}/#class",
+    }
+
+
+def build(facts: dict, *, school, user, roles, now: Optional[datetime] = None, view=PLAIN) -> dict:
+    """The template's `dash`: everything this login may see, and nothing else.
+
+    `view` is the section being looked at (`academics.sections.view_for()`)."""
     from menu import initials
+
+    child = "student" if view.plain or view.chosen == SECONDARY else "pupil"
 
     now = timezone.localtime(now) if now else timezone.localtime()
     today = date.fromisoformat(facts["today"])
-    scope = scope_for(facts, roles, user.pk)
+    facts = narrow(facts, view)
+    scope = scope_for(facts, roles, user.pk, child)
     term = term_block(facts["people"]["term"], today)
     dash = {
         "school": {"name": school.name, "initials": initials(school.name), "crest_url": facts["crest"]},
@@ -258,6 +297,10 @@ def build(facts: dict, *, school, user, roles, now: Optional[datetime] = None) -
         "fees": None,
         "week": None,
         "activity": [],
+        # A section switched on that has no class yet.
+        "empty": None,
+        # "All sections": three totals and nothing else.
+        "totals_only": False,
     }
     if facts["setting_up"]:
         dash["greeting"] = "Welcome"
@@ -270,11 +313,19 @@ def build(facts: dict, *, school, user, roles, now: Optional[datetime] = None) -
             dash["waiting"] = True
         return dash
 
+    if not view.plain and not facts["people"]["classes"]:
+        dash["empty"] = empty_section(school, view, scope.may(SETUP_ROLES))
+        return dash
+
     week = attendance(facts, scope, today, term)
+    if view.chosen == ALL:
+        dash["totals_only"] = True
+        dash["tiles"] = totals(facts, scope, today, term, week)
+        return dash
     dash["tiles"] = tiles(facts, scope, today, term, week)
     dash["attention"] = attention(facts, scope, school, user, today, term, week)[:MAX_ATTENTION]
     if scope.may(FEE_READING_ROLES) and facts["money"] is not None:
-        dash["fees"] = fee_card(facts, term, today)
+        dash["fees"] = fee_card(facts, term, today, child)
     if week is not None:
         dash["week"] = week["card"]
     dash["activity"] = activity(facts, scope, today)[:MAX_ACTIVITY]
@@ -316,7 +367,7 @@ def attendance(facts: dict, scope: Scope, today: date, term) -> Optional[dict]:
         day[1] += marked
         if on == today:
             taken_today.add(cid)
-    placed = {cid for cid, _, n in facts["people"]["classes"] if n and cid in scope.classes}
+    placed = {cid for cid, _, n, *_ in facts["people"]["classes"] if n and cid in scope.classes}
 
     shown = today if today in by_day else max((d for d in by_day if d < today), default=None)
     # The term's earlier school days that have a register, as daily rates. The
@@ -370,20 +421,44 @@ def attendance(facts: dict, scope: Scope, today: date, term) -> Optional[dict]:
 # -- the tiles ----------------------------------------------------------------------
 
 
+def _children_tile(placed: int, classes: int, scope: Scope) -> dict:
+    return {
+        "key": "students",
+        "label": f"{scope.child.capitalize()}s",
+        "icon": "i-people",
+        "href": "/roll/",
+        "value": f"{placed:,}",
+        "third": _third(students_line(classes)),
+    }
+
+
+def totals(facts, scope: Scope, today, term, week) -> list:
+    """The three figures of "All sections": pupils, fees received, attendance today."""
+    placed = [n for _, _, n, *_ in facts["people"]["classes"] if n]
+    out = [_children_tile(sum(placed), len(placed), scope)]
+    if scope.may(FEE_READING_ROLES) and facts["money"] is not None:
+        this_week = _collected_in_week(facts["money"], term, today)
+        out.append({
+            "key": "fees",
+            "label": "Fees received",
+            "icon": "i-fees",
+            "href": "/fees/",
+            "value": short_naira(_collected(facts["money"])),
+            "exact": f"{naira(_collected(facts['money']))} this term",
+            "third": _third(f"{_signed_naira(this_week)} this week"),
+        })
+    if week is not None:
+        out.append(_attendance_tile(week, scope, today))
+    return out
+
+
 def tiles(facts, scope: Scope, today, term, week) -> list:
     out = []
     people = facts["people"]
     if scope.may(ROLL_ROLES):
-        placed = sum(n for _, _, n in people["classes"])
-        classes = sum(1 for _, _, n in people["classes"] if n)
-        out.append({
-            "key": "students",
-            "label": "Students",
-            "icon": "i-people",
-            "href": "/roll/",
-            "value": f"{placed:,}",
-            "third": _third(students_line(classes)),
-        })
+        placed = sum(n for _, _, n, *_ in people["classes"])
+        classes = sum(1 for _, _, n, *_ in people["classes"] if n)
+        out.append(_children_tile(placed, classes, scope))
     # Fees collected is not a tile: it is the hero card above them (`fee_card()`),
     # shown on the same terms, to `FEE_READING_ROLES` alone.
     if week is not None and (week["school_wide"] or scope.classes):
@@ -566,7 +641,7 @@ def _collected_in_week(money, term, today) -> int:
     return -sum(total for wk, total in money["weekly"] if wk == week)
 
 
-def fee_card(facts, term, today) -> dict:
+def fee_card(facts, term, today, child: str = "student") -> dict:
     """The hero card: fees collected this term, for `FEE_READING_ROLES` only.
 
     The amount in full, its share of what was billed with a green bar, this
@@ -602,7 +677,7 @@ def fee_card(facts, term, today) -> dict:
         "outstanding_exact": naira(money["owing"]["kobo"]),
         "outstanding_this_term": naira(money["owing"].get("this_term", 0)),
         "owing": owing,
-        "owing_text": f"{plural(owing, 'student')} {'owes' if owing == 1 else 'owe'}" if owing else "Nobody owes",
+        "owing_text": f"{plural(owing, child)} {'owes' if owing == 1 else 'owe'}" if owing else "Nobody owes",
         "spark": None,
         "weeks": term["weeks"] if term else None,
         "weeks_so_far": None,
@@ -663,7 +738,7 @@ def attention(facts, scope: Scope, school, user, today, term, week) -> list:
             "key": "fees",
             "icon": "i-fees",
             "href": "/fees/",
-            "title": f"{plural(n, 'student')} {'owes' if n == 1 else 'owe'} fees",
+            "title": f"{plural(n, scope.child)} {'owes' if n == 1 else 'owe'} fees",
             "detail": (
                 f"{short_naira(money['owing']['kobo'])} outstanding (all terms), of which this "
                 f"term: {short_naira(money['owing'].get('this_term', 0))}{when_}"
@@ -781,7 +856,7 @@ def _missing_scores(facts, scope: Scope) -> Optional[dict]:
     if len(partial) == 1:
         cid, subject, paper, placed, scored, _ = partial[0]
         title = f"{paper} scores missing for {names[cid]}"
-        detail = f"{subject}: {placed - scored} of {placed} students without a score"
+        detail = f"{subject}: {placed - scored} of {placed} {scope.child}s without a score"
     elif len(classes) == 1:
         title = f"{len(partial)} papers have missing scores in {names[classes[0]]}"
         detail = join_names(sorted({f"{p[1]} {p[2]}" for p in partial}))
@@ -812,8 +887,10 @@ def _missing_remarks(facts, scope: Scope) -> Optional[dict]:
         classes = {cid for cid, uid in facts["people"]["form"] if uid == scope.user_id}
     else:
         return None
-    closed = {s[0] for s in facts["work"]["sheets"] if s[1] != "draft"}
-    placed = {cid: n for cid, _, n in facts["people"]["classes"]}
+    # Nursery has no report card to write one on yet.
+    nursery = {row[0] for row in facts["people"]["classes"] if row[3:] == [NURSERY]}
+    closed = {s[0] for s in facts["work"]["sheets"] if s[1] != "draft"} | nursery
+    placed = {cid: n for cid, _, n, *_ in facts["people"]["classes"]}
     written = {cid: n for cid, who, n in facts["work"]["remarks"] if who == author}
     missing = {
         cid: placed.get(cid, 0) - written.get(cid, 0)
@@ -826,12 +903,12 @@ def _missing_remarks(facts, scope: Scope) -> Optional[dict]:
     total = sum(missing.values())
     if len(missing) == 1:
         (cid,) = missing
-        title = f"Remarks missing for {plural(total, 'student')} in {names[cid]}"
+        title = f"Remarks missing for {plural(total, scope.child)} in {names[cid]}"
         detail = "Write them before the results are submitted"
         href = f"/comments/?class={cid}"
     else:
         title = f"Remarks missing in {len(missing)} classes"
-        detail = f"{plural(total, 'student')} without {whose}"
+        detail = f"{plural(total, scope.child)} without {whose}"
         href = "/comments/"
     return {
         "key": "remarks",
@@ -879,7 +956,7 @@ def activity(facts, scope: Scope, today: date) -> list:
     if scope.whole_school and scope.may(SCHOOL_ATTENDANCE_ROLES):
         todays = [r for r in registers if r[1] == today.isoformat()]
         if todays:
-            placed = sum(1 for _, _, n in facts["people"]["classes"] if n)
+            placed = sum(1 for _, _, n, *_ in facts["people"]["classes"] if n)
             latest = max(_at(r[4]) for r in todays)
             events.append((latest, "registers", "i-register", f"Registers taken for {len(todays)} of {plural(placed, 'class', 'classes')} today"))
     elif not scope.whole_school:

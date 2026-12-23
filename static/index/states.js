@@ -9,6 +9,9 @@
 
 import { esc } from "../web/html.js";
 
+/** Where a nursery child's report card would be. */
+export const NURSERY = "Nursery report coming soon.";
+
 /**
  * Signed in, and nothing to show.
  *
@@ -17,13 +20,23 @@ import { esc } from "../web/html.js";
  * that was never recorded. Children with no released cards is nobody's fault
  * and needs no action, so it does not read like a problem.
  */
-export function nothing({ hasChildren = false } = {}) {
+export function nothing({ hasChildren = false, nursery = [], all = 0 } = {}) {
+  if (nursery.length && nursery.length === all) {
+    return [
+      '<section class="state state-empty" data-state="nursery">',
+      "<h1>Nursery report coming soon</h1>",
+      "<p>There is no report card for nursery classes yet. When the school has one for ",
+      `${esc(nursery.map((c) => c.student_name).join(" and "))}, it will show here.</p>`,
+      "</section>",
+    ].join("");
+  }
   if (hasChildren) {
     return [
       '<section class="state state-empty" data-state="empty">',
       "<h1>No report cards yet</h1>",
       "<p>No cards have been released for this term. They appear here as soon ",
       "as the school releases them.</p>",
+      nursery.map((c) => `<p>${esc(c.student_name)}: ${NURSERY}</p>`).join(""),
       "</section>",
     ].join("");
   }
@@ -55,7 +68,7 @@ export function welcome({ name = "", children = [], payInto = {} } = {}) {
     const cardLine = latest
       ? `<a href="/cards/${encodeURIComponent(c.student_membership_id)}/${encodeURIComponent(latest.term_id)}/">` +
         `See the report card</a>: ${esc(latest.term_label)} ${esc(latest.academic_session)} is ready`
-      : "No report card has been released yet. It shows here as soon as the school releases it.";
+      : c.nursery ? NURSERY : "No report card has been released yet. It shows here as soon as the school releases it.";
     const pay = payInto[c.student_membership_id];
     const feeLine = pay
       ? `Fees: pay into ${esc(pay.bank_name)} <strong>${esc(pay.account_number)}</strong>, ${esc(pay.account_name)}`

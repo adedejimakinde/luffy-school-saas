@@ -263,6 +263,24 @@ export const SCREENS = [
   { name: "home-teacher", as: "sunrise.teacher", url: `${SUNRISE}/home/` },
   { name: "home-bursar", as: "sunrise.bursar", url: `${SUNRISE}/home/` },
 
+  // Sections (docs/sections.md): Harbour runs all four (`seed_ui`'s `every_section`).
+  // `inSection` taps the switcher first, as the principal would.
+  { name: "sections", as: "harbour.admin", url: `${HARBOUR}/setup/sections/`, steps: [["sections-confirm", 'form:has(input[value="primary"]) button']] },
+  { name: "section-nursery", as: "harbour.admin", url: `${HARBOUR}/setup/sections/nursery/` },
+  { name: "section-primary", as: "harbour.admin", url: `${HARBOUR}/setup/sections/primary/` },
+  { name: "home-nursery", as: "harbour.principal", url: `${HARBOUR}/home/`, prepare: inSection("nursery") },
+  { name: "results-nursery", as: "harbour.principal", url: `${HARBOUR}/results/`, prepare: inSection("nursery") },
+  { name: "home-primary", as: "harbour.principal", url: `${HARBOUR}/home/`, prepare: inSection("primary") },
+  { name: "teaching-primary", as: "harbour.principal", url: `${HARBOUR}/teaching/`, prepare: inSection("primary") },
+  { name: "home-all-sections", as: "harbour.principal", url: `${HARBOUR}/home/`, prepare: inSection("all") },
+  { name: "home-primary-teacher", as: "harbour.uiprimary", url: `${HARBOUR}/home/` },
+  {
+    name: "marking-primary",
+    as: "harbour.uiprimary",
+    url: `${HARBOUR}/marking/`,
+    steps: [["marking-primary-sheet", '[data-action="pick-assessment"]']],
+  },
+
   // Onboarding: Start here, Step 1 (your school) and Step 3 (teachers, with
   // the join link) and Help, as the demo's administrator (whose school is
   // part set up), and Help as a teacher. The principal's Start here, a step
@@ -890,6 +908,7 @@ async function startASignUp(page) {
   await page.fill("#full_name", "Adaeze Okafor");
   await page.selectOption("#role", { index: 1 });
   await page.fill("#school_name", "Sunrise Test College");
+  await page.check('[name="sections"][value="junior"]');
   await page.fill("#email", `screens-${Date.now()}@example.com`);
   await page.fill("#phone", "0803 412 7781");
   await page.fill("#password", "a-long-password-1");
@@ -1061,6 +1080,55 @@ describe("send to CA", () => {
     }
     assert.deepEqual(problems, []);
   });
+});
+
+/** Tap `section` in the switcher at Harbour, whose principal works in every one. */
+function inSection(section) {
+  return async (page) => {
+    await page.goto(`${HARBOUR}/home/`);
+    await page.click(`.section-switch button[value="${section}"]`);
+    await page.waitForSelector(`.section-switch button[value="${section}"][aria-pressed="true"]`);
+  };
+}
+
+describe("sections on a phone: Home and the menu", () => {
+  // docs/sections.md: a secondary-only school is as it always was; a school with every
+  // section shows one at a time; a teacher who teaches in one section has no switcher.
+  const SECONDARY_ONLY_LINK = "/results/national-ca/";
+  const LOOKS = [
+    ["secondary-only", "sunrise.principal", SUNRISE, null, { switcher: false, nationalCa: true }],
+    ["combined-nursery", "harbour.principal", HARBOUR, "nursery", { switcher: true, nationalCa: false }],
+    ["combined-primary", "harbour.principal", HARBOUR, "primary", { switcher: true, nationalCa: false }],
+    ["combined-secondary", "harbour.principal", HARBOUR, "secondary", { switcher: true, nationalCa: true }],
+    ["combined-all", "harbour.principal", HARBOUR, "all", { switcher: true, nationalCa: true }],
+    ["primary-teacher", "harbour.uiprimary", HARBOUR, null, { switcher: false, nationalCa: false }],
+  ];
+  for (const [name, who, school, section, expected] of LOOKS) {
+    test(name, async () => {
+      const context = await signedIn(who);
+      const page = await context.newPage();
+      try {
+        await page.setViewportSize({ width: 360, height: 800 });
+        if (section) await inSection(section)(page);
+        await page.goto(`${school}/home/`);
+        await settle(page);
+        mkdirSync(join(OUT, "360"), { recursive: true });
+        await page.screenshot({ path: join(OUT, "360", `sections-home-${name}.png`), fullPage: true });
+        assert.equal((await page.locator(".section-switch").count()) > 0, expected.switcher, "the switcher");
+        const short = await page.locator(".section-switch button").evaluateAll((all) =>
+          all.filter((b) => b.getBoundingClientRect().height < 44).map((b) => b.textContent),
+        );
+        assert.deepEqual(short, [], "every button is at least 44px high");
+        await page.click(".menu-button");
+        await page.waitForFunction(() => document.querySelector("#sidebar").matches(":popover-open"));
+        await page.screenshot({ path: join(OUT, "360", `sections-menu-${name}.png`) });
+        const links = await page.locator("#sidebar a").evaluateAll((all) => all.map((a) => new URL(a.href).pathname));
+        assert.equal(links.includes(SECONDARY_ONLY_LINK), expected.nationalCa, links.join(" "));
+      } finally {
+        await page.close();
+      }
+    });
+  }
 });
 
 describe("the phone menu", () => {

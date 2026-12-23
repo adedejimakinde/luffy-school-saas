@@ -253,7 +253,7 @@ class _KeptRules(_FourChildren):
                     )
                     for card in ReleasedCard.objects.order_by("pk")
                 ]
-                self.migrate("0045_a_sheet_keeps_the_rules_it_was_approved_under")
+                self.migrate_to_the_newest()  # today's code reads what came after 0045 too
 
         with connected_to(self.stmarys):
             kept = {s.pk: ([b["letter"] for b in s.grade_bands or []], s.tie_rule) for s in ResultSheet.objects.all()}
@@ -288,6 +288,10 @@ class _KeptRules(_FourChildren):
         with connection.cursor() as cursor:
             cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
         MigrationExecutor(connection).migrate([("results", name)])
+
+    def migrate_to_the_newest(self):
+        [(_, newest)] = MigrationExecutor(connection).loader.graph.leaf_nodes("results")
+        self.migrate(newest)
 
 
 class StandardCardTests(_KeptRules, card_api.ReportCardApiSetUp):

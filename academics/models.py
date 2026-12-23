@@ -27,6 +27,9 @@ from django.db.models import F, Func, IntegerField, Q
 from django.utils import timezone
 from django.db.models.functions import Upper
 
+from schools.sections import SECTION_CHOICES, secondary_section
+
+
 class DaysBetween(Func):
     """`later - earlier` for two dates, as the integer Postgres returns.
 
@@ -226,6 +229,21 @@ class Term(models.Model):
         return self.attendance_cutoff or self.ends_on
 
 
+class SectionField(models.CharField):
+    """A class's section. Left blank, it is junior or senior by the class's own name.
+
+    `pre_save` rather than `save()`, so rows made in bulk get theirs too. A nursery or
+    primary class always says so: nothing guesses one from a name.
+    """
+
+    def pre_save(self, instance, add):
+        value = getattr(instance, self.attname)
+        if not value:
+            value = secondary_section(instance.name, instance.level)
+            setattr(instance, self.attname, value)
+        return value
+
+
 class ClassGroup(models.Model):
     """One teaching group a school puts children in: "JSS 1A", "Primary 4".
 
@@ -254,7 +272,9 @@ class ClassGroup(models.Model):
     #: string rule survives a school that runs Nursery, Primary and Senior in
     #: one place. Used for ordering a broadsheet and, later, for what promotion
     #: means. Not unique — a year with three arms has three groups at one level.
-    level = models.PositiveSmallIntegerField(
+    #: Primary and nursery sit below nought (`schools.sections`), so no secondary
+    #: school had to be renumbered.
+    level = models.SmallIntegerField(
         default=0,
         help_text="The school's own ordering, smallest first. Arms of one year share a level.",
     )
@@ -264,18 +284,55 @@ class ClassGroup(models.Model):
         help_text="A group no longer taught. Kept, because old placements name it.",
     )
 
+    #: The section it is in (`docs/sections.md`). What National CA, the state report
+    #: cards and the CA ledger read to leave out younger children, and what a later
+    #: change can price fees by.
+    section = SectionField(max_length=8, choices=SECTION_CHOICES, blank=True)
+    #: True while the class is closed only because its section is switched off:
+    #: switching the section on opens these again and no others.
+    hidden_by_section = models.BooleanField(default=False)
+
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["level", "name"]
         constraints = [
+            models.CheckConstraint(
+                condition=Q(section__in=("nursery", "primary"), level__lt=0)
+                | Q(section__in=("junior", "senior"), level__gte=0),
+                name="a_class_sits_in_its_sections_levels",
+            ),
+            models.CheckConstraint(
+                condition=Q(hidden_by_section=False) | Q(is_active=False),
+                name="a_class_hidden_by_its_section_is_closed",
+            ),
             # Per schema, so St Mary's having a "JSS 1A" does not stop Grace
             # Academy having one. Same isolation as `uniq_term_session_name`.
             models.UniqueConstraint(fields=["name"], name="uniq_class_group_name"),
         ]
 
+    def clean_fields(self, exclude=None):
+        # The section a save would give it, so the checks below see the row as stored.
+        self.section = self.section or secondary_section(self.name, self.level)
+        super().clean_fields(exclude=exclude)
+
     def __str__(self):
         return self.name
+
+
+class SectionChoice(models.Model):
+    """What one person last chose in the section switcher: a group, or "all".
+
+    Remembered so the page opens where they left it. A choice they may no longer make
+    (the section went off, they stopped teaching there) is ignored, not deleted.
+    """
+
+    user_id = models.PositiveBigIntegerField(unique=True)
+    choice = models.CharField(max_length=10)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.user_id}: {self.choice}"
 
 
 class ClassPlacementQuerySet(models.QuerySet):

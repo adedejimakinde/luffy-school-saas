@@ -31,6 +31,8 @@ from typing import List, Optional
 
 from django.db import transaction
 
+from schools.sections import SECONDARY, group_of_level
+
 from . import access, formats
 from .banks import NotAllowed, Refused, level_names, name_of
 from .models import MAX_DURATION, ExamFormat, QuestionBank, Test, TestSection
@@ -101,6 +103,11 @@ def _four_of(bank) -> tuple:
     return got["in_use"], got["four"]
 
 
+def offers_exam_modes(level) -> bool:
+    """UTME-style and WASSCE-style practice are for secondary classes (`docs/sections.md`)."""
+    return group_of_level(level) == SECONDARY
+
+
 def view_as(actor, school, test_id) -> dict:
     """What the mode page shows: the test's mode and numbers, the banks this login may add,
     and the defaults for each. Only for who writes the test."""
@@ -129,6 +136,7 @@ def view_as(actor, school, test_id) -> dict:
             "level_name": level_names({level}).get(level, f"Level {level}"),
         },
         "editable": test.state == Test.State.DRAFT,
+        "exam_modes": offers_exam_modes(level),
         "may_span_subjects": spans,
         "spans_why": "" if spans else MULTI_SUBJECT,
         "max_subjects": formats.UTME_MAX_SUBJECTS,
@@ -170,6 +178,8 @@ def set_as(actor, school, test_id, draft: ModeDraft) -> Test:
         sections = list(test.sections.select_related("bank", "bank__subject").order_by("position"))
         lead = sections[0]
         level = lead.bank.level
+        if draft.kind != Kind.CLASS and not offers_exam_modes(level):
+            raise Refused("UTME-style and WASSCE-style practice are for JSS and SS classes.")
         count = _whole(draft.question_count, f"The number of {lead.bank.subject.name} questions", 1, MAX_QUESTIONS)
         duration = _whole(draft.duration, "The time, in minutes,", 1, MAX_DURATION)
         if duration > (test.closes_at - test.opens_at).total_seconds() / 60:

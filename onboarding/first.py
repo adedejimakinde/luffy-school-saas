@@ -24,7 +24,9 @@ from typing import Optional
 from django.db import connection
 from django.utils import timezone
 
+from academics.sections import view_for
 from accounts.models import Role
+from schools.sections import NURSERY, child_word
 
 #: How long a first-days card is shown after somebody's first sign-in.
 FIRST_DAYS = timedelta(days=14)
@@ -60,18 +62,18 @@ def in_first_days(user, at=None) -> bool:
     return (at or now()) < first + FIRST_DAYS
 
 
-def _cards(roles, done) -> list:
+def _cards(roles, done, *, marks=True, child="student") -> list:
     cards = []
     if Role.TEACHER.value in roles:
         cards.append({
             "role": "teacher",
-            "title": "Two things a teacher does here",
+            "title": "Two things a teacher does here" if marks else "The first thing a teacher does here",
             "actions": [
                 {"key": "register", "icon": "i-register", "href": "/register/", "title": "Take a register",
-                 "detail": "Open your class and tap each student present or absent.", "done": done["register"]},
+                 "detail": f"Open your class and tap each {child} present or absent.", "done": done["register"]},
                 {"key": "marks", "icon": "i-marks", "href": "/marking/", "title": "Enter marks",
                  "detail": "Pick a class and a paper. Marks save on your phone, even offline.", "done": done["marks"]},
-            ],
+            ][: 2 if marks else 1],
         })
     if Role.BURSAR.value in roles:
         cards.append({
@@ -96,7 +98,10 @@ def card_for(request, school, user, roles) -> Optional[list]:
     with connection.cursor() as cursor:
         cursor.execute(_DONE_SQL, {"user": user.pk})
         (done,) = cursor.fetchone()
-    return _cards(roles, done) or None
+    # Nobody enters marks in nursery (`docs/sections.md`), so its teachers are not asked to.
+    view = view_for(request)
+    child = child_word(view.chosen) if not view.plain else "student"
+    return _cards(roles, done, marks=view.plain or view.chosen != NURSERY, child=child) or None
 
 
 __all__ = ["FIRST_DAYS", "ROLES", "card_for", "in_first_days"]

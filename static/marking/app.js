@@ -705,6 +705,12 @@ export async function mount(
     if (action === "pick-assessment") {
       picked = { ...picked, assessmentId: Number(hit.dataset.assessment) };
       if (hit.dataset.class) picked.classGroupId = Number(hit.dataset.class);
+      const paper = ((where && where.assessments) || []).find((a) => a.id === picked.assessmentId);
+      if (paper && paper.takes) {
+        picked.classGroupId = null;
+        state = { ...fromWhere({ ok: true, body: where }), paper };
+        return draw();
+      }
       await openSheet();
       return;
     }

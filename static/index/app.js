@@ -67,7 +67,7 @@ export function htmlFor(
   const timetable = body.has_timetable
     ? '<p class="timetable-link"><a href="/timetable/family/">Class timetable</a> for this term.</p>' : "";
   if (!cards) {
-    return hello + timetable + states.nothing({ hasChildren: children.length > 0 }) + payPanel(children, payInto) + after;
+    return hello + timetable + states.nothing({ hasChildren: children.length > 0, nursery: children.filter((c) => c.nursery), all: children.length }) + payPanel(children, payInto) + after;
   }
 
   const active = children.some((c) => c.student_membership_id === activeChild)
@@ -141,7 +141,7 @@ function child(record, active, pay) {
     payLine(pay),
     cards.length
       ? `<ul class="cards">${cards.map((c) => card(record, c)).join("")}</ul>`
-      : '<p class="blank">No cards released yet.</p>',
+      : `<p class="blank">${record.nursery ? states.NURSERY : "No cards released yet."}</p>`,
     "</section>",
   ].join("");
 }

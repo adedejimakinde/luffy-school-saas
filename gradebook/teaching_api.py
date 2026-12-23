@@ -14,8 +14,10 @@ from django.shortcuts import get_object_or_404
 from ninja import Router, Schema
 
 from academics.models import ClassGroup
+from academics.sections import view_for
 from accounts.models import Membership, Role
 from accounts.session import session_auth
+from schools import sections
 
 from . import curriculum
 from .models import Assessment, Score, Subject
@@ -48,6 +50,9 @@ class SubjectOut(Schema):
     papers: List[PaperOut]
     #: Papers in every term. Above zero, the subject can only be retired, not removed.
     papers_ever: int
+    section: str = sections.SECONDARY
+    #: The levels that take it, as `LevelOut.number`; empty is every level of its section.
+    levels: List[int] = []
 
 
 class TeacherOut(Schema):
@@ -61,18 +66,37 @@ class ClassOut(Schema):
     class_teacher_id: Optional[int] = None
 
 
+class LevelOut(Schema):
+    number: int
+    name: str
+
+
+class SectionOut(Schema):
+    key: str
+    label: str
+    levels: List[LevelOut]
+    #: Whether its subjects have papers: nursery's do not, until its report card comes.
+    papers: bool = True
+
+
 class TeachingOut(Schema):
     term_id: Optional[int] = None
     term: Optional[str] = None
     subjects: List[SubjectOut]
     classes: List[ClassOut]
     teachers: List[TeacherOut]
+    #: The sections being looked at, for a school with more than junior and senior
+    #: secondary (`docs/sections.md`); empty otherwise, and the page is what it was.
+    sections: List[SectionOut] = []
 
 
 class SubjectIn(Schema):
     name: str
     code: str
     is_active: bool = True
+    #: Which section teaches it, and the levels that take it (empty is all of them).
+    section: Optional[str] = None
+    levels: Optional[List[int]] = None
 
 
 class PaperIn(Schema):
@@ -99,7 +123,7 @@ def _gate(request):
     return school, None
 
 
-def _subjects(term):
+def _subjects(term, view):
     papers = {}
     if term is not None:
         marked = set(
@@ -116,25 +140,50 @@ def _subjects(term):
         SubjectOut(
             subject_id=s.pk, name=s.name, code=s.code, is_active=s.is_active,
             papers=papers.get(s.pk, []), papers_ever=ever.get(s.pk, 0),
+            section=s.section, levels=s.levels,
         )
-        for s in Subject.objects.order_by("name")
+        for s in view.subjects(Subject.objects.order_by("name"))
     ]
 
 
-def _overview(school):
+def _sections(school, view):
+    if view.plain:
+        return []
+    return [
+        SectionOut(
+            key=group, label=sections.GROUP_LABELS[group], papers=group != sections.NURSERY,
+            levels=[
+                LevelOut(number=lv.number, name=lv.name)
+                for lv in sections.levels_offered(school)
+                if sections.group_of(lv.section) == group
+            ],
+        )
+        for group in view.looking_at
+    ]
+
+
+def _overview(request, school):
+    view = view_for(request)
     term = curriculum.current_term()
     teachers = curriculum.teachers_of(school)
     assigned = curriculum.class_teacher_ids(term) if term is not None else {}
     return TeachingOut(
         term_id=term.pk if term else None,
         term=str(term) if term else None,
-        subjects=_subjects(term),
+        subjects=_subjects(term, view),
         classes=[
             ClassOut(class_group_id=g.pk, name=g.name, class_teacher_id=assigned.get(g.pk))
-            for g in ClassGroup.objects.filter(is_active=True)
+            for g in view.classes(ClassGroup.objects.filter(is_active=True))
         ],
         teachers=[TeacherOut(membership_id=m.pk, name=name) for m, name in teachers],
+        sections=_sections(school, view),
     )
+
+
+def _only_section(request, school) -> str:
+    """Where a subject goes when the page did not say: the section being looked at."""
+    view = view_for(request)
+    return sections.SECONDARY if view.plain or view.shows_secondary else view.looking_at[0]
 
 
 @router.get("/", response={200: TeachingOut, 403: MessageOut})
@@ -142,7 +191,7 @@ def overview(request):
     school, refused = _gate(request)
     if refused:
         return refused
-    return 200, _overview(school)
+    return 200, _overview(request, school)
 
 
 def _doing(request, act):
@@ -164,8 +213,11 @@ def add_subject(request, payload: SubjectIn):
     school, refused = _gate(request)
     if refused:
         return refused
-    failed = _doing(request, lambda: curriculum.create_subject_as(request.user, school, payload.name, payload.code))
-    return failed or (200, _overview(school))
+    failed = _doing(request, lambda: curriculum.create_subject_as(
+        request.user, school, payload.name, payload.code,
+        section=payload.section or _only_section(request, school), levels=payload.levels or (),
+    ))
+    return failed or (200, _overview(request, school))
 
 
 @router.put("/subjects/{int:subject_id}/", response=_WRITE)
@@ -177,10 +229,11 @@ def change_subject(request, subject_id: int, payload: SubjectIn):
     failed = _doing(
         request,
         lambda: curriculum.update_subject_as(
-            request.user, school, subject, payload.name, payload.code, payload.is_active
+            request.user, school, subject, payload.name, payload.code, payload.is_active,
+            levels=payload.levels,
         ),
     )
-    return failed or (200, _overview(school))
+    return failed or (200, _overview(request, school))
 
 
 @router.delete("/subjects/{int:subject_id}/", response=_WRITE)
@@ -190,7 +243,7 @@ def remove_subject(request, subject_id: int):
         return refused
     subject = get_object_or_404(Subject, pk=subject_id)
     failed = _doing(request, lambda: curriculum.delete_subject_as(request.user, school, subject))
-    return failed or (200, _overview(school))
+    return failed or (200, _overview(request, school))
 
 
 @router.post("/subjects/{int:subject_id}/papers/", response=_WRITE)
@@ -202,7 +255,7 @@ def add_paper(request, subject_id: int, payload: PaperIn):
     failed = _doing(
         request, lambda: curriculum.create_paper_as(request.user, school, subject, payload.name, payload.max_score)
     )
-    return failed or (200, _overview(school))
+    return failed or (200, _overview(request, school))
 
 
 @router.put("/papers/{int:assessment_id}/", response=_WRITE)
@@ -214,7 +267,7 @@ def change_paper(request, assessment_id: int, payload: PaperIn):
     failed = _doing(
         request, lambda: curriculum.update_paper_as(request.user, school, paper, payload.name, payload.max_score)
     )
-    return failed or (200, _overview(school))
+    return failed or (200, _overview(request, school))
 
 
 @router.delete("/papers/{int:assessment_id}/", response=_WRITE)
@@ -224,7 +277,7 @@ def remove_paper(request, assessment_id: int):
         return refused
     paper = get_object_or_404(Assessment, pk=assessment_id)
     failed = _doing(request, lambda: curriculum.delete_paper_as(request.user, school, paper))
-    return failed or (200, _overview(school))
+    return failed or (200, _overview(request, school))
 
 
 @router.put("/classes/{int:class_group_id}/teacher/", response=_WRITE)
@@ -242,7 +295,7 @@ def set_class_teacher(request, class_group_id: int, payload: TeacherIn):
     failed = _doing(
         request, lambda: curriculum.assign_class_teacher_as(request.user, school, group, teacher)
     )
-    return failed or (200, _overview(school))
+    return failed or (200, _overview(request, school))
 
 
 @router.delete("/classes/{int:class_group_id}/teacher/", response=_WRITE)
@@ -252,7 +305,7 @@ def clear_class_teacher(request, class_group_id: int):
         return refused
     group = get_object_or_404(ClassGroup, pk=class_group_id)
     failed = _doing(request, lambda: curriculum.clear_class_teacher_as(request.user, school, group))
-    return failed or (200, _overview(school))
+    return failed or (200, _overview(request, school))
 
 
 __all__ = ["router"]
