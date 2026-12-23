@@ -263,6 +263,13 @@ class EveryTermCountsEquallyTests(LedgerSetUp):
         self.assertEqual((ada["JSS 1 total"], ada["JSS 1 out of"], ada["JSS 1 %"]), (66, 120, Decimal("55.00")))
         self.assertEqual((ada["JSS 2 total"], ada["JSS 2 out of"], ada["JSS 2 %"]), (96, 120, Decimal("80.00")))
         self.assertEqual((ada["Overall %"], ada["Terms counted"]), (Decimal("67.50"), "6 of 6"))
+        # Two places wherever it is read, and no spare zeros on a score.
+        sheets = self.built()
+        text = ca_sheets.write_csv(ca_sheets.tables(sheets, self.about(sheets))).decode("utf-8-sig")
+        self.assertIn(",66,120,55.00,", text)
+        answer = self.get(self.head, f"/api/results/ca-ledger/sheet/?exam={NECO}&session={S2}"
+                                     f"&class_group_id={self.groups['JSS 2A'].pk}&subject_id={self.maths_id}")
+        self.assertEqual(answer.json()["rows"][0][9:12], ["66", "120", "55.00"])
 
 
 # -- approved records only ---------------------------------------------------------------------

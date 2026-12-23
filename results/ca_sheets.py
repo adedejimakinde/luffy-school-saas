@@ -165,13 +165,15 @@ def tables(sheets, about) -> list:
 # -- CSV and Excel -------------------------------------------------------------------------
 
 
-def _csv_cell(value) -> str:
-    return plain(value) if hasattr(value, "as_tuple") else national_ca._csv_cell(value)
+def cell_text(value, heading="") -> str:
+    """A value as a reader sees it: a percentage with its 2 places, a score with no spare zeros."""
+    if hasattr(value, "as_tuple"):
+        return f"{value:.2f}" if heading.endswith("%") else plain(value)
+    return "" if value is None else str(value)
 
 
-def cell_text(value) -> str:
-    """A value as the page shows it."""
-    return "" if value is None else plain(value) if hasattr(value, "as_tuple") else str(value)
+def _csv_cell(value, heading="") -> str:
+    return cell_text(value, heading) if hasattr(value, "as_tuple") else national_ca._csv_cell(value)
 
 
 def write_csv(some) -> bytes:
@@ -185,7 +187,7 @@ def write_csv(some) -> bytes:
         writer.writerows([[k, _csv_cell(v)] for k, v in table.header])
         writer.writerow([])
         writer.writerow(table.headings)
-        writer.writerows([[_csv_cell(v) for v in row] for row in table.rows])
+        writer.writerows([[_csv_cell(v, h) for v, h in zip(row, table.headings)] for row in table.rows])
         writer.writerow([])
         writer.writerows([[NOTE], [BLANK_NOTE]])
     return ("\ufeff" + out.getvalue()).encode("utf-8")

@@ -196,7 +196,7 @@ def sheet(request, exam: str, session: str, class_group_id: int, subject_id: int
         table = some[0]
         return SheetOut(
             title=table.title, subject=table.subject, headings=table.headings,
-            rows=[[ca_sheets.cell_text(v) for v in row] for row in table.rows],
+            rows=[[ca_sheets.cell_text(v, h) for v, h in zip(row, table.headings)] for row in table.rows],
             notes=[ca_sheets.NOTE, ca_sheets.BLANK_NOTE],
         )
 
