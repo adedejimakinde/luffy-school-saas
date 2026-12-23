@@ -169,7 +169,7 @@ class UploadedFilesTests(SimpleTestCase):
         self.assertIs(derived["FILES_PROCESS_INLINE"], False)
         self.assertEqual(derived["OPS_ALERT_EMAIL"], f"hello@{domain}")
         self.assertEqual((derived["FILES_DISK_WARN_PERCENT"], derived["FILES_DISK_REFUSE_PERCENT"]), (70.0, 90.0))
-        self.assertEqual(derived["FILES_DEFAULT_QUOTA_BYTES"], 1024 ** 3)
+        self.assertEqual(derived["FILES_DEFAULT_QUOTA_BYTES"], 2 * 1024 ** 3)
 
     def test_the_media_mount_is_writable_by_the_app_and_read_only_for_caddy(self):
         compose = (BASE_DIR / "deploy/compose.yml").read_text()

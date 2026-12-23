@@ -61,6 +61,7 @@ from fees.api import router as fees_router
 from fees.bank_api import router as fees_bank_router
 from fees.virtual_api import router as fees_virtual_router
 from fees.authority import READING_ROLES as FEES_READING_ROLES
+from fileshare.api import router as shared_router
 from gradebook.api import MessageOut, router as gradebook_router
 from gradebook.assignments_api import router as subject_teachers_router
 from gradebook.teaching_api import router as teaching_router
@@ -110,6 +111,10 @@ api.add_router("/gradebook/", gradebook_router, tags=["gradebook"])
 # Student ID cards: `/id-cards/`. Tenant-host only, and the principal, the vice
 # principal (academic) and the administrator alone, asked on every route.
 api.add_router("/id-cards/", id_cards_router, tags=["id-cards"])
+
+# Files staff share with staff and parents: `/shared/`. Tenant-host only; who may send
+# is `fileshare.access`, and only somebody on a share's own list opens its files.
+api.add_router("/shared/", shared_router, tags=["shared"])
 
 # The office's subjects, papers and class teachers: `/teaching/`. Tenant-host only, like the rest.
 api.add_router("/teaching/", teaching_router, tags=["teaching"])

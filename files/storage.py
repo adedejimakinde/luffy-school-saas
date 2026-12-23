@@ -25,7 +25,7 @@ from django.conf import settings
 
 #: A variant's name: lowercase letters, digits and hyphens, then an extension
 #: from a fixed list. Checked before any path is built from one.
-VARIANT = re.compile(r"^[a-z0-9][a-z0-9-]{0,23}\.(avif|webp|jpg|png|pdf|mp4|xlsx)$")
+VARIANT = re.compile(r"^[a-z0-9][a-z0-9-]{0,23}\.(avif|webp|jpg|png|pdf|mp4|doc|docx|xls|xlsx|ppt|pptx)$")
 KEY = re.compile(r"^[0-9a-f]{32}$")
 SCHEMA = re.compile(r"^[a-z0-9_]{1,63}$")
 
@@ -36,7 +36,12 @@ CONTENT_TYPES = {
     "png": "image/png",
     "pdf": "application/pdf",
     "mp4": "video/mp4",
+    "doc": "application/msword",
+    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "xls": "application/vnd.ms-excel",
     "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "ppt": "application/vnd.ms-powerpoint",
+    "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
 }
 
 INCOMING = ".incoming"

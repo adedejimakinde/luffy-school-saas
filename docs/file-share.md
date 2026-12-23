@@ -84,8 +84,10 @@ a share is read from its rows (withdrawn if it has a `ShareWithdrawal`), never a
   - .docx, .xlsx, .pptx: a zip whose own content list says it is that kind of document.
     Any other zip is refused.
   - .doc, .xls, .ppt: the old Office container, read for the stream that names the kind.
-  - An Office file carrying macros is refused, old or new: a macro is a script. So is
-    one with a password, because it cannot be checked.
+  - An Office file carrying macros is refused, old or new: a macro is a script. A
+    .docx, .xlsx or .pptx with a password is refused, because it cannot be checked. A
+    password on an older .doc, .xls or .ppt is not noticed: the file is shared as it is,
+    and whoever opens it is asked for the password.
   - JPEG and PNG: decoded and drawn again, at most 2400 px on the long side, with no
     metadata, so a phone photo does not carry where it was taken.
 - **20 MB a file.** One file per request, sent as the raw body of a PUT, so the size is
@@ -122,8 +124,10 @@ somebody once they have opened any file in it, and unread until then.
 - The sender sees their own shares; the principal sees every share. Each shows how many
   opened it, who and when for each file, and who has not.
 - **Remind** emails only those who have not opened it. Once per share per Lagos day,
-  held by a unique constraint. Each email asks again as it goes: somebody who opened the
-  file, or a share withdrawn, in the meantime is not emailed.
+  held by a unique constraint. The day is the one the emails go out on, so a press at
+  22:00 and another at 08:00 cannot both reach people the same morning. Each email asks
+  again as it goes: nobody who opened the file in the meantime is emailed, and nobody at
+  all if the share was withdrawn.
 - **Withdraw** is the sender's or the principal's. Access ends with the row. The share,
   its list and its openings stay, marked with who and when.
 - Withdrawn files are deleted from storage 30 days later by the hourly `check_storage`

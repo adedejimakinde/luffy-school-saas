@@ -1,0 +1,25 @@
+{% load static shell %}
+{% include "design/doc_open.html" %}
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Files from the school</title>
+
+{% comment %}
+A parent's page, drawn as Report cards is: no staff menu, and nothing about anybody in
+the frame, which is served before we know who is asking.
+{% endcomment %}
+
+{% include "design/head.html" %}
+<link rel="stylesheet" href="{% static 'shared/shared.css' %}">
+<script type="importmap">{{ import_map|safe }}</script>
+<script type="module" defer src="{% static 'shared-family/app.js' %}"></script>
+
+{% include "design/icons.html" %}
+<div class="brand-bar">{% brand_mark %}</div>
+<main id="family-files" data-portal="{{ portal_host }}">
+  <noscript>
+    <h1>Files from the school</h1>
+    <p>This page needs JavaScript. Please turn it on, or ask the school office for the file.</p>
+  </noscript>
+  <p class="state state-loading">Loading&hellip;</p>
+</main>

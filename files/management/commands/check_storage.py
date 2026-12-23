@@ -4,7 +4,8 @@ Run from `deploy/cron/classnode` every hour. For every school (and the
 platform's own blog) it tidies the uploads (`files.service.sweep`: gives up
 on one stuck in the queue, forgets old failures, removes replaced crests
 after their day, and removes a class's printed report cards a day after they
-were made), then looks at the disk the files are on.
+were made; `fileshare.retention`: removes a withdrawn share's files after 30
+days and an upload nobody sent after one), then looks at the disk the files are on.
 
 - **Always** prints one line: how full the disk is and how much the schools
   keep. That line is the cron log's record that the check ran.
@@ -27,6 +28,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django_tenants.utils import schema_context
 
+from fileshare import retention
 from files import service, storage
 from schools import alerts
 from schools.models import School
@@ -56,11 +58,15 @@ class Command(BaseCommand):
         parser.add_argument("--no-sweep", action="store_true", help="Only look; change nothing.")
 
     def _sweep(self):
-        swept = {"gave_up": 0, "forgotten": 0, "removed": 0, "expired": 0}
+        swept = {"gave_up": 0, "forgotten": 0, "removed": 0, "expired": 0, "shares_withdrawn": 0, "shares_unsent": 0}
         for schema in ["public", *School.objects.exclude(schema_name="public").values_list("schema_name", flat=True)]:
             with schema_context(schema):
                 for key, n in service.sweep().items():
                     swept[key] += n
+                # The platform's own schema has no shares: the app is a school's.
+                if schema != "public":
+                    for key, n in retention.sweep().items():
+                        swept[key] += n
         return swept
 
     def _due(self, marker, every):
@@ -83,6 +89,8 @@ class Command(BaseCommand):
         )
         if swept:
             line += f"; swept {swept['gave_up']} stuck, {swept['forgotten']} failed, {swept['removed']} replaced, {swept['expired']} printed and a day old"
+            if swept["shares_withdrawn"] or swept["shares_unsent"]:
+                line += f", {swept['shares_withdrawn']} withdrawn and {swept['shares_unsent']} never sent"
         if near_quota:
             line += "; near their quota: " + ", ".join(s.slug for s, _, _ in near_quota)
         self.stdout.write(line)

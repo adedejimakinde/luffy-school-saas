@@ -154,7 +154,7 @@ def _strip_embedded_jpegs(pdf):
                     image_obj.write(clean, filter=pikepdf.Name.DCTDecode)
 
 
-def optimise(raw: bytes, profile: Profile):
+def optimise(raw: bytes, profile: Profile, *, max_pages: int = PDF_MAX_PAGES):
     import pikepdf
 
     if len(raw) > profile.max_bytes:
@@ -171,8 +171,8 @@ def optimise(raw: bytes, profile: Profile):
         pages = len(pdf.pages)
         if pages == 0:
             raise Refused("That PDF has no pages.")
-        if pages > PDF_MAX_PAGES:
-            raise Refused(f"A document can have at most {PDF_MAX_PAGES} pages.")
+        if pages > max_pages:
+            raise Refused(f"A document can have at most {max_pages:,} pages.")
         _remove_actions(pdf)
         _strip_embedded_jpegs(pdf)
         _downsample(pdf)
