@@ -61,6 +61,10 @@ class Kind(models.TextChoices):
     #: on the platform's schema (`practice.pictures`), sent by the practice's own route
     #: only while a live question names them.
     QUESTION_IMAGE = "question_image", "Question picture"
+    #: An expense's receipt, photographed or as a PDF (`money`). Private, and never sent
+    #: on the generic `/files/` route: `money.api` asks who may read the money reports.
+    RECEIPT_PHOTO = "receipt_photo", "Receipt photo"
+    RECEIPT_PDF = "receipt_pdf", "Receipt PDF"
 
 
 class Family(models.TextChoices):
@@ -225,6 +229,17 @@ PROFILES = {
         Profile(
             Kind.QUESTION_IMAGE, Family.QUESTION, "A picture", 5 * MB, max_pixels=40_000_000,
             formats=MARK_FORMATS, widths=(960,), readers=frozenset(), typical_bytes=80 * 1024,
+        ),
+        # An expense's receipt (`money.expenses`), at the limits photos and documents
+        # already have. Wide enough to read a till roll's small print, and only
+        # `money.api` sends it, so `readers` is empty.
+        Profile(
+            Kind.RECEIPT_PHOTO, Family.QUESTION, "A receipt photo", 15 * MB,
+            widths=(1400,), readers=frozenset(), typical_bytes=250 * 1024,
+        ),
+        Profile(
+            Kind.RECEIPT_PDF, Family.DOCUMENT, "A receipt", 20 * MB,
+            formats=frozenset(), readers=frozenset(), typical_bytes=1 * MB,
         ),
         Profile(
             Kind.BLOG_IMAGE, Family.BLOG, "A picture", 10 * MB, max_pixels=40_000_000,

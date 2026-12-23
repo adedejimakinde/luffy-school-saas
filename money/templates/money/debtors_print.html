@@ -1,0 +1,83 @@
+{% comment %}
+The printed debtor list, one class to a page (`money/printing.py`). Black on white,
+thin black rules, no fills. The last page of the whole school's list is its totals.
+{% endcomment %}
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>{{ school_name }}: debtor list, {{ term }}</title>
+<style>
+  @font-face { font-family: "Hanken Grotesk"; font-weight: 400; src: url("{{ fonts }}/hanken-grotesk-400.woff2") format("woff2"); }
+  @font-face { font-family: "Hanken Grotesk"; font-weight: 700; src: url("{{ fonts }}/hanken-grotesk-700.woff2") format("woff2"); }
+  @page {
+    size: A4 landscape;
+    margin: 10mm 10mm 13mm;
+    @bottom-left { content: "www.classnode.co"; font: 7.5pt "Hanken Grotesk", "DejaVu Sans", sans-serif; color: #000; }
+    @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 7.5pt "Hanken Grotesk", "DejaVu Sans", sans-serif; color: #000; }
+  }
+  body { margin: 0; font: 8.5pt/1.25 "Hanken Grotesk", "DejaVu Sans", sans-serif; color: #000; background: #fff; }
+  .sheet { break-after: page; }
+  .sheet:last-child { break-after: auto; }
+  .head { display: table; width: 100%; margin-bottom: 3mm; }
+  .head > div { display: table-cell; vertical-align: middle; }
+  .head .crest { width: 18mm; }
+  .head .crest img { display: block; width: 15mm; height: 15mm; }
+  .head .initials { width: 14mm; height: 14mm; border: .5px solid #000; font-size: 13pt; font-weight: 700; line-height: 14mm; text-align: center; }
+  .head h1 { margin: 0; font-size: 15pt; line-height: 1.15; }
+  .head p { margin: .5mm 0 0; font-size: 9pt; }
+  .head .which { text-align: right; }
+  .head h2 { margin: 0; font-size: 13pt; line-height: 1.15; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border: .5px solid #000; padding: 1mm 1.4mm; text-align: left; vertical-align: top; }
+  tr { break-inside: avoid; }
+  td.n, th.n { text-align: right; white-space: nowrap; }
+  td small { display: block; font-size: 7.5pt; }
+  .total td { font-weight: 700; }
+  .made { width: 130mm; margin-top: 6mm; }
+  .note { margin: 3mm 0 0; }
+</style>
+{% for section in sections %}
+<section class="sheet">
+  {% include "money/debtors_print_head.html" with title=section.title %}
+  <table>
+    <thead><tr>
+      <th>Student</th>{% if section.left %}<th>Last class</th>{% endif %}<th>Guardian</th>
+      <th class="n">Brought forward</th><th class="n">Billed</th><th class="n">Discounts</th><th class="n">Paid</th><th class="n">Total owed</th><th>Last payment</th>
+    </tr></thead>
+    <tbody>
+    {% for row in section.rows %}
+      <tr>
+        <td><b>{{ row.d.student }}</b>{% if row.d.reference %}<small>{{ row.d.reference }}</small>{% endif %}</td>
+        {% if section.left %}<td>{{ row.d.class_name }}</td>{% endif %}
+        <td>{{ row.d.guardian|default:"Not recorded" }}{% if row.d.phone %}<small>{{ row.d.phone }}</small>{% endif %}</td>
+        {% for amount in row.money %}<td class="n">{% if forloop.last %}<b>{{ amount }}</b>{% else %}{{ amount }}{% endif %}</td>{% endfor %}
+        <td>{{ row.last }}</td>
+      </tr>
+    {% endfor %}
+      <tr class="total"><td colspan="{% if section.left %}3{% else %}2{% endif %}">Total, {{ section.count }} student{{ section.count|pluralize }}</td>{% for amount in section.totals %}<td class="n">{{ amount }}</td>{% endfor %}<td></td></tr>
+    </tbody>
+  </table>
+</section>
+{% endfor %}
+{% if working or not sections %}
+<section class="sheet">
+  {% include "money/debtors_print_head.html" with title="The whole school" %}
+  {% if sections %}
+  <table>
+    <thead><tr><th>Class</th><th class="n">Students</th><th class="n">Brought forward</th><th class="n">Billed</th><th class="n">Discounts</th><th class="n">Paid</th><th class="n">Total owed</th></tr></thead>
+    <tbody>
+    {% for section in sections %}<tr><td>{{ section.title }}</td><td class="n">{{ section.count }}</td>{% for amount in section.totals %}<td class="n">{{ amount }}</td>{% endfor %}</tr>
+    {% endfor %}
+      <tr class="total"><td>Total for the school</td><td class="n">{{ count }}</td>{% for amount in totals %}<td class="n">{{ amount }}</td>{% endfor %}</tr>
+    </tbody>
+  </table>
+  {% else %}<p>Nobody owes{% if narrowed %} under these filters{% endif %}.</p>{% endif %}
+  {% if working %}
+  <table class="made">
+    <tbody>{% for label, amount in working %}<tr{% if forloop.last %} class="total"{% endif %}><td>{{ label }}</td><td class="n">{{ amount }}</td></tr>{% endfor %}</tbody>
+  </table>
+  <p class="note">How the total is made, for every student with a fee record: those who owe and those who do not.</p>
+  {% endif %}
+</section>
+{% endif %}
+</html>
