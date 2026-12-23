@@ -83,10 +83,7 @@ export async function load(route, { fetchImpl = fetch } = {}) {
   return answer.ok ? { step: "tests", tests: answer.body } : refusal(answer);
 }
 
-/**
- * Each option's picture as the form holds it, `{ image_key, image_alt }` in the order of
- * the options; `[]` when no option has one, which is what the school reads as "none".
- */
+/** Each option's picture as the form holds it. (docs/module-notes.md) */
 export function optionPicturesFrom(form, n) {
   const value = (name) => (form[name] ? form[name].value : "");
   const pictures = Array.from({ length: n }, (_, i) => ({ image_key: value(`option${i}_image_key`), image_alt: value(`option${i}_image_alt`) }));
@@ -114,16 +111,11 @@ export function questionFrom(form, count = null) {
   };
 }
 
-/**
- * The options' pictures the form shows now (each the upload's answer, or null): kept in
- * `values.option_shown` while the form is open, so a redraw keeps every preview.
- */
 function shownOptionPictures(state) {
   if (state.values && state.values.option_shown) return state.values.option_shown.slice();
   return ((state.question && state.question.option_pictures) || []).map((p) => (p && p.picture) || null);
 }
 
-/** What the form holds, with every picture it shows: the question's and the options'. */
 function formValues(state, form) {
   return {
     ...questionFrom(form),
@@ -132,7 +124,6 @@ function formValues(state, form) {
   };
 }
 
-/** `values` with option `i`'s picture set to `picture` (the upload's answer) or taken away. */
 function withOptionPicture(values, i, picture) {
   const n = values.options.length;
   const shown = Array.from({ length: n }, (_, k) => (values.option_shown || [])[k] || null);
@@ -142,7 +133,6 @@ function withOptionPicture(values, i, picture) {
   return { ...values, option_shown: shown, option_pictures: typed };
 }
 
-/** The ticked boxes called `name`. A form without `querySelectorAll` (a test's) gives "1,2". */
 function checked(form, name) {
   if (!form.querySelectorAll) return String((form[name] || {}).value || "").split(",").filter(Boolean).map(Number);
   return Array.from(form.querySelectorAll(`input[name="${name}"]`)).filter((i) => i.checked).map((i) => Number(i.value));

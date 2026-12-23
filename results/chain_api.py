@@ -107,6 +107,7 @@ from academics.models import ClassGroup, ClassTeacher, Term
 from academics.sections import view_for
 from accounts.models import Role
 from accounts.session import session_auth
+from schools import sections
 
 from notices import services as notices_services
 from notices.models import Notice

@@ -9,7 +9,6 @@ const note = (n) => (n ? `<p class="note" role="alert">${esc(n)}</p>` : "");
 const done = (text) => (text ? `<p class="done" role="status">${esc(text)}</p>` : "");
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
-/** An option's picture where a page lists options: its own `<img>`, its description its `alt`. */
 const optionPicture = (url, alt) => (url ? ` <img class="picture option-picture" src="${esc(url)}" alt="${esc(alt || "")}">` : "");
 
 /** The two halves of the page, for a login that reads banks. */
@@ -125,11 +124,6 @@ export function bankView(bank, { done: said = "" } = {}) {
   ].join("");
 }
 
-/**
- * Each option's picture as the form shows it: `{ picture, image_alt }`, where `picture` is
- * the upload's answer (`key`, `url`, `state`, `error`) or null. From the bank's question,
- * or from what the form holds (`option_shown`, beside the typed `option_pictures`).
- */
 export function optionPicturesOf(v, n) {
   const typed = v.option_pictures || [];
   return Array.from({ length: n }, (_, i) => {
@@ -365,7 +359,6 @@ function classesForm(t, confirming) {
   ].join("");
 }
 
-/** How its questions are chosen, for who writes it; on a draft, the way to change it. */
 function chosen(t) {
   if (!t.choice) return "";
   const draft = t.state === "draft";

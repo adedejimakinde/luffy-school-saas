@@ -424,6 +424,38 @@ class NoCdnAndNoFrameworkTests(SpeedBudgetSetUp):
                 self.assertEqual([s for s in specifiers if not s.startswith(("./", "../"))], [])
 
 
+class ASchoolWithEverySectionIsUnderBudgetTests(SpeedBudgetSetUp):
+    """The same limits where the section switcher is drawn (`docs/sections.md`): a school
+    running every section, opened by its principal, and a primary school beside it. The
+    query counts below are for a school with junior and senior secondary only, which
+    pays nothing for sections.
+
+    The setup above opens each page as a teacher, whose menu is short. A principal's menu
+    alone takes `/register/` past its limit, with or without sections, so that page is held
+    to what a principal at a secondary-only school is sent: sections may add nothing to it."""
+
+    def weight(self, response):
+        html = response.content.decode()
+        return len(response.content) + sum((STATIC / a).stat().st_size for a in self.assets_of(html))
+
+    def test_every_page_is_under_the_same_budget(self):
+        from schools.models import School
+
+        runs = (["nursery", "primary", "junior", "senior"], ["primary"])
+        for (host, user), sections in zip(self.hosts.items(), runs):
+            school = School.objects.get(domains__domain=host)
+            grant_membership(user, school, Role.PRINCIPAL)
+            register = self.weight(self.open(host, "/register/", user))
+            School.objects.filter(pk=school.pk).update(sections=sections)
+            for path in (*SCHOOL_PAGES, *(f"/setup/sections/{s}/" for s in sections), "/setup/sections/"):
+                response = self.open(host, path, user)
+                weight = self.weight(response)
+                limit = register + 1 if path == "/register/" else PAGE_BUDGETS.get(path, BUDGET)
+                with self.subTest(host=host, page=path):
+                    self.assertEqual(response.status_code, 200)
+                    self.assertLess(weight, limit, f"{path} weighs {weight} bytes")
+
+
 class AFixedQueryCountPerPageTests(SpeedBudgetSetUp):
     def test_each_frame_costs_what_it_is_pinned_to_at_both_schools(self):
         for host, user in self.hosts.items():

@@ -38,19 +38,25 @@ photograph starts as it always has. Sunrise's, in this term; the children have
 no password, as nobody signs in as one. One Mathematics bank at level 9 serves all
 three tests.
 
+Harbour gets every section (`every_section()`): one nursery and one primary class, and a
+teacher who teaches only the primary one, for the screens of the section switcher.
+
 **Refuses unless `DEBUG` is on**, as `seed_demo` does, **unless Sunrise is
 there**, and **twice**: a second run has nothing to add.
 """
 
+from datetime import timedelta
+
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
+from django.utils import timezone
 from django_tenants.utils import schema_context
 
 from academics import services as academics
 from academics.models import ClassGroup, Term
-from accounts.models import User
-from accounts.services import activate_guardian_links, enroll_student, link_guardian
+from accounts.models import Role, User
+from accounts.services import activate_guardian_links, enroll_student, grant_membership, link_guardian
 from schools.management.commands.seed_demo import DEFAULT_PASSWORD
 from schools.models import School
 

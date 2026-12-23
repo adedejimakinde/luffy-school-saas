@@ -417,7 +417,9 @@ def shell_open(context, current):
     sections = None
     if personal and school is not None:
         view = view_for(request)
-        sections = None if view.plain else view
+        # Not on the School sections pages, which set the whole school up and name a section
+        # of their own.
+        sections = None if view.plain or path.startswith("/setup/sections/") else view
     # The setup chip: an administrator's, until the school's setup is first
     # finished, and never on the offline pages, which carry nothing personal.
     # `onboarding.progress.for_request()` reads nothing for anybody else.

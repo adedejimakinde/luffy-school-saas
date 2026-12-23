@@ -1,6 +1,6 @@
-/* The section switcher (`design/section_switch.html`): only in a school with more than one. */
+/* design/section_switch.html */
 .section-switch { display: flex; gap: 4px; max-width: 1200px; margin: 0 auto 16px; padding: 4px; background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow-1); }
-.section-switch button { flex: 1 1 auto; min-width: 0; min-height: var(--control); padding: 4px 6px; color: var(--text); background: none; border-color: transparent; border-radius: 8px; font-size: 0.875rem; font-weight: 400; }
+.section-switch button { flex: 1 1 auto; min-width: 0; min-height: var(--control); margin: 0; padding: 4px 6px; color: var(--text); background: none; border-color: transparent; border-radius: 8px; font-size: 0.875rem; font-weight: 400; }
 .section-switch button:hover { color: var(--brand); background: var(--bg); border-color: transparent; }
 .section-switch button[aria-pressed="true"] { color: var(--card); background: var(--brand); font-weight: 700; }
 .section-now { max-width: 1200px; margin: 0 auto 12px; color: var(--muted); font-size: var(--small); font-weight: 700; }

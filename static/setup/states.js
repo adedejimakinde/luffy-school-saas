@@ -13,14 +13,7 @@ function card(parts) {
   return html ? `<section class="card setup-card">${html}</section>` : "";
 }
 
-/**
- * The school's shape: its terms and its class groups.
- *
- * **Exactly one term is marked current, and the others offer to become it.**
- * The constraint behind that is `one_current_term`, and the server clears the
- * old one in the same transaction — so the screen never has to ask anybody to
- * unset a term first, and never shows two as current.
- */
+/** The school's terms and classes. (docs/module-notes.md) */
 export function shape({
   terms = [], classes = [], card: card_ = null, contact_email = "", about = "", address = "", phone = "",
   short_name = "", short_name_default = "",
@@ -209,14 +202,7 @@ function publicPage({ about, address, phone, short_name = "", short_name_default
   ].join("");
 }
 
-/**
- * One term.
- *
- * `school_days` is `numberOrBlank()` and not `|| "—"`: a term declared as
- * having nought teaching days is a real (if odd) statement, and one nobody has
- * declared yet is a different one. Truthiness cannot tell them apart, which is
- * the same care the card page takes with attendance.
- */
+/** One term. (docs/module-notes.md) */
 function termRow(t, note = null) {
   return [
     `<li class="term${t.is_current ? " current" : ""}">`,
@@ -252,11 +238,6 @@ function cutoffForm(t, note) {
   ].join("");
 }
 
-/**
- * The Oyo State template's own setup, in one section drawn only while the
- * school prints that sheet: the register fill, the Ministry approval no., and
- * the day of each term's Open Day.
- */
 function oyoSetup(card, terms, notes) {
   return [
     '<h2 id="oyo-template">Oyo State template</h2>',
@@ -288,15 +269,7 @@ function children(n) {
   return `${n} ${n === 1 ? "child" : "children"}`;
 }
 
-/**
- * The review before a term is made current (audit G-01): each class, how many
- * children are carried into the new term with it, and by name everyone who is
- * not. Nothing has been changed when this is on the screen; the two buttons
- * under it are the only way on.
- *
- * A term of another session carries nothing (that is Promotion, a separate
- * step) and the panel says so in the server's words before it offers the switch.
- */
+/** Audit G-01. (docs/module-notes.md) */
 export function termChange({ review, note = "" }) {
   const to = `${esc(review.term.session)} &middot; ${esc(review.term.name_label)}`;
   const buttons = [
@@ -369,14 +342,6 @@ function classRow(c) {
   ].join("");
 }
 
-/**
- * Opening a term's record.
- *
- * It does **not** offer "and make it current" as a checkbox. Those are two
- * decisions, and a school opening next term's record while this one is still
- * being taught is the ordinary case — a checkbox defaulting either way would
- * be wrong for somebody.
- */
 function newTermForm(note) {
   return [
     `<form class="new-term${note ? ` ${esc(note.kind)}` : ""}" data-form="term">`,
@@ -416,15 +381,6 @@ function newClassForm(note) {
   ].join("");
 }
 
-/**
- * The report card's look: the school's crest and its one colour. Both optional.
- *
- * The preview is the card's own header in miniature: on white, the crest or,
- * with none, the initials in a circle of the colour, the name in the colour,
- * and the colour's rule under it. The colour is the school's, from the API,
- * which is why it may be written into a `style`: it is data here, not a
- * design choice.
- */
 function cardLook(card, notes, secondary) {
   const colour = card.colour || card.default_colour;
   const mark = card.has_crest
