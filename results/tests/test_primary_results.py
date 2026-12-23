@@ -6,6 +6,8 @@ is on; and national CA, the CA ledger and the state templates never hold a nurse
 primary pupil.
 """
 
+from django.db import connection
+
 from academics.models import Term
 from academics.tests import test_sections as t
 from gradebook.models import Assessment
@@ -148,3 +150,24 @@ class SecondaryOnlyTests(ResultsSetUp):
         for slug, expected in (("hilltop", {"junior", "senior"}), ("stars", set()), ("marys", {"junior", "senior"})):
             offered = {lv.section for lv in levels_offered(self.school(slug)) if modes.offers_exam_modes(lv.number)}
             self.assertEqual(offered, expected, slug)
+
+    def test_the_question_bank_lists_primary_and_never_nursery(self):
+        from gradebook import assignments
+        from gradebook.models import Subject
+
+        school = self.schools["hilltop"]
+        with connected_to(school):
+            rhymes = Subject.objects.create(name="Rhymes", code="RHY", section="nursery")
+            for subject, group in (
+                (rhymes, "Nursery 2"), (self.subjects["hilltop", "primary", "MTH"], "Primary 3A"),
+            ):
+                assignments.assign_as(
+                    self.user("hilltop", "head"), school, self.terms["hilltop"], self.groups["hilltop", group],
+                    subject, self.staff["hilltop", "subject"],
+                )
+        connection.set_schema_to_public()
+        self.look_at("hilltop", "head", "all")
+        listed = {b["subject"] for b in self.get("hilltop", "head", "/api/cbt/banks/").json()["banks"]}
+        self.assertIn("Mathematics", listed)
+        self.assertNotIn("Rhymes", listed)
+        self.assertEqual(self.get("stars", "head", "/api/cbt/banks/").json()["banks"], [])

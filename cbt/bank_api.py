@@ -32,7 +32,7 @@ from ninja import Router, Schema
 from academics.models import ClassGroup
 from academics.sections import view_for
 from gradebook.models import Subject
-from schools.sections import group_of, group_of_level
+from schools.sections import NURSERY, group_of, group_of_level
 from typography import keep_together
 
 from . import access, banks, modes, paper, setting
@@ -495,11 +495,13 @@ def _reachable_pairs(reach) -> set:
 
 
 def _in_view(request, pairs) -> set:
-    """The (subject id, level) pairs in the section being looked at (`docs/sections.md`)."""
+    """The (subject id, level) pairs in the section being looked at (`docs/sections.md`).
+    Never nursery's, which has no tests."""
     view = view_for(request)
     if view.plain:
         return pairs
-    return {(s, level) for s, level in pairs if group_of_level(level) in view.looking_at}
+    looking = set(view.looking_at) - {NURSERY}
+    return {(s, level) for s, level in pairs if group_of_level(level) in looking}
 
 
 @router.get("/banks/", response={200: BanksOut, 403: MessageOut})

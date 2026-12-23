@@ -269,6 +269,31 @@ class SwitchingTests(SectionsSetUp):
         with connected_to(self.schools["hilltop"]):
             self.assertFalse(ClassGroup.objects.get(name="Primary 2").is_active)
 
+    def test_a_school_left_with_secondary_only_is_shown_nothing_of_the_others(self):
+        """Its nursery and primary are kept, so it is not a school that never had them:
+        their classes, papers and subjects must still be left out of every list."""
+        self.switch("hilltop", "admin", NURSERY, False, confirmed="2")
+        self.switch("hilltop", "admin", PRIMARY, False, confirmed="8")
+        self.assertEqual(self.school("hilltop").sections, ["junior", "senior"])
+
+        self.assertEqual(self.class_names("hilltop", "head"), self.class_names("hilltop", "head", "/api/gradebook/where/"))
+        self.assertFalse([n for n in self.class_names("hilltop", "head") if n.startswith(("Primary", "Nursery"))])
+        with connected_to(self.schools["hilltop"]):
+            hidden = ClassGroup.objects.filter(section__in=[NURSERY, PRIMARY])
+            self.assertTrue(hidden.exists())
+            # Closed as well as filtered: the lists that ask only for open classes follow too.
+            self.assertFalse(hidden.filter(is_active=True).exists())
+        primary = {p.pk for (slug, group, _), papers in self.papers.items() if slug == "hilltop" and group == PRIMARY for p in papers}
+        secondary = {p.pk for (slug, group, _), papers in self.papers.items() if slug == "hilltop" and group == "secondary" for p in papers}
+        offered = {a["id"] for a in self.get("hilltop", "head", "/api/gradebook/where/").json()["assessments"]}
+        self.assertEqual(offered & (primary | secondary), secondary)
+        taught = [s["subject_id"] for s in self.get("hilltop", "head", "/api/teaching/").json()["subjects"]]
+        self.assertNotIn(self.subjects["hilltop", PRIMARY, "MTH"].pk, taught)
+        self.assertIn(self.subjects["hilltop", "secondary", "MTH"].pk, taught)
+        self.assertNotIn("section-switch", self.get("hilltop", "head", "/home/").content.decode())
+        # Marys never had another section, and is still not filtered at all.
+        self.assertTrue(vocabulary.as_before(self.school("marys")))
+
     def test_every_switch_is_written_down_with_who_and_when(self):
         from audit.models import Change
 

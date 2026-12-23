@@ -130,7 +130,10 @@ def switch_as(actor, school, section: str, on: bool, *, confirmed: Optional[int]
             raise PupilsStillThere(section, count)
         classes = ClassGroup.objects.filter(section=section, is_active=True)
         touched = classes.update(is_active=False, hidden_by_section=True)
-    _save(school, locked, sections=list(after))
+    # The entry says the school has run this section, whatever is on now (`vocabulary.as_before`).
+    setup = dict(locked.section_setup or {})
+    setup.setdefault(section, {})
+    _save(school, locked, sections=list(after), section_setup=setup)
     log.record(
         actor, school,
         action="switched-on" if on else "switched-off", kind="section", item_name=label,

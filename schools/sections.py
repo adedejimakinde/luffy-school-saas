@@ -106,8 +106,14 @@ def only_secondary(school) -> bool:
 
 
 def as_before(school) -> bool:
-    """Junior and senior and nothing else: what every school ran before sections."""
-    return running(school) == BEFORE
+    """Junior and senior, and never anything else: what every school ran before sections.
+
+    A school that once ran nursery or primary keeps their classes and subjects, so its lists
+    are still filtered after it switches them off (`academics.sections.switch_as` leaves an
+    entry in `section_setup` for each section it switches).
+    """
+    ran = getattr(school, "section_setup", None) or {}
+    return running(school) == BEFORE and NURSERY not in ran and PRIMARY not in ran
 
 
 def runs_secondary(school) -> bool:

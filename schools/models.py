@@ -170,7 +170,8 @@ class School(TenantMixin):
     #: (`academics.sections.switch_as`). Every school from before sections runs the
     #: two secondary ones.
     sections = models.JSONField(default=both_secondary_sections)
-    #: Each section's own settings, by section; an absent one is its default.
+    #: Each section's own settings, by section; an absent one is its default. An entry, even
+    #: an empty one, also says the school has run that section.
     section_setup = models.JSONField(default=dict, blank=True)
     #: When setup step 1 first made the school's classes, term and subjects.
     #: For the platform's sign-up funnel (`signup.funnel`); the step itself is

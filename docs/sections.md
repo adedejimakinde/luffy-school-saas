@@ -84,6 +84,9 @@ Nobody sees these numbers. A nursery or primary class is added by choosing its l
   dashboard's counts, of promotion and of the fee totals of a chosen section, and no list
   offers their class for a register or marks. What a family
   can already see stays: a released report card and a receipt are the family's.
+- A school left with junior and senior secondary only is still filtered: its nursery and primary
+  classes, subjects and papers are there and must stay out of every list. Only a school that has
+  never run nursery or primary is "as before" (`schools.sections.as_before`).
 - Each switch is one row in the audit trail (`audit.Change`): who, when, which section, on or off.
 
 ## Levels and classes
@@ -227,4 +230,31 @@ import by module). `gradebook/tests/test_class_teacher_enters.py` holds the scor
 `tests/js/sections.test.js` what each page draws, `tests/ui/screens.test.js` the phone screens,
 and `tests/test_budget.py` the page weights with every section on.
 
-CONTROLS_HERE
+**Each fix was undone, its test seen to fail, and the fix put back.**
+
+| Rule | Undone by | What goes red |
+| --- | --- | --- |
+| Only the administrator switches | let the principal through too | `test_only_the_administrator_can_switch` |
+| Off asks with the number | never ask | `test_off_says_how_many_and_asks_first` |
+| Off hides the classes | leave its classes open | `test_a_school_left_with_secondary_only_is_shown_nothing_of_the_others` |
+| On brings them back | leave its classes closed | `test_off_hides_and_keeps_and_on_brings_it_all_back` |
+| Every switch is written down | write no such row | `test_every_switch_is_written_down_with_who_and_when` |
+| No switcher for one section | draw it for any school with sections | `test_a_primary_only_school_sees_no_secondary_feature_and_no_switcher` |
+| A teacher sees only their sections | show every section to every teacher | `test_a_teacher_sees_only_the_classes_they_teach_and_no_switcher` |
+| And only their own classes in it | do not narrow to their own classes | `test_a_teacher_sees_only_the_classes_they_teach_and_no_switcher` |
+| The menu follows the section | hide no link | `test_the_menu_follows_the_chosen_section` |
+| All sections is for two roles | offer it to everybody | `test_all_sections_is_the_administrators_and_the_principals_and_is_totals_only` |
+| A secondary-only school is as before | filter every school | `test_it_runs_junior_and_senior_and_its_view_filters_nothing` |
+| Another school is another school | read a login's roles at any school | `test_another_schools_classes_and_pupils_are_never_shown` |
+| Up into the next section | stop at the top of the section | `test_nursery_2_to_primary_1_and_primary_6_to_jss_1_in_a_combined_school` |
+| Primary 6 graduates where there is no JSS | graduate nobody | `test_primary_6_graduates_in_a_primary_only_school` |
+| The class teacher enters every subject | ask for a subject assignment | `test_enters_every_subject_of_their_own_arm` |
+| For no other arm, and nobody else | cover every class | `test_a_teacher_who_keeps_no_class_enters_nothing`, `test_enters_nothing_for_another_arm_or_section` |
+| Primary is on the Standard card | use the school's template | `test_a_school_on_the_state_sheet_still_sends_primary_the_standard_card` |
+| Primary positions have their own switch | read secondary's switch | `test_off_until_switched_on_and_apart_from_secondarys` |
+| National CA is secondary | take every class | `test_national_ca_holds_secondary_pupils_only` |
+| The CA ledger is secondary | do not look at the section | `test_the_ca_ledger_offers_and_takes_secondary_classes_only` |
+| WASSCE and UTME are secondary | offer them at any level | `test_wassce_and_utme_practice_are_offered_to_secondary_levels_only` |
+| A mark stays in its own section | take any subject | `test_a_level_takes_only_its_own_subjects` |
+| A school that once ran primary is still filtered | count it as secondary only | `test_a_school_left_with_secondary_only_is_shown_nothing_of_the_others` |
+| Nursery has no question banks | list them | `test_the_question_bank_lists_primary_and_never_nursery` |
