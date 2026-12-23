@@ -13,17 +13,19 @@
 # default. A transaction that creates tables holds a lock on every table and
 # every index it made until it ends, and **making a school is one transaction**:
 # `School.save()` runs CREATE SCHEMA and every migration inside the caller's
-# `transaction.atomic()` (`schools.onboarding.create_school`). Today that holds
-# about 1,350 locks (69 tables, 222 indexes), a fifth of the default pool. The
+# `transaction.atomic()` (`schools.onboarding.create_school`). When this was
+# first measured that held about 1,350 locks (69 tables, 222 indexes), a fifth of the default pool. The
 # suite does the same for every test (`schools/tests/tenants.py`, `make_school`,
 # a clone that holds about 1,700) and runs four workers side by side, each
 # holding up to three schools until its test ends, so a few overlapping tests
 # used the pool up: CI failed with `out of shared memory` in whichever test was
 # unlucky, never the same one twice.
 #
-# 512 makes the pool 51,200: about thirty schools being made at once, twice the
-# suite's worst case (twelve, with a quarter to spare). It also gives a `pg_dump`
-# of the whole database, which locks every table of every school (69 each, today),
+# That was then. With the money reports and online admissions a school is 137 tables
+# and 457 indexes: about 2,700 locks to make one, and about 3,500 for the suite's
+# clone, so its worst case (twelve schools at once, with a quarter to spare) needs
+# about 52,500, just past the 51,200 that 512 gave. 640 makes the pool 64,000. It also gives a `pg_dump`
+# of the whole database, which locks every table of every school (137 each, today),
 # room for hundreds of schools where the default had room for about ninety. The
 # cost is shared memory for the lock table, tens of megabytes. 256 was not enough
 # for the suite's own worst case, measured (`schools/tests/test_lock_budget.py`).
@@ -36,7 +38,7 @@
 # that made the backup had** (Postgres refuses to recover with fewer), which is
 # why `restore-serve.sh` takes these too.
 CLASSNODE_PG_SETTINGS=(
-  max_locks_per_transaction=512
+  max_locks_per_transaction=640
 )
 
 CLASSNODE_PG_ARGS=()
