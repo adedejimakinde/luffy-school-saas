@@ -12,7 +12,7 @@ import { change, listUrl, refusalFor } from "../../static/applicants/api.js";
 import { htmlFor, payloadFor } from "../../static/applicants/app.js";
 import { actsFor } from "../../static/applicants/panels.js";
 import * as states from "../../static/applicants/states.js";
-import { fitted, worthShrinking } from "../../static/apply/app.js";
+import { fitted, worthShrinking } from "../../static/apply/photo.js";
 
 const HOSTILE = '<img src=x onerror="alert(1)">';
 const APPLICANT = {

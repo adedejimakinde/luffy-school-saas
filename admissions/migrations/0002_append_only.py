@@ -10,10 +10,9 @@ UPDATE and DELETE, not on TRUNCATE.
 from django.db import migrations
 
 
-def _sql(table):
-    function = f"{table}_is_append_only"
-    create = f"""
-CREATE OR REPLACE FUNCTION {function}() RETURNS trigger AS $$
+#: Whole statements, not an f-string, so `tests/test_refusals_are_constraints.py` can read them.
+CREATE = """
+CREATE OR REPLACE FUNCTION {table}_is_append_only() RETURNS trigger AS $$
 BEGIN
     RAISE EXCEPTION
         '{table} is append-only; % is not allowed. Write a new row instead.', TG_OP
@@ -22,10 +21,16 @@ END;
 $$ LANGUAGE plpgsql;
 CREATE TRIGGER {table}_append_only
 BEFORE UPDATE OR DELETE ON {table}
-FOR EACH ROW EXECUTE FUNCTION {function}();
+FOR EACH ROW EXECUTE FUNCTION {table}_is_append_only();
 """
-    drop = f"DROP TRIGGER IF EXISTS {table}_append_only ON {table}; DROP FUNCTION IF EXISTS {function}();"
-    return migrations.RunSQL(sql=create, reverse_sql=drop)
+DROP = """
+DROP TRIGGER IF EXISTS {table}_append_only ON {table};
+DROP FUNCTION IF EXISTS {table}_is_append_only();
+"""
+
+
+def _sql(table):
+    return migrations.RunSQL(sql=CREATE.replace("{table}", table), reverse_sql=DROP.replace("{table}", table))
 
 
 class Migration(migrations.Migration):

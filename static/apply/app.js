@@ -1,21 +1,11 @@
 /**
- * The application form's one script (docs/admissions.md): on a slow connection, a photo
+ * The application form's script (docs/admissions.md): on a slow connection, a photo
  * straight from a phone's camera is several minutes of sending. Each is redrawn at most
  * 1600 pixels a side before it goes, and a second press while it is going is ignored.
  * Without this script, or if a photo cannot be read here, the form sends what was chosen.
  */
 
-export const LONGEST = 1600;
-/** Anything already this small is left as it is. */
-export const SMALL_ENOUGH = 600 * 1024;
-
-/** The size to draw a picture of `width` by `height`, never larger than it is. */
-export function fitted(width, height, longest = LONGEST) {
-  const scale = Math.min(1, longest / Math.max(width, height));
-  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
-}
-
-export const worthShrinking = (file) => Boolean(file) && file.type.startsWith("image/") && file.size > SMALL_ENOUGH;
+import { fitted, worthShrinking } from "./photo.js";
 
 async function smaller(file) {
   // The orientation a phone writes beside its photo is applied here, as the server would.
