@@ -164,6 +164,47 @@ than a signed-in page.
   with one class has it chosen already.
 - `/shared/family/` for parents, linked from their report cards page.
 
+## Tests, and the control for each
+
+`fileshare/tests/`, with two schools in every one that touches a school;
+`tests/js/shared_files.test.js` for the pages; and `tests/ui/shared_files.test.js`, which
+sends a photo from one phone and opens it on another. Each rule below was broken on
+purpose, its tests seen to fail, and put back (23 December 2026).
+
+| Rule | Broken by | Goes red |
+| --- | --- | --- |
+| A teacher only to parents of classes they teach | a teacher is offered and allowed every class | 3: `test_a_teacher_sends_to_the_parents_of_a_class_they_teach_and_no_other` |
+| A parent or bursar cannot send | anybody with a role at the school may send | 1: `test_a_parent_a_student_and_a_bursar_cannot_send_or_upload` |
+| A guardian's code is only a parent's | roles are read past the narrowing of a code session | 1: `test_a_teacher_who_is_also_a_parent_signed_in_with_a_guardians_code_cannot_send` |
+| Only recipients open a file | the list is not asked who the reader is | 1: `test_nobody_else_opens_it_even_with_the_exact_link` |
+| The role it was sent to them in | the role they hold now is not asked | 1: `test_a_colleague_sent_a_file_as_staff_who_is_now_only_a_parent_cannot_open_it` |
+| A signed-out visitor is refused | the route asks for no sign-in | 1: `test_nobody_else_opens_it_even_with_the_exact_link` |
+| Another school's file, by exact link | the link is looked up in every school, and the path check is off | 1: `test_a_person_at_both_schools_opens_each_schools_file_only_there` |
+| The list is fixed: joining later gives nothing | the class's parents today are let in too | 1: `test_a_child_who_joins_later_does_not_bring_the_earlier_share` |
+| The list is fixed: leaving takes nothing | only the class's parents today are let in | 1: `test_a_parent_whose_child_changes_class_or_leaves_keeps_what_was_sent` |
+| A withdrawn share cannot be opened | the withdrawal is not asked about | 2: `test_nobody_opens_a_withdrawn_share_and_its_history_stays` |
+| Only the sender and the principal manage it | any member of staff sees and withdraws any share | 1: `test_only_the_sender_and_the_principal_see_and_withdraw_a_share` |
+| The type is read from the contents | anything unknown is taken as a PDF | 2: `test_a_pdf_that_cannot_be_checked_is_refused_and_one_with_a_script_loses_it` |
+| Macros are refused | a file with macros is let through | 1: `test_macros_are_refused_in_every_format` |
+| 21 MB is refused before it is read | the declared size is not checked | 1: `test_a_21_mb_file_is_refused_before_any_of_it_is_read` |
+| A size header that lies | the bytes are not counted as they are read | 1: `test_a_header_that_lies_about_the_size_does_not_get_more_in` |
+| A school over its quota | the quota is not checked when a file arrives | 1: `test_a_school_over_its_quota_cannot_upload_and_another_still_can` |
+| An unsent upload is its sender's alone | any upload can be looked up | 1: `test_an_upload_is_its_senders_alone_until_it_is_shared` |
+| The space used is the principal's | everybody is shown it | 1: `test_the_principal_alone_is_shown_the_space_used_of_2_gb` |
+| Sent as an attachment | the picture is sent inline | 1: `test_a_recipient_opens_it_as_an_attachment_that_is_never_a_page` |
+| Sent with nosniff | the header is not `nosniff` | 1: `test_a_recipient_opens_it_as_an_attachment_that_is_never_a_page` |
+| Opening records who and when | nothing is written | 1: `test_opening_records_who_and_when_each_time_and_marks_it_read` |
+| Remind picks only the unopened | everybody on the list is picked | 1: `test_remind_emails_only_those_who_have_not_opened_it` |
+| An email asks again if it was opened | it is sent whatever happened since | 2: `test_somebody_who_opens_it_after_the_press_is_not_emailed` |
+| Remind once a day | each press counts as another day | 3: `test_one_pressed_at_night_is_the_next_days` |
+| Two presses at once | the row's day is not today's, so the constraint has nothing to hold | 3: `test_one_pressed_at_night_is_the_next_days` |
+| The day is the one the emails go | the day of the press is counted | 1: `test_one_pressed_at_night_is_the_next_days` |
+| The demo school sends nothing | no school is quiet | 1: `test_the_demo_school_sends_nothing` |
+| History is append-only in Postgres | the triggers do not fire on UPDATE or DELETE | 1: `test_postgres_refuses_to_change_or_delete_any_of_the_history` |
+| Withdrawn files go after 30 days | they are kept for 3,000 days | 1: `test_a_withdrawn_shares_files_go_after_30_days_and_its_history_stays` |
+| Not before 30 days | they go after 3 days | 1: `test_a_withdrawn_shares_files_go_after_30_days_and_its_history_stays` |
+| A sent file is never swept | the sweep does not ask whether it was sent | 2: `test_a_withdrawn_shares_files_go_after_30_days_and_its_history_stays` |
+
 ## Out of scope
 
 Replies and comments, folders, sharing with students, sharing between schools, viewing a
