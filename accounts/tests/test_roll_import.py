@@ -347,7 +347,8 @@ class TheTemplateTests(RollImportSetUp):
         book = self.template(self.admin)
         rows = list(book["Students"].iter_rows(values_only=True))
 
-        self.assertEqual(list(rows[0]), HEADINGS)
+        # HEADINGS is what these tests upload: a file without the newer column still imports.
+        self.assertEqual(list(rows[0]), HEADINGS[:9] + ["Name as on birth certificate"] + HEADINGS[9:])
         self.assertTrue(all(all(c is None for c in r) for r in rows[1:]))
         self.assertEqual(book["Students"]["C2"].number_format, "@", "admission numbers keep their zeros")
         self.assertEqual(book["Students"]["G2"].number_format, "@", "learner IDs keep their zeros")

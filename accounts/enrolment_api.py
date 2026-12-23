@@ -748,6 +748,7 @@ class PreviewRowOut(Schema):
     date_of_birth: str = ""
     state_of_origin: str = ""
     lga_of_origin: str = ""
+    name_as_on_birth_certificate: str = ""
     problems: List[RowProblemOut]
     #: "new", "updated" or "skipped" for a row that passed; "" for one with problems.
     outcome: str = ""
@@ -1337,6 +1338,7 @@ class DetailsOut(Schema):
     date_of_birth: Optional[str] = None
     state_of_origin: str = ""
     lga_of_origin: str = ""
+    name_as_on_birth_certificate: str = ""
     has_photo: bool
     #: Changes whenever the photo does, for the page to put on the image's URL.
     photo_version: Optional[str] = None
@@ -1344,6 +1346,8 @@ class DetailsOut(Schema):
     photo_processing: bool = False
     #: Why the last photo uploaded could not be used, in a sentence; else "".
     photo_problem: str = ""
+    #: What the photo check says of the photo kept, or that there is none.
+    photo_flags: List[str] = []
     may_edit: bool
 
 
@@ -1355,6 +1359,7 @@ class DetailsIn(Schema):
     #: Left as they are when absent; blank clears.
     state_of_origin: Optional[str] = None
     lga_of_origin: Optional[str] = None
+    name_as_on_birth_certificate: Optional[str] = None
 
 
 def _details_out(request, school, child) -> DetailsOut:
@@ -1373,10 +1378,12 @@ def _details_out(request, school, child) -> DetailsOut:
         date_of_birth=row.date_of_birth.isoformat() if row and row.date_of_birth else None,
         state_of_origin=row.state_of_origin if row else "",
         lga_of_origin=row.lga_of_origin if row else "",
+        name_as_on_birth_certificate=row.name_as_on_birth_certificate if row else "",
         has_photo=has_photo,
         photo_version=version,
         photo_processing=status["processing"],
         photo_problem=status["problem"],
+        photo_flags=details.photo_flags(child.pk, row),
         may_edit=details.can_edit_details(request.user, school),
     )
 
@@ -1428,6 +1435,7 @@ def set_child_details(request, student_membership_id: int, payload: DetailsIn):
             date_of_birth=payload.date_of_birth,
             state_of_origin=payload.state_of_origin,
             lga_of_origin=payload.lga_of_origin,
+            name_as_on_birth_certificate=payload.name_as_on_birth_certificate,
         )
     except details.NotAllowedToEditDetails as exc:
         return 403, MessageOut(detail=str(exc))

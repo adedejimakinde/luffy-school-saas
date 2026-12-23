@@ -145,6 +145,7 @@ OPTIONAL_COLUMNS = (
     "learner_id",
     "sex",
     "date_of_birth",
+    "name_as_on_birth_certificate",
     "state_of_origin",
     "lga_of_origin",
 )
@@ -162,6 +163,7 @@ TEMPLATE_COLUMNS = (
     ("learner_id", "Learner ID"),
     ("sex", "Sex"),
     ("date_of_birth", "Date of birth"),
+    ("name_as_on_birth_certificate", "Name as on birth certificate"),
     ("state_of_origin", "State of origin"),
     ("lga_of_origin", "LGA of origin"),
 )
@@ -209,6 +211,7 @@ class PlannedChild:
     date_of_birth: object = None
     state_of_origin: str = ""
     lga_of_origin: str = ""
+    name_as_on_birth_certificate: str = ""
     #: `NEW`, `UPDATED` or `SKIPPED`: what the import does with this row (G-15).
     outcome: str = "new"
     #: The child already on the roll this row is, for `UPDATED` and `SKIPPED`.
@@ -229,7 +232,7 @@ class PlannedChild:
     def has_details(self) -> bool:
         return bool(
             self.learner_id or self.sex or self.date_of_birth
-            or self.state_of_origin or self.lga_of_origin
+            or self.state_of_origin or self.lga_of_origin or self.name_as_on_birth_certificate
         )
 
 
@@ -428,6 +431,7 @@ _HOW_TO = (
     "Learner ID: optional. The state's ID for the child; never shared by two children here.",
     "Sex: optional. Female or Male (F or M is fine).",
     "Date of birth: optional. Day/month/year, like 31/01/2014.",
+    "Name as on birth certificate: optional. Type it exactly as the certificate has it.",
     "",
     "Nothing is saved until every row is right. The upload page shows every row "
     "that needs fixing, by its row number here.",
@@ -859,6 +863,11 @@ def check(school, source, term=None) -> Report:
             )
         except details.DetailsRefused as exc:
             report.problems.append(RowProblem(line, "lga_of_origin", str(exc)))
+        certificate = ""
+        try:
+            certificate = details.read_certificate_name(row.get("name_as_on_birth_certificate", ""))
+        except details.DetailsRefused as exc:
+            report.problems.append(RowProblem(line, "name_as_on_birth_certificate", str(exc)))
 
         if len(report.problems) == problems_before:
             report.planned.append(
@@ -877,6 +886,7 @@ def check(school, source, term=None) -> Report:
                     date_of_birth=date_of_birth,
                     state_of_origin=state_of_origin,
                     lga_of_origin=lga_of_origin,
+                    name_as_on_birth_certificate=certificate,
                     existing=existing,
                     matched_by=matched_by,
                 )
@@ -1049,6 +1059,7 @@ def _decide_what_matched_rows_do(report, roll, school, *, username_by_line):
             ("date_of_birth", "date of birth", planned.date_of_birth),
             ("state_of_origin", "state of origin", planned.state_of_origin),
             ("lga_of_origin", "LGA of origin", planned.lga_of_origin),
+            ("name_as_on_birth_certificate", "name as on birth certificate", planned.name_as_on_birth_certificate),
         ):
             if not value:
                 continue
@@ -1158,6 +1169,7 @@ def admit(actor, school, term, source) -> Report:
                     date_of_birth=planned.date_of_birth,
                     state_of_origin=planned.state_of_origin,
                     lga_of_origin=planned.lga_of_origin,
+                    name_as_on_birth_certificate=planned.name_as_on_birth_certificate,
                     by=actor,
                 )
             _link_and_report(actor, school, membership, planned, report)
@@ -1186,6 +1198,7 @@ def _fill(actor, school, term, planned, report):
             # `None` leaves an origin the roll already has as it is.
             state_of_origin=planned.details_to_fill.get("state_of_origin"),
             lga_of_origin=planned.details_to_fill.get("lga_of_origin"),
+            name_as_on_birth_certificate=planned.details_to_fill.get("name_as_on_birth_certificate"),
             by=actor,
         )
     if planned.link_guardian:
