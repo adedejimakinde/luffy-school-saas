@@ -25,15 +25,13 @@ from django.db import transaction
 
 from academics.models import ClassPlacement
 from accounts.models import LIVE_STATUSES, STAFF_ROLES, Guardianship, Membership, Role
-from files import service, shared
-from files.kinds import Kind
-from files.models import State
+from files.desk import NotUsable, one_name_each
 from schools.sections import GROUPS, child_word, group_of
 
 from . import access, emails, uploads
 from .models import Audience, Share, ShareFile, ShareRecipient
 
-MAX_FILES = 5
+MAX_FILES = uploads.MAX_FILES
 MAX_TITLE = 120
 MAX_MESSAGE = 2000
 
@@ -181,45 +179,6 @@ def _the_list(actor, school, audience, classes, roles, staff):
     raise ShareRefused("Choose who to send it to.")
 
 
-def _the_files(actor, files):
-    """`[(StoredFile, name)]`, locked, in the order given. Only this person's own, ready and unsent."""
-    if not 1 <= len(files) <= MAX_FILES:
-        raise ShareRefused(f"A share has one to {MAX_FILES} files.")
-    keys = [key for key, _ in files]
-    if len(set(keys)) != len(keys):
-        raise ShareRefused("The same file is in the list twice.")
-    rows = {
-        row.key: row
-        for row in service.kept(Kind.SHARED_FILE).select_for_update().filter(key__in=keys, uploaded_by_id=actor.pk)
-    }
-    taken = set(ShareFile.objects.filter(file_key__in=keys).values_list("file_key", flat=True))
-    chosen = []
-    for key, name in files:
-        row = rows.get(key)
-        if row is None or key in taken:
-            raise ShareRefused("One of those files is not here any more. Remove it and add it again.")
-        if row.state == State.PENDING:
-            raise ShareRefused("A file is still being checked. Wait a moment and send again.")
-        if row.state != State.READY:
-            raise ShareRefused(row.error or "One of those files could not be used. Remove it and send again.")
-        chosen.append((row, name))
-    return chosen
-
-
-def _one_name_each(chosen):
-    """The names files are saved under, with a number on a repeat: "Form (2).pdf"."""
-    names, used = [], set()
-    for row, name in chosen:
-        kind = shared.type_of(row)
-        safe = uploads.safe_name(name, kind)
-        stem, n = safe[: -len(kind) - 1], 2
-        while safe.lower() in used:
-            safe, n = f"{stem} ({n}).{kind}", n + 1
-        used.add(safe.lower())
-        names.append((safe, kind))
-    return names
-
-
 def send_as(actor, school, *, title, audience, files, message="", classes=(), roles=(), staff=(), by_email=False) -> Sent:
     """Send one share. Raises `NotAllowedToSend` or `ShareRefused`, with nothing written."""
     if not access.may_send(actor, school):
@@ -244,7 +203,10 @@ def send_as(actor, school, *, title, audience, files, message="", classes=(), ro
                 if audience == Audience.PARENTS
                 else "There is nobody else to send this to."
             )
-        chosen = _the_files(actor, files)
+        try:
+            chosen = uploads.DESK.take(actor.pk, files)
+        except NotUsable as exc:
+            raise ShareRefused(str(exc))
         share = Share.objects.create(
             title=title,
             message=message,
@@ -257,7 +219,7 @@ def send_as(actor, school, *, title, audience, files, message="", classes=(), ro
         )
         ShareFile.objects.bulk_create(
             ShareFile(share=share, position=at, name=name, file_key=row.key, file_type=kind, bytes=row.bytes)
-            for at, ((row, _), (name, kind)) in enumerate(zip(chosen, _one_name_each(chosen)), start=1)
+            for at, ((row, _), (name, kind)) in enumerate(zip(chosen, one_name_each(chosen)), start=1)
         )
         ShareRecipient.objects.bulk_create(
             ShareRecipient(share=share, user_id=p.user_id, name=p.name, about=p.about) for p in people

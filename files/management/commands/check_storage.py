@@ -5,7 +5,8 @@ platform's own blog) it tidies the uploads (`files.service.sweep`: gives up
 on one stuck in the queue, forgets old failures, removes replaced crests
 after their day, and removes a class's printed report cards a day after they
 were made; `fileshare.retention`: removes a withdrawn share's files after 30
-days and an upload nobody sent after one), then looks at the disk the files are on.
+days and an upload nobody sent after one; `homework.retention`: removes the
+photos of a pupil's work 30 days after it was returned), then looks at the disk the files are on.
 
 - **Always** prints one line: how full the disk is and how much the schools
   keep. That line is the cron log's record that the check ran.
@@ -30,6 +31,8 @@ from django_tenants.utils import schema_context
 
 from fileshare import retention
 from files import service, storage
+from files.kinds import SUBMISSIONS_POOL
+from homework import retention as homework_retention
 from schools import alerts
 from schools.models import School
 
@@ -45,7 +48,9 @@ def school_usage():
     rows = []
     for school in School.objects.exclude(schema_name="public").order_by("name"):
         with schema_context(school.schema_name):
-            rows.append((school, service.usage(), service.quota_for(school)))
+            # Pupils' work is kept in an allowance of its own (`files.service.quota_for`).
+            work = service.usage(SUBMISSIONS_POOL)["bytes"]
+            rows.append((school, {**service.usage(), "work": work}, service.quota_for(school)))
     with schema_context("public"):
         blog = service.usage()
     return rows, blog
@@ -58,14 +63,15 @@ class Command(BaseCommand):
         parser.add_argument("--no-sweep", action="store_true", help="Only look; change nothing.")
 
     def _sweep(self):
-        swept = {"gave_up": 0, "forgotten": 0, "removed": 0, "expired": 0, "shares_withdrawn": 0, "shares_unsent": 0}
+        swept = {"gave_up": 0, "forgotten": 0, "removed": 0, "expired": 0, "shares_withdrawn": 0, "shares_unsent": 0,
+                 "work_returned": 0, "work_unsent": 0}
         for schema in ["public", *School.objects.exclude(schema_name="public").values_list("schema_name", flat=True)]:
             with schema_context(schema):
                 for key, n in service.sweep().items():
                     swept[key] += n
-                # The platform's own schema has no shares: the app is a school's.
+                # The platform's own schema has no shares and no pupils' work: those are a school's.
                 if schema != "public":
-                    for key, n in retention.sweep().items():
+                    for key, n in {**retention.sweep(), **homework_retention.sweep()}.items():
                         swept[key] += n
         return swept
 
@@ -80,8 +86,10 @@ class Command(BaseCommand):
         used, total = storage.disk_usage()
         percent = 100.0 * used / total if total else 0.0
         rows, blog = school_usage()
-        kept = sum(u["bytes"] for _, u, _ in rows) + blog["bytes"]
+        kept = sum(u["bytes"] + u["work"] for _, u, _ in rows) + blog["bytes"]
         near_quota = [(s, u, q) for s, u, q in rows if q and u["bytes"] >= 0.9 * q]
+        work_quota = service.quota_for(None, SUBMISSIONS_POOL)
+        near_work = [s for s, u, _ in rows if u["work"] >= 0.9 * work_quota]
 
         line = (
             f"check_storage: disk {percent:.1f}% used ({_mb(used)} of {_mb(total)}); "
@@ -91,6 +99,10 @@ class Command(BaseCommand):
             line += f"; swept {swept['gave_up']} stuck, {swept['forgotten']} failed, {swept['removed']} replaced, {swept['expired']} printed and a day old"
             if swept["shares_withdrawn"] or swept["shares_unsent"]:
                 line += f", {swept['shares_withdrawn']} withdrawn and {swept['shares_unsent']} never sent"
+            if swept["work_returned"] or swept["work_unsent"]:
+                line += f", {swept['work_returned']} of pupils' work returned 30 days ago and {swept['work_unsent']} never submitted"
+        if near_work:
+            line += "; pupils' work near its limit: " + ", ".join(s.slug for s in near_work)
         if near_quota:
             line += "; near their quota: " + ", ".join(s.slug for s, _, _ in near_quota)
         self.stdout.write(line)
@@ -103,7 +115,7 @@ class Command(BaseCommand):
         marker = storage.root() / ".disk-alert-sent"
         refusing = percent >= settings.FILES_DISK_REFUSE_PERCENT
         if refusing or self._due(marker, DAY):
-            top = sorted(rows, key=lambda r: r[1]["bytes"], reverse=True)[:10]
+            top = sorted(rows, key=lambda r: r[1]["bytes"] + r[1]["work"], reverse=True)[:10]
             body = "\n".join([
                 f"The server's disk is {percent:.1f}% full ({_mb(used)} of {_mb(total)}).",
                 (f"Uploads are REFUSED above {settings.FILES_DISK_REFUSE_PERCENT:.0f}%, and they are being refused now."
@@ -113,7 +125,8 @@ class Command(BaseCommand):
                 "docs/school-sites.md §9.1 says what to do: move the files to B2 object storage, or grow the disk.",
                 "",
                 "The schools keeping the most:",
-                *[f"  {s.name} ({s.slug}): {_mb(u['bytes'])} in {u['files']} files, quota {_mb(q)}" for s, u, q in top],
+                *[f"  {s.name} ({s.slug}): {_mb(u['bytes'])} in {u['files']} files, quota {_mb(q)}"
+                  + (f", and {_mb(u['work'])} of pupils' work" if u["work"] else "") for s, u, q in top],
                 f"  Classnode's blog: {_mb(blog['bytes'])}",
                 "",
                 *([f"Near their quota: {', '.join(s.name for s, _, _ in near_quota)}"] if near_quota else []),

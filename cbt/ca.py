@@ -88,14 +88,23 @@ def columns_of(test, section=None):
 
     On the Oyo State sheet, only its School test and Teacher test parts, each out of 10.
     """
+    section = section or section_of(test)
+    return columns_for(test.term_id, section.bank.subject_id)
+
+
+def columns_for(term_id, subject_id):
+    """The same for any subject and term: an assignment's marks follow these rules too (`homework.ca`)."""
     from gradebook.models import Assessment
 
-    section = section or section_of(test)
     return list(
-        Assessment.objects.filter(
-            term_id=test.term_id, subject_id=section.bank.subject_id, part__in=_sendable_parts()
-        ).order_by("position", "name", "id")
+        Assessment.objects.filter(term_id=term_id, subject_id=subject_id, part__in=_sendable_parts())
+        .order_by("position", "name", "id")
     )
+
+
+def may_go_into(assessment) -> bool:
+    """Is this a part marks may be sent into? On the Oyo State sheet, its two tests alone."""
+    return assessment.part in _sendable_parts()
 
 
 def _column(test, assessment_id, section):
@@ -106,7 +115,7 @@ def _column(test, assessment_id, section):
     ).first()
     if found is None:
         raise Refused(f"Choose one of {section.bank.subject.name}'s CA columns for the test's term.")
-    if found.part not in _sendable_parts():
+    if not may_go_into(found):
         raise Refused(
             "On the Oyo State sheet a test score goes into the School test or the Teacher test, "
             "each out of 10, and into no other part."
@@ -403,8 +412,10 @@ __all__ = [
     "Outcome",
     "Preview",
     "columns_as",
+    "columns_for",
     "columns_of",
     "lock_of",
+    "may_go_into",
     "preview_as",
     "section_of",
     "send_as",

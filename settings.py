@@ -404,6 +404,10 @@ TENANT_APPS = [
     # (`docs/file-share.md`). Its own app because it reads the roll, the
     # placements and who teaches what, and none of those may depend on it.
     "fileshare",
+    # Notes, assignments and pupils' work (`docs/assignments.md`). Its own app because it
+    # reads the roll, the placements, who teaches what, the exam PINs and the CA columns,
+    # and none of those may depend on it.
+    "homework",
 ]
 
 INSTALLED_APPS = SHARED_APPS + [app for app in TENANT_APPS if app not in SHARED_APPS]
@@ -1353,6 +1357,13 @@ FILES_X_ACCEL = os.environ.get("FILES_X_ACCEL", "0") == "1"
 #: (`School.storage_quota_bytes`). 2 GB, raised from 1 GB when staff could share
 #: files (docs/file-share.md).
 FILES_DEFAULT_QUOTA_BYTES = int(os.environ.get("FILES_DEFAULT_QUOTA_BYTES", str(2 * 1024 ** 3)))
+
+# Pupils' work sent in for assignments (`homework`, docs/assignments.md) has its own
+# allowance, the same for every school, so that full submissions never stop a school
+# sharing a file or uploading a photo. At 80% the principal is told.
+FILES_SUBMISSIONS_QUOTA_BYTES = int(os.environ.get("FILES_SUBMISSIONS_QUOTA_BYTES", str(2 * 1024 ** 3)))
+# How long a pupil stays signed in at home, on `/assignments/mine/` (`homework.door`).
+HOMEWORK_SIGNED_IN_DAYS = int(os.environ.get("HOMEWORK_SIGNED_IN_DAYS", "30"))
 
 #: The disk the files are on: alert by email past the first, refuse new
 #: uploads past the second, so Postgres never runs out of room.

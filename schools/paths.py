@@ -38,6 +38,9 @@ PORTAL = frozenset(
         "api",
         # The applicants (`admissions`, `docs/admissions.md`): staff only.
         "applicants",
+        # Notes and assignments (`docs/assignments.md`): the staff page and, at
+        # `/assignments/mine/`, the pupils' and parents'. Never indexed.
+        "assignments",
         "bank",
         "broadsheet",
         "cards",

@@ -41,6 +41,8 @@ from gradebook.views import marking_page, subject_teachers_page, subject_teacher
 from home.views import home_page
 from fileshare.views import family_page as family_files_page
 from fileshare.views import shared_page
+from homework.views import home_page as homework_home_page
+from homework.views import staff_page as homework_page
 from idcards.views import id_cards_page, verify_page
 from onboarding import crest_ask
 from onboarding.flow import staff_join_page, start_here, step_page
@@ -178,6 +180,10 @@ urlpatterns = [
     # a parent's own list, linked from `/cards/`. Frames; `/api/shared/` asks who is there.
     path("shared/", shared_page, name="shared"),
     path("shared/family/", family_files_page, name="family-files"),
+    # Notes and assignments (`homework`): the staff page, and the pupils' and parents' own,
+    # which holds the pupil's sign-in. Frames; `/api/assignments/` asks who is there.
+    path("assignments/", homework_page, name="assignments"),
+    path("assignments/mine/", homework_home_page, name="assignments-home"),
     path("verify/<str:token>/", verify_page, name="id-card-verify"),
     # Question banks and tests (`docs/cbt.md`, step 3): teachers write and set, the
     # principal or the vice principal approves; the administrator sees the list with no question in it.

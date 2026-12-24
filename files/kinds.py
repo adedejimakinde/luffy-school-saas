@@ -74,6 +74,11 @@ class Kind(models.TextChoices):
     #: A file staff share with staff or a class's parents (`fileshare`). Private,
     #: and never sent on `/files/`: only the share's own route, to its recipients.
     SHARED_FILE = "shared_file", "Shared file"
+    #: A teacher's file on a note or an assignment (`homework`), and a pupil's work sent in
+    #: for one. Private, and never sent on `/files/`: only `homework`'s own routes, which ask
+    #: who teaches the class or whose child it is.
+    LESSON_FILE = "lesson_file", "File on a note or assignment"
+    SUBMISSION_FILE = "submission_file", "A pupil's work"
 
 
 class Family(models.TextChoices):
@@ -105,6 +110,11 @@ MARK_FORMATS = frozenset({"PNG", "JPEG", "WEBP"})
 OFFICE = frozenset({"principal", "admin"})
 
 
+#: The two allowances a school has. Everything is in the first but pupils' work.
+SCHOOL_POOL = "school"
+SUBMISSIONS_POOL = "submissions"
+
+
 @dataclass(frozen=True)
 class Profile:
     kind: str
@@ -132,6 +142,13 @@ class Profile:
     #: About what one processed upload of this kind keeps, for the quota check
     #: made before anything is processed. The real size is checked afterwards.
     typical_bytes: int = 200 * 1024
+    #: For `Family.SHARED`: the only types taken (`files.shared.VARIANTS`), and what is said
+    #: about any other. Empty is every type a share may have.
+    types: FrozenSet[str] = frozenset()
+    not_allowed: str = ""
+    #: Which allowance its bytes count in: the school's own, or one kept apart so that
+    #: filling it never blocks the other (`files.service.quota_for`).
+    pool: str = SCHOOL_POOL
 
     @property
     def max_mb(self) -> int:
@@ -275,6 +292,20 @@ PROFILES = {
             Kind.SHARED_FILE, Family.SHARED, "A shared file", 20 * MB, formats=frozenset({"JPEG", "MPO", "PNG"}),
             master_side=2400, readers=frozenset(), typical_bytes=20 * MB,
         ),
+        # A teacher's files on a note or an assignment: a share's types, sizes and allowance.
+        Profile(
+            Kind.LESSON_FILE, Family.SHARED, "A file", 20 * MB, formats=frozenset({"JPEG", "MPO", "PNG"}),
+            master_side=2400, readers=frozenset(), typical_bytes=20 * MB,
+        ),
+        # A pupil's work (docs/assignments.md): photos or a PDF, in an allowance of its own.
+        # The phone has made a photo 1600 px already; this is for one that could not.
+        Profile(
+            Kind.SUBMISSION_FILE, Family.SHARED, "Your work", 20 * MB, formats=frozenset({"JPEG", "MPO", "PNG"}),
+            master_side=1600, readers=frozenset(), typical_bytes=20 * MB,
+            types=frozenset({"pdf", "jpg", "png"}),
+            not_allowed="Send a photo (JPG or PNG) or a PDF. That file is something else, whatever its name says.",
+            pool=SUBMISSIONS_POOL,
+        ),
         Profile(
             Kind.BLOG_IMAGE, Family.BLOG, "A picture", 10 * MB, max_pixels=40_000_000,
             formats=MARK_FORMATS, widths=(1600,), typical_bytes=300 * 1024,
@@ -305,6 +336,11 @@ PDF_TARGET_DPI = 200
 PRINT_KEPT_FOR_HOURS = 24
 
 
+def kinds_in(pool: str) -> list:
+    """The kinds whose bytes count in this allowance."""
+    return [str(kind) for kind, profile in PROFILES.items() if profile.pool == pool]
+
+
 def profile_for(kind) -> Profile:
     try:
         return PROFILES[str(kind)]
@@ -324,10 +360,13 @@ __all__ = [
     "PRINT_KEPT_FOR_HOURS",
     "PROFILES",
     "Profile",
+    "SCHOOL_POOL",
     "SHARED_PDF_MAX_PAGES",
+    "SUBMISSIONS_POOL",
     "VIDEO_MAX_FPS",
     "VIDEO_MAX_HEIGHT",
     "VIDEO_MAX_OUTPUT_BYTES",
     "VIDEO_MAX_SECONDS",
+    "kinds_in",
     "profile_for",
 ]

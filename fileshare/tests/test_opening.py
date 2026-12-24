@@ -227,9 +227,10 @@ class NeverRewrittenTests(base.FileShareSetUp):
         for school, sender, group in (
             (self.stmarys, self.teacher, self.jss2a), (self.grace, self.their_teacher, self.their_class),
         ):
-            share, (url,) = self.shared(sender, school=school, classes=[group], by_email=True)
             reader = self.ada_mother if school == self.stmarys else self.their_parent
+            # The share's own email too: held overnight, it would leave nothing to remind about.
             with base.mock.patch("notices.hours.send_after", side_effect=lambda now: now):
+                share, (url,) = self.shared(sender, school=school, classes=[group], by_email=True)
                 self.deliver()
                 self.ask("post", f"sent/{share}/remind/", sender, {}, school=school)
             self.open(reader, url, school=school)
