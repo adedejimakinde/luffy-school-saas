@@ -400,6 +400,10 @@ TENANT_APPS = [
     # moved each one on. Its own app because an applicant is not a student: it reads the
     # roll and the classes, and nothing that keeps the roll depends on it.
     "admissions",
+    # Files staff share with staff or a class's parents, and who opened them
+    # (`docs/file-share.md`). Its own app because it reads the roll, the
+    # placements and who teaches what, and none of those may depend on it.
+    "fileshare",
 ]
 
 INSTALLED_APPS = SHARED_APPS + [app for app in TENANT_APPS if app not in SHARED_APPS]
@@ -1346,8 +1350,9 @@ FILES_ROOT = os.environ.get("FILES_ROOT", "").strip() or str(BASE_DIR / "media-l
 FILES_X_ACCEL = os.environ.get("FILES_X_ACCEL", "0") == "1"
 
 #: Each school's allowance, unless the platform operator set its own
-#: (`School.storage_quota_bytes`). 1 GB (decided 31 October 2026).
-FILES_DEFAULT_QUOTA_BYTES = int(os.environ.get("FILES_DEFAULT_QUOTA_BYTES", str(1024 ** 3)))
+#: (`School.storage_quota_bytes`). 2 GB, raised from 1 GB when staff could share
+#: files (docs/file-share.md).
+FILES_DEFAULT_QUOTA_BYTES = int(os.environ.get("FILES_DEFAULT_QUOTA_BYTES", str(2 * 1024 ** 3)))
 
 #: The disk the files are on: alert by email past the first, refuse new
 #: uploads past the second, so Postgres never runs out of room.

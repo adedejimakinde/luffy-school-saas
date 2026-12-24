@@ -21,11 +21,11 @@
 # used the pool up: CI failed with `out of shared memory` in whichever test was
 # unlucky, never the same one twice.
 #
-# That was then. With the money reports and online admissions a school is 137 tables
-# and 457 indexes: about 2,700 locks to make one, and about 3,500 for the suite's
-# clone, so its worst case (twelve schools at once, with a quarter to spare) needs
-# about 52,500, just past the 51,200 that 512 gave. 640 makes the pool 64,000. It also gives a `pg_dump`
-# of the whole database, which locks every table of every school (137 each, today),
+# That was then. With the money reports, online admissions and shared files a school is
+# 145 tables and 487 indexes: about 2,900 locks to make one, and about 3,700 for the
+# suite's clone, so its worst case (twelve schools at once, with a quarter to spare) needs
+# about 55,700, past the 51,200 that 512 gave. 640 makes the pool 64,000. It also gives a `pg_dump`
+# of the whole database, which locks every table of every school (145 each, today),
 # room for hundreds of schools where the default had room for about ninety. The
 # cost is shared memory for the lock table, tens of megabytes. 256 was not enough
 # for the suite's own worst case, measured (`schools/tests/test_lock_budget.py`).

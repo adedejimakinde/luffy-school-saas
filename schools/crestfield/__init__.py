@@ -42,6 +42,9 @@ school in Abeokuta at the end of its first term:
   report cards released, Primary 6 waiting on the principal, Primary 1 open for scores.
 - **Applicants** (`applicants.py`): online applications open for a level in each section,
   and ten made-up families from New to an offer waiting. None is accepted.
+- **Shared files**: a circular from the principal to all staff, some of whom have
+  opened it, and holiday practice from `cfc.teacher` to the parents of JSS 2A, which
+  `cfc.parent` has not opened yet (`shared_files.py`).
 - **Its website**, Modern Campus with the school's details and drawn photos, published.
 
 ## What keeps it apart from real schools
@@ -474,7 +477,7 @@ def _school(school, staff, children, parents, by_class, pupils, rng, write):
     from results import look, ogun
     from schools import contact
 
-    from . import applicants, site
+    from . import applicants, shared_files, site
 
     principal, admin = staff["principal"].user, staff["admin"].user
 
@@ -541,6 +544,9 @@ def _school(school, staff, children, parents, by_class, pupils, rng, write):
     _cbt(school, staff, groups, subjects, write)
     write("  applicants ...")
     applicants.add(school, principal=principal, vp=staff["vp"].user, admin=admin, resumes_on=next_starts)
+    write("  shared files ...")
+    parent = next(p for p in parents if p.username == username("parent"))
+    shared_files.send(school, staff, groups, parent.pk)
     site.publish(principal, school)
 
 

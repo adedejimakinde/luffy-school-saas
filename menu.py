@@ -32,7 +32,7 @@ from typing import Optional
 
 from django import template
 
-from accounts.models import MEMBERSHIP_GRANTING_ROLES, Role
+from accounts.models import MEMBERSHIP_GRANTING_ROLES, STAFF_ROLES, Role
 from academics.sections import view_for
 from academics.services import PLACEMENT_ROLES, SETUP_ROLES
 from admissions.access import SEEING_ROLES as APPLICANT_ROLES
@@ -85,6 +85,8 @@ LINKS = (
     # A member of staff the principal or an exam officer named invigilator of a test: the
     # live view of that test, by naming alone (`named_keys()`, `cbt.access.offers_invigilate()`).
     Link("invigilate", "/tests/live/", "i-people", "Invigilate", frozenset(), "Teaching"),
+    # Files shared with them, and for the four who may send, what they sent (`fileshare`).
+    Link("shared", "/shared/", "i-sheet", "Shared files", STAFF_ROLES, "Teaching"),
     Link("results", "/results/", "i-results", "Results", CHAIN_ROLES, "Results"),
     Link("broadsheet", "/broadsheet/", "i-sheet", "Broadsheets", POSITION_VIEWING_ROLES, "Results"),
     Link("absences", "/absences/", "i-absent", "Absences", ABSENCE_ROLES, "Results"),

@@ -10,13 +10,9 @@ and name for a member of it (`schools/brand.py`). Closed by
   <nav id="sidebar" class="sidebar" popover aria-label="Main">
     {% include "design/brand_mark.html" with tag="a" href=menu.home extra="" short=1 %}
     {% if menu.groups %}
-    {% comment %}
-    No line break between the tags: one after each of a principal's 24 links is weight on
-    every page (`tests/test_budget.py`).
-    {% endcomment %}
-    <div class="nav nav-links">{% for group in menu.groups %}{% if group.heading %}
-      <p class="nav-heading">{{ group.heading }}</p>{% endif %}{% for link in group.links %}
-      <a href="{{ link.href }}"{% if link.key == menu.current %} aria-current="page"{% endif %}><svg class="icon"><use href="#{{ link.icon }}"/></svg>{{ link.label }}</a>{% endfor %}{% endfor %}
+    {% comment %}No space between the links: every page carries this menu, and is weighed (`tests/test_budget.py`).{% endcomment %}
+    <div class="nav nav-links">
+      {% for group in menu.groups %}{% if group.heading %}<p class="nav-heading">{{ group.heading }}</p>{% endif %}{% for link in group.links %}<a href="{{ link.href }}"{% if link.key == menu.current %} aria-current="page"{% endif %}><svg class="icon"><use href="#{{ link.icon }}"/></svg>{{ link.label }}</a>{% endfor %}{% endfor %}
     </div>
     {% endif %}
     {% comment %}

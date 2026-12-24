@@ -46,6 +46,11 @@ TIPS = {
         ("Draft first, then publish", "Teachers and parents see only what has been published."),
         ("Fill the rest", "Set the periods a week for each subject, place what must be fixed, and let Classnode place the others."),
     )),
+    "shared": ("Shared files", (
+        ("Take a photo and send it", "On a phone, tap Share a file, then Take a photo. Parents get it as a picture they can save."),
+        ("See who has opened it", "Open a file you sent to see who has opened it and when, and remind the rest once a day."),
+        ("Sent the wrong one?", "Withdraw it, and nobody can open it from that moment."),
+    )),
     "results": ("Results", (
         ("Each class goes step by step", "The class teacher submits, the vice principal checks, the principal approves and releases."),
         ("Nothing reaches parents early", "A report card is only seen once results are released."),

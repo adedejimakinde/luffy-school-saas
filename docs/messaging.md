@@ -96,7 +96,9 @@ scheduler beside that one: another process with its own failure modes
 not run. The sweep runs at 07:00 Lagos (06:00 UTC) and every quarter hour after it
 until 19:45, so a missed run is caught up within fifteen minutes and nothing held
 is released after 20:00. It is safe to run twice, and while a worker is still
-sending, because every send is claimed first (D5).
+sending, because every send is claimed first (D5). The same command also releases the
+emails about shared files that were held overnight (`docs/file-share.md`), which are
+two kinds of their own, `file_shared` and `file_reminder`, and email only.
 
 ## What this is
 

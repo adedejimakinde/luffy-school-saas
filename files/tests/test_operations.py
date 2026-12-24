@@ -174,14 +174,14 @@ class ThePlatformPageTests(FilesSetUp):
         self.assertEqual(answer.status_code, 200, answer.content)
         rows = {r["subdomain"]: r for r in answer.json()["schools"]}
         self.assertEqual(rows["st-marys"]["files"], 2)
-        self.assertEqual(rows["st-marys"]["quota_bytes"], 1024 ** 3)
+        self.assertEqual(rows["st-marys"]["quota_bytes"], 2 * 1024 ** 3)
         self.assertTrue(rows["st-marys"]["default_quota"])
         self.assertIn("percent", answer.json()["disk"])
 
-        changed = self.client.put("/api/platform/schools/grace/quota/", {"quota_mb": 2048},
+        changed = self.client.put("/api/platform/schools/grace/quota/", {"quota_mb": 3072},
                                   content_type="application/json", HTTP_HOST=PORTAL_HOST)
         self.assertEqual(changed.status_code, 200, changed.content)
-        self.assertEqual(School.objects.get(pk=self.grace.pk).storage_quota_bytes, 2048 * 1024 ** 2)
+        self.assertEqual(School.objects.get(pk=self.grace.pk).storage_quota_bytes, 3072 * 1024 ** 2)
         self.assertEqual(School.objects.get(pk=self.st_marys.pk).storage_quota_bytes, None)
 
         back = self.client.put("/api/platform/schools/grace/quota/", {"quota_mb": None},

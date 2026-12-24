@@ -66,8 +66,10 @@ export function htmlFor(
   // Published by the school for its families (`/timetable/family/`), or nothing is said of it.
   const timetable = body.has_timetable
     ? '<p class="timetable-link"><a href="/timetable/family/">Class timetable</a> for this term.</p>' : "";
+  const files = children.length
+    ? `<p class="files-link"><a href="/shared/family/">Files from the school</a>${body.unread_files ? ` <span class="label label-brand">${esc(body.unread_files)} new</span>` : ""}</p>` : "";
   if (!cards) {
-    return hello + timetable + states.nothing({ hasChildren: children.length > 0, nursery: children.filter((c) => c.nursery), all: children.length }) + payPanel(children, payInto) + after;
+    return hello + files + timetable + states.nothing({ hasChildren: children.length > 0, nursery: children.filter((c) => c.nursery), all: children.length }) + payPanel(children, payInto) + after;
   }
 
   const active = children.some((c) => c.student_membership_id === activeChild)
@@ -80,6 +82,7 @@ export function htmlFor(
     "<h1>Report cards</h1>",
     // Tests sat on the computer at school, once released (CBT step 5): `/test-scores/`.
     '<p class="test-scores-link"><a href="/test-scores/">Test scores</a> from tests on the computer at school.</p>',
+    files,
     timetable,
     children.length > 1 ? switcher(children, active) : "",
     children

@@ -263,6 +263,31 @@ class DemoSchoolTests(OwnFilesRoot, TestCase):
             pupils = Membership.objects.filter(school=self.school, reference__isnull=False, role=Role.STUDENT)
             self.assertTrue(all(name.isascii() for name in pupils.values_list("user__full_name", flat=True)))
 
+    def test_two_files_are_shared_one_with_staff_and_one_with_a_class(self):
+        from fileshare import shares
+        from fileshare.models import FileOpening, Share, ShareEmail
+        from files.models import StoredFile
+        from schools.crestfield import shared_files
+
+        teacher, parent = (self.member(key).user for key in ("teacher", "parent"))
+        with connected_to(self.school):
+            circular, practice = Share.objects.order_by("id")
+            self.assertEqual((circular.audience, practice.audience), ("all_staff", "parents"))
+            self.assertEqual(circular.recipients.count(), 23, "all twenty four staff but the principal, who sent it")
+            self.assertEqual(practice.sender_id, teacher.pk)
+            self.assertEqual(practice.audience_label, "Parents of JSS 2A")
+            self.assertEqual(FileOpening.objects.filter(file__share=circular).count(), len(shared_files.OPENED_BY))
+            for user, share in ((teacher, circular), (parent, practice)):
+                file = share.files.get()
+                self.assertIsNotNone(shares.open_file_as(user, self.school, file.file_key))
+                self.assertFalse(FileOpening.objects.filter(recipient__user_id=user.pk).exists(), "theirs shows New")
+            self.assertEqual(
+                sorted(StoredFile.objects.filter(kind="shared_file").values_list("state", flat=True)), ["ready", "ready"]
+            )
+            self.assertFalse(ShareEmail.objects.exists())
+        with connected_to(self.other):
+            self.assertFalse(Share.objects.exists())
+
     def test_the_money_pages_have_something_to_show(self):
         """A balance from last session, a student who left owing, two terms of expenses and
         one reversed: and the list still adds up to what the ledger says."""
@@ -826,7 +851,7 @@ class TheDemoDataTests(SimpleTestCase):
         Money keeps its naira sign and the questions their maths signs; nothing
         else in the demo's data is outside plain ASCII.
         """
-        from schools.crestfield import applicants, site
+        from schools.crestfield import applicants, shared_files, site
 
         names = [n for pool in people.FIRST.values() for n in pool]
         names += [n for pool in people.SURNAMES.values() for n in pool]
@@ -835,6 +860,7 @@ class TheDemoDataTests(SimpleTestCase):
         names += [crestfield.NAME, crestfield.ABOUT, crestfield.ADDRESS, crestfield.LGA]
         names += [name for name, _ in crestfield.SUBJECTS]
         names += [json.dumps(applicants.APPLICANTS, ensure_ascii=False)]
+        names += [json.dumps(v, ensure_ascii=False) for v in (shared_files.CIRCULAR, shared_files.PRACTICE)]
         names += [json.dumps(v, ensure_ascii=False) for v in (site.HERO, site.MOTTO, site.MESSAGE, site.FACTS,
                                                                site.ADMISSIONS, site.ABOUT, site.CONTACT, site.FOOTER)]
         names += [line for lines in (crestfield.TEACHER_SAYS, crestfield.PRINCIPAL_SAYS)
@@ -983,6 +1009,7 @@ class TheLiveSittingTests(OwnFilesRoot, TestCase):
         self.assertEqual(first["cbt_test"], 1)
         self.assertEqual(first["cbt_attempt"], len(crestfield.PART_WAY) + crestfield.SAT_STUDENTS)
         self.assertEqual(first["cbt_timeextension"], len(crestfield.PART_WAY))
+        self.assertEqual(first["fileshare_share"], 2)
         with schema_context(self.school.schema_name):
             from cbt.models import SittingControl
 

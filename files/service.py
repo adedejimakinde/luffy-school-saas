@@ -38,7 +38,7 @@ from django.db import connection, transaction
 from django.db.models import Count, Sum
 from django.utils import timezone
 
-from . import images, pdf, storage, video
+from . import images, pdf, shared, storage, video
 from .kinds import PRINT_KEPT_FOR_HOURS, Family, Kind, profile_for
 from .models import State, StoredFile
 
@@ -123,14 +123,23 @@ def _refuse_when_full(profile, incoming_bytes):
         raise UploadRefused(_over_quota_sentence(used, quota))
 
 
+def check_room(kind, incoming_bytes: int):
+    """Refuse an upload of this size now if the school or the disk has no room for it.
+
+    `accept()` asks the same thing. This is for a route that knows the size before
+    it has read the file, and need not read one it would refuse (`fileshare.uploads`).
+    """
+    _refuse_when_full(profile_for(kind), incoming_bytes)
+
+
 def _over_quota_sentence(used, quota):
     return (
-        f"Your school has used {_size(used)} of its {_size(quota)} of storage. "
+        f"Your school has used {said_size(used)} of its {said_size(quota)} of storage. "
         "Remove photos or files you no longer need, or ask Classnode for more space."
     )
 
 
-def _size(n):
+def said_size(n) -> str:
     if n >= 1024 ** 3:
         return f"{n / 1024 ** 3:.1f} GB"
     return f"{max(n, 0) / 1024 ** 2:.0f} MB"
@@ -167,6 +176,9 @@ def check(kind, upload):
         if profile.family == Family.DOCUMENT:
             if not pdf.looks_like_pdf(_head(upload)):
                 raise images.Refused("A document is a PDF file.")
+        elif profile.family == Family.SHARED:
+            found = shared.identify(upload, profile)
+            return {"width": found.get("width"), "height": found.get("height"), "bytes": size}
         elif profile.family == Family.VIDEO:
             if not video.looks_like_video(_head(upload, 16)):
                 raise images.Refused(
@@ -253,6 +265,8 @@ def _make(profile, raw):
         return pdf.optimise(raw, profile)
     if profile.family == Family.VIDEO:
         return video.hero_loop(raw, profile)
+    if profile.family == Family.SHARED:
+        return shared.process(raw, profile)
     return images.PROCESSORS[profile.family](raw, profile)
 
 
@@ -428,6 +442,11 @@ def find_many(keys):
     return {f.key: f for f in _here().filter(key__in=keys)} if keys else {}
 
 
+def kept(kind):
+    """Every row of one kind in this schema, whatever its state, as a queryset."""
+    return _here().filter(kind=str(kind))
+
+
 def pending_by(user_id) -> int:
     """How many uploads this person has waiting for the media worker in this schema."""
     return _here().filter(state=State.PENDING, uploaded_by_id=user_id).count()
@@ -549,6 +568,7 @@ __all__ = [
     "UploadRefused",
     "accept",
     "check",
+    "check_room",
     "clear_slot",
     "current",
     "discard",
@@ -556,12 +576,14 @@ __all__ = [
     "find_many",
     "is_expired",
     "keep_made",
+    "kept",
     "latest",
     "nudge",
     "pending_by",
     "process",
     "quota_for",
     "read",
+    "said_size",
     "school_here",
     "set_public",
     "status_of",

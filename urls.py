@@ -39,6 +39,8 @@ from cbt.views import choose_page, exam_slips_page, live_page, mode_page, result
 from fees.views import bank_page, fees_log_page, fees_page
 from gradebook.views import marking_page, subject_teachers_page, subject_teachers_seen, teaching_page
 from home.views import home_page
+from fileshare.views import family_page as family_files_page
+from fileshare.views import shared_page
 from idcards.views import id_cards_page, verify_page
 from onboarding import crest_ask
 from onboarding.flow import staff_join_page, start_here, step_page
@@ -172,6 +174,10 @@ urlpatterns = [
     # The applicants (`docs/admissions.md`): the principal, the vice principal (academic)
     # and the administrator, who alone makes one a student.
     path("applicants/", applicants_page, name="applicants"),
+    # Files staff share with staff and parents (`docs/file-share.md`): the staff page, and
+    # a parent's own list, linked from `/cards/`. Frames; `/api/shared/` asks who is there.
+    path("shared/", shared_page, name="shared"),
+    path("shared/family/", family_files_page, name="family-files"),
     path("verify/<str:token>/", verify_page, name="id-card-verify"),
     # Question banks and tests (`docs/cbt.md`, step 3): teachers write and set, the
     # principal or the vice principal approves; the administrator sees the list with no question in it.

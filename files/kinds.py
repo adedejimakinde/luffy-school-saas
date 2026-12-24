@@ -71,6 +71,9 @@ class Kind(models.TextChoices):
     APPLICANT_PHOTO = "applicant_photo", "Applicant's photo"
     APPLICANT_PAPER = "applicant_paper", "Applicant's document, as a photo"
     APPLICANT_PDF = "applicant_pdf", "Applicant's document, as a PDF"
+    #: A file staff share with staff or a class's parents (`fileshare`). Private,
+    #: and never sent on `/files/`: only the share's own route, to its recipients.
+    SHARED_FILE = "shared_file", "Shared file"
 
 
 class Family(models.TextChoices):
@@ -87,6 +90,8 @@ class Family(models.TextChoices):
     QUESTION = "question"
     #: Made on the server, not uploaded: nothing processes it.
     MADE = "made"
+    #: What staff share: a PDF, an Office file or a picture, told apart by its bytes.
+    SHARED = "shared"
 
 
 #: Raster formats Pillow decodes for us, by the name Pillow gives them. GIF is
@@ -262,6 +267,14 @@ PROFILES = {
             Kind.APPLICANT_PDF, Family.DOCUMENT, "A document", 20 * MB,
             formats=frozenset(), readers=frozenset(), typical_bytes=2 * MB,
         ),
+        # What staff send to staff and parents (`fileshare`, docs/file-share.md).
+        # `readers` is empty: only that app's route sends one, and only to somebody
+        # on the share's list. `typical_bytes` is the most it can be, because an
+        # Office file is kept at the size it was sent.
+        Profile(
+            Kind.SHARED_FILE, Family.SHARED, "A shared file", 20 * MB, formats=frozenset({"JPEG", "MPO", "PNG"}),
+            master_side=2400, readers=frozenset(), typical_bytes=20 * MB,
+        ),
         Profile(
             Kind.BLOG_IMAGE, Family.BLOG, "A picture", 10 * MB, max_pixels=40_000_000,
             formats=MARK_FORMATS, widths=(1600,), typical_bytes=300 * 1024,
@@ -277,6 +290,8 @@ VIDEO_MAX_FPS = 30
 
 #: The document rules.
 PDF_MAX_PAGES = 200
+#: A scheme of work for every class runs long, and what is shared is not printed here.
+SHARED_PDF_MAX_PAGES = 1000
 #: Images in a PDF above this many dots per inch are brought down to
 #: `PDF_TARGET_DPI`. Measured against the page's width, so an image drawn
 #: smaller than the page is reckoned *less* dense than it is, and is left
@@ -309,6 +324,7 @@ __all__ = [
     "PRINT_KEPT_FOR_HOURS",
     "PROFILES",
     "Profile",
+    "SHARED_PDF_MAX_PAGES",
     "VIDEO_MAX_FPS",
     "VIDEO_MAX_HEIGHT",
     "VIDEO_MAX_OUTPUT_BYTES",

@@ -62,6 +62,10 @@ class Kind(models.TextChoices):
     SIGNUP_CODE = "signup_code", "Sign-up code"
     SIGNUP_EXISTING = "signup_existing", "Sign-up, account exists"
     JOIN_APPROVED = "join_approved", "Join request approved"
+    #: A school shared a file with this person (`fileshare.emails`), and the
+    #: reminder to somebody who has not opened it. Email only.
+    FILE_SHARED = "file_shared", "File shared"
+    FILE_REMINDER = "file_reminder", "File not opened yet"
 
 
 #: The kinds that carry a one-time code. Their text is never stored anywhere
@@ -194,6 +198,18 @@ _TEXT[Kind.JOIN_APPROVED] = (
     "Sign in at {host} with your email and the password you chose."
 )
 
+# **No title, no message and no file name** (`docs/file-share.md`): each is what
+# somebody at the school typed, and D3 is that nothing typed goes out. The link
+# opens a page that asks who is signed in, so it is no use to anybody else.
+_TEXT[Kind.FILE_SHARED] = (
+    "{school} has shared a file with you on Classnode.\n\n"
+    "Sign in to open it:\n{link}"
+)
+_TEXT[Kind.FILE_REMINDER] = (
+    "{school} shared a file with you on Classnode, and you have not opened it yet.\n\n"
+    "Sign in to open it:\n{link}"
+)
+
 _SUBJECT = {
     Kind.CHANNEL_CHECK: "Your Classnode code",
     Kind.SIGN_IN_CODE: "Your Classnode sign-in code",
@@ -211,6 +227,8 @@ _SUBJECT = {
     Kind.SIGNUP_CODE: "Your Classnode code",
     Kind.SIGNUP_EXISTING: "You already have a Classnode account",
     Kind.JOIN_APPROVED: "You can now sign in to Classnode",
+    Kind.FILE_SHARED: "Your school has shared a file with you",
+    Kind.FILE_REMINDER: "A file from your school is waiting for you",
 }
 
 

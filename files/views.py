@@ -25,6 +25,7 @@ streams a byte.
 from django.conf import settings
 from django.db import connection
 from django.http import FileResponse, Http404, HttpResponse
+from django.utils.http import content_disposition_header
 from django.views.decorators.http import require_http_methods
 
 from . import service, storage
@@ -35,8 +36,16 @@ YEAR = "public, max-age=31536000, immutable"
 PRIVATE = "private, no-store"
 
 
-def send(stored, variant, *, cache_control, download_name=None):
-    """The response that sends `variant` of `stored`, with `cache_control`."""
+#: Never drawn in the browser, whoever asks: a document is saved, then opened.
+SAVED = tuple(f".{e}" for e in ("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx"))
+
+
+def send(stored, variant, *, cache_control, download_name=None, attachment=False):
+    """The response that sends `variant` of `stored`, with `cache_control`.
+
+    A document is always sent as an attachment. `attachment` sends a picture as
+    one too, for a file somebody shared (`fileshare`).
+    """
     if stored is None or stored.state not in (State.READY, State.RETIRED) or not stored.has(variant):
         raise Http404("No such file.")
     if stored.schema_name != connection.schema_name:
@@ -58,9 +67,10 @@ def send(stored, variant, *, cache_control, download_name=None):
     response["X-Content-Type-Options"] = "nosniff"
     # Nothing served from here is a page: no script runs in it, whatever it is.
     response["Content-Security-Policy"] = "default-src 'none'; img-src 'self'; media-src 'self'; sandbox"
-    if variant.endswith((".pdf", ".xlsx")):
+    if attachment or variant.endswith(SAVED):
         extension = variant.rsplit(".", 1)[1]
-        response["Content-Disposition"] = f'attachment; filename="{download_name or "document." + extension}"'
+        # Django writes the name: quoted, and as UTF-8 when it is not plain ASCII.
+        response["Content-Disposition"] = content_disposition_header(True, download_name or f"document.{extension}")
     return response
 
 

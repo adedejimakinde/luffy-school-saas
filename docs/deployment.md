@@ -157,13 +157,13 @@ repeats the number. Today it holds one:
   every lock in one pool of `max_locks_per_transaction x (max_connections +
   max_prepared_transactions)` slots, 6,400 by default. **Making a school is one
   transaction** that holds a lock on every table and index it creates until it
-  ends: about 2,700 for `School.save()` (CREATE SCHEMA and every migration inside
-  `create_school`'s transaction; 137 tables, 457 indexes), and about 3,500 for the
+  ends: about 2,900 for `School.save()` (CREATE SCHEMA and every migration inside
+  `create_school`'s transaction; 145 tables, 487 indexes), and about 3,700 for the
   suite's clone of the template. That is two fifths of the default pool for one
   school in production, and at half the tables it is what failed CI: four parallel workers each
   holding a few schools used the pool up and the next lock request anywhere
   failed with `out of shared memory`. 640 makes the pool 64,000, about
-  eighteen of the suite's schools at once; it was 512 until online admissions. The cost is some tens of megabytes of shared memory.
+  seventeen of the suite's schools at once; it was 512 until online admissions. The cost is some tens of megabytes of shared memory.
   `schools/tests/test_lock_budget.py` measures the locks a school holds, on
   whatever database the suite runs against, and fails with the setting to raise
   when the suite's worst case at once (four workers, three schools each, a
