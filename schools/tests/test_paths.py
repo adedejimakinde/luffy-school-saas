@@ -67,15 +67,19 @@ class EveryRouteIsSortedTests(SiteSetUp):
     def test_the_website_paths_routed_are_the_fixed_pages_and_media(self):
         self.assertEqual(
             segments(urls.urlpatterns) & PUBLIC_SITE,
-            {"", "about", "admissions", "news", "gallery", "contact", "pages", "media", "sitemap.xml", "robots.txt"},
+            {"", "about", "admissions", "apply", "news", "gallery", "contact", "pages", "media", "sitemap.xml", "robots.txt"},
         )
 
-    def test_sit_is_routed_now_and_the_other_held_names_are_held_everywhere_under_them(self):
-        # `/sit/` was held for CBT step 4, which routed it (`cbt.sit_views`).
+    def test_sit_and_applicants_are_routed_now_and_any_held_name_is_held_everywhere_under_it(self):
+        # `/sit/` was held for CBT step 4 (`cbt.sit_views`), `/applicants/` for online
+        # admissions (`docs/admissions.md`). Nothing is held today; the loops below and in
+        # `HeldNamesAreA404Tests` are for the next name that is.
+        from admissions.views import applicants_page
         from cbt import sit_views
 
-        self.assertEqual(set(RESERVED), {"applicants"})
-        self.assertIn("sit", PORTAL)
+        self.assertEqual(set(RESERVED), set())
+        self.assertLessEqual({"sit", "applicants"}, PORTAL)
+        self.assertIs(resolve("/applicants/", urlconf="urls").func, applicants_page)
         self.assertIs(resolve("/sit/", urlconf="urls").func, sit_views.sit_page)
         for name in RESERVED:
             for tail in ("", "x", "x/", "a/b/c", "preview/home"):

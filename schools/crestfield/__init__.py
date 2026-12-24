@@ -40,6 +40,8 @@ school in Abeokuta at the end of its first term:
   `cfc.teacher` is named invigilator of the test (`INVIGILATOR`).
 - **Nursery and primary**, five classes of six pupils (`young.py`): Primary 3's Standard
   report cards released, Primary 6 waiting on the principal, Primary 1 open for scores.
+- **Applicants** (`applicants.py`): online applications open for a level in each section,
+  and ten made-up families from New to an offer waiting. None is accepted.
 - **Its website**, Modern Campus with the school's details and drawn photos, published.
 
 ## What keeps it apart from real schools
@@ -472,7 +474,7 @@ def _school(school, staff, children, parents, by_class, pupils, rng, write):
     from results import look, ogun
     from schools import contact
 
-    from . import site
+    from . import applicants, site
 
     principal, admin = staff["principal"].user, staff["admin"].user
 
@@ -537,6 +539,8 @@ def _school(school, staff, children, parents, by_class, pupils, rng, write):
     pins.print_class_as(admin, school, groups[SLIPS_FOR].pk)
     write("  question banks and a test ...")
     _cbt(school, staff, groups, subjects, write)
+    write("  applicants ...")
+    applicants.add(school, principal=principal, vp=staff["vp"].user, admin=admin, resumes_on=next_starts)
     site.publish(principal, school)
 
 

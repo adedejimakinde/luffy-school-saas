@@ -25,15 +25,19 @@ name that is both, and on a name here that nothing routes.
 
 #: `docs/school-sites.md` §2.1. `""` is the root. `pages` holds the pages a
 #: school makes itself, at `/pages/<slug>/` (§2.1.1). `robots.txt` is the site's
-#: own file for crawlers, never itself indexed.
+#: own file for crawlers, never itself indexed. `apply` is the online application form
+#: (`admissions.public`): the website's rule that nothing reads a login or sets a cookie
+#: is what it needs, and its view never marks it indexable.
 PUBLIC_SITE = frozenset(
-    {"", "about", "admissions", "news", "gallery", "contact", "pages", "media", "sitemap.xml", "robots.txt"}
+    {"", "about", "admissions", "apply", "news", "gallery", "contact", "pages", "media", "sitemap.xml", "robots.txt"}
 )
 
 PORTAL = frozenset(
     {
         "absences",
         "api",
+        # The applicants (`admissions`, `docs/admissions.md`): staff only.
+        "applicants",
         "bank",
         "broadsheet",
         "cards",
@@ -104,9 +108,7 @@ PORTAL = frozenset(
 )
 
 #: Each held name, and what it is held for.
-RESERVED = {
-    "applicants": "the admissions list (docs/school-sites.md, PR 9b)",
-}
+RESERVED: dict = {}
 
 #: What `website.crawlers` keeps out of a search engine on a school's host
 #: whatever the response says, and what `robots.txt` there names.

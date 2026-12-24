@@ -299,7 +299,12 @@ class FreeToolLinkTests(BlogSetUp):
     def test_the_migration_sets_the_search_title_once_and_moves_the_date_once(self):
         migration = import_module("blog.migrations.0003_class_position_post_search_title")
         post = self.published(slug=self.SLUG)
-        Post.objects.filter(pk=post.pk).update(updated_at=datetime(2026, 1, 1, tzinfo=dt_timezone.utc))
+        # Published in January too: the page and the sitemap show the later of the two dates, so
+        # a post published on the real today would hide `later` from 24 December 2026 on.
+        long_ago = datetime(2026, 1, 1, tzinfo=dt_timezone.utc)
+        Post.objects.filter(pk=post.pk).update(
+            updated_at=long_ago, published_at=long_ago, first_published_at=long_ago
+        )
         later = datetime(2026, 12, 23, 9, tzinfo=dt_timezone.utc)
         with mock.patch("django.utils.timezone.now", return_value=later):
             migration.retitle(apps, None)

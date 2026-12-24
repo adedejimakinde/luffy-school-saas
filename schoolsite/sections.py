@@ -83,7 +83,7 @@ ALLOWED_ON = {
 #: The paths a link may name on the school's own site: its fixed pages (§2.1).
 INTERNAL_PATHS = frozenset(
     {"/", "/about/", "/admissions/", "/admissions/enquire/", "/admissions/apply/",
-     "/news/", "/gallery/", "/contact/"}
+     "/apply/", "/news/", "/gallery/", "/contact/"}
 )
 
 #: A link to one of the school's own pages: `/pages/<slug>/`.

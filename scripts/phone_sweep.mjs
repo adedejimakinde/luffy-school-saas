@@ -72,6 +72,8 @@ const PAGES = [
   ["cf-website", null, `${CF}/`],
   ["cf-website-about", null, `${CF}/about/`],
   ["cf-website-admissions", null, `${CF}/admissions/`],
+  ["cf-apply", null, `${CF}/apply/`],
+  ["cf-apply-privacy", null, `${CF}/apply/privacy/`],
   ["cf-website-contact", null, `${CF}/contact/`],
   ["cf-website-gallery", null, `${CF}/gallery/`, [["cf-website-album", click(".album-card a, main a[href^='/gallery/']")]]],
   ["cf-website-menu", null, `${CF}/`, [["cf-website-menu-open", click(".menu summary")]]],
@@ -107,6 +109,8 @@ const PAGES = [
   ["cf-tests-banks", "cfc.principal", `${CF}/tests/#banks`],
   ["cf-exam-slips", "cfc.principal", `${CF}/exam-slips/`, [["cf-exam-slips-confirm", click('[data-action="ask-print-class"]')]]],
   ["cf-id-cards", "cfc.principal", `${CF}/id-cards/`, [["cf-id-cards-choose", click('[data-action="ask-print"]')]]],
+  ["cf-applicants", "cfc.principal", `${CF}/applicants/`, [["cf-applicant", click(".applicant")]]],
+  ["cf-applicants-settings", "cfc.principal", `${CF}/applicants/#settings`],
   ["cf-subject-teachers", "cfc.principal", `${CF}/subject-teachers/`],
   ["cf-start-principal", "cfc.principal", `${CF}/start/`],
   ["cf-website-editor", "cfc.principal", `${CF}/website/`, [

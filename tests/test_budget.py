@@ -111,6 +111,8 @@ SCHOOL_PAGES = (
     "/subject-teachers/",
     "/exam-slips/",
     "/id-cards/",
+    # The applicants (docs/admissions.md): staff who may see one. The parent's form is below.
+    "/applicants/",
     "/tests/",
     "/tests/results/",
     "/tests/sitting/",

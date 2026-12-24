@@ -84,6 +84,7 @@ Nobody sees these numbers. A nursery or primary class is added by choosing its l
   dashboard's counts, of promotion and of the fee totals of a chosen section, and no list
   offers their class for a register or marks. What a family
   can already see stays: a released report card and a receipt are the family's.
+- Its applications for admission are hidden with it, and back when it is on again.
 - A school left with junior and senior secondary only is still filtered: its nursery and primary
   classes, subjects and papers are there and must stay out of every list. Only a school that has
   never run nursery or primary is "as before" (`schools.sections.as_before`).
@@ -175,6 +176,7 @@ asks for a register and not for marks.
 | National CA readiness and export, CA ledger (CASS, BECE) | no | no | yes | yes |
 | Class tests | no | yes | yes | yes |
 | WASSCE and UTME practice modes | no | no | yes | yes |
+| Online admissions (`docs/admissions.md`) | yes | yes | yes | yes |
 
 ## Who sees what
 

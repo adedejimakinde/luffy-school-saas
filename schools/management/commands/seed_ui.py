@@ -33,6 +33,9 @@ register for or imports beside:
 photographs. Each file names its class, never "the first", and
 `schools/tests/test_seed_demo.py` checks that no two files name the same one.
 
+Applicants (docs/admissions.md): online applications open for one year, at Sunrise and
+a level in each section at Harbour, and Crestfield's made-up families for them (`schools.crestfield.applicants`), for the screens to read.
+
 The classes sit at level 9, after JSS 1A and JSS 1B, so every list the screens
 photograph starts as it always has. Sunrise's, in this term; the children have
 no password, as nobody signs in as one. One Mathematics bank at level 9 serves all
@@ -57,6 +60,7 @@ from academics import services as academics
 from academics.models import ClassGroup, Term
 from accounts.models import Role, User
 from accounts.services import activate_guardian_links, enroll_student, grant_membership, link_guardian
+from schools.crestfield import applicants
 from schools.management.commands.seed_demo import DEFAULT_PASSWORD
 from schools.models import School
 
@@ -164,10 +168,20 @@ class Command(BaseCommand):
                 self.stdout.write(f"  UI PWA's test     code {PWA_CODE}, PINs {sit_pin(1)} and {sit_pin(2)}")
                 id_cards(children[RESULTS_CLASS][:2], term)
                 self.stdout.write(f"  ID cards          /verify/{ID_CARD_VALID}/ and /verify/{ID_CARD_EXPIRED}/")
+                applicants.add(
+                    school, letters="SUN", years=("JSS 1",), resumes_on=term.ends_on + timedelta(days=21),
+                    **{key: User.objects.get(username=f"sunrise.{key}") for key in ("principal", "vp", "admin")},
+                )
+                self.stdout.write("  Applicants        five for one year, and the form open at /apply/")
         combined = School.objects.filter(slug=COMBINED).first()
         if combined is not None:
             with transaction.atomic(), schema_context(combined.schema_name):
                 every_section(combined, password)
+                # The same families, one or more in each section, for the switcher on their page.
+                applicants.add(
+                    combined, letters="HAR", resumes_on=timezone.localdate() + timedelta(days=60),
+                    **{key: User.objects.get(username=f"harbour.{key}") for key in ("principal", "vp", "admin")},
+                )
             self.stdout.write(f"  Harbour's nursery and primary, and {PRIMARY_TEACHER}, who teaches only Primary 3")
 
 
