@@ -2,15 +2,26 @@
 {% block main %}
 {% comment %}
 "Classnode at a glance" (`website.views.facts`, `website.facts`): short factual
-statements, each one able to stand alone when an AI answer quotes it. Dressed as
-the About page is (`.legal`): the title in the top band and one reading column.
-Every statement is drawn from the one place that states it (`website.features`,
-`website.price`, `website.contact`); what is not built is listed once, under
-"Not available yet".
+statements, each one able to stand alone when an AI answer quotes it. A school at
+first sight, then the statements with an index beside them on a desk
+(`website/reader.css`). Every statement is drawn from the one place that states it
+(`website.features`, `website.price`, `website.contact`); what is not built is listed
+once, under "Not available yet".
 {% endcomment %}
-<div class="top-band legal-top"><div class="wrap"><h1>Classnode at a glance</h1></div></div>
-<article class="legal wrap">
-  <div class="legal-body">
+<div class="top-band">
+<section class="hero land-hero place-hero reader-place">
+  <div class="wrap"><h1>Classnode at a glance</h1></div>
+  {% include "website/parts/art/compound.html" %}
+</section>
+</div>
+<div class="wrap reader">
+  <nav class="reader-index" aria-label="The parts of this page">
+    <ol>
+      {% for id, heading, statements in sections %}<li><a href="#{{ id }}">{{ heading }}</a></li>
+      {% endfor %}
+    </ol>
+  </nav>
+  <article class="legal-body reader-facts">
     {% for id, heading, statements in sections %}
     <section id="{{ id }}">
       <h2>{{ heading }}</h2>
@@ -29,6 +40,6 @@ Every statement is drawn from the one place that states it (`website.features`,
         <li><a href="/blog/">Blog</a></li>
       </ul>
     </section>
-  </div>
-</article>
+  </article>
+</div>
 {% endblock %}

@@ -39,13 +39,13 @@ from website.views import FAQ, LEGAL_PAGES, pages
 PAGES = pages()
 #: The titles longer than 60 characters: the calculator's and the shuffler's, as the owner wrote them (`website.tools`).
 LONG_TITLES = {"site-tool-class-position": CALCULATOR_TITLE_MAX, "site-tool-exam-paper-shuffler": SHUFFLER_TITLE_MAX}
-#: The pages the footer does not link to on every page: the two free tools and the CBT practice
+#: The pages the footer does not link to on every page: the free tools and the CBT practice
 #: are on `/tools/`, which every footer links to, and the practice's subjects and mock are on
 #: `/tools/cbt-practice/` (`practice/tests/test_pages.py` holds those links).
 #: The Ibadan and Oyo State pages under the hub are linked from `/ibadan/`, which every footer links
 #: to (`website/tests/test_local.py` holds those links).
-NOT_IN_EVERY_FOOTER = {"site-tool-class-position", "site-tool-exam-paper-shuffler", *practice_pages(),
-                       *local.CHILDREN}
+NOT_IN_EVERY_FOOTER = {"site-tool-class-position", "site-tool-exam-paper-shuffler", "site-tool-result-sheet",
+                       "site-tool-comments", *practice_pages(), *local.CHILDREN}
 
 SCHOOL = "sunrise-school.classnode.testserver"
 PAGE_PATHS = {name: reverse(name, urlconf=settings.SITE_URLCONF) for name in PAGES}
@@ -331,7 +331,7 @@ class TheStructuredDataTests(SiteSetUp):
         app = self.graph["SoftwareApplication"]
         self.assertEqual(app["applicationCategory"], "EducationalApplication")
         self.assertEqual(app["publisher"], {"@id": self.graph["Organization"]["@id"]})
-        first, then = app["offers"]
+        first, then, primary = app["offers"]
         self.assertEqual((first["price"], first["priceCurrency"]), ("0", "NGN"))
         self.assertEqual(first["description"], "The first term is free. No setup fee.")
         self.assertEqual((then["price"], then["priceCurrency"]), ("1500", "NGN"))
@@ -340,7 +340,9 @@ class TheStructuredDataTests(SiteSetUp):
         self.assertEqual(unit["unitText"], "per student, per term")
         # `price` is the bare number schema.org asks for; the words carry the comma.
         self.assertEqual(then["description"], "₦1,500 per student, per term. No setup fee.")
-        self.assertIn("The first term is free, then ₦1,500 per student, per term. No setup fee.", app["description"])
+        self.assertEqual(primary["description"], "₦400 per pupil, per term. No setup fee.")
+        self.assertIn("The first term is free, then ₦1,500 per student in secondary and ₦400 per pupil in nursery and "
+                      "primary, per term. No setup fee.", app["description"])
         text = json.dumps(structured(self.page), ensure_ascii=False)
         self.assertNotIn("₦1500", text)
         self.assertNotIn("2,500", text)

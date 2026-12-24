@@ -1,4 +1,4 @@
-"""The solution pages (`website.landing`): eight pages for what schools search for.
+"""The solution pages (`website.landing`): sixteen pages for what schools search for.
 
 Each answers on the public site and nowhere else, with one h1 holding its main
 search phrase, its own title (the phrase first, 60 characters or fewer) and
@@ -6,7 +6,15 @@ description (under 155), a canonical address, a share card, a place in the
 sitemap, 700 to 1,200 words, four to six questions that are its FAQPage
 structured data word for word, lazy WebP screens of a demo school, the two
 calls to action, the contact email, and links to related pages and the
-homepage. The homepage and every page's footer link to all eight.
+homepage. The homepage's cards link to the first eight, and the footer of every
+page links to all of them.
+
+A page any school may read gives both prices, secondary's and nursery and
+primary's, and never the first alone (`TheWordsTests`).
+
+The buyer's guide (`website.landing_school`) names other companies, so it is
+held to more: what it says of them is `SURVEY` and no more, it says first that
+Classnode is ours, and it ranks nobody.
 """
 
 import html
@@ -18,14 +26,26 @@ from django.test import override_settings
 from django.urls import reverse
 
 from website import landing
-from website.landing import LANDINGS, SHOTS, SOLUTIONS
+from website.landing import FOOTER, HOME_SOLUTIONS, LANDINGS, SHOTS, SOLUTIONS
+from website.landing_school import CHECKED, SURVEY
 from website.tests.sitemaps import sitemap_xml
-from website.tests.test_homepage import BANNED, PORTAL, SITE, visible_text, words
+from website.tests.test_homepage import BANNED, PORTAL, SITE, visible_text, without_drawings, words
 from website.tests.test_seo import SCHOOL, SchoolSetUp, meta, structured
+from website.views import LASTMOD
 from tests.test_budget import STATIC
 
 PATHS = {page.name: page.path for page in LANDINGS}
+CBT = "/cbt-software-for-schools/"
+GUIDE = "/best-school-management-software-nigeria/"
+NURSERY = "/nursery-primary-school-management-software/"
 DASHES = re.compile("[\u2013\u2014]")
+
+#: How many words a page may have: a page is read on a phone. The CBT page answers a longer brief, and the
+#: pricing page carries both prices' tables and the whole list of features, each with its line.
+WORDS = {CBT: (1500, 2500), "/pricing/": (700, 1700)}
+#: How many questions: four to six, bar the CBT page's ten and the pricing page's seven, one of them for each kind
+#: of school it has a price for.
+QUESTIONS = {CBT: (10, 10), "/pricing/": (4, 7)}
 
 
 def main(page):
@@ -39,17 +59,22 @@ def shown_questions(page):
     ]
 
 
-class TheEightPagesTests(SchoolSetUp):
+class ThePagesTests(SchoolSetUp):
     def page(self, path):
         response = self.get(path)
         self.assertEqual(response.status_code, 200, path)
         return response.content.decode()
 
-    def test_there_are_eight_at_the_addresses_asked_for(self):
+    def test_they_are_at_these_addresses(self):
+        """Written out: an address that changes loses the place it has in a search."""
         self.assertEqual(sorted(PATHS.values()), sorted([
             "/result-computation-software/", "/cbt-software-for-schools/", "/school-result-checker/",
             "/pricing/", "/school-fees-management-software/", "/school-website-design/",
             "/school-management-software-lagos/", "/excel-vs-school-software/",
+            "/school-accounting-software/", "/school-admission-software/", "/school-timetable-software/",
+            "/school-attendance-software/", "/student-id-card-maker/",
+            "/school-management-app/", "/nursery-primary-school-management-software/",
+            "/best-school-management-software-nigeria/",
         ]))
         for name, path in PATHS.items():
             self.assertEqual(reverse(name, urlconf=settings.SITE_URLCONF), path)
@@ -95,7 +120,8 @@ class TheEightPagesTests(SchoolSetUp):
                 self.assertNotRegex(title + description, DASHES)
                 titles.add(title)
                 descriptions.add(description)
-        self.assertEqual((len(titles), len(descriptions)), (8, 8))
+        self.assertEqual((len(titles), len(descriptions)), (len(LANDINGS), len(LANDINGS)))
+        self.assertEqual(len({page.keyword.lower() for page in LANDINGS}), len(LANDINGS), "one search, one page")
 
     def test_each_has_a_share_card_with_an_image(self):
         for path in PATHS.values():
@@ -120,11 +146,12 @@ class TheWordsTests(SchoolSetUp):
     def text(self, path, **kwargs):
         return visible_text("<body>" + main(self.get(path).content.decode()), **kwargs)
 
-    def test_each_has_700_to_1200_words_and_the_cbt_page_1500_to_2500(self):
+    def test_each_has_700_to_1200_words_but_the_cbt_and_the_pricing_page(self):
         for path in PATHS.values():
-            low, high = (1500, 2500) if path == "/cbt-software-for-schools/" else (700, 1200)
+            low, high = WORDS.get(path, (700, 1200))
             with self.subTest(path=path):
-                count = len(self.text(path).split())
+                page = without_drawings(main(self.get(path).content.decode()))
+                count = len(visible_text("<body>" + page).split())
                 self.assertGreaterEqual(count, low)
                 self.assertLessEqual(count, high)
 
@@ -167,7 +194,7 @@ class TheWordsTests(SchoolSetUp):
             with self.subTest(path=path):
                 text = self.text(path).replace(landing.ADD_ONS, "").lower()
                 for phrase in ("coming soon", "not yet", "custom domain", "own domain", "school email", "news post",
-                               "admissions form", "id card", "forgot password", "premium", "testimonial"):
+                               "forgot password", "premium", "testimonial"):
                     self.assertNotIn(phrase, text)
 
     def test_the_nigerian_school_words_are_there(self):
@@ -220,15 +247,39 @@ class TheWordsTests(SchoolSetUp):
         self.assertIn("<table>", page)
 
     def test_the_price_is_the_settings(self):
-        with override_settings(PRICE_PER_STUDENT_NAIRA=1800):
+        # The guide's table has other companies' prices in it, and some of them charge ₦1,500 for a plan.
+        theirs = " ".join(f"{product.price} {product.cbt}" for product in SURVEY).count("₦1,500")
+        with override_settings(PRICE_PER_STUDENT_NAIRA=1800, PRICE_PER_PUPIL_NAIRA=450):
             for path in PATHS.values():
                 with self.subTest(path=path):
-                    text = visible_text(self.get(path).content.decode())
+                    page = self.get(path).content.decode()
+                    text = visible_text(without_drawings(page))
                     self.assertIn("₦1,800", text)
-                    self.assertNotIn("₦1,500", text)
-        pricing = self.get("/pricing/").content.decode()
-        self.assertIn("The first term is free, then ₦1,500 per student, per term. No setup fee.",
-                      meta(pricing, "name", "description")[0])
+                    self.assertEqual(text.count("₦1,500"), theirs if path == GUIDE else 0)
+                    self.assertNotRegex(text + meta(page, "name", "description")[0], r"₦400(?![,\d])")
+        for path, price in (("/pricing/", "then ₦1,500 per student, per term, or ₦400 in nursery and primary"),
+                            (NURSERY, "₦400 per pupil, per term")):
+            self.assertIn(price, meta(self.get(path).content.decode(), "name", "description")[0])
+
+    def test_a_page_any_school_may_read_gives_both_prices_and_the_nursery_page_its_own(self):
+        """₦1,500 is for secondary and ₦400 for nursery and primary (the founder, 24 December 2026). A page
+        that says it is for every school must not leave a primary school reading the wrong one."""
+        both = "₦1,500 per student in secondary and ₦400 per pupil in nursery and primary, per term"
+        for page in LANDINGS:
+            source = self.get(page.path).content.decode()
+            text = visible_text(source)
+            (note,) = re.findall(r'<p class="hero-note">(.*?)</p>', source, flags=re.S)
+            with self.subTest(path=page.path):
+                if page.audience == "For Nigerian secondary schools":
+                    self.assertIn("then ₦1,500 per student, per term. No setup fee.", words(note))
+                elif page.path == NURSERY:
+                    self.assertIn("The first term is free, then ₦400 per pupil, per term. No setup fee.", words(note))
+                    self.assertIn("A school of 200 pupils pays ₦80,000 a term", text)
+                else:
+                    self.assertIn(both, words(note) if page.price else text)
+                    # Bar the pricing page, which sets the two out one by one, no price stands alone.
+                    if not page.pricing:
+                        self.assertNotIn("₦1,500 per student, per term", text)
 
     def test_location_is_lagos_nigeria(self):
         for path in PATHS.values():
@@ -239,12 +290,12 @@ class TheWordsTests(SchoolSetUp):
 
 
 class TheQuestionsTests(SchoolSetUp):
-    def test_four_to_six_questions_eight_on_the_cbt_page_and_the_structured_data_is_them_word_for_word(self):
+    def test_four_to_six_questions_bar_two_pages_and_the_structured_data_is_them_word_for_word(self):
         for page in LANDINGS:
             with self.subTest(path=page.path):
                 text = self.get(page.path).content.decode()
                 shown = shown_questions(text)
-                low, high = (8, 8) if page.path == "/cbt-software-for-schools/" else (4, 6)
+                low, high = QUESTIONS.get(page.path, (4, 6))
                 self.assertGreaterEqual(len(shown), low)
                 self.assertLessEqual(len(shown), high)
                 for question, _ in shown:
@@ -265,7 +316,7 @@ class TheQuestionsTests(SchoolSetUp):
 
     def test_the_homepage_software_price_is_1500_naira_per_student_per_term(self):
         graph = {item["@type"]: item for item in structured(self.get().content.decode())["@graph"]}
-        _, then = graph["SoftwareApplication"]["offers"]
+        _, then, _ = graph["SoftwareApplication"]["offers"]
         self.assertEqual((then["price"], then["priceCurrency"]), ("1500", "NGN"))
         self.assertEqual(then["priceSpecification"]["unitText"], "per student, per term")
 
@@ -295,19 +346,30 @@ class TheActionsAndLinksTests(SchoolSetUp):
                 links = re.findall(r'<a href="([^"]+)">', related)
                 self.assertEqual(links, [PATHS[name] for name in page.related] + ["/"])
 
-    def test_the_homepage_and_every_footer_link_to_all_eight(self):
+    def solution_links(self, path):
+        """The addresses in the footer's lists of solution pages, in order."""
+        footer = self.get(path).content.decode().split('<footer class="site-foot', 1)[1]
+        lists = footer.split('class="foot-col foot-solutions"')[1:]
+        return [link for part in lists for link in re.findall(r'<a href="([^"]+)"', part.split("</div>", 1)[0])]
+
+    def test_the_homepages_cards_link_to_the_first_eight(self):
         home = main(self.get().content.decode())
-        for path in PATHS.values():
+        eight = [PATHS[name] for name, _, _ in HOME_SOLUTIONS]
+        self.assertEqual(len(eight), 8)
+        for path in eight:
             with self.subTest(path=path):
                 self.assertIn(f'href="{path}"', home)
-        self.assertEqual(len(SOLUTIONS), 8)
-        for path in [*PATHS.values(), "/", "/faq/", "/about/", "/blog/"]:
-            footer = self.get(path).content.decode().split('<footer class="site-foot', 1)[1]
-            solutions = footer.split('class="foot-col foot-solutions"', 1)[1].split("</div>", 1)[0]
+
+    def test_the_footer_of_every_page_links_to_all_of_them(self):
+        self.assertCountEqual([name for name, _, _ in SOLUTIONS], PATHS, "each has its short name")
+        grouped = [name for _, names in FOOTER for name in names]
+        self.assertEqual(sorted([*grouped, "site-pricing"]), sorted(PATHS), "the price is under Product")
+        for path in ["/", *PATHS.values(), "/faq/", "/about/", "/blog/", "/tools/", "/ibadan/"]:
+            page = self.get(path).content.decode()
             with self.subTest(path=path):
-                # The eight, then the Ibadan and Oyo hub (`website.local`), then CBT centre setup.
-                self.assertEqual(re.findall(r'<a href="([^"]+)"', solutions),
-                                 [PATHS[n] for n, _, _ in SOLUTIONS] + ["/ibadan/", "/cbt-centre-setup/"])
+                # Then the Ibadan and Oyo hub (`website.local`), then CBT centre setup.
+                self.assertEqual(self.solution_links(path), [PATHS[n] for n in grouped] + ["/ibadan/", "/cbt-centre-setup/"])
+                self.assertIn('<a href="/pricing/"', page.split('<footer class="site-foot', 1)[1])
 
 
 class TheScreensTests(SchoolSetUp):
@@ -342,3 +404,52 @@ class TheScreensTests(SchoolSetUp):
 
     def test_whatsapp_address_comes_from_the_setting(self):
         self.assertEqual(landing.whatsapp(), "https://wa.me/2348119677219")
+
+
+class TheGuideTests(SchoolSetUp):
+    """`/best-school-management-software-nigeria/`: other companies' prices, stated and not judged."""
+
+    def setUp(self):
+        super().setUp()
+        self.page = main(self.get(GUIDE).content.decode())
+        self.text = visible_text("<body>" + self.page)
+
+    def test_it_says_first_that_classnode_is_ours_and_ranks_nobody(self):
+        lead = words(re.search(r'<p class="hero-lead">(.*?)</p>', self.page, flags=re.S).group(1))
+        self.assertTrue(lead.startswith("We make Classnode, one of the products on this page"), lead)
+        self.assertIn("Classnode is not the cheapest product here.", self.text)
+        for claim in ("number one", "no. 1", "#1", "top rated", "leading", "we recommend", "winner", "out of 5", "stars"):
+            self.assertNotIn(claim, self.text.lower())
+
+    def test_the_table_is_the_survey_in_the_order_of_the_alphabet(self):
+        rows = re.findall(r'<tr><th scope="row">(.*?)</th><td>(.*?)</td><td>(.*?)</td><td>(.*?)</td></tr>', self.page)
+        rows = [tuple(html.unescape(cell) for cell in row) for row in rows]
+        names = [row[0].split(" (")[0] for row in rows]
+        self.assertEqual(names, sorted([p.name for p in SURVEY] + ["Classnode"], key=str.lower))
+        for product in SURVEY:
+            with self.subTest(product=product.name):
+                self.assertIn((f"{product.name} ({product.site})", product.price, product.cbt, product.start), rows)
+
+    def test_a_price_is_dated_and_says_where_it_was_read(self):
+        self.assertIn(f"on each company's own website on {CHECKED.day} {CHECKED:%B %Y}", self.text)
+        self.assertIn("Prices change, so check with the company.", self.text)
+        self.assertGreaterEqual(LASTMOD["site-best-software"], CHECKED.isoformat())
+        self.assertEqual(re.findall(r'href="(https?://(?!wa\.me)[^"]+)"', self.page), [], "the addresses are read, not followed")
+
+    def test_the_figures_in_the_words_are_the_surveys(self):
+        """The range and the number of companies are written out in three places: all of them move with the table."""
+        each = [naira for product in SURVEY for naira, _ in product.plans]
+        self.assertIn(f"published prices ran from ₦{min(each):,} to ₦{max(each):,} for each student", self.text)
+        self.assertIn("what eight companies charge", self.text)
+        self.assertEqual(len(SURVEY) + 1, 8)
+        pricing = visible_text("<body>" + main(self.get("/pricing/").content.decode()))
+        self.assertIn(f"In {CHECKED:%B %Y} we read the prices seven other companies show", pricing)
+        self.assertIn(f"They run from ₦{min(each):,} to ₦{max(each):,} for each student, each term", pricing)
+
+    def test_a_plan_without_cbt_is_never_given_as_one_with_it(self):
+        for product in SURVEY:
+            first = next((naira for naira, tests in product.plans if tests), None)
+            with self.subTest(product=product.name):
+                if product.cbt_words:
+                    continue
+                self.assertEqual(product.cbt, f"₦{first:,}")

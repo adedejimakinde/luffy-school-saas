@@ -1,0 +1,180 @@
+/*
+ * The marketing pages' drawings (`website/templates/website/parts/art/`, drawn by
+ * `scripts/site_art.py`): their colours, their type and their motion.
+ *
+ * One blue, from the sky the pages stand on to the ink: `--t1` to `--t4` are the
+ * bright line's blue thinned with the sky, so a tint never greys.
+ *
+ * Every drawing rests finished, on paper too. It is emptied and played only by the script in
+ * `website/base.html`, while it is on screen, and only where the reader has not asked
+ * for less motion; a page's first drawing plays from the server's own `play` class, so
+ * it starts with the page. `--a` is when a part starts and `--f` how long it takes.
+ */
+
+.mk {
+  --t1: color-mix(in srgb, var(--bright) 11%, var(--sky));
+  --t2: color-mix(in srgb, var(--bright) 22%, var(--sky));
+  --t3: color-mix(in srgb, var(--bright) 42%, var(--sky));
+  --t4: color-mix(in srgb, var(--bright) 70%, var(--sky));
+  --cast: color-mix(in srgb, var(--brand) 11%, transparent);
+}
+
+.art { position: relative; }
+.art svg { display: block; width: 100%; height: auto; overflow: visible; }
+
+/* So a school's colour can pass into the next one's. */
+@property --school { syntax: "<color>"; inherits: true; initial-value: transparent; }
+.art-website { --school: var(--brand); }
+
+/* -- fills, lines and words -- */
+.f0 { fill: var(--card); }
+.f1 { fill: var(--sky); }
+.f2 { fill: var(--t1); }
+.f3 { fill: var(--t2); }
+.f4 { fill: var(--t3); }
+.f5 { fill: var(--t4); }
+.fb { fill: var(--brand); }
+.fh { fill: var(--bright); }
+.fi { fill: var(--text); }
+.sh { fill: var(--cast); }
+/* A demo school's own colour, on the website drawing. */
+.fs { fill: var(--school, var(--brand)); }
+.sfs { stroke: var(--school, var(--brand)); }
+.tfs { fill: var(--school, var(--brand)); }
+.f-teal { fill: var(--teal); }
+.f-coral { fill: var(--coral); }
+.f-ok { fill: var(--ok); }
+.f-stop { fill: var(--stop); }
+
+.ln { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.s0 { stroke: var(--card); }
+.s1 { stroke: var(--t1); }
+.s3 { stroke: var(--t2); }
+.s4 { stroke: var(--t3); }
+.s5 { stroke: var(--t4); }
+.sb { stroke: var(--brand); }
+.sh2 { stroke: var(--bright); }
+.ss { stroke: var(--stop); }
+.node { fill: var(--bright); stroke: var(--card); stroke-width: 3; }
+.node-stop { fill: var(--stop); }
+/* The mark is a first screen's ground, and nowhere else's. */
+:is(.ms-art, .lp-side) .mark { display: none; }
+.mk svg .mk { fill: none; stroke: var(--t1); stroke-linejoin: round; }
+
+.t { fill: var(--text); font: 400 15px/1 var(--font); font-variant-numeric: tabular-nums; }
+.t13 { font-size: 13px; }
+.t14 { font-size: 14px; }
+.t17 { font-size: 17px; }
+.t18 { font-size: 18px; }
+.t22 { font-size: 22px; letter-spacing: -0.02em; }
+.t26 { font-size: 26px; letter-spacing: -0.025em; }
+.t44 { font-size: 44px; letter-spacing: -0.04em; }
+.t60 { font-size: 60px; letter-spacing: -0.045em; }
+.tb { font-weight: 700; }
+.tm { fill: var(--muted); }
+.tw { fill: var(--card); }
+.tl { fill: var(--t1); }
+.ts { fill: var(--stop); }
+.th { fill: var(--brand); }
+.thi { fill: var(--bright); }
+.te { text-anchor: end; }
+.tc { text-anchor: middle; }
+
+/* A place: the full width of the screen, whatever that is, and its middle on a phone. */
+.art-place svg { height: max(264px, 32.64vw); overflow: hidden; }
+.art-compound svg { height: max(190px, 20.84vw); }
+/* Classnode's van on the bridge: how far along, how high the deck is there, and how it leans. */
+.drive { transform: translateX(657px); }
+.climb { transform: translateY(261px); }
+
+/* Slips lie a little apart once they are cut. */
+.m-slip { transform: translate(var(--x), var(--y)); }
+
+/* What a drawing shows only on the way to its last frame. */
+.gone { opacity: 0; }
+
+/* -- motion -- */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .live { transition: opacity 420ms ease; }
+  .art.rest .live { opacity: 0; }
+
+  .m { --e: cubic-bezier(.22, .8, .24, 1); transform-box: fill-box; transform-origin: center; }
+  .play .m { animation: var(--f, .6s) var(--e) var(--a, 0s) both; }
+
+  .armed .m-in, .armed .m-pop, .armed .m-type, .armed .m-land { opacity: 0; }
+  .armed .m-draw, .play .m-draw { stroke-dasharray: 1 2; }
+  .armed .m-draw { stroke-dashoffset: 1.02; }
+  .armed .m-move { transform: translate(var(--x, 0), var(--y, 0)); }
+  .armed .m-grow { transform: scaleX(0); }
+  .m-grow { transform-origin: left center; }
+
+  .play .m-in { animation-name: art-in; }
+  .play .m-pop { animation-name: art-pop; }
+  .play .m-type { animation-name: art-type; animation-timing-function: linear; }
+  .play .m-land { animation-name: art-land; }
+  .play .m-draw { animation-name: art-draw; }
+  .play .m-move { animation-name: art-move; }
+  .play .m-grow { animation-name: art-grow; }
+  .armed .m-out { opacity: 1; }
+  .play .m-out { animation-name: art-out; }
+  .play .m-show { animation-name: art-show; animation-timing-function: linear; }
+  .play .m-press { animation-name: art-press; }
+  .armed .m-print { transform: translateY(var(--y)); }
+  .play .m-print { animation-name: art-print; animation-timing-function: steps(14, start); }
+  .armed .m-feed { transform: translateY(-262px); }
+  .play .m-feed { animation-name: art-feed; }
+  .armed .m-slip { transform: none; }
+  .play .m-slip { animation-name: art-slip; }
+  .play .m-cut { animation-name: art-cut-paper; }
+  .play .m-ring { animation-name: art-ring; }
+  .m-drain { transform-origin: left center; }
+  .play .m-drain { animation-name: art-drain; }
+  /* Five school sizes, one after another, and the middle one to rest on. */
+  .play .m-swap { animation: art-swap 12s linear calc(1s + var(--a) * 2.4s) infinite both; }
+  .armed .m-swap { opacity: 0; }
+
+  /* What never stops in a place, slowly. */
+  .play .drift { animation: art-drift 34s ease-in-out calc(var(--i) * -11s) infinite alternate; }
+  .play .ripple { animation: art-ripple 7s ease-in-out calc(var(--i) * -1.3s) infinite alternate; }
+  .play .sway { animation: art-sway 5s ease-in-out infinite alternate; }
+  .play .sun { animation: art-sun 3s cubic-bezier(.2, .7, .2, 1) both; }
+  .play .drive { animation: art-drive 20s linear -9s infinite; }
+  .play .climb { animation: art-climb 20s -9s infinite; }
+  .play .tilt { animation: art-tilt 20s linear -9s infinite; }
+  .play .wave { animation: art-wave 2.6s ease-in-out calc(var(--i) * -.24s) infinite; }
+  .play .swatch { animation: art-swatch 12s cubic-bezier(.5, .1, .3, 1); }
+  .art-website.play { animation: art-school 12s linear; }
+  .play .m-blink { animation-name: art-blink; animation-iteration-count: infinite; animation-timing-function: steps(1); }
+}
+@media (prefers-reduced-motion: reduce) { .m-blink { display: none; } }
+
+@keyframes art-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes art-pop { 0% { opacity: 0; transform: scale(.6); } 60% { opacity: 1; transform: scale(1.06); } 100% { opacity: 1; transform: none; } }
+/* All at once, at the end. Not `steps(1)`: Safari can stop a hair short of the end, and the mark would never show. */
+@keyframes art-type { 0%, 98% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes art-land { 0% { opacity: 0; transform: scale(1.7); } 70% { opacity: 1; transform: scale(.96); } 100% { opacity: 1; transform: none; } }
+@keyframes art-draw { from { stroke-dashoffset: 1.02; } to { stroke-dashoffset: 0; } }
+@keyframes art-move { from { transform: translate(var(--x, 0), var(--y, 0)); } to { transform: none; } }
+@keyframes art-grow { from { transform: scaleX(0); } to { transform: none; } }
+@keyframes art-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes art-feed { from { transform: translateY(-262px); } to { transform: none; } }
+@keyframes art-slip { from { transform: none; } to { transform: translate(var(--x), var(--y)); } }
+@keyframes art-cut-paper { 0% { opacity: 1; transform: none; } 92% { opacity: 1; transform: translateX(var(--x)); } 100% { opacity: 0; transform: translateX(var(--x)); } }
+@keyframes art-ring { 0% { opacity: .9; transform: scale(.6); } 100% { opacity: 0; transform: scale(1.7); } }
+@keyframes art-show { 0% { opacity: 0; } 12%, 88% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes art-press { 40% { transform: scale(.95); } 100% { transform: none; } }
+@keyframes art-print { from { transform: translateY(var(--y)); } to { transform: none; } }
+@keyframes art-drain { from { transform: none; } to { transform: scaleX(.86); } }
+@keyframes art-swap { 0% { opacity: 0; transform: translateY(10px); } 3%, 18% { opacity: 1; transform: none; } 21%, 100% { opacity: 0; transform: translateY(-10px); } }
+@keyframes art-wave { 0%, 100% { transform: translateY(-1.5px); } 50% { transform: translateY(1.5px); } }
+/* Blue, then teal, then coral, then blue again: three schools, one website. */
+@keyframes art-school { 0%, 58%, 100% { --school: var(--brand); } 62%, 76% { --school: var(--teal); } 80%, 95% { --school: var(--coral); } }
+@keyframes art-swatch { 0%, 58%, 100% { transform: none; } 62%, 76% { transform: translateX(34px); } 80%, 95% { transform: translateX(68px); } }
+@keyframes art-drift { from { transform: translateX(-26px); } to { transform: translateX(40px); } }
+@keyframes art-ripple { from { transform: translateX(-18px); } to { transform: translateX(22px); } }
+@keyframes art-sway { from { transform: rotate(-2deg); } to { transform: rotate(2.5deg); } }
+@keyframes art-sun { from { transform: translateY(60px); } to { transform: none; } }
+@keyframes art-drive { from { transform: translateX(-60px); } to { transform: translateX(1500px); } }
+@keyframes art-climb { 0%, 100% { transform: translateY(288.4px); animation-timing-function: cubic-bezier(.333, .667, .667, 1); } 50% { transform: translateY(261px); animation-timing-function: cubic-bezier(.333, 0, .667, .333); } }
+@keyframes art-tilt { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
+@keyframes art-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }

@@ -1,0 +1,24 @@
+/*
+ * For a phone that cannot mix a colour, an iPhone before iOS 16.2 or a Chrome before 111, and for no
+ * other: the script of `website/base.html` asks for it only there. Without it a tint is nothing to that
+ * phone, and a drawing filled with one is black.
+ *
+ * No colour of its own: each is a mix that `design.css` or one of the site's stylesheets declares,
+ * worked out. `website/tests/test_phones.py` holds every one to its mix, and says what to write here
+ * when a mix changes.
+ */
+:root {
+  --brand-strong: #13367A; --brand-tint: #ECEFF6; --brand-soft: #B8C5DC; --field-border: #8C929E;
+  --brand-deep: #112C5E; --brand-deeper: #102245; --brand-wash: #F3F5F9; --on-band: #434A56;
+  --on-brand: #CBD4E6; --on-deep: #C3C8D0; --on-deep-muted: #939CAB; --on-deep-legal: #9FA7B4;
+  --cc-f1: #F3F5F9; --cc-f2: #E3E8F1; --cc-f3: #C7D0E3; --cc-f4: #95A8CB; --cc-f5: #5673AC;
+  --cc-line: #133880; --cc-rule: #DEE4EF;
+}
+.mk {
+  --hair: #DEE4EF; --soft: #434A56;
+  --t1: #D9E4FA; --t2: #C4D4F6; --t3: #9EB7EE; --t4: #688EE2; --cast: transparent;
+}
+/* What is filled with a mix in its own rule, and would be black. */
+.n-dots circle { fill: var(--brand-soft); }
+.n-lines path { stroke: var(--brand-soft); }
+.cc-glass { fill: none; }

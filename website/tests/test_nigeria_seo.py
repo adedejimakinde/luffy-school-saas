@@ -23,7 +23,7 @@ from tests.test_budget import STATIC, served_files
 from website import landing, llms
 from website.crawlers import NOINDEX
 from website.views import LASTMOD, SITEMAP_GROUPS, public_pages, updated
-from website.tests.test_homepage import SITE, visible_text, words
+from website.tests.test_homepage import SITE, visible_text, without_drawings, words
 from website.tests.test_indexing import ROBOTS_META, assert_open
 from website.tests.test_landing import main, shown_questions
 from website.tests.test_links import HREF, internal
@@ -132,7 +132,7 @@ class TheCbtPageTests(Pages):
         self.assertIn("cbt software for secondary schools in nigeria", words(h1).lower())
 
     def test_it_is_1500_to_2500_words(self):
-        count = len(visible_text("<body>" + main(self.page())).split())
+        count = len(visible_text("<body>" + without_drawings(main(self.page()))).split())
         self.assertGreaterEqual(count, 1500)
         self.assertLessEqual(count, 2500)
 
@@ -173,10 +173,10 @@ class TheCbtPageTests(Pages):
     def test_it_says_what_the_lock_does_not_do(self):
         self.assertIn("Classnode does not lock the computer", visible_text(self.page()))
 
-    def test_eight_questions_match_the_structured_data_word_for_word(self):
+    def test_ten_questions_match_the_structured_data_word_for_word(self):
         page = self.page()
         shown = shown_questions(page)
-        self.assertEqual(len(shown), 8)
+        self.assertEqual(len(shown), 10)
         (faq,) = nodes(page, "FAQPage")
         given = [(q["name"], q["acceptedAnswer"]["text"]) for q in faq["mainEntity"]]
         self.assertEqual(given, shown)
@@ -283,7 +283,7 @@ class TheStructuredDataTests(Pages):
             with self.subTest(path=path):
                 self.assertEqual(app["applicationCategory"], "EducationalApplication")
                 self.assertEqual(app["operatingSystem"], "Web")
-                first, later = app["offers"]
+                first, later, _ = app["offers"]
                 self.assertEqual((first["price"], first["priceCurrency"]), ("0", "NGN"))
                 self.assertEqual((later["price"], later["priceCurrency"]), ("1500", "NGN"))
                 self.assertEqual(later["priceSpecification"]["unitText"], "per student, per term")

@@ -130,7 +130,7 @@ def software_application(site):
         "inLanguage": LANGUAGE,
         "description": "School management software for secondary schools across Nigeria: "
                        "results and report cards, fees and registers in one place. "
-                       + price.sentence(),
+                       + price.sentences(),
         "publisher": {"@id": organization_id(site)},
         "areaServed": {"@type": "Country", "name": "Nigeria"},
         "offers": [
@@ -141,22 +141,27 @@ def software_application(site):
                 "priceCurrency": "NGN",
                 "description": "The first term is free. No setup fee.",
             },
-            {
-                "@type": "Offer",
-                "name": "Every term after the first",
-                "price": str(settings.PRICE_PER_STUDENT_NAIRA),
-                "priceCurrency": "NGN",
-                "description": f"{price.figure()} per student, per term. No setup fee.",
-                "url": f"{site}/pricing/",
-                "availability": "https://schema.org/InStock",
-                "priceSpecification": {
-                    "@type": "UnitPriceSpecification",
-                    "price": str(settings.PRICE_PER_STUDENT_NAIRA),
+            *(
+                {
+                    "@type": "Offer",
+                    "name": f"Every term after the first, {section['name'].lower()}",
+                    "price": str(section["amount"]),
                     "priceCurrency": "NGN",
-                    "unitText": "per student, per term",
-                    "referenceQuantity": {"@type": "QuantitativeValue", "value": 1, "unitText": "student per term"},
-                },
-            },
+                    "description": f"{section['figure']} per {section['one']}, per term. No setup fee.",
+                    "url": f"{site}/pricing/",
+                    "availability": "https://schema.org/InStock",
+                    "priceSpecification": {
+                        "@type": "UnitPriceSpecification",
+                        "price": str(section["amount"]),
+                        "priceCurrency": "NGN",
+                        "unitText": f"per {section['one']}, per term",
+                        "referenceQuantity": {
+                            "@type": "QuantitativeValue", "value": 1, "unitText": f"{section['one']} per term",
+                        },
+                    },
+                }
+                for section in price.sections()
+            ),
         ],
     }
 

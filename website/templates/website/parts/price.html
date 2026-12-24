@@ -1,0 +1,66 @@
+{% load static %}{% comment %}The pricing page's own part of a solution page: the two prices, what they come to for a school (the calculator, then a table for each), and everything in the price.{% endcomment %}
+<div class="wrap cost-page">
+  <div class="price-card">
+    <p class="price-label">The first term is free, then</p>
+    {% for section in price.sections %}<div class="price-one">
+      <p class="price-figure num">{{ section.figure }}</p>
+      <p class="price-sub"><span>per {{ section.one }}, per term,</span> <span>in {{ section.name|lower }}</span></p>
+    </div>
+    {% endfor %}<p class="price-action"><a class="btn btn-lg btn-primary" href="/#demo">Start your free first term</a> <span>No setup fee.</span></p>
+  </div>
+  <section class="cost-section" aria-labelledby="cost-title">
+    <h2 id="cost-title">What Classnode costs for your school</h2>
+    <p class="cost-intro">Your first term is free, so your first session has two paid terms. Every session after that has three.</p>
+    <form class="cost-calc" aria-labelledby="calc-title" hidden>
+      <h3 id="calc-title">Work out your own number</h3>
+      {% for section in price.sections %}<div class="cost-field" data-price="{{ section.amount }}" data-one="{{ section.one }}" data-many="{{ section.many }}">
+        <label for="calc-{{ section.key }}">{{ section.name }} {{ section.many }}</label>
+        <input id="calc-{{ section.key }}" name="{{ section.key }}" type="number" inputmode="numeric" min="0" max="100000" step="1" value="{{ section.example|default:"" }}" placeholder="0" autocomplete="off">
+        <input class="cost-slide" type="range" min="0" max="1500" step="10" value="{{ section.example }}" autocomplete="off" aria-label="{{ section.name }} {{ section.many }}, by sliding">
+      </div>
+      {% endfor %}<dl class="cost-out" aria-live="polite">
+        <div><dt>Per term</dt><dd class="cost-term" data-out="term"></dd><dd class="cost-working" data-out="working"></dd></div>
+        <div><dt>First session, 2 paid terms</dt><dd data-out="first"></dd></div>
+        <div><dt>Every session after, 3 terms</dt><dd data-out="later"></dd></div>
+      </dl>
+    </form>
+    <script type="module" src="{% static 'website/cost-app.js' %}"></script>
+    <div class="cost-tables">
+      {% for section in price.sections %}<h3 id="cost-{{ section.key }}">{{ section.name }}, {{ section.figure }} per {{ section.one }}</h3>
+      <div class="land-table cost-table">
+        <table aria-labelledby="cost-{{ section.key }}">
+          <thead>
+            <tr>
+              <th scope="col">{{ section.many|capfirst }}</th>
+              <th scope="col">Per term<span class="cost-sub">{{ section.many }} &times; {{ section.figure }}</span></th>
+              <th scope="col">First session<span class="cost-sub">after the free term, 2 paid terms</span></th>
+              <th scope="col">Every session after<span class="cost-sub">3 terms</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for size, term, first, later in section.rows %}<tr>
+              <th scope="row">{{ size }} <span class="cost-unit">{{ section.many }}</span></th>
+              <td data-label="Per term" class="num">{{ term }}</td>
+              <td data-label="First session, 2 paid terms" class="num">{{ first }}</td>
+              <td data-label="Every session after, 3 terms" class="num">{{ later }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  <section class="included-section" aria-labelledby="included-title">
+    <h2 id="included-title">Everything in the price</h2>
+    {% for group in groups %}
+    <section class="included-group" aria-labelledby="group-{{ forloop.counter }}">
+      <h3 id="group-{{ forloop.counter }}">{{ group.heading }}</h3>
+      <ul class="ticks">
+        {% for item in group.items %}<li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.8l4.6 5L19.5 6.2" pathLength="1"/></svg><span>{% if item.page %}<a href="{% url item.page %}"><b>{{ item.name }}</b></a>{% else %}<b>{{ item.name }}</b>{% endif %}<br>{{ item.line }}{% if item.detail %} {{ item.detail }}{% endif %}</span></li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endfor %}
+  </section>
+</div>

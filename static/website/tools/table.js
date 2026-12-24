@@ -80,7 +80,7 @@ export function guessMode(table, roles) {
 /** SSS only from "SSS" or "SS 1/2/3". "JSS 2" is not SSS. Else JSS. */
 export function guessScale(...texts) {
   const text = texts.flat().filter(Boolean).join(" ");
-  if (/(?<![a-z])sss(?![a-z])/i.test(text) || /(?<![a-z])ss\s*[123](?![0-9])/i.test(text)) return "sss";
+  if (/(^|[^a-z])sss(?![a-z])/i.test(text) || /(^|[^a-z])ss\s*[123](?![0-9])/i.test(text)) return "sss";
   return "jss";
 }
 

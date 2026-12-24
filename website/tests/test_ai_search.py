@@ -28,7 +28,7 @@ from website.tools import CALCULATOR_TITLE_MAX, SHUFFLER_TITLE_MAX
 from website.views import FAQ, LEGAL_PAGES, pages
 
 PAGES = pages()
-PRICE = price.sentence()
+PRICE = price.sentences()
 
 #: The crawlers the brief names, spelled as their operators publish them.
 NAMED = [
@@ -164,8 +164,9 @@ class LlmsTxtTests(BlogSetUp):
 
     def test_it_is_short_and_leaves_the_features_to_the_facts_and_the_full_text(self):
         text = self.text()
-        # The Ibadan and Oyo State section (`website.local`) adds its line and four links.
-        self.assertLess(len(text.splitlines()), 60)
+        # One line a page and no more: sixteen solution pages, five free tools, and the Ibadan and Oyo State
+        # section (`website.local`) with its line and four links.
+        self.assertLess(len(text.splitlines()), 72)
         self.assertNotIn("oming soon", text)
         self.assertIn(f"(https://{SITE}/facts/)", text)
         self.assertIn(f"(https://{SITE}/llms-full.txt)", text)
@@ -175,9 +176,11 @@ class LlmsTxtTests(BlogSetUp):
     def test_the_price_is_the_pricing_pages_price_word_for_word(self):
         text = self.text()
         self.assertIn(f"## Price\n\n{PRICE}\n", text)
-        self.assertEqual(PRICE, "The first term is free, then ₦1,500 per student, per term. No setup fee.")
-        with override_settings(PRICE_PER_STUDENT_NAIRA=1800):
-            self.assertIn("## Price\n\nThe first term is free, then ₦1,800 per student", self.text())
+        self.assertEqual(PRICE, "The first term is free, then ₦1,500 per student in secondary and ₦400 per pupil in "
+                                "nursery and primary, per term. No setup fee.")
+        with override_settings(PRICE_PER_STUDENT_NAIRA=1800, PRICE_PER_PUPIL_NAIRA=450):
+            self.assertIn("## Price\n\nThe first term is free, then ₦1,800 per student in secondary and ₦450 per pupil",
+                          self.text())
         self.assertNotIn("₦1500", text)
         self.assertNotIn("2,500", text)
         self.assertIn("₦1,500", visible_text(self.site("/pricing/").content.decode()))
@@ -359,7 +362,8 @@ class StructuredDataTests(SiteSetUp):
         self.assertEqual(app["name"], "Classnode")
         self.assertEqual(app["applicationCategory"], "EducationalApplication")
         self.assertEqual(app["publisher"], {"@id": f"https://{SITE}/#organization"})
-        self.assertEqual([(o["price"], o["priceCurrency"]) for o in app["offers"]], [("0", "NGN"), ("1500", "NGN")])
+        self.assertEqual([(o["price"], o["priceCurrency"]) for o in app["offers"]],
+                         [("0", "NGN"), ("1500", "NGN"), ("400", "NGN")])
         for offer in app["offers"]:
             self.assertEqual(offer["@type"], "Offer")
             self.assertRegex(offer["price"], r"^\d+(\.\d+)?$")
@@ -450,6 +454,7 @@ class FaqPageTests(SiteSetUp):
         self.assertIn("whole class printed as one PDF", answers[QUESTIONS[2]])
         self.assertIn(PRICE, answers[QUESTIONS[3]])
         self.assertIn("first term is free", answers[QUESTIONS[4]])
+        self.assertIn(f"After that it is {price.both()}.", answers[QUESTIONS[4]])
         self.assertIn("No setup fee", answers[QUESTIONS[3]])
         self.assertIn("send when it comes back", answers[QUESTIONS[5]])
         self.assertIn("released results and report cards", answers[QUESTIONS[6]])
@@ -572,8 +577,9 @@ class BudgetTests(SiteSetUp):
             self.assertIn(expected, assets)
         weight = len(page.encode()) + sum((STATIC / a).stat().st_size for a in assets)
         self.assertLess(weight, BUDGET, f"{weight} bytes: {sorted(assets)}")
-        # And no new file: the page is drawn with the stylesheets the other pages use.
-        self.assertEqual(sorted(a for a in assets if a.startswith("website/")), ["website/website.css"])
+        # And no file of its own: the page is drawn with the stylesheets the other pages use.
+        self.assertEqual(sorted(a for a in assets if a.startswith("website/")),
+                         ["website/art.css", "website/marketing.css", "website/reader.css", "website/website.css"])
 
     def test_llms_txt_is_one_small_file(self):
         self.assertLess(len(self.get("/llms.txt").content), 16 * 1024)

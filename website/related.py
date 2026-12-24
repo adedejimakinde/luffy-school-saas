@@ -39,15 +39,25 @@ STEMS = {
         "fee", "payment", "bursar", "debt", "outstanding", "receipt", "arrears", "tuition", "owing",
     ),
     "site-school-website": (
-        "website", "web site", "admission", "gallery", "online presence", "school site",
+        "website", "web site", "gallery", "online presence", "school site",
     ),
+    "site-accounting": (
+        "expense", "expenditure", "accounting", "bookkeeping", "debtor", "salaries", "diesel",
+    ),
+    "site-admissions": ("admission", "applicant", "entrance exam", "offer letter", "enrolment"),
+    "site-timetable": ("timetable", "bell schedule", "double period"),
+    "site-attendance": ("attendance", "absent", "absence", "truancy", "class register"),
+    "site-id-cards": ("id card", "identity card", "qr code"),
+    "site-app": ("school app", "mobile app", "home screen", "app store", "play store"),
+    "site-nursery-primary": ("nursery", "primary school", "primary 6", "common entrance", "kindergarten"),
+    "site-best-software": ("school management software", "school management system", "school software"),
     "site-lagos": ("lagos",),
     "site-excel-vs-software": ("excel", "spreadsheet", "manual", "paper record"),
     "site-pricing": ("pricing", "price", "naira", "per student", "free first term"),
 }
 
 #: Where a post that matches nothing is sent: the homepage, which is about everything.
-HOME = ("site-home", "Classnode: school software for Nigerian schools",
+HOME = ("site-home", "School management software in Nigeria: Classnode",
         "Results, fees and registers for Nigerian secondary schools.")
 
 #: How many recent posts are looked at when a solution page asks for its posts.

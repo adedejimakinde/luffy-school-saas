@@ -1,94 +1,101 @@
 {% extends "website/base.html" %}{% load typography %}
 {% block main %}
 {% comment %}
-The Ibadan and Oyo State pages (`website.local`): the "local landing" look, one
-template for the hub and its three pages. Styles are `website/local.css`, loaded
-on these pages alone.
+The Ibadan and Oyo State pages (`website.local`): one template for the hub and its
+three pages, in the solution pages' look (`marketing.css`, `art.css`), with what only
+these pages have in `website/local.css`.
 
-Everything here is drawn by the server: the answer, every part, the questions
-and the links are in the HTML, and the one script on the page (the site's own,
-in `base.html`) moves nothing on it. Parts fade and rise as they scroll in by
-CSS alone, and only under `prefers-reduced-motion: no-preference`.
+The first screen is the page's words over Ibadan itself, drawn across the whole width
+with the page's own thing standing in the city (`website/parts/art/ibadan*.html`, inline SVG
+by `scripts/site_art.py`), so there is no picture to wait for: every screenshot is
+below it and lazy. Everything is drawn by the server and finished without a script.
 
-The hero's first picture is the page's largest image and the only one loaded
-eagerly, at high priority; every other picture is lazy. Every picture has its
-width and height, so nothing moves when it arrives. The questions are an open
-list, not an accordion, and are the page's FAQPage word for word. The case study
-is drawn only when `case_study` is set (`website.local.case_study`): off, there
-is no trace of it in the page.
+A screenshot with numbered marks is larger than a phone: there it is held at the top
+while its list is read, and the site's script brings the mark being read to the middle
+(`.lp-marked`). The questions are an open list, not an accordion, and are the page's
+FAQPage word for word. The case study is drawn only when `case_study` is set
+(`website.local.case_study`): off, there is no trace of it in the page.
 {% endcomment %}
 <div class="lp">
-<section class="lp-hero" aria-labelledby="lp-title">
-  <div class="lp-wrap lp-hero-grid">
-    <div class="lp-hero-text">
-      <nav class="lp-crumbs" aria-label="Breadcrumb">
-        <ol>
-          {% for name, path in trail %}<li>{% if forloop.last %}<a href="{{ path }}" aria-current="page">{{ name }}</a>{% else %}<a href="{{ path }}">{{ name }}</a>{% endif %}</li>
-          {% endfor %}
-        </ol>
-      </nav>
-      <p class="lp-eyebrow">{{ page.eyebrow }}</p>
+<div class="top-band">
+<section class="hero land-hero place-hero lp-hero" aria-labelledby="lp-title">
+  <div class="wrap">
+    <nav class="lp-crumbs" aria-label="Breadcrumb">
+      <ol>
+        {% for name, path in trail %}<li><a href="{{ path }}"{% if forloop.last %} aria-current="page"{% endif %}>{{ name }}</a></li>
+        {% endfor %}
+      </ol>
+    </nav>
+    <div class="hero-words">
       <h1 id="lp-title">{{ page.h1 }}</h1>
-      <p class="lp-answer">{{ answer|nobreak }}</p>
-      <p class="lp-actions">
-        <a class="lp-btn lp-btn-primary" href="/#demo">Start your free first term</a>
-        {% if whatsapp %}<a class="lp-btn lp-btn-quiet" href="{{ whatsapp }}" rel="noopener"><svg class="lp-icon" aria-hidden="true"><use href="#i-comments"/></svg>WhatsApp us</a>{% endif %}
-      </p>
-      <p class="lp-updated">Last updated <time datetime="{{ modified }}">{{ updated }}</time></p>
-    </div>
-    <div class="lp-hero-shot{% if hero|length > 1 %} lp-hero-pair{% endif %}">
-      {% for shot in hero %}{% if shot.phone %}<div class="lp-phone">
-        <img src="{{ shot.src }}" srcset="{{ shot.srcset }}" sizes="(min-width: 900px) 240px, 220px" width="{{ shot.width }}" height="{{ shot.height }}" {% if forloop.first %}fetchpriority="high" {% endif %}loading="eager" decoding="async" alt="{{ shot.alt }}">
-      </div>{% else %}<div class="lp-laptop">
-        <div class="lp-screen"><img src="{{ shot.src }}" srcset="{{ shot.srcset }}" sizes="(min-width: 1240px) 640px, (min-width: 900px) 52vw, calc(100vw - 40px)" width="{{ shot.width }}" height="{{ shot.height }}" {% if forloop.first %}fetchpriority="high" {% endif %}loading="eager" decoding="async" alt="{{ shot.alt }}"></div>
-      </div>{% endif %}
-      {% endfor %}
+      <div>
+        <p class="lp-answer">{{ answer|nobreak }}</p>
+        <p class="hero-actions">
+          <a class="btn btn-lg btn-primary" href="/#demo">Start your free first term</a>
+          {% if whatsapp %}<a class="btn btn-lg btn-outline" href="{{ whatsapp }}" rel="noopener">WhatsApp us</a>{% endif %}
+        </p>
+        <p class="page-updated">{{ page.where }}. <span>Last updated <time datetime="{{ modified }}">{{ updated }}</time></span></p>
+      </div>
     </div>
   </div>
+  {% include art %}
 </section>
+</div>
 
 {% for part in parts %}
-<section class="lp-part{% if forloop.counter|divisibleby:2 %} lp-tint{% endif %}" id="{{ part.id }}" aria-labelledby="{{ part.id }}-title">
-  <div class="lp-wrap lp-wide">
-    <div class="lp-text">
+<section class="lp-part ms{% if part.art and not part.steps and not part.features %} {% if part.tile %}ms-tile{% else %}ms-stage{% endif %}{% elif part.screen.phone %} ms-phone{% endif %}{% if part.flip %} ms-flip{% endif %}" id="{{ part.id }}" aria-labelledby="{{ part.id }}-title">
+  <div class="wrap">
+    <div class="ms-words{% if part.steps or part.features or not part.art and not part.screen.phone %} ms-split{% endif %}">
+      {% if part.steps or part.features %}<div class="lp-side">{% endif %}
       <h2 id="{{ part.id }}-title">{{ part.heading }}</h2>
-      {% for paragraph in part.body %}<p>{{ paragraph|nobreak }}</p>
-      {% endfor %}
-      {% if part.sources %}<p class="lp-sources">Sources:
-        {% for title, outlet, href in part.sources %}<a href="{{ href }}" rel="noopener">{{ outlet }}: {{ title }}</a>{% if not forloop.last %}; {% endif %}{% endfor %}.</p>{% endif %}
-      {% if part.post %}<p><a href="{{ part.post.0 }}">{{ part.post.1 }}</a></p>{% endif %}
+      {% if part.steps or part.features %}{% if part.art %}{% include part.art with below=True %}{% endif %}</div>{% endif %}
+      <div class="ms-body">
+        {% for paragraph in part.body %}<p>{{ paragraph|nobreak }}</p>
+        {% endfor %}{% if part.sources %}<p class="lp-sources">Sources:
+          {% for title, outlet, href in part.sources %}<a href="{{ href }}" rel="noopener">{{ outlet }}: {{ title }}</a>{% if not forloop.last %}; {% endif %}{% endfor %}.</p>{% endif %}
+        {% if part.post %}<p><a href="{{ part.post.0 }}">{{ part.post.1 }}</a></p>{% endif %}
+        {% if part.steps %}<ol class="ms-steps">
+          {% for heading, line in part.steps %}<li>
+            <h3>{{ heading }}</h3>
+            <p>{{ line|nobreak }}</p>
+          </li>
+          {% endfor %}
+        </ol>{% endif %}
+        {% if part.features %}<ul class="ticks">
+          {% for heading, line in part.features %}<li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.8l4.6 5L19.5 6.2" pathLength="1"/></svg><div>
+            <h3>{{ heading }}</h3>
+            <p>{{ line|nobreak }}</p>
+          </div></li>
+          {% endfor %}
+        </ul>{% endif %}
+      </div>
     </div>
-    {% if part.roles %}<div class="lp-roles">
-      {% for heading, line in part.roles %}<div class="lp-role">
+    {% if part.art and not part.steps and not part.features %}<div class="ms-art">{% include part.art with below=True %}</div>{% endif %}
+    {% if part.roles %}<ul class="picks">
+      {% for heading, line, art in part.roles %}<li>
+        {% include art %}
         <h3>{{ heading }}</h3>
         <p>{{ line|nobreak }}</p>
-      </div>
-      {% endfor %}
-    </div>{% endif %}
-    {% if part.cards %}<ul class="lp-cards">
-      {% for heading, href, line in part.cards %}<li class="lp-card">
-        <h3><a href="{{ href }}">{{ heading }}</a></h3>
-        <p>{{ line|nobreak }}</p>
-        <svg class="lp-icon lp-card-arrow" aria-hidden="true"><use href="#i-arrow"/></svg>
       </li>
       {% endfor %}
     </ul>{% endif %}
-    {% if part.steps %}<ol class="lp-steps">
-      {% for heading, line in part.steps %}<li>
-        <h3>{{ heading }}</h3>
+    {% if part.cards %}<ul class="picks">
+      {% for heading, href, line, art in part.cards %}<li>
+        {% include art %}
+        <h3><a href="{{ href }}">{{ heading }}</a></h3>
         <p>{{ line|nobreak }}</p>
       </li>
       {% endfor %}
-    </ol>{% endif %}
+    </ul>{% endif %}
     {% if part.picture %}{% with shot=part.picture %}<div class="lp-annotated">
-      <figure class="lp-figure{% if shot.phone %} lp-figure-phone{% endif %}">
-        <div class="{% if shot.phone %}lp-phone{% else %}lp-browser{% endif %}">
-          {% if not shot.phone %}<div class="lp-browser-bar" aria-hidden="true"><i></i><i></i><i></i></div>{% endif %}
-          <div class="lp-marked">
-            <img src="{{ shot.src }}" srcset="{{ shot.srcset }}" sizes="(min-width: 1240px) 700px, (min-width: 900px) 58vw, calc(100vw - 40px)" width="{{ shot.width }}" height="{{ shot.height }}" loading="lazy" decoding="async" alt="{{ shot.alt }}">
-            {% for mark in part.callouts %}<span class="lp-mark" style="left:{{ mark.x }}%;top:{{ mark.y }}%" aria-hidden="true">{{ forloop.counter }}</span>
+      <figure class="lp-figure land-shot">
+        <div class="browser">
+          <div class="browser-bar" aria-hidden="true"><span class="dots"><i></i><i></i><i></i></span></div>
+          <div class="lp-view"><div class="lp-marked">
+            <img src="{{ shot.src }}" srcset="{{ shot.srcset }}" sizes="(min-width: 1200px) 740px, (min-width: 900px) 62vw, 860px" width="{{ shot.width }}" height="{{ shot.height }}" style="--shape: {{ shot.width }} / {{ shot.height }}" loading="lazy" decoding="async" alt="{{ shot.alt }}">
+            {% for mark in part.callouts %}<span class="lp-mark" style="left:{{ mark.x }}%;top:{{ mark.y }}%;--x:{{ mark.x }};--y:{{ mark.y }}" aria-hidden="true">{{ forloop.counter }}</span>
             {% endfor %}
-          </div>
+          </div></div>
         </div>
       </figure>
       <ol class="lp-callouts">
@@ -96,30 +103,43 @@ is no trace of it in the page.
         {% endfor %}
       </ol>
     </div>{% endwith %}{% endif %}
-    {% if part.rows %}<div class="lp-table">
+    {% if part.rows %}<div class="land-table">
       <table>
-        <caption class="lp-sr">{{ part.heading }}</caption>
-        <thead><tr><td></td>{% for cell in part.header %}<th scope="col"{% if forloop.last %} class="lp-ours"{% endif %}>{{ cell }}</th>{% endfor %}</tr></thead>
+        <caption class="sr">{{ part.heading }}</caption>
+        <thead><tr><td></td>{% for cell in part.header %}<th scope="col">{{ cell }}</th>{% endfor %}</tr></thead>
         <tbody>
-          {% for row in part.rows %}<tr><th scope="row">{{ row.subject }}</th>{% for label, cell in row.cells %}<td data-label="{{ label }}"{% if forloop.last %} class="lp-ours"{% endif %}>{{ cell }}</td>{% endfor %}</tr>
+          {% for row in part.rows %}<tr><th scope="row">{{ row.subject }}</th>{% for label, cell in row.cells %}<td data-label="{{ label }}">{{ cell }}</td>{% endfor %}</tr>
           {% endfor %}
         </tbody>
       </table>
     </div>{% endif %}
-    {% if part.after %}<div class="lp-text lp-after">
+    {% if part.after %}<div class="lp-after ms-body">
       {% for paragraph in part.after %}<p>{{ paragraph|nobreak }}</p>
       {% endfor %}
     </div>{% endif %}
+    {% if part.screen.phone %}{% with shot=part.screen %}<figure class="land-shot-phone">
+      <div class="phone-frame">
+        <img src="{{ shot.src }}" srcset="{{ shot.srcset }}" sizes="260px" width="{{ shot.width }}" height="{{ shot.height }}" loading="lazy" decoding="async" alt="{{ shot.alt }}">
+      </div>
+    </figure>{% endwith %}{% endif %}
   </div>
+  {% if part.screen and not part.screen.phone %}{% with shot=part.screen %}<figure class="land-shot">
+    <div class="wrap">
+      <div class="browser">
+        <div class="browser-bar" aria-hidden="true"><span class="dots"><i></i><i></i><i></i></span></div>
+        <div class="pan"><img src="{{ shot.src }}" srcset="{{ shot.srcset }}" sizes="(min-width: 1200px) 1160px, (min-width: 640px) calc(100vw - 32px), 640px" width="{{ shot.width }}" height="{{ shot.height }}" style="--shape: {{ shot.width }} / {{ shot.height }}" loading="lazy" decoding="async" alt="{{ shot.alt }}"></div>
+      </div>
+    </div>
+  </figure>{% endwith %}{% endif %}
 </section>
 {% if forloop.counter == 2 %}
 <section class="lp-statement" aria-label="What Classnode believes">
-  <div class="lp-wrap">
-    <p>{{ statement|nobreak }}</p>
+  <div class="wrap">
+    <p>{% for word in statement %}<span style="--i:{{ forloop.counter0 }}">{{ word }}</span>{% if not forloop.last %} {% endif %}{% endfor %}</p>
   </div>
 </section>
-{% if case_study %}<section class="lp-case" aria-labelledby="lp-case-title">
-  <div class="lp-wrap lp-wide">
+{% if case_study %}<section class="lp-case ms" aria-labelledby="lp-case-title">
+  <div class="wrap">
     <h2 id="lp-case-title">How {{ case_study.school }} uses Classnode</h2>
     <figure class="lp-case-quote">
       <blockquote><p>{{ case_study.quote }}</p></blockquote>
@@ -134,8 +154,8 @@ is no trace of it in the page.
 {% endif %}
 {% endfor %}
 
-<section class="lp-part lp-faq" id="questions" aria-labelledby="questions-title">
-  <div class="lp-wrap lp-wide lp-faq-grid">
+<section class="lp-part ms lp-faq" id="questions" aria-labelledby="questions-title">
+  <div class="wrap ms-split">
     <h2 id="questions-title">Questions schools in Ibadan and Oyo State ask</h2>
     <div class="lp-faq-list">
       {% for question, answer in faq %}<div class="lp-qa">
@@ -147,31 +167,55 @@ is no trace of it in the page.
   </div>
 </section>
 
-<nav class="lp-part lp-links" aria-labelledby="links-title">
-  <div class="lp-wrap lp-wide">
+<nav class="land-related" aria-labelledby="links-title">
+  <div class="wrap">
     <h2 id="links-title">Read next</h2>
     <ul>
-      {% for href, label in links %}<li><a href="{{ href }}">{{ label }}<svg class="lp-icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></li>
+      {% for href, label in links %}<li><a href="{{ href }}">{{ label }}</a></li>
       {% endfor %}
     </ul>
   </div>
 </nav>
 
-<section class="lp-cta" aria-labelledby="lp-cta-title">
-  <div class="lp-wrap">
+<section class="cta" aria-labelledby="lp-cta-title">
+  <div class="wrap cta-inner">
     <h2 id="lp-cta-title">Start your free first term.</h2>
     <p>Leave your details and Classnode will call you within two working days. Your school is set up within 48 hours of sending your student list, and your staff are trained in person.</p>
-    <p class="lp-actions">
-      <a class="lp-btn lp-btn-light" href="/#demo">Start your free first term</a>
-      {% if whatsapp %}<a class="lp-btn lp-btn-onblue" href="{{ whatsapp }}" rel="noopener">WhatsApp us</a>{% endif %}
+    <p class="cta-actions">
+      <a class="btn btn-lg btn-light" href="/#demo">Start your free first term</a>
+      {% if whatsapp %}<a class="btn btn-lg btn-on-blue" href="{{ whatsapp }}" rel="noopener">WhatsApp us</a>{% endif %}
     </p>
-    <p class="lp-cta-mail">Or email <a href="mailto:{{ contact.email }}">{{ contact.email }}</a>. Support is by WhatsApp and email, Monday to Friday.</p>
+    <p class="cta-mail">Or email <a href="mailto:{{ contact.email }}">{{ contact.email }}</a>. Support is by WhatsApp and email, Monday to Friday.</p>
   </div>
+  {% include "website/parts/art/compound.html" %}
 </section>
 
 <div class="lp-sticky">
-  {% if whatsapp %}<a class="lp-btn lp-btn-quiet" href="{{ whatsapp }}" rel="noopener"><svg class="lp-icon" aria-hidden="true"><use href="#i-comments"/></svg><span class="lp-sticky-label">WhatsApp</span></a>{% endif %}
-  <a class="lp-btn lp-btn-primary" href="/#demo">Start your free first term</a>
+  {% if whatsapp %}<a class="btn btn-outline" href="{{ whatsapp }}" rel="noopener">WhatsApp</a>{% endif %}
+  <a class="btn btn-primary" href="/#demo">Start your free first term</a>
 </div>
 </div>
+{% endblock %}
+{% block script %}{{ block.super }}
+/* A screenshot with numbered marks, on a phone: held under the header, close up, and moved to
+   the mark whose line is next under it (`local.css`). */
+if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  document.querySelectorAll(".lp-annotated").forEach((box) => {
+    box.classList.add("lp-guided");
+    const shot = box.querySelector(".lp-marked"), view = shot.parentElement;
+    const marks = [...box.querySelectorAll(".lp-mark")], lines = [...box.querySelectorAll(".lp-callouts li")];
+    const within = (v, room) => Math.min(0, Math.max(room, v));
+    const show = (mark) => {
+      const x = within(view.clientWidth / 2 - mark.offsetLeft - mark.offsetWidth / 2, view.clientWidth - shot.offsetWidth);
+      const y = within(view.clientHeight / 2 - mark.offsetTop - mark.offsetHeight / 2, view.clientHeight - shot.offsetHeight);
+      shot.style.setProperty("--at", `translate(${x}px, ${y}px)`);
+    };
+    const under = Math.min(60, Math.round((view.offsetHeight + 104) / innerHeight * 100));
+    const reading = new IntersectionObserver((entries) => entries.forEach((entry) => {
+      if (entry.isIntersecting) show(marks[lines.indexOf(entry.target)]);
+    }), { rootMargin: `-${under}% 0px -${94 - under}% 0px` });
+    show(marks[0]);
+    lines.forEach((line) => reading.observe(line));
+  });
+}
 {% endblock %}

@@ -9,15 +9,29 @@
 
 .practice-facts { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0 0 16px; padding: 0; list-style: none; }
 .practice-facts span { color: var(--muted); }
-.practice-disclaimer { margin: 0; color: var(--muted); font-size: var(--small); }
-.practice-subjects { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: 4px 24px; margin: 0 0 20px; padding: 0; list-style: none; }
-.practice-subjects li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; padding: 10px 0; border-bottom: 1px solid var(--divider); }
-.practice-subjects a { font-weight: 700; }
-.practice-subjects span { color: var(--muted); font-size: var(--small); }
-.practice-modes { display: grid; gap: 24px; }
-@media (min-width: 900px) { .practice-modes { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: start; } }
-.practice-mode h3 a { color: var(--text); }
-.practice-steps { margin: 0; padding-left: 1.4em; display: grid; gap: 8px; font-size: var(--copy-lg); line-height: 1.6; color: var(--muted); }
+.practice-disclaimer { margin: 0; color: var(--muted); font-size: 0.9375rem; }
+/* A test's own page: its words close together, so Start is never far down. */
+.mk .practice-aside.top-band .wrap { row-gap: 0; }
+/* A subject to a line, the whole line the link. */
+.practice-subjects { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--hair); }
+.practice-subjects li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto 20px; gap: 0 14px; align-items: center; min-height: 52px; border-bottom: 1px solid var(--hair); }
+.practice-subjects li::after { content: ""; width: 20px; height: 20px; background: var(--bright); -webkit-mask: var(--arrow) center / contain; mask: var(--arrow) center / contain; }
+.mk .practice-subjects a { color: var(--text); font-weight: 700; text-decoration: none; }
+.practice-subjects a::after { content: ""; position: absolute; inset: 0; }
+.practice-subjects li:hover a { color: var(--brand); }
+.practice-subjects span { color: var(--muted); font-size: 0.9375rem; }
+.practice-subjects + p { margin-top: 24px; }
+.practice-modes { display: grid; gap: 40px; margin-top: 32px; }
+.practice-mode h3 { margin: 0 0 8px; font-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.625rem); }
+.practice-mode h3 a { color: var(--text); text-decoration: none; }
+.practice-mode > p { max-width: 36em; margin: 0 0 20px; color: var(--soft); line-height: 1.6; }
+.practice-mock { margin-inline: -16px; padding: 28px 16px; background: var(--sky); }
+.practice-mock .art { max-width: 440px; margin: 0 auto; }
+@media (min-width: 640px) { .practice-mock { margin-inline: 0; padding: 32px; border-radius: 28px; } }
+@media (min-width: 900px) {
+  .practice-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 72px; align-items: start; margin-top: 56px; }
+  .practice-mock { padding: 48px; }
+}
 .practice-tool { padding: 32px 0 48px; }
 
 /* While a test is on, the test is the page. */
@@ -42,10 +56,6 @@
 /* -- the exam screen's own additions ------------------------------------------------------ */
 
 .practice-exam .crest { font-size: 0.75rem; }
-/* The site's own `.tile` (an icon's coloured square, `website.css`) is not the grid's. */
-.practice .tile { display: grid; place-items: center; height: auto; color: var(--text); font-size: 1rem; }
-.practice .tile.answered { color: var(--card); }
-.practice .sit-grid .tile { width: auto; }
 /* A phone's top bar: the test and the time. "Practice test" says nothing a student needs there. */
 @media (max-width: 639.98px) {
   .practice-exam .sit-student { display: none; }

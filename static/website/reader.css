@@ -1,0 +1,79 @@
+/* The pages that are read from top to bottom: the questions, the facts, the privacy
+ * notice and the terms, with About and the 404 beside them. Over the marketing pages'
+ * own look (`marketing.css`).
+ *
+ * One reading column, 40em at most, and on a desk an index beside it that stays while
+ * the page is read. Where the browser can say which part is on screen
+ * (`:target-current`), the index marks it on the bright line; where it cannot, the
+ * index is a plain list.
+ */
+
+.reader-hero .hero-art { max-width: 480px; margin-inline: auto; }
+.reader-place h1 { padding-top: 20px; }
+@media (max-width: 899.98px) { .reader-hero .hero-art { width: min(100%, 420px); } }
+
+.reader { padding: 48px 0 var(--section); }
+.mk .reader > * { max-width: none; }
+.legal-body { min-width: 0; }
+.mk .legal-body section { padding: 0; }
+.mk .legal-body section + section { margin-top: 28px; padding-top: 28px; border-top: 1px solid var(--hair); }
+.mk .legal-body h2 { max-width: 22em; margin: 0 0 12px; font-size: clamp(1.375rem, 1.2rem + 0.8vw, 1.75rem); line-height: 1.2; letter-spacing: -0.025em; }
+.mk .legal-body h3 { margin: 24px 0 6px; font-size: 1.125rem; }
+.mk .legal-body :is(p, li) { max-width: 40em; color: var(--soft); font-size: clamp(1rem, 0.95rem + 0.25vw, 1.125rem); line-height: 1.65; }
+.mk .legal-body p { margin: 0 0 1em; }
+.mk .legal-body section > :last-child { margin-bottom: 0; }
+.legal-body a { color: var(--brand); text-underline-offset: 3px; }
+.legal-body strong { color: var(--text); }
+
+/* Lists: a short bright dash for each, in the margin the list already has. */
+.mk .legal-body ul { margin: 0 0 1em; padding: 0; list-style: none; }
+.mk .legal-body li { position: relative; padding-left: 28px; }
+.mk .legal-body li + li { margin-top: 10px; }
+.mk .legal-body li::before { content: ""; position: absolute; top: 0.72em; left: 0; width: 14px; height: 3px; background: var(--bright); border-radius: 2px; }
+
+/* The index. On a phone the questions and the facts are right there, so theirs is not drawn;
+   the legal pages keep their contents over the words. */
+.reader > nav ol { margin: 0; padding: 0; list-style: none; }
+.reader > nav a { display: flex; align-items: center; min-height: 44px; color: var(--soft); line-height: 1.35; text-decoration: none; }
+.reader > nav a:hover { color: var(--brand); }
+.mk .legal-contents { margin: 0 0 40px; padding: 20px; background: var(--sky); border-radius: 20px; }
+.mk .legal-contents h2 { margin: 0 0 8px; color: var(--text); font-size: 1.125rem; letter-spacing: -0.01em; }
+.mk .legal-draft { margin: 0 0 32px; padding: 16px 20px; background: var(--sky); border-radius: 16px; }
+.mk .legal-draft p { margin: 0; }
+@media (max-width: 999.98px) { .reader-index { display: none; } }
+
+@media (min-width: 1000px) {
+  .reader { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: 0 72px; padding-top: 88px; }
+  .legal-draft { grid-column: 1 / -1; }
+  .mk .reader > nav { position: sticky; top: 104px; align-self: start; max-height: calc(100vh - 136px); overflow-y: auto; margin: 0; padding: 0; background: none; border-radius: 0; scroll-target-group: auto; }
+  .mk .reader > nav ol { columns: auto; border-left: 3px solid var(--t2); }
+  .reader > nav li { break-inside: auto; }
+  .reader > nav a { min-height: 44px; margin-left: -3px; padding: 6px 0 6px 22px; font-size: 1rem; border-left: 3px solid transparent; }
+  .reader > nav a:target-current { color: var(--text); font-weight: 700; border-left-color: var(--bright); }
+}
+
+/* The school stands at the foot of the page, on its own ground. */
+.ground { margin-top: 24px; background: var(--sky); }
+.ground .art { padding-top: 40px; }
+
+/* About. */
+.about-who h2 { margin: 0 0 10px; font-size: 1.25rem; letter-spacing: -0.015em; }
+.about-who p { max-width: 36em; margin: 0 0 1em; color: var(--soft); font-size: clamp(1.0625rem, 1rem + 0.35vw, 1.25rem); line-height: 1.5; }
+.ticks strong { color: var(--text); }
+.about-contact { padding-bottom: var(--section); }
+
+/* Lines with a rule under each: a link, and what it is for. */
+.lines { margin: 0 0 1.5em; padding: 0; list-style: none; border-top: 1px solid var(--hair); }
+.lines li { display: flex; flex-wrap: wrap; gap: 0 16px; align-items: center; min-height: 60px; padding: 8px 0; color: var(--soft); line-height: 1.5; border-bottom: 1px solid var(--hair); }
+.mk .lines a { display: inline-flex; align-items: center; min-height: 44px; overflow-wrap: anywhere; color: var(--text); font-size: 1.125rem; font-weight: 700; letter-spacing: -0.01em; text-decoration: none; }
+.mk .lines a:hover { color: var(--brand); text-decoration: underline; }
+.lines span { flex: 1 1 18rem; }
+
+/* The 404. */
+.reader-lost { display: grid; gap: 56px; padding: 56px 0 var(--section); }
+.reader-lost h2 { margin: 0 0 16px; }
+.reader-lost .lines { margin: 0; }
+@media (min-width: 640px) { .reader-lost #pages li { display: grid; grid-template-columns: 13rem minmax(0, 1fr); } }
+.reader-lost p { margin: 0; color: var(--soft); font-size: 1.125rem; line-height: 1.6; }
+.reader-lost p a { color: var(--brand); }
+@media (min-width: 900px) { .reader-lost { gap: 96px; padding-top: 96px; } }

@@ -26,11 +26,11 @@
  * artifact: `<width>/<screen>.png`.
  *
  * Classnode's own public site (`website/`, on the bare platform domain: the
- * homepage, pricing, about, privacy notice and terms) is photographed at nine widths, `SITE_WIDTHS`, under reduced motion so every
+ * homepage, pricing, the solution pages, about, privacy notice and terms) is photographed at nine widths, `SITE_WIDTHS`, under reduced motion so every
  * section is in its finished state, with its lazy images scrolled in. It is
  * also held to its own layout: content stops at 1160px and sits in the middle,
  * the nav is a menu button below 1024px, and on a phone the page has 16px each
- * side, the hero's buttons are full width, the hero's screen is in the phone
+ * side; on the homepage the hero's buttons are full width, the hero's screen is in the phone
  * frame, the principal's face is clear of it and of the card, and the one card
  * shows, clear of the phone. Its motion (the tour, the network, the floating
  * cards, the counting figures) is checked in its own `describe` below.
@@ -120,6 +120,8 @@ const SMALL_ON_PURPOSE =
   // description (`role="img"` and `aria-label`, or `aria-hidden` beside a
   // screen that has one), like the screenshots beside them.
   ".mini, .float-card, .browser-bar, " +
+  // The marketing pages' drawings (`website/parts/art/`): the same.
+  ".art, " +
   // The Ogun State sheet beside the report card's words: a drawing of the
   // paper sheet at its own sizes, its labels small as the paper's are.
   ".sheet, " +
@@ -146,8 +148,13 @@ export const SCREENS = [
   ...[
     "result-computation-software", "cbt-software-for-schools", "school-result-checker",
     "school-fees-management-software", "school-website-design", "school-management-software-lagos",
-    "excel-vs-school-software",
+    "excel-vs-school-software", "school-accounting-software", "school-admission-software", "school-timetable-software",
+    "school-attendance-software", "student-id-card-maker", "school-management-app",
+    "nursery-primary-school-management-software", "best-school-management-software-nigeria",
   ].map((slug) => ({ name: `solution-${slug}`, as: null, url: `${SITE}/${slug}/`, widths: [320, 390], site: true })),
+  // The two free tools a teacher takes away (`website.tool_sheet`, `website.tool_comments`).
+  ...["school-result-sheet-template", "report-sheet-comments"].map((slug) => (
+    { name: `tool-${slug}`, as: null, url: `${SITE}/tools/${slug}/`, widths: [320, 390], site: true })),
   // CBT centre setup (`website.cbt_centre`): the twelve sections, the room drawings, the map and the quote form,
   // at the site's widths (320, 375, 390, 414, 1024, 1920 and the defaults), under reduced motion.
   { name: "cbt-centre-setup", as: null, url: `${SITE}/cbt-centre-setup/`, widths: SITE_WIDTHS, site: true },
@@ -701,20 +708,15 @@ function measureSite({ width }) {
       if (!visible(p) || p.closest(".mini, .float-card, .sheet, .todo, .eyebrow")) continue;
       if (size(p) < 14.5) problems.push(`body text is ${size(p)}px, under 15: "${p.textContent.trim().slice(0, 30)}"`);
     }
-    // The footer on a phone: short, all of it on the left, small type, and every
-    // link a thumb tall by its height. It was about 330px; the About link and
-    // the contacts (support phone, LinkedIn) each add a wrapped 44px row on a
-    // phone, and the Solutions group (the eight solution pages, `website.landing`,
-    // and the Ibadan and Oyo hub, `website.local`) adds its label and four or
-    // five rows; the hub's link wraps to one more 44px row from 360 to 390. The
-    // CBT link ("CBT software for secondary schools", the anchor the SEO change
-    // asks for) wraps to one more 44px row below 390. The
-    // caps are the smallest that pass: about 729px at 320, 685px from 375 to 390
-    // and 620px at 414 wide, with a pixel spare; lower them if a row is removed.
-    // "CBT centre setup" (`website.cbt_centre`), the last link of the Solutions group,
-    // is one more 44px row at 320, 390 and 414.
+    // The footer on a phone: all of it on the left, small type, and every link a thumb tall by its
+    // height. Every page's lists every solution page in three groups (`website.landing.FOOTER`), the
+    // last with the Ibadan and Oyo hub (`website.local`) and the CBT centre page
+    // (`website.cbt_centre`), between Product and Sign in. The caps are the smallest that pass, and
+    // are the homepage's, whose group names stand 7px taller in all than the other pages': 962px at
+    // 320, 874px at 360 and 375, 830px at 390 and 809px at 414, with a pixel spare. Lower them if a
+    // row is removed.
     const foot = document.querySelector(".site-foot");
-    const limit = width < 390 ? 730 : width < 400 ? 686 : 621;
+    const limit = width < 360 ? 963 : width < 390 ? 875 : width < 399 ? 831 : 810;
     if (box(foot).height > limit) problems.push(`the footer is ${Math.round(box(foot).height)}px tall, over ${limit}`);
     for (const el of foot.querySelectorAll("*")) {
       if (["right", "end", "center"].includes(getComputedStyle(el).textAlign)) {

@@ -29,7 +29,7 @@ from website.crawlers import AI_CRAWLERS
 from website.tests.sitemaps import sitemap_xml
 from website.facts import AREAS_SERVED, IN_PERSON, SETUP_TIME
 from website.landing import BY_NAME as SOLUTIONS
-from website.tests.test_homepage import BANNED, BARE, PORTAL, SITE, visible_text, words
+from website.tests.test_homepage import BANNED, BARE, PORTAL, SITE, visible_text, without_drawings, words
 from website.tests.test_seo import SCHOOL, SchoolSetUp, meta
 
 PATHS = {page.name: page.path for page in local.PAGES}
@@ -177,7 +177,7 @@ class TheWordsTests(LocalSetUp):
     def test_each_has_800_to_1300_words(self):
         for path in PATHS.values():
             with self.subTest(path=path):
-                count = len(visible_text("<body>" + main(self.page(path))).split())
+                count = len(visible_text("<body>" + without_drawings(main(self.page(path)))).split())
                 self.assertGreaterEqual(count, 800)
                 self.assertLessEqual(count, 1300)
 
@@ -228,7 +228,7 @@ class TheWordsTests(LocalSetUp):
 
     def test_the_last_updated_date_is_the_webpages_date_modified(self):
         dates = {
-            "/ibadan/": ("2026-12-22", "22 December 2026"),
+            "/ibadan/": ("2026-12-24", "24 December 2026"),
             "/ibadan/cbt-software-for-schools/": ("2026-12-15", "15 December 2026"),
             "/ibadan/result-computation-software/": ("2026-12-23", "23 December 2026"),
             "/ibadan/school-website-design/": ("2026-12-15", "15 December 2026"),
@@ -242,12 +242,16 @@ class TheWordsTests(LocalSetUp):
                 self.assertEqual(webpage["dateModified"], dates[path][0])
 
     def test_the_price_is_the_settings(self):
-        with override_settings(PRICE_PER_STUDENT_NAIRA=2000):
+        with override_settings(PRICE_PER_STUDENT_NAIRA=2000, PRICE_PER_PUPIL_NAIRA=450):
             for path in PATHS.values():
                 with self.subTest(path=path):
                     text = self.page(path)
                     self.assertIn("₦2,000", text)
                     self.assertNotIn("₦1,500", text)
+                    self.assertNotIn("₦400", text)
+            # The hub is for any school in Oyo State, so it gives both.
+            self.assertIn("₦2,000 per student in secondary and ₦450 per pupil in nursery and primary",
+                          visible_text(self.page("/ibadan/")))
 
     def test_the_cbt_page_cites_its_news_sources_with_visible_links(self):
         text = self.page("/ibadan/cbt-software-for-schools/")
@@ -420,8 +424,9 @@ class TheStructuredDataTests(LocalSetUp):
         self.assertEqual(software["operatingSystem"], "Web")
         self.assertEqual(software["areaServed"], {"@type": "Country", "name": "Nigeria"})
         later = [offer for offer in software["offers"] if offer["price"] != "0"]
-        self.assertEqual([(o["price"], o["priceCurrency"]) for o in later], [("1500", "NGN")])
-        self.assertEqual(later[0]["priceSpecification"]["unitText"], "per student, per term")
+        self.assertEqual([(o["price"], o["priceCurrency"]) for o in later], [("1500", "NGN"), ("400", "NGN")])
+        self.assertEqual([o["priceSpecification"]["unitText"] for o in later],
+                         ["per student, per term", "per pupil, per term"])
 
     def test_no_review_rating_local_business_or_street_address(self):
         for path in PATHS.values():
@@ -501,13 +506,16 @@ class TheSiteWideTests(LocalSetUp):
             self.assertIn(f'href="{path}"', text)
 
     def test_the_facts_the_pages_and_the_data_agree(self):
-        """Price, setup time, contact and company name, said the same way everywhere."""
+        """Price, setup time, contact and company name, said the same way everywhere. The homepage is for
+        secondary schools and gives their price; the pages any school may read give both."""
         facts = visible_text(self.page("/facts/"))
         llms = self.get("/llms.txt").content.decode()
         home = visible_text(self.page("/"))
         pricing = visible_text(self.page("/pricing/"))
-        sentence = "The first term is free, then ₦1,500 per student, per term. No setup fee."
-        for name, text in (("facts", facts), ("llms", llms), ("home", home), ("pricing", pricing)):
+        secondary = "The first term is free, then ₦1,500 per student, per term. No setup fee."
+        both = "The first term is free, then ₦1,500 per student in secondary and ₦400 per pupil in nursery and primary, per term."
+        for name, text, sentence in (("facts", facts, both), ("llms", llms, both), ("home", home, secondary),
+                                     ("pricing", pricing, both)):
             with self.subTest(source=name):
                 self.assertIn(sentence, text)
                 self.assertIn("hello@classnode.co", text)
@@ -527,19 +535,17 @@ class TheSiteWideTests(LocalSetUp):
         self.assertEqual(response.status_code, 404)
         self.assertNotIn(b'<link rel="canonical"', response.content)
 
-    def test_images_are_webp_sized_described_and_only_the_hero_is_eager(self):
+    def test_the_first_screen_is_a_drawing_and_every_image_is_webp_sized_described_and_lazy(self):
+        """The city is drawn inline, so the first screen waits for no picture."""
         for page in local.PAGES:
-            tags = re.findall(r"<img\b[^>]*>", main(self.page(page.path)))
+            text = main(self.page(page.path))
+            tags = re.findall(r"<img\b[^>]*>", text)
             with self.subTest(path=page.path):
-                hero = tags[: len(page.hero)]
-                rest = tags[len(page.hero):]
-                self.assertIn('fetchpriority="high"', hero[0])
-                for tag in hero:
-                    self.assertIn('loading="eager"', tag)
-                for tag in rest:
+                self.assertGreaterEqual(len(tags), 1)
+                self.assertLess(text.index(f'<div class="art art-{page.art} '), text.index("<img"))
+                for tag in tags:
                     self.assertIn('loading="lazy"', tag)
                     self.assertNotIn("fetchpriority", tag)
-                for tag in tags:
                     self.assertRegex(tag, r'src="[^"]+\.webp"')
                     self.assertRegex(tag, r'\bwidth="\d+"')
                     self.assertRegex(tag, r'\bheight="\d+"')

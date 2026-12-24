@@ -36,7 +36,8 @@ from . import landing as solutions
 from . import local
 from . import price
 from . import schema
-from .features import FEATURES, feature, groups
+from . import tool_comments, tool_sheet
+from .features import FEATURES, HOME_FEATURES, feature, groups
 from practice import subjects as practice
 from .facts import sections as facts_sections
 from .forms import STATES_OTHER, STATES_SERVED, DemoRequestForm, QuoteRequestForm
@@ -50,7 +51,7 @@ COST_MODULES = ("website/cost-app.js",)
 
 #: Each public page's title and description, by route name, in the order the
 #: sitemap lists them, as templates: `{price}` is the price's sentence and
-#: `{figure}` its figure (`website.price`), filled in on every request by
+#: `{figure}` its figure (`website.price.words`), filled in on every request by
 #: `pages()` so the price is the setting's and nowhere else. Every title is the
 #: page's own, starts or ends with the name, and is 60 characters or fewer, so a
 #: search result shows all of it; every description is under 155. A page added
@@ -60,7 +61,7 @@ COST_MODULES = ("website/cost-app.js",)
 _PAGES = {
     "site-home": (
         "School Management Software in Nigeria | Classnode",
-        "Results, report cards, fees and registers for Nigerian secondary schools. {price}",
+        "School management system for Nigerian schools: results, report cards, CBT, fees. {price}",
     ),
     "site-faq": (
         "Classnode FAQ: Nigerian school software questions",
@@ -108,6 +109,9 @@ _PAGES = {
         "Free exam paper shuffler for Nigerian teachers: make Type A and Type B papers and answer keys from your "
         "objective questions, all in your browser.",
     ),
+    # The free result sheets in Excel and the report sheet comments.
+    "site-tool-result-sheet": (tool_sheet.TITLE, tool_sheet.DESCRIPTION),
+    "site-tool-comments": (tool_comments.TITLE, tool_comments.DESCRIPTION),
     # The free CBT practice (`practice.subjects`): the choice, the mock and a page per subject.
     **practice.pages(),
     **solutions.pages(),
@@ -143,7 +147,7 @@ def webpage_node(name, path=None):
 
 def pages():
     """`_PAGES` with today's price in it: route name to (title, description)."""
-    fill = {"price": price.sentence(), "figure": price.figure()}
+    fill = price.words()
     return {
         name: (title.format(**fill), description.format(**fill))
         for name, (title, description) in _PAGES.items()
@@ -193,10 +197,10 @@ def faq_page():
     results, cards, cbt = feature("results"), feature("report-cards"), feature("cbt")
     parents, backups, fast = feature("parents"), feature("backups"), feature("fast")
     portal, app, site = feature("portal"), feature("app"), feature("school-website")
-    names = ", ".join(
-        f.name if i == 0 else f.name[0].lower() + f.name[1:]
-        for i, f in enumerate(f for g in groups() for f in g["items"])
-    )
+    names = [f.name if f.name.isupper() else f.name[0].lower() + f.name[1:] for f in FEATURES]
+    # Three short sentences, so none runs on.
+    third = -(-len(names) // 3)
+    listed = [", ".join(names[at:at + third]) for at in range(0, len(names), third)]
     return [
         ("What is the best school management software for Nigerian secondary schools?",
          "The best one is the one your teachers will really use every day. For a Nigerian secondary "
@@ -206,18 +210,17 @@ def faq_page():
          'Book a <a href="/#demo">demo</a> and try it with your own classes.'),
         ("What does Classnode do?",
          "Classnode is school management software for secondary schools across Nigeria, made by Classnode "
-         f"Edtech Limited. It includes: {names}. That covers CBT, with tests set by your teachers and "
-         "marked by the computer, and a website for your school. See everything in the price on the "
-         '<a href="/pricing/">pricing page</a>.'),
+         f"Edtech Limited. It includes: {listed[0]}. It also has: {listed[1]}. And: {listed[2]}. That covers CBT, "
+         "with tests set by your teachers and marked by the computer, and a website for your school. See everything "
+         'in the price on the <a href="/pricing/">pricing page</a>.'),
         ("Does it support the Ogun State report card?",
          _text("Yes.", cards.line, cards.detail)),
         ("How much does it cost?",
-         price.sentence() + " Everything on the "
-         '<a href="/pricing/">pricing page</a> is in that price.'),
+         price.sentences() + " Everything on the "
+         '<a href="/pricing/">pricing page</a> is in the price.'),
         ("Is there a free trial?",
-         f"Yes. Your school's first term is free, with no setup fee. After that it is {price.figure()} "
-         "per student, per term. If you would like to see it first, book a demo and we will call you "
-         "within two working days."),
+         f"Yes. Your school's first term is free, with no setup fee. After that it is {price.both()}. "
+         "If you would like to see it first, book a demo and we will call you within two working days."),
         ("Does it work on weak networks and cheap phones?",
          _text("Yes.", fast.line, "Classnode works in the browser on the phones your teachers already "
                "carry, and nothing needs installing.", feature("fees-and-registers").detail)),
@@ -258,7 +261,7 @@ def site_page(request, template, context=None, status=200):
     """
     match = request.resolver_match
     title, description = pages().get(match.url_name if match else "", ("", ""))
-    links = [(reverse(name, urlconf=settings.SITE_URLCONF), label) for name, label, _ in solutions.SOLUTIONS]
+    url = lambda name: reverse(name, urlconf=settings.SITE_URLCONF)  # noqa: E731
     context = dict(context or {})
     nodes = list(context.pop("nodes", ()))
     nodes += _breadcrumb_for(request, context.get("title") or title, context.get("indexable", True), nodes)
@@ -276,7 +279,7 @@ def site_page(request, template, context=None, status=200):
             "contact_email": price.CONTACT_EMAIL,
             "contact": contact(),
             "registered_address": settings.SITE_REGISTERED_ADDRESS,
-            "solutions": links,
+            "foot_groups": solutions.footer(url),
             "structured_data": schema.graph(site_url(), nodes),
             **context,
         },
@@ -297,6 +300,10 @@ def _breadcrumb_for(request, title, indexable, nodes):
     return [schema.breadcrumbs(site_url(), [("Home", "/"), (title.split(" | ")[0], request.path)])]
 
 
+#: The sheet of the pages that are mostly read: the questions, the facts, About, the legal pages, the 404.
+READER = ("website/reader.css",)
+
+
 def not_found(request, exception=None):
     """The public site's 404: its own header and footer, and the links a lost reader wants.
 
@@ -313,6 +320,10 @@ def not_found(request, exception=None):
             "canonical": "",
             "structured_data": "",
             "main_links": main_links(),
+            "solutions": [
+                (reverse(name, urlconf=settings.SITE_URLCONF), label) for name, label, _ in solutions.HOME_SOLUTIONS
+            ],
+            "stylesheets": READER,
         },
         status=404,
     )
@@ -331,7 +342,7 @@ def main_links():
 #: The pages the 404 sends a reader to, with a word for each.
 MAIN_PAGES = (
     ("site-home", "Home", "What Classnode does for a Nigerian secondary school."),
-    ("site-pricing", "Pricing", "The first term is free, then one price per student, per term."),
+    ("site-pricing", "Pricing", "The first term is free, then a price per student, per term."),
     ("site-faq", "Questions and answers", "Plain answers to what schools ask first."),
     ("site-facts", "Classnode at a glance", "Short facts: what is live, the price and the company."),
     ("site-blog", "Blog", "Notes on results, fees and registers for school teams."),
@@ -370,7 +381,7 @@ def _without_todo_notes(page):
 
 
 #: When the terms were last changed, as the page prints it. Change it with the wording.
-TERMS_UPDATED = "9 November 2026"
+TERMS_UPDATED = "24 December 2026"
 
 
 def legal_page(request, template):
@@ -378,7 +389,8 @@ def legal_page(request, template):
     response = site_page(
         request,
         template,
-        {"indexable": not LEGAL_IN_DRAFT, "legal_draft": LEGAL_IN_DRAFT, "terms_updated": TERMS_UPDATED},
+        {"indexable": not LEGAL_IN_DRAFT, "legal_draft": LEGAL_IN_DRAFT, "terms_updated": TERMS_UPDATED,
+         "stylesheets": READER},
     )
     if not settings.SHOW_LEGAL_TODOS:
         response.content = _without_todo_notes(response.content.decode())
@@ -431,14 +443,15 @@ def homepage(request):
             "refused": refused,
             "sent": request.method == "GET" and request.GET.get("sent") == "1",
             "faq": [(question, mark_safe(answer)) for question, answer in FAQ],
-            "features": FEATURES,
+            "features": HOME_FEATURES,
             "solution_cards": [
                 (reverse(name, urlconf=settings.SITE_URLCONF), label, solutions.fill(line))
-                for name, label, line in solutions.SOLUTIONS
+                for name, label, line in solutions.HOME_SOLUTIONS
             ],
             "nodes": [webpage_node("site-home", "/"), schema.faq_page(FAQ)],
             "updated": updated("site-home"),
             "modified": LASTMOD["site-home"],
+            "stylesheets": ["website/home.css"],
         },
         status=status,
     )
@@ -467,6 +480,7 @@ def landing(request):
             "note_link": note_link,
             "h1": fill(page.h1),
             "lead": fill(page.lead),
+            "price_line": fill(page.price),
             "sections": [solutions.drawn(section, index) for index, section in enumerate(page.sections)],
             "faq": [(question, mark_safe(answer)) for question, answer in faq],
             "nodes": [webpage_node(page.name), schema.faq_page(faq)],
@@ -478,7 +492,7 @@ def landing(request):
             ],
             "blog_posts": related_posts(page.name),
             "groups": groups() if page.pricing else None,
-            "stylesheets": ["website/cost.css"] if page.pricing else [],
+            "stylesheets": ["website/landing.css", *(["website/cost.css"] if page.pricing else [])],
             "whatsapp": solutions.whatsapp(),
             f"nav_{page.nav}": bool(page.nav),
         },
@@ -524,7 +538,7 @@ def local_page(request):
                 titles[page.twin][0].split(" | ")[0] + " (all of Nigeria)"),) if page.twin else ()),
             *(((local.BY_NAME[page.sibling].path, titles[page.sibling][0].split(" | ")[0]),)
               if page.sibling else ()),
-            ("/pricing/", "Classnode pricing: the first term free, then one price per student"),
+            ("/pricing/", "Classnode pricing: the first term free, then a price per student"),
         )
     ]
     parts = [local.drawn(part, index) for index, part in enumerate(page.parts)]
@@ -541,9 +555,9 @@ def local_page(request):
         {
             "page": page,
             "answer": local.answer(page),
-            "hero": local.hero(page),
+            "art": solutions.art_file(page.art),
             "parts": parts,
-            "statement": page.statement,
+            "statement": page.statement.split(),
             "faq": faq,
             "case_study": local.case_study(),
             "trail": trail,
@@ -551,7 +565,7 @@ def local_page(request):
             "modified": page.modified,
             "links": links,
             "whatsapp": solutions.whatsapp(),
-            "stylesheets": ["website/local.css"],
+            "stylesheets": ["website/landing.css", "website/local.css"],
             "og_image": site + static(f"website/share/{page.name}.png"),
             "og_image_type": "image/png",
             "og_image_alt": f"{page.h1}. Classnode, for secondary schools in Ibadan and Oyo State.",
@@ -642,6 +656,7 @@ def faq(request):
             "faq": [(question, mark_safe(answer)) for question, answer in questions],
             "nodes": [schema.faq_page(questions)],
             "nav_faq": True,
+            "stylesheets": READER,
         },
     )
 
@@ -649,13 +664,21 @@ def faq(request):
 @require_http_methods(["GET", "HEAD"])
 def about(request):
     """Who runs Classnode, how a school's data is kept, and how to reach us."""
-    return site_page(request, "website/about.html", {"nav_about": True, "backups": feature("backups")})
+    return site_page(request, "website/about.html", {
+        "nav_about": True,
+        "backups": feature("backups"),
+        # The city it is run from, where there is a drawing of it.
+        "place": solutions.art_file("lagos" if settings.SITE_LOCATION.startswith("Lagos") else "compound"),
+        "stylesheets": ["website/landing.css", *READER],
+    })
 
 
 @require_http_methods(["GET", "HEAD"])
 def facts(request):
     """"Classnode at a glance": short, quotable statements of what is live today (`website.facts`)."""
-    return site_page(request, "website/facts.html", {"sections": facts_sections(), "nav_facts": True})
+    return site_page(request, "website/facts.html", {
+        "sections": facts_sections(), "nav_facts": True, "stylesheets": READER,
+    })
 
 
 @require_http_methods(["GET", "HEAD"])
@@ -678,27 +701,37 @@ def terms(request):
 #: A page whose content is the blog's (`site-blog`) is dated by its newest post
 #: when that is later.
 LASTMOD = {
-    "site-home": "2026-12-15",
-    "site-faq": "2026-12-22",
+    "site-home": "2026-12-24",
+    "site-faq": "2026-12-24",
     "site-about": "2026-12-11",
-    "site-facts": "2026-12-22",
+    "site-facts": "2026-12-24",
     "site-privacy": "2026-11-30",
-    "site-terms": "2026-11-30",
+    "site-terms": "2026-12-24",
     "site-blog": "2026-12-11",
-    "site-tools": "2026-12-05",
-    "site-tool-class-position": "2026-12-23",
+    "site-tools": "2026-12-24",
+    "site-tool-class-position": "2026-12-24",
+    "site-tool-result-sheet": "2026-12-24",
+    "site-tool-comments": "2026-12-24",
     "site-tool-exam-paper-shuffler": "2026-12-11",  # `website.tools.SHUFFLER_UPDATED`, which a test holds equal (this module cannot import it)
     "site-cbt-practice": "2026-12-11",
     "site-cbt-practice-mock": "2026-12-11",
     **{subject.route: "2026-12-11" for subject in practice.SUBJECTS},
-    "site-pricing": "2026-12-22",
-    "site-result-computation": "2026-12-23",
-    "site-cbt": "2026-12-18",
-    "site-school-result-checker": "2026-12-22",
-    "site-fees": "2026-12-11",
-    "site-school-website": "2026-12-11",
-    "site-lagos": "2026-12-11",
-    "site-excel-vs-software": "2026-12-22",
+    "site-pricing": "2026-12-24",
+    "site-result-computation": "2026-12-24",
+    "site-cbt": "2026-12-24",
+    "site-school-result-checker": "2026-12-24",
+    "site-fees": "2026-12-24",
+    "site-school-website": "2026-12-24",
+    "site-lagos": "2026-12-24",
+    "site-excel-vs-software": "2026-12-24",
+    "site-accounting": "2026-12-24",
+    "site-admissions": "2026-12-24",
+    "site-timetable": "2026-12-24",
+    "site-attendance": "2026-12-24",
+    "site-id-cards": "2026-12-24",
+    "site-app": "2026-12-24",
+    "site-nursery-primary": "2026-12-24",
+    "site-best-software": "2026-12-24",
     "site-cbt-centre": cbt_centre.MODIFIED,
     # The day each page's "Last updated" line and its WebPage's `dateModified` say.
     **{page.name: page.modified for page in local.PAGES},

@@ -1,10 +1,10 @@
 """The Ibadan and Oyo State pages: a hub at `/ibadan/` and three pages under it.
 
-Drawn by one template, `website/local.html` (the "local landing" look: a wide
-layout, a large h1, a device-framed screenshot in the hero, numbered callouts on
-a screenshot, a statement band, a two-column comparison table, an open list of
-questions and a sticky call to action on a phone), from the list at the bottom
-of this file. `website.views.local_page` is the one view.
+Drawn by one template, `website/local.html` (the solution pages' look with Ibadan
+itself across the first screen, numbered callouts on a screenshot, one large
+statement, a comparison table, an open list of questions and a sticky call to
+action on a phone), from the list at the bottom of this file.
+`website.views.local_page` is the one view.
 
 Each page opens with a plain answer under its h1: two or three sentences that
 say what Classnode is, who it is for in Ibadan and Oyo State, and the price,
@@ -33,7 +33,7 @@ from django.conf import settings
 from django.templatetags.static import static
 from django.utils.safestring import mark_safe
 
-from .landing import SHOTS as LANDING_SHOTS, Shot, fill
+from .landing import SHOTS as LANDING_SHOTS, Shot, art_file, fill
 
 #: The day each page was first published, and the day its words last changed. A
 #: page prints its `modified` as "Last updated", the WebPage gives both, and the
@@ -42,10 +42,10 @@ from .landing import SHOTS as LANDING_SHOTS, Shot, fill
 #: changed gives its own.
 PUBLISHED = "2026-12-06"
 MODIFIED = "2026-12-15"
-#: The day the hub gained the Oyo State report sheet.
-OYO_SHEET_ADDED = "2026-12-22"
 #: The day the result computation page said a school chooses what follows a tie.
 TIE_CHOICE_ADDED = "2026-12-23"
+#: The day the hub gave nursery and primary's own price beside secondary's.
+PUPIL_PRICE_ADDED = "2026-12-24"
 
 #: The places the pages name. Text only: there is no office in any of them.
 CITIES = ("Ibadan", "Ogbomoso", "Oyo", "Iseyin", "Saki")
@@ -86,10 +86,15 @@ class Part:
     """One h2 and what is under it, in the order drawn.
 
     `body` and `after` are paragraphs in HTML; `roles` and `cards` are h3s with a
-    line each (`cards` link to a page: (h3, href, line)); `steps` is a numbered
-    list of (title, line); `shot` and `callouts` are a screenshot with numbered
-    marks and the list that explains them; `table` is (header, rows) drawn as a
-    comparison; `sources` are the news reports a fact rests on, linked and visible.
+    line and a small drawing each: (h3, line, drawing), and `cards` link to a page:
+    (h3, href, line, drawing); `steps` is a numbered list of (title, line), and
+    `features` the same with nothing numbered, because their order means nothing;
+    `shot` and `callouts` are a screenshot with numbered marks and the list that
+    explains them; `screen` is a screenshot with none; `table` is (header, rows)
+    drawn as a comparison; `sources` are the news reports a fact rests on, linked
+    and visible. `art` is a drawing beside the words (`website/parts/art/`): on a panel
+    that runs off the side of the screen, or on a tile of its own (`tile`), or,
+    with steps, under the heading.
     """
 
     heading: str
@@ -97,8 +102,12 @@ class Part:
     roles: tuple = ()
     cards: tuple = ()
     steps: tuple = ()
+    features: tuple = ()
     shot: str = ""
     callouts: tuple = ()
+    screen: str = ""
+    art: str = ""
+    tile: bool = False
     table: tuple = ()
     sources: tuple = ()
     after: tuple = ()
@@ -119,7 +128,8 @@ class LocalPage:
     h1: str
     #: Two or three sentences under the h1: what Classnode is, who it is for here, the price.
     answer: str
-    hero: tuple
+    #: The first screen's drawing (`website/parts/art/`): Ibadan, with the page's own thing standing in it.
+    art: str
     parts: tuple
     statement: str
     faq: tuple
@@ -128,7 +138,8 @@ class LocalPage:
     sibling: str = ""
     #: The Service the page offers (child pages only).
     service_type: str = ""
-    eyebrow: str = "Ibadan and Oyo State"
+    #: Where it is for, in the words a school searches: it opens the date line under the buttons.
+    where: str = "Ibadan and Oyo State"
     modified: str = MODIFIED
 
 
@@ -149,6 +160,7 @@ OYO_SHEET = Part(
         "principal sets.",
     ),
     post=("oyo-state-continuous-assessment-ca-60-to-30", "How the Oyo State CA of 60 becomes 30"),
+    art="oyo",
     id="oyo-state-report-sheet",
 )
 
@@ -167,8 +179,8 @@ PAGES = (
                "registers and the school's own website, and an Ibadan school is set up within 48 hours of "
                "sending its student list, with staff trained in person. The first term is free, then "
                "{figure} per student, per term, with no setup fee.",
-        hero=("home",),
-        modified=OYO_SHEET_ADDED,
+        art="ibadan",
+        modified=PUPIL_PRICE_ADDED,
         parts=(
             Part(
                 "What Classnode does for a secondary school in Ibadan",
@@ -184,14 +196,15 @@ PAGES = (
                 roles=(
                     ("For proprietors",
                      "See what has been collected against what is expected this term, how many students owe, "
-                     "and which classes are still waiting for results, without a phone call."),
+                     "and which classes are still waiting for results, without a phone call.", "role-proprietor"),
                     ("For principals",
                      "Approve each class's result, or send it back with a reason. Nothing reaches a parent "
-                     "until you release it, and released results are locked."),
+                     "until you release it, and released results are locked.", "role-principal"),
                     ("For bursars",
                      "Every child has their own fee account. Record each payment against it, print receipts, "
-                     "and see at a glance who still owes."),
+                     "and see at a glance who still owes.", "role-bursar"),
                 ),
+                screen="home",
             ),
             Part(
                 "Classnode for Ibadan schools, one job at a time",
@@ -200,13 +213,13 @@ PAGES = (
                 cards=(
                     ("CBT software for schools in Ibadan", "/ibadan/cbt-software-for-schools/",
                      "How a CBT test runs, the devices it needs, and where WAEC's move to computer-based "
-                     "exams fits."),
+                     "exams fits.", "mini-cbt"),
                     ("Result computation software in Ibadan", "/ibadan/result-computation-software/",
                      "From CA and exam scores to the broadsheet, class positions and a printed report card "
-                     "for every student."),
+                     "for every student.", "mini-results"),
                     ("School website design in Ibadan", "/ibadan/school-website-design/",
                      "A website for your school with the portal, the result checker and an admissions page "
-                     "built in."),
+                     "built in.", "mini-website"),
                 ),
             ),
             Part(
@@ -225,6 +238,7 @@ PAGES = (
             OYO_SHEET,
             Part(
                 "How an Ibadan school starts on Classnode",
+                art="two-days",
                 steps=(
                     ("Send your student list",
                      "Send your class lists, staff and fee items, as an Excel or CSV file if you have one."),
@@ -244,16 +258,18 @@ PAGES = (
             Part(
                 "What Classnode costs a school in Oyo State",
                 body=(
-                    "The first term is free. After that Classnode is {figure} per student, per term, and there "
+                    "The first term is free. After that Classnode is {both}, and there "
                     "is no setup fee. Staff and parent logins are not charged, and CBT, the result checker and "
                     "the school website are in the same price.",
-                    "For a school of 300 students that is {term300} a term, or {first300} for the whole first "
-                    "session, because its first term is free. The full table is on the "
+                    "For a secondary school of 300 students that is {term300} a term, or {first300} for the whole "
+                    "first session, because its first term is free. The full tables are on the "
                     '<a href="/pricing/">Classnode pricing page</a>.',
                 ),
             ),
             Part(
                 "Schools across Oyo State",
+                art="oyo-towns",
+                tile=True,
                 body=(
                     "Classnode works for secondary schools anywhere in Oyo State with a phone signal. A school "
                     "in Ibadan, Ogbomoso, Oyo, Iseyin or Saki gets the same software, the same price, and the "
@@ -272,7 +288,7 @@ PAGES = (
              "the report card your school uses. Classnode is built for that: results and report cards, CBT, "
              "fees, registers and a school website, for {figure} per student, per term after a free first term."),
             ("How much does Classnode cost for a school in Oyo State?",
-             "The first term is free. After that Classnode is {figure} per student, per term, with no setup fee. "
+             "The first term is free. After that Classnode is {both}, with no setup fee. "
              "The price is the same in Ibadan, Ogbomoso, Oyo, Iseyin, Saki and everywhere else in Nigeria."),
             ("How long does it take to set up Classnode in an Ibadan school?",
              "Classnode sets up an Ibadan school within 48 hours of receiving its student list, then trains the "
@@ -299,13 +315,14 @@ PAGES = (
                "Ibadan and across Oyo State. Teachers set tests from their own question banks, students sit "
                "them on a phone or a computer, and the computer marks them and can send the scores into CA. "
                "The first term is free, then {figure} per student, per term, with no setup fee.",
-        hero=("sit-phone",),
+        art="ibadan-cbt",
         twin="site-cbt",
         sibling="site-ibadan-results",
         service_type="Computer-based test (CBT) software for secondary schools",
         parts=(
             Part(
                 "Why schools in Ibadan are looking at CBT now",
+                art="utme",
                 body=(
                     "WAEC has been moving the WASSCE for school candidates to computer-based testing. In 2026 "
                     "schools could still choose between computer-based and paper papers, and WAEC has said the "
@@ -327,6 +344,7 @@ PAGES = (
             ),
             Part(
                 "How a CBT exam runs in Classnode, step by step",
+                art="slips-exam",
                 steps=(
                     ("Teachers write the questions",
                      "Each subject teacher keeps a question bank for their subject and class: multiple choice "
@@ -365,6 +383,7 @@ PAGES = (
             ),
             Part(
                 "What you need to run CBT, honestly",
+                screen="sit-phone",
                 body=("CBT does not need a new computer lab, but it does need devices and a little planning. "
                       "This is what Classnode asks of an Ibadan school.",),
                 table=(
@@ -431,7 +450,7 @@ PAGES = (
                "teachers enter CA and exam scores once, and Classnode works out totals, averages, grades, class "
                "positions and the broadsheet, then prints every report card. It is made by Classnode Edtech "
                "Limited. The first term is free, then {figure} per student, per term, with no setup fee.",
-        hero=("report",),
+        art="ibadan-results",
         modified=TIE_CHOICE_ADDED,
         twin="site-result-computation",
         sibling="site-ibadan-cbt",
@@ -439,6 +458,7 @@ PAGES = (
         parts=(
             Part(
                 "The results day problem in an Ibadan school",
+                art="wrong",
                 body=(
                     "Every term ends the same way. Subject teachers hand in CA and exam scores on paper or in "
                     "their own spreadsheets. The class teacher copies them into one broadsheet, adds them up, "
@@ -452,6 +472,8 @@ PAGES = (
             ),
             Part(
                 "How Classnode computes results and prints report cards",
+                art="printer",
+                screen="report",
                 steps=(
                     ("Scores go in once",
                      "Each subject teacher enters CA and exam scores for their own classes, on a phone or a "
@@ -558,13 +580,14 @@ PAGES = (
                "the school's portal, the result checker and an admissions page built in. The website comes with "
                "Classnode's school management software, made by Classnode Edtech Limited, at no extra cost: the "
                "first term is free, then {figure} per student, per term, with no setup fee.",
-        hero=("website-desk", "website-phone-top"),
+        art="ibadan-website",
         twin="site-school-website",
         sibling="site-ibadan-results",
         service_type="School website design for secondary schools",
         parts=(
             Part(
                 "Why an Ibadan school website should come with the portal",
+                screen="website-phone-top",
                 body=(
                     "Many school websites are built once by a designer and then left. The news is from two "
                     "sessions ago, the results link goes to another site, and parents stop looking. A Classnode "
@@ -577,7 +600,8 @@ PAGES = (
             ),
             Part(
                 "What is on a Classnode school website",
-                steps=(
+                art="website",
+                features=(
                     ("Your school's look",
                      "Your crest, name and colours, in the Modern Campus theme with a slideshow."),
                     ("The pages a school needs",
@@ -677,7 +701,7 @@ def faq(page):
     return [(fill(q), fill(a)) for q, a in page.faq]
 
 
-def _picture(key, *, eager=False):
+def _picture(key):
     shot = SHOTS[key]
     (small, small_width), (large, large_width) = shot.files
     return {
@@ -687,13 +711,7 @@ def _picture(key, *, eager=False):
         "height": shot.height,
         "alt": shot.alt,
         "phone": shot.frame == "phone",
-        "eager": eager,
     }
-
-
-def hero(page):
-    """The hero's pictures: the first is the page's largest image, loaded eagerly at high priority."""
-    return [_picture(key, eager=True) for key in page.hero]
 
 
 def drawn(part, index):
@@ -704,11 +722,16 @@ def drawn(part, index):
         "heading": fill(part.heading),
         "body": [mark_safe(fill(p)) for p in part.body],
         "after": [mark_safe(fill(p)) for p in part.after],
-        "roles": [(fill(h), fill(t)) for h, t in part.roles],
-        "cards": list(part.cards),
+        "roles": [(fill(h), fill(t), art_file(a)) for h, t, a in part.roles],
+        "cards": [(h, href, t, art_file(a)) for h, href, t, a in part.cards],
         "steps": [(fill(h), fill(t)) for h, t in part.steps],
+        "features": [(fill(h), fill(t)) for h, t in part.features],
         "picture": _picture(part.shot) if part.shot else None,
         "callouts": [{"x": c.x, "y": c.y, "text": fill(c.text)} for c in part.callouts],
+        "screen": _picture(part.screen) if part.screen else None,
+        "art": art_file(part.art),
+        "tile": part.tile,
+        "flip": index % 2 == 1,
         "header": header,
         "rows": [
             {"subject": fill(row[0]), "cells": [(label, fill(cell)) for label, cell in zip(header, row[1:])]}
@@ -747,5 +770,5 @@ def updated(page):
 
 __all__ = [
     "BY_NAME", "BY_PATH", "CHILDREN", "CITIES", "MODIFIED", "OYO_SHEET", "PAGES", "PUBLISHED", "REGION", "SHOTS",
-    "answer", "case_study", "drawn", "faq", "hero", "pages", "updated",
+    "answer", "case_study", "drawn", "faq", "pages", "updated",
 ]

@@ -1,0 +1,40 @@
+/* The free result sheets and the report sheet comments (`website/tools/result_sheet.html`, `comments.html`).
+   Loaded after `landing.css`, whose tables, steps and screens they use. */
+
+/* ---------------------------------------------------------------- a formula */
+
+.formulas code { display: inline-block; max-width: 100%; padding: 8px 12px; color: var(--brand); background: var(--sky); border-radius: 8px; font: 400 0.9375rem/1.5 ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+@media (min-width: 640px) { .formulas table th:nth-child(2) { width: 42%; } .formulas.land-table:not(.cost-table) thead :first-child:is(th, td) { width: 20%; } }
+/* On a phone each answer has the whole line: a formula is no use in half of one. */
+@media (max-width: 639.98px) {
+  .formulas.land-table:not(.cost-table) thead { display: none; }
+  .formulas.land-table:not(.cost-table) table { border-top: 2.5px solid var(--bright); }
+  .formulas.land-table:not(.cost-table) tr { display: block; padding: 18px 0; }
+  .formulas.land-table:not(.cost-table) :is(th, td) { display: block; }
+  .formulas.land-table:not(.cost-table) td + td { margin-top: 8px; }
+}
+
+.ms-body .ms-steps + p { margin-top: 28px; }
+
+/* ---------------------------------------------------------------- the comments */
+
+.remarks-part { scroll-margin-top: 72px; }
+.remarks-group { padding-top: 28px; }
+.remarks-group h3 { margin: 0 0 8px; }
+.remarks-group ul { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--hair); }
+.remarks-group li { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 60px; padding: 8px 0; color: var(--text); font-size: clamp(1rem, 0.95rem + 0.25vw, 1.125rem); line-height: 1.45; border-bottom: 1px solid var(--hair); }
+.remarks-copy { flex: none; min-width: 84px; min-height: 44px; padding: 0 16px; color: var(--brand); background: var(--sky); border: 0; border-radius: 12px; font: 700 0.9375rem/1 var(--font); cursor: pointer; }
+.remarks-copy:hover { background: var(--t1); }
+.remarks-copy.is-done { color: var(--card); background: var(--brand); }
+.remarks-copy[hidden] { display: none; }
+/* A phone set to very large letters: the button goes under its comment. */
+@media (max-width: 15em) { .remarks-group li { flex-wrap: wrap; } }
+@media (min-width: 900px) {
+  .remarks-group { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 72px; padding: 0; border-top: 1px solid var(--hair); }
+  .remarks-part h2 { margin-bottom: 40px; }
+  .remarks-group h3 { position: sticky; top: 112px; align-self: start; margin: 0; padding: 18px 0; }
+  .remarks-group ul { border-top: 0; }
+  .remarks-group li:last-child { border-bottom: 0; }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) { .remarks-copy { transition: background-color 160ms ease, color 160ms ease; } }

@@ -1,8 +1,10 @@
 """The public site's solution pages: one page for each thing a school searches for.
 
-Eight pages, drawn by one template (`website/landing.html`) from the list at the
-bottom of this file, so a page is its words and nothing else. Each one has its
-own title and description (`website.views._PAGES` reads them from here), one
+Sixteen pages, drawn by one template (`website/landing.html`), so a page is its
+words and nothing else: the first eight are written in this file, the school
+office's in `website.landing_office`, and the app, the nursery and primary and
+the buyer's guide in `website.landing_school`. Each one has its own title and
+description (`website.views._PAGES` reads them from here), one
 h1 with the page's main search phrase in it, a few sections under plain h2s,
 screenshots of a demo school, four to six questions that are also the page's
 FAQPage structured data, two or three related pages, and the two calls to
@@ -11,8 +13,10 @@ action every page ends on: "Start your free first term" and WhatsApp.
 **Only what is live.** Every feature a page describes is one `website.features`
 lists, or a detail of one the code has today (each is named in
 `docs/website.md`, "The solution pages"). The price is `website.price`'s, written
-here as `{figure}` and filled in on every request, so a changed setting changes
-every page.
+here as a placeholder (`{figure}` for a student in secondary, `{pupil_figure}` for a
+pupil in nursery or primary, `{both}` for the two in one phrase) and filled in on
+every request, so a changed setting changes every page. A page about nursery or
+primary, or about the whole school, never gives `{figure}` alone.
 
 The writing rules are the homepage's (`website/tests/test_landing.py` holds
 them): no en or em dash, no exclamation mark, no question mark outside the
@@ -26,31 +30,14 @@ takes the new ones and `scripts/landing_shots.py` cuts them.
 """
 
 import re
-from dataclasses import dataclass
 
 from django.conf import settings
 from django.templatetags.static import static
 from django.utils.safestring import mark_safe
 
-from . import price
+from . import landing_office, landing_school, price
 from .contact import contact
-
-
-@dataclass(frozen=True)
-class Shot:
-    """A screenshot: its two files (1x and 2x), its size at 1x, and what it shows."""
-
-    name: str
-    alt: str
-    width: int
-    height: int
-    #: "desk" is drawn in the browser frame, "phone" in the phone frame.
-    frame: str = "desk"
-
-    @property
-    def files(self):
-        small, large = (self.width, self.width * 2)
-        return (f"website/shots/{self.name}-{small}.webp", small), (f"website/shots/{self.name}-{large}.webp", large)
+from .solution import Landing, Note, Section, Shot, art_file
 
 
 #: Every screenshot a solution page shows. The `slide-*` files are the homepage
@@ -159,70 +146,92 @@ SHOTS = {
         "choose an Excel or CSV file and check every row, or start from the template.",
         640, 400,
     ),
+    "timetable": Shot(
+        "landing-timetable",
+        "The published timetable of JSS 2A at Crestfield College (Demo), a demo school: eight periods a day with the "
+        "subject and the teacher in each, the breaks, and a double in the ICT Room.",
+        640, 400,
+    ),
+    "my-week": Shot(
+        "landing-my-week",
+        "My timetable on a teacher's phone at Crestfield College (Demo), a demo school: today's six Mathematics lessons "
+        "with their times and classes, and the week below.",
+        300, 649, "phone",
+    ),
+    "money": Shot(
+        "landing-money",
+        "The money page of Crestfield College (Demo), a demo school: fees received this term, money spent, what is still "
+        "owed, and the five classes owing most.",
+        640, 400,
+    ),
+    "income": Shot(
+        "landing-income",
+        "The income and expenses report of Crestfield College (Demo), a demo school: school fees received, then what was "
+        "spent on salaries, diesel, repairs and the rest, beside the term before.",
+        640, 400,
+    ),
+    "applicants": Shot(
+        "landing-applicants",
+        "The applicants list of Crestfield College (Demo), a demo school: a count for each stage from New to Not "
+        "admitted, a search box, and each child with the class applied for and the reference number.",
+        640, 400,
+    ),
+    "apply": Shot(
+        "landing-apply",
+        "The online admission form of Crestfield College (Demo), a demo school, on a parent's phone: the closing date, "
+        "the form fee and the child's names, date of birth and sex.",
+        300, 649, "phone",
+    ),
+    "absences": Shot(
+        "landing-absences",
+        "The page of students who are absent too often at Crestfield College (Demo), a demo school: each made-up name "
+        "with the days absent, the days marked and the percentage.",
+        640, 400,
+    ),
+    "register-day": Shot(
+        "landing-register-day",
+        "The JSS 2B register on a teacher's phone at Crestfield College (Demo), a demo school: two children tapped as "
+        "absent, and everybody else present.",
+        300, 649, "phone",
+    ),
+    "app-home": Shot(
+        "landing-app-home",
+        "A teacher's first screen in the app of Crestfield College (Demo), a demo school: today's register still to be "
+        "taken, remarks still to be written, and the week's attendance.",
+        300, 649, "phone",
+    ),
+    "parent-home": Shot(
+        "landing-parent-home",
+        "What a parent of two children sees on a phone at Crestfield College (Demo), a demo school: each child's report "
+        "card, test scores, files from the school and the class timetable.",
+        300, 649, "phone",
+    ),
+    "home-primary": Shot(
+        "landing-home-primary",
+        "The head of school's dashboard at Crestfield College (Demo), a demo school, with Primary chosen from Nursery, "
+        "Primary, Secondary and All sections: fees collected, pupils and attendance for primary alone.",
+        640, 400,
+    ),
+    "primary-card": Shot(
+        "landing-primary-card",
+        "The top of a Primary 3 report card printed by Crestfield College (Demo), a demo school: two tests and an exam in "
+        "each subject, with the total, the grade and a remark.",
+        640, 400,
+    ),
+    "id-cards": Shot(
+        "landing-id-cards",
+        "Part of an A4 sheet of student ID cards for JSS 2A at Crestfield College (Demo), a demo school: each with the "
+        "crest, the child's initials, name, admission number, class and session, and marks to cut along.",
+        640, 400,
+    ),
 }
 
 
-@dataclass(frozen=True)
-class Section:
-    """One h2 and what is under it.
-
-    `body` is paragraphs, written in HTML (a link or a `<b>` at most). `points`
-    is a list drawn after them, `table` a comparison drawn after that as
-    (header, rows), and `shot` a key of `SHOTS` drawn beside the words.
-    """
-
-    heading: str
-    body: tuple = ()
-    points: tuple = ()
-    table: tuple = ()
-    shot: str = ""
-    after: tuple = ()
-
-
-@dataclass(frozen=True)
-class Note:
-    """A plain heading and words under the hero, and a link to a blog post.
-
-    The link is drawn only while the post is published (`website.views.landing`),
-    so the page never points at an address that answers 404.
-    """
-
-    heading: str
-    text: str
-    link: str
-    slug: str
-
-
-@dataclass(frozen=True)
-class Landing:
-    name: str
-    path: str
-    keyword: str
-    title: str
-    description: str
-    h1: str
-    lead: str
-    sections: tuple
-    faq: tuple
-    related: tuple
-    #: The last band's heading and line.
-    closing: str = "Start your free first term."
-    closing_line: str = "Leave your details and we will call you within two working days to set up your school."
-    #: The pricing page also draws the price card and everything in the price.
-    pricing: bool = False
-    nav: str = ""
-    #: A short block under the hero for a reader who is not the school: `Note`, or None.
-    note: object = None
-
-
 def fill(text):
-    """`{figure}`, `{price}`, `{email}`, `{location}` and `{phone}` (the support phone,
-    `SITE_PHONE`) in `text`, from today's settings."""
+    """The price's own placeholders (`price.words`), and `{email}`, `{location}` and `{phone}` (the
+    support phone, `SITE_PHONE`), in `text`, from today's settings."""
     details = contact()
-    term, first, later = (price.naira(amount) for amount in price.cost(300))
-    return text.format(figure=price.figure(), price=price.sentence(), email=details["email"],
-                       location=details["location"], phone=details["phone"],
-                       term300=term, first300=first, later300=later)
+    return text.format(**price.words(), email=details["email"], location=details["location"], phone=details["phone"])
 
 
 #: The one line on the public site that names custom domains and school email:
@@ -232,17 +241,20 @@ def fill(text):
 ADD_ONS = "Custom domains and school email are offered as optional paid add-ons."
 
 
-LANDINGS = (
+#: The first eight pages, which the homepage's cards link (`HOME_SOLUTIONS`).
+FIRST = (
     Landing(
         name="site-result-computation",
         path="/result-computation-software/",
-        keyword="result computation software for schools",
-        title="Result computation software for schools | Classnode",
-        description="Result computation software for Nigerian secondary schools: CA and exam totals, "
-                    "grades, class positions, broadsheets and report cards. Classnode.",
-        h1="Result computation software for schools that still add up by hand",
-        lead="Teachers enter each CA and the exam once. Classnode works out totals, averages, grades and "
-             "class positions, builds the broadsheet, and prints every report card in the class.",
+        keyword="school result management software",
+        title="School Result Management Software in Nigeria | Classnode",
+        description="School result management software for Nigerian schools: CA and exam totals, grades, positions, "
+                    "broadsheets and report cards for each class. Classnode.",
+        h1="School result management software for schools that still add up by hand",
+        lead="Teachers enter each CA and the exam once. Classnode is result computation and report card software in "
+             "one: it works out totals, grades and positions, builds the broadsheet and prints the whole class's "
+             "report cards.",
+        art="results",
         sections=(
             Section(
                 "What result computation looks like in most schools",
@@ -257,6 +269,7 @@ LANDINGS = (
                     "types each score once, on a phone or a computer, and every figure after that is "
                     "worked out from it.",
                 ),
+                art="wrong",
             ),
             Section(
                 "From CA and exam scores to totals, grades and positions",
@@ -287,10 +300,14 @@ LANDINGS = (
                     "percentage, then each student's total, average, position, grade counts and the "
                     "promotion decision. It opens on screen and downloads as an A3 or A4 PDF, or as an "
                     "Excel file for anyone who still wants to sort and filter. Every figure on it is the "
-                    "figure the report card prints, because both come from the same results.",
+                    "figure the report card prints, because both come from the same results. For one class on its own, "
+                    'our free <a href="/tools/school-result-sheet-template/">result sheet template in Excel</a> may be '
+                    "all you need.",
                     "Until the class is released, the PDF and the Excel file both say \"Preview, not "
                     "released\", so a draft broadsheet is never mistaken for the final one.",
                 ),
+                art="formats",
+                tile=True,
             ),
             Section(
                 "Checked, approved and released by the right people",
@@ -300,6 +317,7 @@ LANDINGS = (
                     "releases it. The vice principal or the principal can send it back to the class teacher, with a reason. Once released, the "
                     "result is locked, and every step is recorded with who took it and when.",
                 ),
+                art="chain",
                 shot="chain",
             ),
             Section(
@@ -314,7 +332,9 @@ LANDINGS = (
                     '<a href="/excel-vs-school-software/">Excel result template comparison</a> shows where '
                     "each one fits.",
                 ),
+                art="printer",
                 shot="report",
+                tile=True,
             ),
         ),
         faq=(
@@ -338,6 +358,10 @@ LANDINGS = (
             ("Who can change results after they are released?",
              "Nobody can edit a released result. It is locked at release, so the figures parents see are "
              "the figures the principal approved."),
+            ("What is school result management software?",
+             "It takes each teacher's CA and exam scores, works out totals, averages, grades and positions, and prints "
+             "the broadsheet and the report cards. Schools in Nigeria also call it result computation software, a "
+             "result management system or report card software."),
         ),
         related=("site-school-result-checker", "site-excel-vs-software", "site-cbt"),
     ),
@@ -353,6 +377,7 @@ LANDINGS = (
              "questions, the principal or vice principal approves each test, and students sit it on a "
              "school computer or a phone. The computer marks it and the scores go into CA. CBT is in the "
              "Classnode price: the first term free, then {figure} per student, per term.",
+        art="cbt",
         sections=(
             Section(
                 "Why a school runs its own computer based tests",
@@ -378,6 +403,7 @@ LANDINGS = (
                     "admission number, subject, paper and time left, the calculator shows only if the teacher "
                     "allows it, and the result is a raw score and a percentage.",
                 ),
+                art="utme",
             ),
             Section(
                 "Answers are saved when the network drops",
@@ -422,7 +448,9 @@ LANDINGS = (
                     "PINs. A wrong code, number or PIN gets the same one sentence, and repeated wrong tries "
                     "make the door wait.",
                 ),
+                art="slips-exam",
                 shot="cbt-slips",
+                tile=True,
             ),
             Section(
                 "Question banks that administrators cannot open",
@@ -441,6 +469,7 @@ LANDINGS = (
                     "A teacher fills a test from the bank by choosing questions at random, by topic or by "
                     "hand. Questions and options can be shuffled, so each student gets their own order.",
                 ),
+                art="bank",
                 shot="cbt-bank",
             ),
             Section(
@@ -533,6 +562,7 @@ LANDINGS = (
                     "<b>Step 10.</b> The teacher sends the scores into CA, and releases them to students "
                     "and parents.",
                 ),
+                steps=True,
             ),
             Section(
                 "Classnode CBT vs standalone offline CBT software",
@@ -604,19 +634,27 @@ LANDINGS = (
              "Computers or phones with a current browser, Chrome for best results, a connection when students "
              "sign in and when answers are sent, power that mostly holds, a printer for the exam slips and an "
              "invigilator. Nothing is installed."),
+            ("Is there free CBT software for schools?",
+             "Classnode CBT is free for your school's first term, with everything else in Classnode. After that it is "
+             "in the price, {figure} per student, per term. Students can also use our JAMB-style CBT practice free, at "
+             "any time."),
+            ("Can primary schools use Classnode CBT?",
+             "Yes, for {pupil_figure} per pupil, per term. A primary class can sit class tests on a computer, tablet or "
+             "phone, marked at once. UTME-style practice and WASSCE-style objectives are for secondary classes."),
         ),
         related=("site-result-computation", "site-school-result-checker", "site-pricing"),
     ),
     Landing(
         name="site-school-result-checker",
         path="/school-result-checker/",
-        keyword="online result checker for schools",
-        title="Online result checker for schools | Classnode",
-        description="An online result checker for your school: parents check results with the admission "
-                    "number and a PIN from a paper slip, on any phone. Classnode.",
-        h1="An online result checker for schools, on your school's own address",
+        keyword="school result checker",
+        title="School Result Checker and Online Portal | Classnode",
+        description="A school result checker on your school's own address: parents check results online with the "
+                    "admission number and a PIN from a paper slip. Classnode.",
+        h1="An online school result checker, on your school's own address",
         lead="After you release results, parents check their child's report card online with the "
-             "admission number and a result PIN printed on a paper slip. No account and no app.",
+             "admission number and a result PIN printed on a paper slip. It is your school's own result portal, with "
+             "no account and no app.",
         note=Note(
             "Checking your own or your child's result?",
             "Use the web address and PIN slip your school gave you. Classnode cannot look up a result "
@@ -624,14 +662,15 @@ LANDINGS = (
             "How to check school results online",
             "how-to-check-secondary-school-results-online-nigeria",
         ),
+        art="checker",
         sections=(
             Section(
                 "Parents check results online without an account",
                 body=(
                     "Many families will never create an account or remember a password, and some share one "
-                    "phone between several people. The result checker is for them. It sits on your school's "
-                    "own address, at <b>yourschool.classnode.co/check</b>, and asks for two things: the "
-                    "child's admission number and the PIN on their slip.",
+                    "phone between several people. The online result checker is for them. It sits on your "
+                    "school's own address, at <b>yourschool.classnode.co/check</b>, and asks for two things: "
+                    "the child's admission number and the PIN on their slip.",
                     "Type them in and the child's released report card opens, for that term, on any phone "
                     "with a browser. Nothing is installed and nothing is stored on the phone.",
                 ),
@@ -657,6 +696,7 @@ LANDINGS = (
                     "printed the slips and when, so a school can always see which slips are in families' "
                     "hands.",
                 ),
+                art="slips",
             ),
             Section(
                 "Safe for the child, simple for the parent",
@@ -701,6 +741,10 @@ LANDINGS = (
             ("Can we stop a child's result showing while fees are owed?",
              "Yes, if your school switches withholding on. The principal or the bursar withholds the card, "
              "and the checker tells the family it is withheld and who to call."),
+            ("What is a school result portal?",
+             "It is a page on the school's own address where a parent types the child's admission number and a PIN "
+             "and sees the released report card. In Classnode it is at yourschool.classnode.co/check, and it comes "
+             "with the rest of Classnode."),
         ),
         related=("site-result-computation", "site-fees", "site-cbt"),
     ),
@@ -709,12 +753,16 @@ LANDINGS = (
         path="/pricing/",
         keyword="school management software price in Nigeria",
         title="School management software price in Nigeria | Classnode",
-        description="School management software price in Nigeria, from Classnode. {price}",
+        description="School management software price in Nigeria: first term free, then {figure} per student, per term, "
+                    "or {pupil_figure} in nursery and primary. Classnode.",
         h1="School management software price in Nigeria, in one line",
-        lead="The first term is free, then {figure} per student, per term. No setup fee, and every "
-             "feature below is in the price.",
+        lead="The first term is free, then {both}. No setup fee, and every feature below is in the price.",
         pricing=True,
         nav="pricing",
+        art="pricing",
+        audience="For Nigerian schools",
+        # The line above and the price right under it say it already.
+        price="",
         sections=(
             Section(
                 "How the price works",
@@ -726,7 +774,9 @@ LANDINGS = (
                 points=(
                     "<b>First term free.</b> Your school's first term on Classnode costs nothing, with every "
                     "feature switched on.",
-                    "<b>Then {figure} per student, per term.</b> A school with 300 students pays for 300.",
+                    "<b>Then {figure} per student, per term, in secondary.</b> A school with 300 students pays for 300.",
+                    "<b>And {pupil_figure} per pupil, per term, in nursery and primary.</b> If you run both, each child is "
+                    "charged at the price of their own section.",
                     "<b>No setup fee.</b> We add your classes, students and staff from your lists and walk "
                     "your team through it, at no charge.",
                 ),
@@ -735,20 +785,30 @@ LANDINGS = (
             Section(
                 "School portal cost per student",
                 body=(
-                    "The cost of a school portal is easiest to compare per student. Classnode has one "
-                    "price, {figure} per student, per term, and pricing does not change with the size "
-                    "of your school or the features you switch on.",
-                    "Count your students and multiply. The table above does it for common "
-                    "school sizes, and the calculator under it does it for yours.",
+                    "The cost of a school portal is easiest to compare per student. Classnode is {figure} per "
+                    "student, per term, in secondary, and {pupil_figure} per pupil, per term, in nursery and primary. "
+                    "The pricing does not change with the size of your school or the features you switch on.",
+                    "Count your students and multiply. The tables above do it for common "
+                    "school sizes, and the calculator does it for yours.",
+                ),
+            ),
+            Section(
+                "School management system pricing in Nigeria",
+                body=(
+                    "In December 2026 we read the prices seven other companies show on their own websites. They run "
+                    "from ₦149 to ₦3,500 for each student, each term, and one charges by the size of the school. The "
+                    "lowest prices are often for plans without CBT. "
+                    '<a href="/best-school-management-software-nigeria/">See the prices side by side</a>, with what '
+                    "to test before you choose.",
                 ),
             ),
             Section(
                 "What a proprietor is paying for",
                 body=(
-                    "School management software price in Nigeria is often quoted as a setup fee, a yearly "
-                    "licence and extras on top. We chose one figure a proprietor can work out on a "
-                    "calculator before the meeting ends. Multiply your students by {figure}, and that is "
-                    "the term's cost, after a free first term.",
+                    "School software is often quoted as a setup fee, a yearly licence and extras on top. We chose a "
+                    "price a proprietor can work out before the meeting ends. Multiply your secondary students by "
+                    "{figure} and your nursery and primary pupils by {pupil_figure}, and that is the term's cost, "
+                    "after a free first term.",
                     "For that, the principal sees the whole school on one dashboard, the bursar sees who "
                     "has paid, teachers enter scores and registers on their phones, and parents check "
                     "results online.",
@@ -770,7 +830,10 @@ LANDINGS = (
         ),
         faq=(
             ("How much does Classnode cost?",
-             "The first term is free, then {figure} per student, per term. There is no setup fee."),
+             "The first term is free, then {both}. There is no setup fee."),
+            ("How much does Classnode cost for a nursery and primary school?",
+             "The first term is free, then {pupil_figure} per pupil, per term. A school of 200 pupils pays {pupils200} "
+             "a term. There is no setup fee, and you do not need a secondary section."),
             ("Is there a setup fee?",
              "No. We add your classes, students and staff and walk your team through it at no charge."),
             ("Do we pay for teachers and parents too?",
@@ -779,25 +842,27 @@ LANDINGS = (
              "No. CBT, the result checker, fees, registers, report cards and your school website on your "
              "school's classnode.co address are all in the same price, at no extra cost."),
             ("How much does a school portal cost for 300 students?",
-             "The first term is free. After that, 300 students cost {term300} per term (300 students at "
+             "The first term is free. After that, 300 secondary students cost {term300} per term (300 students at "
              "{figure} each). Your first session, with its 2 paid terms, costs {first300}, and every "
              "session after that, with 3 terms, costs {later300}. There is no setup fee."),
             ("What happens after the free first term?",
-             "From your second term, your school pays {figure} per student, per term. Your broadsheets "
+             "From your second term, your school pays {both}. Your broadsheets "
              "download in Excel and your report cards as PDFs at any time."),
         ),
-        related=("site-fees", "site-lagos", "site-school-website"),
+        related=("site-best-software", "site-fees", "site-school-website"),
     ),
     Landing(
         name="site-fees",
         path="/school-fees-management-software/",
-        keyword="school fees management software",
-        title="School fees management software | Classnode",
-        description="School fees management software for Nigerian schools: bills by class, a fee record "
-                    "for each child, receipts and a debtors list. Classnode.",
-        h1="School fees management software for the bursar's office",
+        keyword="school fees management system",
+        title="School Fees Management System in Nigeria | Classnode",
+        description="School fees management system for Nigerian schools: bills by class, an account number for each "
+                    "child, receipts and a debtors list. Classnode.",
+        h1="A school fees management system for the bursar's office",
         lead="Bill every class, see each payment land on the right child, print or email the receipt, "
-             "and know who still owes without matching bank alerts to names.",
+             "and know who still owes. Classnode is school fees management software that never asks you to match "
+             "bank alerts to names.",
+        art="fees",
         sections=(
             Section(
                 "Fee tracking without the alert-matching",
@@ -820,6 +885,8 @@ LANDINGS = (
                     "moves class mid-term is never charged the same fee twice. Discounts and concessions "
                     "are given child by child, each with a reason.",
                 ),
+                art="billing",
+                tile=True,
             ),
             Section(
                 "Payments, receipts and corrections",
@@ -837,6 +904,7 @@ LANDINGS = (
                     "mistake and the fix both stay in the record.",
                     "Pressing save twice records one payment, not two.",
                 ),
+                art="ledger",
             ),
             Section(
                 "A debtors list you can trust",
@@ -846,8 +914,9 @@ LANDINGS = (
                     "is this term's, is on the dashboard beside what was collected and what was expected. "
                     "A family in credit is never counted against one that owes.",
                     "The bursar can send a fee reminder to the families who owe, each stating what that "
-                    "child's account shows. The proprietor can get a daily summary of money collected and "
-                    "billed.",
+                    "child's account shows. The debtor list prints with each guardian's phone number, one class to a "
+                    "page. The proprietor can get a daily summary of money collected and billed, and set it against "
+                    'what was spent on the <a href="/school-accounting-software/">school accounting</a> pages.',
                 ),
                 shot="fee-class",
             ),
@@ -862,7 +931,8 @@ LANDINGS = (
                     "Every payment, discount and reversal records who entered it and when, so when a parent "
                     "questions a figure, the bursar can show exactly how the balance was reached.",
                     'Fees are in the same <a href="/pricing/">price</a> as results, CBT and your website: '
-                    "{figure} per student, per term, after a free first term.",
+                    "{figure} per student, per term, after a free first term. In nursery and primary it is "
+                    "{pupil_figure} per pupil.",
                 ),
             ),
         ),
@@ -882,8 +952,11 @@ LANDINGS = (
             ("What if a payment was recorded wrongly?",
              "It is reversed with a reason and recorded again. Nothing is edited or deleted, so the record "
              "shows both the mistake and the correction."),
+            ("Is there a school fees app for the phone?",
+             "Yes. Classnode installs from the browser on a phone or a computer, so the bursar can record a payment, "
+             "print the receipt and see who owes from either."),
         ),
-        related=("site-pricing", "site-school-result-checker", "site-lagos"),
+        related=("site-pricing", "site-accounting", "site-school-result-checker"),
     ),
     Landing(
         name="site-school-website",
@@ -895,6 +968,7 @@ LANDINGS = (
         h1="School website design in Nigeria, with the school portal built in",
         lead="Your school gets its own website in the Modern Campus theme, in your colours, on the same "
              "address as your school portal. Your staff edit it and the principal approves each change.",
+        art="website",
         sections=(
             Section(
                 "A school website with a portal, in one place",
@@ -945,15 +1019,20 @@ LANDINGS = (
                     "and parents can add it to the home screen beside their other apps. There is nothing to "
                     "download from an app store and nothing to update.",
                     "Inside the portal is everything else Classnode does: "
-                    '<a href="/result-computation-software/">results and report cards</a>, CBT, registers '
-                    'and <a href="/school-fees-management-software/">school fees</a>.',
+                    '<a href="/result-computation-software/">results and report cards</a>, CBT, registers, '
+                    '<a href="/school-fees-management-software/">school fees</a> and an '
+                    '<a href="/school-admission-software/">online admission form</a>.',
                 ),
+                art="install",
             ),
             Section(
-                "What it costs",
+                "How much a school website costs in Nigeria",
                 body=(
-                    "The website is in the same price as everything else: the first term free, then "
-                    "{figure} per student, per term, with no setup fee and no separate design fee. See the "
+                    "Web designers in Nigeria who publish a price ask from about ₦150,000 for a simple school site to "
+                    "over ₦1,000,000 for a larger one. We read their pages in December 2026. The domain name and "
+                    "hosting are paid for again each year, and later changes often cost extra.",
+                    "Classnode has no design fee. The website is in the same price as everything else: the first "
+                    "term free, then {both}, with no setup fee. See the "
                     '<a href="/pricing/">pricing page</a> for everything included.',
                     "Your website lives on your school's Classnode address, beside the portal, so there is "
                     "one address to print on letters and the school gate.",
@@ -970,14 +1049,15 @@ LANDINGS = (
             ("Can our staff update the website themselves?",
              "Yes. The principal, or an administrator the principal allows, edits pages in the website "
              "editor and sees a preview. A change goes live when the principal approves it."),
-            ("Is there a design fee for the website?",
-             "No. The website is in Classnode's price, the first term free and then {figure} per student, "
-             "per term, with no setup fee."),
+            ("How much does it cost to design a school website in Nigeria?",
+             "From about ₦150,000 to over ₦1,000,000 with a web designer, from the prices designers published in "
+             "December 2026. With Classnode there is no design fee: the website is in the price, the first term free "
+             "and then {both}."),
             ("Does the school website work on phones?",
              "Yes. The Modern Campus theme is built for phones first, and pictures are resized so pages "
              "open quickly on mobile data."),
         ),
-        related=("site-pricing", "site-school-result-checker", "site-lagos"),
+        related=("site-pricing", "site-admissions", "site-app"),
     ),
     Landing(
         name="site-lagos",
@@ -989,6 +1069,8 @@ LANDINGS = (
         h1="School management software in Lagos, from a team in Lagos",
         lead="Classnode is based in {location}. For a Lagos school, we set up within 48 hours of "
              "receiving your student list, then train your staff in person, at your school.",
+        art="lagos",
+        place=True,
         sections=(
             Section(
                 "Based in Lagos, Nigeria",
@@ -1012,6 +1094,7 @@ LANDINGS = (
                     "items for the bursar. You check it before anyone is trained on it.",
                     "There is no setup fee, in Lagos or anywhere else.",
                 ),
+                art="two-days",
             ),
             Section(
                 "Staff trained in person at your school",
@@ -1045,6 +1128,8 @@ LANDINGS = (
                     "Lagos schools print the Standard report card, with your crest, your grading scale and "
                     "the class teacher's and principal's remarks.",
                 ),
+                art="offline",
+                tile=True,
             ),
             Section(
                 "Support by WhatsApp and email, Monday to Friday",
@@ -1052,8 +1137,8 @@ LANDINGS = (
                     "When something does not look right, message us on WhatsApp at {phone} or write to "
                     "{email}. Support is by WhatsApp and email, Monday to Friday, and it is the same for "
                     "every school, in Lagos and outside it.",
-                    'Everything is in one <a href="/pricing/">price</a>: the first term free, then {figure} '
-                    "per student, per term, with no setup fee. Lagos schools often start with "
+                    'Everything is in the <a href="/pricing/">price</a>: the first term free, then {both}, '
+                    "with no setup fee. Lagos schools often start with "
                     '<a href="/result-computation-software/">results</a> and '
                     '<a href="/school-fees-management-software/">fees</a>, the two jobs that take the most '
                     "evenings.",
@@ -1088,6 +1173,7 @@ LANDINGS = (
         h1="Excel result template vs school software: an honest comparison",
         lead="Many good schools run their results on an Excel template, and some should keep doing so. "
              "Here is what Excel does well, where it starts to break, and what school software changes.",
+        art="excel",
         sections=(
             Section(
                 "What an Excel result template does well",
@@ -1099,6 +1185,9 @@ LANDINGS = (
                     "It is also yours. You can add a column the night before results go out, and nobody "
                     "has to approve it. That freedom is the reason many schools stay with Excel, and it is "
                     "a fair one.",
+                    'If Excel suits you, start from a sound one: our <a href="/tools/school-result-sheet-template/">'
+                    "school result sheet template</a> is free, and its totals, positions and blanks are worked out "
+                    "properly.",
                 ),
             ),
             Section(
@@ -1121,6 +1210,8 @@ LANDINGS = (
                     "<b>Retyping.</b> Report cards are filled in by hand or with a mail merge, from figures "
                     "copied once more.",
                 ),
+                art="wrong",
+                faults=True,
             ),
             Section(
                 "Excel and school software side by side",
@@ -1189,10 +1280,13 @@ LANDINGS = (
     ),
 )
 
+#: Every solution page: the first eight, the school office's and the whole school's.
+LANDINGS = (*FIRST, *landing_office.PAGES, *landing_school.PAGES)
+
 BY_NAME = {landing.name: landing for landing in LANDINGS}
 
-#: The footer's and the homepage's "Solutions": each page's short name and, for
-#: the homepage, one line, in this order.
+#: Each page's short name and, for a card or a link from the blog, one line. The first eight are the
+#: homepage's cards, in this order; every page's footer has them all (`footer()`).
 SOLUTIONS = (
     ("site-result-computation", "Result computation", "CA and exam scores to broadsheets, positions and report cards."),
     ("site-cbt", "CBT software for secondary schools", "Tests set by your teachers and marked by the computer."),
@@ -1202,7 +1296,32 @@ SOLUTIONS = (
     ("site-pricing", "Pricing", "The first term free, then {figure} per student, per term."),
     ("site-lagos", "Schools in Lagos", "Setup and staff training in person, from our Lagos team."),
     ("site-excel-vs-software", "Excel vs software", "What a spreadsheet does well, and where it breaks."),
+    ("site-accounting", "School accounting", "Fees received, expenses with their receipts, and who still owes."),
+    ("site-admissions", "Admissions", "An online form, a list of applicants, offer letters and the class list."),
+    ("site-timetable", "Timetable", "No teacher, class or room in two lessons at once."),
+    ("site-attendance", "Attendance", "The register on a phone, counted for the report card."),
+    ("site-id-cards", "Student ID cards", "A whole class on A4, with a code that shows a card is real."),
+    ("site-app", "School app", "Your school's own app, for staff and parents."),
+    ("site-nursery-primary", "Nursery and primary", "One login for nursery, primary and secondary."),
+    ("site-best-software", "How to choose software", "What school software costs in Nigeria, and what to test first."),
 )
+
+#: The homepage's eight cards, which the 404 lists too.
+HOME_SOLUTIONS = SOLUTIONS[:len(FIRST)]
+
+#: The footer's groups of solution pages: (heading, the pages under it). Each page is in one group.
+FOOTER = (
+    ("Results and tests", ("site-result-computation", "site-school-result-checker", "site-cbt", "site-excel-vs-software")),
+    ("School office", ("site-fees", "site-accounting", "site-admissions", "site-timetable", "site-attendance",
+                       "site-id-cards")),
+    ("Your school", ("site-app", "site-school-website", "site-nursery-primary", "site-lagos", "site-best-software")),
+)
+
+
+def footer(url):
+    """The footer's groups, on every page: (heading, [(address, name), ...]), `url` naming an address."""
+    labels = {name: label for name, label, _ in SOLUTIONS}
+    return [(heading, [(url(name), labels[name]) for name in names]) for heading, names in FOOTER]
 
 
 def pages():
@@ -1215,21 +1334,22 @@ def faq(landing):
     return [(fill(q), fill(a)) for q, a in landing.faq]
 
 
+def picture(shot):
+    """A screenshot as a template draws it."""
+    (small, small_width), (large, large_width) = shot.files
+    return {
+        "src": static(small),
+        "srcset": f"{static(small)} {small_width}w, {static(large)} {large_width}w",
+        "width": shot.width,
+        "height": shot.height,
+        "alt": shot.alt,
+        "phone": shot.frame == "phone",
+    }
+
+
 def drawn(section, index):
     """A section as the template draws it: today's price in its words, its
     screenshot's files, and which side of the words the picture sits on."""
-    shot = SHOTS[section.shot] if section.shot else None
-    picture = None
-    if shot:
-        (small, small_width), (large, large_width) = shot.files
-        picture = {
-            "src": static(small),
-            "srcset": f"{static(small)} {small_width}w, {static(large)} {large_width}w",
-            "width": shot.width,
-            "height": shot.height,
-            "alt": shot.alt,
-            "phone": shot.frame == "phone",
-        }
     header, rows = section.table or ((), ())
     return {
         "heading": fill(section.heading),
@@ -1238,9 +1358,15 @@ def drawn(section, index):
         "after": [mark_safe(fill(p)) for p in section.after],
         "header": header,
         "rows": [[fill(cell) for cell in row] for row in rows],
-        "picture": picture,
+        "picture": picture(SHOTS[section.shot]) if section.shot else None,
+        "art": art_file(section.art),
+        "tile": section.tile,
+        "steps": section.steps,
+        # Its own "Step 1." is read out and not drawn: the number beside it says so already.
+        "counted": all(point.startswith("<b>Step ") for point in section.points),
+        "faults": section.faults,
+        "long": len(" ".join((*section.body, *section.points, *section.after)).split()) > 120,
         "flip": index % 2 == 1,
-        "tint": index % 2 == 1,
     }
 
 
