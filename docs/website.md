@@ -659,7 +659,8 @@ curl -sI https://app.classnode.co/sign-in/  | grep -iE '^(HTTP|location)'  # unc
   follows an item, so none ends a line. Links have no side padding, so every
   line starts at the same left edge. `tests/ui/screens.test.js` ("the footer's
   separators", 320, 390 and 1280) measures it. Its phone height caps are the
-  smallest that pass (962px at 320, 874px at 360, 830px at 390, 809px at 414).
+  smallest that pass there (962px at 320, 918px at 360, 874px at 390, 809px at 414); a phone sets
+  the words a little tighter and is a line shorter at 360 and 390.
 - **The RC number** is in the footer's legal line on every page
   (`website/base.html`), and a test holds it there.
 - **Contacts come from one place**, `settings.py`, read through

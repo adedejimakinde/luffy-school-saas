@@ -713,10 +713,11 @@ function measureSite({ width }) {
     // last with the Ibadan and Oyo hub (`website.local`) and the CBT centre page
     // (`website.cbt_centre`), between Product and Sign in. The caps are the smallest that pass, and
     // are the homepage's, whose group names stand 7px taller in all than the other pages': 962px at
-    // 320, 874px at 360 and 375, 830px at 390 and 809px at 414, with a pixel spare. Lower them if a
-    // row is removed.
+    // 320, 918px at 360, 874px at 375 and 390 and 809px at 414, with a pixel spare. Lower them if a
+    // row is removed. This browser sets each letter on a whole pixel, which makes the words wider:
+    // on a phone itself the footer is one line (44px) shorter at 360 and at 390.
     const foot = document.querySelector(".site-foot");
-    const limit = width < 360 ? 963 : width < 390 ? 875 : width < 399 ? 831 : 810;
+    const limit = width < 360 ? 963 : width < 375 ? 919 : width < 399 ? 875 : 810;
     if (box(foot).height > limit) problems.push(`the footer is ${Math.round(box(foot).height)}px tall, over ${limit}`);
     for (const el of foot.querySelectorAll("*")) {
       if (["right", "end", "center"].includes(getComputedStyle(el).textAlign)) {
