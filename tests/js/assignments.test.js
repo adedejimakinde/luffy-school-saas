@@ -135,6 +135,17 @@ test("the list is in Due, Submitted, Returned and Notes, and says what was misse
   assert.match(listPage({ home: PUPIL, child: ADA, items: [], tab: "read" }), /No notes yet/);
 });
 
+test("a tab changes at once, from the list the page already has", async () => {
+  const items = [ITEM, { ...ITEM, id: 12, title: "Decimals", state: "returned", mark: "14 out of 20" }];
+  const { it, asked } = await opened({ [`GET ${HOME}children/3/`]: { child: ADA, items } }, { hash: "" });
+  assert.match(it.root.innerHTML, /Fractions/);
+  const before = asked.length;
+  it.click({ "data-action": "tab", "data-tab": "returned" });
+  assert.match(it.root.innerHTML, /Decimals/);
+  assert.doesNotMatch(it.root.innerHTML, /Fractions/);
+  assert.equal(asked.length, before);
+});
+
 test("a parent of two chooses between them, and has no pupil's sign out", () => {
   const html = listPage({ home: FAMILY, child: EMEKA, items: [], tab: "due" });
   assert.match(html, /data-child="3" aria-pressed="false">Ada &lt;Obi&gt;</);
@@ -370,6 +381,13 @@ test("the class list counts who submitted, who is late and who has not", async (
   assert.match(told, /81% full\./);
   const reads = homePage({ overview: { ...OVERVIEW, arms: [] }, classId: 7, list: { posts: [], more: false } });
   assert.doesNotMatch(reads, /Post to a class/);
+});
+
+test("the page opens on the class with the newest post, unless the address or the teacher chose one", async () => {
+  const lists = { [`GET ${STAFF}posts/?class_id=8&offset=0`]: { posts: [], more: false } };
+  const newest = { [`GET ${STAFF}`]: { ...OVERVIEW, newest_class: 8 }, ...lists };
+  assert.ok((await staff(newest, "")).names().includes(`GET ${STAFF}posts/?class_id=8&offset=0`));
+  assert.ok((await staff(newest, "#class/7")).names().includes(`GET ${STAFF}posts/?class_id=7&offset=0`));
 });
 
 test("nursery is offered a note or a home activity, and never a mark or an answer", () => {

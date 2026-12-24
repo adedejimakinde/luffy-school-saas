@@ -71,6 +71,8 @@ class ClassOut(Schema):
 class OverviewOut(Schema):
     #: The classes this person may read, in the section they are looking at.
     classes: List[ClassOut]
+    #: The one with the newest post they may read, for the page to open on, or None.
+    newest_class: Optional[int] = None
     #: The arms and subjects they may post to, whatever section they are looking at.
     arms: List[ArmOut]
     #: Why there is nothing to post to, or "".
@@ -309,6 +311,7 @@ def overview(request):
     principal = Role.PRINCIPAL.value in access.roles_of(request.user, school)
     return OverviewOut(
         classes=[ClassOut(id=g.pk, name=g.name, section=LABELS[g.section]) for g in groups],
+        newest_class=access.newest_class(here, term, [g.pk for g in groups]),
         arms=[
             ArmOut(
                 id=a.group.pk, name=a.group.name, section=LABELS[a.group.section], nursery=a.nursery,

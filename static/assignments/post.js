@@ -138,7 +138,7 @@ export function countsInWords(p) {
 }
 
 function line(p) {
-  const about = [p.subject, p.kind === "assignment" ? "" : KINDS[p.kind], p.due ? `due ${p.due.said}` : `posted ${p.posted_at}`];
+  const about = [p.subject, p.kind === "assignment" ? "" : KINDS[p.kind].toLowerCase(), p.due ? `due ${p.due.said}` : `posted ${p.posted_at}`];
   const waiting = p.counts && p.answer_by !== "in_class" && p.counts.to_mark;
   const labels = [
     p.taken_down ? '<span class="label label-stop">Taken down</span>' : "",

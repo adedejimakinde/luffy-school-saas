@@ -141,6 +141,14 @@ def post_for_staff(actor, school, post_id):
     return (post, here) if here.reads(post.subject_id, post.class_group_id) else None
 
 
+def newest_class(here: Reach, term, class_ids):
+    """The class with the newest post up that this person reads, or None. Teachers have several."""
+    recent = Post.objects.filter(term=term, class_group_id__in=class_ids, removal__isnull=True)
+    # Enough to find one of theirs past other subjects' posts to the same classes.
+    rows = recent.order_by("-id").values_list("subject_id", "class_group_id")[:200]
+    return next((group for subject, group in rows if here.reads(subject, group)), None)
+
+
 def placement_in(student_id, term):
     return ClassPlacement.objects.filter(student_membership_id=student_id, term=term).first()
 
@@ -171,6 +179,7 @@ __all__ = [
     "arms_to_post_to",
     "current_term",
     "is_staff_here",
+    "newest_class",
     "open_classes",
     "placement_in",
     "post_for_child",

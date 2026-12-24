@@ -105,7 +105,7 @@ export async function mount(root, {
       const overview = await api.fetchOverview({ fetchImpl });
       if (!overview.ok) return overview;
       const { classes } = overview.body;
-      const chosen = classes.find((c) => c.id === (id || classId)) || classes[0];
+      const chosen = classes.find((c) => c.id === (id || classId || overview.body.newest_class)) || classes[0];
       const list = chosen ? await api.fetchPosts({ classId: chosen.id, fetchImpl }) : { ok: true, body: { posts: [], more: false } };
       if (!list.ok) return list;
       return () => {

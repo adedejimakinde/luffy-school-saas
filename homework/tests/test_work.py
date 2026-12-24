@@ -2,8 +2,9 @@
 
 from datetime import timedelta
 
-from homework import work
-from homework.models import DueChange, Post, Submission
+from homework import access, work
+from homework.models import DueChange, Post, PostRemoval, Submission
+from schools.tests.tenants import connected_to
 
 from . import base
 
@@ -104,6 +105,36 @@ class WhoSeesWhatTests(base.HomeworkSetUp):
             self.assertEqual(self.staff_ask("get", path, user).status_code, 404)
         for user in (self.their_teacher, self.their_principal):
             self.assertEqual(self.staff_ask("get", path, user, school=self.grace).status_code, 404)
+
+    def test_another_schools_people_open_nothing_here_even_with_the_exact_link(self):
+        """On St Mary's own address, with St Mary's own ids, as people who have all this at Grace.
+
+        Two layers, and both are asked: `SchoolAccessMiddleware` refuses the address itself, the
+        same for an id nobody has, and this app's own check says no without it."""
+        self.posted(school=self.grace)
+        lesson = self.ok(self.lesson_file(self.teacher), 201)["key"]
+        a = self.posted(answer_by="upload", files=[{"key": lesson, "name": "Notes.pdf"}])
+        self.ok(self.send_in(self.ada_mother, self.ada, a, files=self.photos(self.ada_mother)), 201)
+        photo = self.file_key(self.rows(Submission)[0])
+
+        for user in (self.their_teacher, self.their_principal):
+            for path in ("", f"posts/?class_id={self.jss2a}", f"posts/{a}/", f"posts/{a}/pupils/{self.ada.pk}/",
+                         f"posts/{a}/ca/", f"files/{lesson}/", f"files/{photo}/"):
+                with self.subTest(user=user.username, path=path):
+                    self.assertEqual(self.staff_ask("get", path, user).status_code, 403)
+            for path, payload in ((f"posts/{a}/take-down/", None), (f"posts/{a}/return/", {"pupils": None}),
+                                  (f"posts/{a}/due/", {"due": self.due_in(days=9)})):
+                with self.subTest(user=user.username, path=path):
+                    self.assertEqual(self.staff_ask("post", path, user, payload).status_code, 403)
+            self.assertEqual(self.staff_ask("get", "posts/999999/", user).status_code, 403)
+            with connected_to(self.stmarys):
+                self.assertIsNone(access.post_for_staff(user, self.stmarys, a))
+                self.assertIsNotNone(access.post_for_staff(self.teacher, self.stmarys, a))
+        for path in ("", f"children/{self.ada.pk}/", f"children/{self.ada.pk}/posts/{a}/",
+                     f"files/{lesson}/", f"files/{photo}/"):
+            with self.subTest(parent=path):
+                self.assertEqual(self.home_ask("get", path, self.their_parent).status_code, 403)
+        self.assertEqual(self.rows(PostRemoval), [])
 
 
 class LateTests(base.HomeworkSetUp):

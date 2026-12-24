@@ -22,6 +22,7 @@
 .hw-form p, .hw-form h2 { margin: 0; }
 .hw-form button[type="submit"] { width: 100%; }
 .hw-narrow { max-width: 24rem; }
+.hw-narrow + [data-part="list"] { margin-top: 16px; }
 .hw-back { display: inline-flex; align-items: center; min-height: var(--control); }
 .hw-history { margin: 16px 0 0; padding-left: 20px; color: var(--muted); font-size: var(--small); }
 .hw-form [data-part] { display: grid; gap: 16px; }

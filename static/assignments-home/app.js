@@ -23,6 +23,8 @@ export async function mount(root, {
   const drafts = makeDrafts(store);
   let home = null;
   let tab = "due";
+  /** The list on the screen, so a tab changes at once and asks the server nothing. */
+  let list = null;
   let open = null; // { child, id, post, known, unsure }
   let form = { text: "", open: false, sending: false, problem: "" };
   let turn = 0;
@@ -64,6 +66,8 @@ export async function mount(root, {
 
   const drawPost = (note = "") => show(postPage({ post: open.post, form: { ...form, files: tray.files, max: MAX_FILES, busy: tray.busy }, note }));
 
+  const drawList = () => show(listPage({ home, child: list.child, items: list.items, tab }));
+
   /** Draw what the address says. */
   const go = async () => {
     const mine = ++turn;
@@ -84,7 +88,8 @@ export async function mount(root, {
       if (mine !== turn) return null;
       if (!answer.ok) return failed(answer);
       open = null;
-      return show(listPage({ home, child: answer.body.child, items: answer.body.items, tab }));
+      list = answer.body;
+      return drawList();
     }
     const answer = await api.fetchPost({ child: child.id, post: postId, fetchImpl });
     if (mine !== turn) return null;
@@ -167,7 +172,7 @@ export async function mount(root, {
     child: (hit) => { place.hash = `#${hit.dataset.child}`; },
     tab: (hit) => {
       tab = hit.dataset.tab;
-      return go();
+      return drawList();
     },
     replace: () => {
       form.open = true;

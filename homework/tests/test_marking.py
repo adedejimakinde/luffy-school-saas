@@ -114,6 +114,19 @@ class MarkingTests(base.HomeworkSetUp):
         theirs = self.ok(self.staff_ask("get", "", self.their_teacher, school=self.grace))
         self.assertEqual([c["name"] for c in theirs["classes"]], ["JSS 2A"])
 
+    def test_the_page_opens_on_the_class_with_the_newest_post_they_may_read(self):
+        def opens(user, school=None):
+            return self.ok(self.staff_ask("get", "", user, school=school))["newest_class"]
+
+        self.posted(school=self.grace)
+        self.assertIsNone(opens(self.principal))
+        self.posted()
+        newest = self.posted(self.other_teacher, class_id=self.jss2b)
+        self.assertEqual((opens(self.principal), opens(self.teacher)), (self.jss2b, self.jss2a))
+        self.ok(self.staff_ask("post", f"posts/{newest}/take-down/", self.other_teacher))
+        self.assertEqual(opens(self.principal), self.jss2a)
+        self.assertEqual(opens(self.their_teacher, self.grace), self.their_class)
+
     def home_keep(self, method, path):
         """The staff route again, with the login and the choice this client has."""
         return self._ask(method, base.STAFF + path, None, None, None, keep=True)

@@ -48,7 +48,8 @@ Checked on 24 December 2026 against `main` (after #416) and the open pull reques
 - A pupil's arm is the one they are placed in for the term of the post.
 - Every "no" about somebody else's post, work or file is the same **404**, which does not
   say whether it exists. Another school's rows and files are in another schema, so the
-  exact link finds nothing.
+  exact link finds nothing; and somebody from another school on this one's address is
+  refused there (403) before any of this is asked.
 
 ## Notes, assignments, home activities
 
@@ -177,7 +178,43 @@ Every table but the two marked is append-only, held by a trigger as well as the 
 
 People are bare ids with the name they had copied beside them, as in `fileshare`.
 
-<!-- controls -->
+## Tests, and the controls run on them
+
+`homework/tests/` for the rules, with two schools in every test; `tests/js/assignments.test.js`
+for the pages; `tests/ui/assignments.test.js`, which walks it in a real browser at 360px: a
+teacher sets an assignment, a pupil adds two photos through a reload and a dropped connection
+and submits, the teacher marks and returns, the parent sees the mark.
+
+Each rule below was broken on purpose, its test seen to fail, and the rule put back.
+
+| Rule | What was broken | The test that went red |
+| --- | --- | --- |
+| A teacher posts only to subjects and arms they teach | the subject looked up without asking who teaches it; then the arm | `test_a_teacher_posts_only_to_the_arms_and_subjects_they_teach` |
+| A primary class teacher posts to their own arm, and no other | primary left out of "class teacher enters"; then every arm of the section allowed | `test_a_primary_class_teacher_posts_every_subject_to_their_own_arm_and_no_other` |
+| Nursery has no marks | the refusal removed (the table's own constraint still stopped it) | `test_nursery_has_notes_and_home_activities_and_no_marks` |
+| A pupil sees their own arm only, a parent their own children's | posts not narrowed by arm | `test_a_pupil_has_only_their_own_arm_and_their_own_work`, `test_a_parent_has_only_their_own_childrens_arms` |
+| A parent has only their own children | any child's id accepted | `test_a_parent_has_only_their_own_childrens_arms` |
+| A photo of work is its own pupil's, its teacher's and the office's | whose work it is not asked at home; the class not asked for staff | `WhoSeesWhatTests` |
+| Another school's people open nothing, with the exact link | this app's own check reads a role at any school | `test_another_schools_people_open_nothing_here_even_with_the_exact_link` |
+| Late work refused when off, marked late when on | the due time not asked; then nothing marked late | `test_after_the_due_time_work_is_refused_when_late_is_off_and_marked_late_when_on` |
+| Every version kept, the latest marked | only the last version read; then a mark taken for any version | `test_every_version_is_kept_and_the_teacher_marks_the_latest` |
+| No replacing once marked, where late work is allowed | the check removed | `test_until_the_due_time_or_until_marked_where_late_work_is_allowed` |
+| A mark is unseen until it is returned | every mark shown | `test_nobody_at_home_sees_a_mark_until_it_is_returned` |
+| Send to CA scales, and rounds a half up | the raw mark sent; then Python's `round()` | `test_marks_are_scaled_rounded_half_up_and_written_only_when_sent`, `test_a_half_goes_up` |
+| Oyo: School test or Teacher test only | the part not asked | `test_an_oyo_school_sends_to_the_school_test_or_the_teacher_test_and_no_other_part` |
+| Old and new shown, a replace needs its yes, what is sent is what was shown | the yes not asked; then a stale preview accepted | `test_the_old_and_the_new_are_shown_and_a_replace_needs_its_own_yes`, `test_what_is_sent_is_what_was_shown` |
+| Nothing goes into CA until it is sent | the preview writes | `test_marks_are_scaled_rounded_half_up_and_written_only_when_sent` |
+| File size and type | each check removed | `test_a_file_too_big_is_refused_before_it_is_read`, `test_photos_and_pdfs_by_their_own_bytes_and_nothing_else` |
+| The submissions allowance, apart from the school's 2 GB | the check removed; then one sum for both | `test_full_submissions_refuse_photos_and_block_nothing_else` |
+| Work not marked and returned is never deleted | age alone decides | `WhenItGoesTests` |
+| A pupil's home sign-in pauses and locks | the pause and lock not asked | `GuessingAtOnePupilTests` |
+| Tries at home never touch the exam door | one counter for both | `GuessingFromOnePlaceTests` |
+| The 80% notice is the principal's | shown to everybody | `test_home_tells_the_principal_alone_from_eighty_percent` |
+
+Measured on 24 December 2026 in a browser held to 400 kbit/s with 400 ms of delay and nothing
+cached: open the page, sign in, open an assignment, send two photos (about 2 MB each from the
+camera) and submit took **25 seconds**, not counting the time to take them.
+
 ## Out of scope
 
 - Editing a post's words, files or maximum mark (take it down and post again).
