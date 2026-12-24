@@ -907,6 +907,9 @@ class CardIndexOut(Schema):
     #: Files the school has shared with this parent and they have not opened
     #: (`fileshare`): the page's link to them says how many.
     unread_files: int = 0
+    #: A teacher has posted something for one of their classes this term (`homework`):
+    #: the page links to it.
+    has_assignments: bool = False
     #: Within fourteen days of this login's first sign-in
     #: (`onboarding.first.in_first_days()`): the page opens with a short
     #: welcome that says what this family can see. Read off the user row the
@@ -1481,8 +1484,9 @@ def card_index(request):
     """
     from fileshare.shares import unread_by
     from home.dashboard import first_name
+    from homework.door_link import is_used
     from onboarding.first import in_first_days
-    from timetable.publish import family_has_one
+    from timetable.publish import children_of, family_has_one
 
     school = _school_of(request)
     mine = _children_of(request.user, school)
@@ -1501,6 +1505,7 @@ def card_index(request):
         children=children,
         has_timetable=bool(children) and family_has_one(request.user, school),
         unread_files=unread_by(request.user, school) if children else 0,
+        has_assignments=bool(children) and is_used([g.pk for _, g in children_of(request.user, school) if g]),
         first_days=welcome,
         first_name=first_name(request.user) if welcome else "",
     )

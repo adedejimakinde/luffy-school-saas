@@ -18,12 +18,14 @@ export function fitted(width, height, side = LONG_SIDE) {
   return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
 }
 
-export async function smaller(file, { decode = globalThis.createImageBitmap, canvas = () => document.createElement("canvas") } = {}) {
+export async function smaller(file, {
+  decode = globalThis.createImageBitmap, canvas = () => document.createElement("canvas"), side = LONG_SIDE, enough = SMALL_ENOUGH,
+} = {}) {
   const sendable = file.type === "image/jpeg" || file.type === "image/png";
-  if (!isPicture(file) || !decode || (sendable && file.size <= SMALL_ENOUGH)) return file;
+  if (!isPicture(file) || !decode || (sendable && file.size <= enough)) return file;
   try {
     const picture = await decode(file, { imageOrientation: "from-image" });
-    const { width, height } = fitted(picture.width, picture.height);
+    const { width, height } = fitted(picture.width, picture.height, side);
     const drawn = Object.assign(canvas(), { width, height });
     const pen = drawn.getContext("2d");
     pen.fillStyle = "white";

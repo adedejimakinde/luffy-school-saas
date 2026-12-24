@@ -117,6 +117,9 @@ const PAGES = [
   ]],
   ["cf-shared-form", "cfc.teacher", `${CF}/shared/`, [["cf-shared-form-open", click('[data-action="send"]')]]],
   ["cf-shared-family", "cfc.parent", `${CF}/shared/family/`],
+  ["cf-assignments", "cfc.teacher", `${CF}/assignments/`],
+  ["cf-assignments-form", "cfc.teacher", `${CF}/assignments/#new`],
+  ["cf-assignments-home", "cfc.parent", `${CF}/assignments/mine/`],
   ["cf-subject-teachers", "cfc.principal", `${CF}/subject-teachers/`],
   ["cf-start-principal", "cfc.principal", `${CF}/start/`],
   ["cf-website-editor", "cfc.principal", `${CF}/website/`, [

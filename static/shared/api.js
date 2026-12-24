@@ -29,7 +29,7 @@ export function classify({ status, body }) {
   return { ok: false, refusal: refusalFor(status, body) };
 }
 
-async function ask(act) {
+export async function ask(act) {
   try {
     return classify(await act());
   } catch {
@@ -47,13 +47,16 @@ export const sendShare = ({ payload, fetchImpl = fetch }) => ask(() => postJson(
 export const remind = ({ id, fetchImpl = fetch }) => ask(() => postJson(`${BASE}sent/${id}/remind/`, {}, { fetchImpl }));
 export const withdraw = ({ id, fetchImpl = fetch }) =>
   ask(() => postJson(`${BASE}sent/${id}/withdraw/`, {}, { fetchImpl }));
-export const fetchUpload = ({ key, fetchImpl = fetch }) => ask(() => getJson(`${BASE}uploads/${key}/`, { fetchImpl }));
-export const dropUpload = ({ key, fetchImpl = fetch }) => ask(() => deleteJson(`${BASE}uploads/${key}/`, { fetchImpl }));
+/** `base` is another feature's address with the same three routes under it (`assignments/files.js`). */
+export const fetchUpload = ({ key, base = BASE, fetchImpl = fetch }) =>
+  ask(() => getJson(`${base}uploads/${key}/`, { fetchImpl }));
+export const dropUpload = ({ key, base = BASE, fetchImpl = fetch }) =>
+  ask(() => deleteJson(`${base}uploads/${key}/`, { fetchImpl }));
 
 /** One file, as the whole body of the request, so the server knows its size before it reads any. */
-export function uploadFile({ blob, fetchImpl = fetch }) {
+export function uploadFile({ blob, base = BASE, fetchImpl = fetch }) {
   const put = async (refresh) => {
-    const response = await fetchImpl(`${BASE}uploads/`, {
+    const response = await fetchImpl(`${base}uploads/`, {
       method: "PUT",
       headers: {
         "Content-Type": "application/octet-stream",

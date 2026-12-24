@@ -178,6 +178,8 @@ asks for a register and not for marks.
 | WASSCE and UTME practice modes | no | no | yes | yes |
 | Online admissions (`docs/admissions.md`) | yes | yes | yes | yes |
 | Shared files (`docs/file-share.md`) | yes | yes | yes | yes |
+| Notes (`docs/assignments.md`) | yes, and home activities | yes | yes | yes |
+| Assignments, with marks that can go into CA | no | yes | yes | yes |
 
 ## Who sees what
 

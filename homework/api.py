@@ -46,8 +46,6 @@ router = Router(auth=session_auth)
 
 PAGE = 20
 FILES = "/api/assignments/files/"
-#: Told to the principal from here on, on this page and on Home.
-NEARLY_FULL = 0.8
 
 
 class SubjectOut(Schema):
@@ -287,7 +285,7 @@ def _s(n, one, many=None):
 def storage_notice(school) -> str:
     """What the principal is told once the space for pupils' work is 80% full, or ""."""
     used, quota = service.usage(SUBMISSIONS_POOL)["bytes"], service.quota_for(school, SUBMISSIONS_POOL)
-    if not quota or used < NEARLY_FULL * quota:
+    if not uploads.nearly_full(used, quota):
         return ""
     said = f"The space for pupils' work is {min(100, used * 100 // quota)}% full ({service.said_size(used)} of {service.said_size(quota)})."
     if used >= quota:

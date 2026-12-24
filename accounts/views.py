@@ -104,11 +104,16 @@ def _door_brand(request) -> dict:
     to anybody, because the host is already the school's own public address.
     """
     from cbt.door_link import cbt_is_on
+    from homework.door_link import is_used
     from schools.brand import classnode_href, for_request
 
     brand = for_request(request, door=True)
-    # "Take a test": only on a school's own host, where `/sit/` is its own exam door.
-    return {"door": True, "brand": brand, "classnode_href": classnode_href(), "take_a_test": bool(brand) and cbt_is_on()}
+    # "Take a test" and "Assignments": only on a school's own host, where `/sit/` is its own
+    # exam door and `/assignments/mine/` its pupils' own.
+    return {
+        "door": True, "brand": brand, "classnode_href": classnode_href(),
+        "take_a_test": bool(brand) and cbt_is_on(), "assignments": bool(brand) and is_used(),
+    }
 
 
 #: The roll page's own modules.

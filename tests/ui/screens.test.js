@@ -394,6 +394,30 @@ export const SCREENS = [
     steps: [["shared-primary-teacher-form", '[data-action="send"]']],
   },
   { name: "shared-family", as: "sunrise.uishaparent", url: `${SUNRISE}/shared/family/`, widths: [320, 390] },
+  // Notes and assignments (docs/assignments.md): a class's list, the form, one with its pupils,
+  // one pupil's work and Send to CA; and a parent's list, one still due and one returned.
+  // Opened by name, not as the first: assignments.test.js posts one of its own beside this.
+  {
+    name: "assignments", as: "sunrise.uihwkteacher", url: `${SUNRISE}/assignments/`, widths: [320, 390],
+    steps: [["assignments-post", 'a:has-text("Word problems")', '[data-state="post"]'], ["assignments-pupil", 'a:has-text("Start marking")', '[data-state="pupil"]']],
+  },
+  { name: "assignments-form", as: "sunrise.uihwkteacher", url: `${SUNRISE}/assignments/#new`, widths: [320, 390] },
+  {
+    name: "assignments-ca", as: "sunrise.uihwkteacher", url: `${SUNRISE}/assignments/`, widths: [320, 390],
+    steps: [
+      ["assignments-ca-post", 'a:has-text("Word problems")', '[data-state="post"]'],
+      ["assignments-ca-open", 'a:has-text("Send to CA")', '[data-form="ca-preview"]'],
+      ["assignments-ca-preview", 'main button[type="submit"]', 'h2:has-text("What will happen")'],
+    ],
+  },
+  {
+    name: "assignments-home", as: "sunrise.uihwkparent", url: `${SUNRISE}/assignments/mine/`, widths: [320, 390],
+    steps: [["assignments-home-returned", '[data-tab="returned"]'], ["assignments-home-mark", 'a:has-text("Word problems")', '[data-part="result"]']],
+  },
+  {
+    name: "assignments-home-due", as: "sunrise.uihwkparent", url: `${SUNRISE}/assignments/mine/`, widths: [320, 390],
+    steps: [["assignments-home-form", 'a:has-text("Exercise 7")', '[data-form="work"]']],
+  },
   // Exam slips: the principal's, with the officer form and a print's second tap; the
   // administrator prints too and names nobody.
   {
@@ -1038,7 +1062,7 @@ describe("every page, at every width", () => {
           if (screen.site) await loadEverything(page);
           problems.push(...(await check(page, width, screen.name, screen.site)));
 
-          for (const [name, selector] of screen.steps || []) {
+          for (const [name, selector, ready] of screen.steps || []) {
             const target = page.locator(selector).first();
             // The previous tap's page can still be drawing from its fetch when
             // `settle()` returns (the fees class did, once, on CI), so give the
@@ -1056,6 +1080,8 @@ describe("every page, at every width", () => {
               assert.fail(`${screen.name}: nothing to tap for ${name} (${selector}) at ${width}px`);
             }
             await target.click();
+            // A page that follows its own `#` is idle until its fetch starts: say what to wait for.
+            if (ready) await page.locator(ready).first().waitFor();
             await settle(page);
             problems.push(...(await check(page, width, name)));
           }

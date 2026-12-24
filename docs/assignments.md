@@ -78,7 +78,8 @@ A post goes to one class arm and one subject, for the current term.
 - **Late work off** (the default): work is taken up to and including the due time, and
   refused after. **Late work on**: work is taken until it is marked, and what comes after
   the due time is marked late. Whether it is late is decided by the server's clock when
-  the work arrives and is written on the row.
+  the work arrives and is written on the row. If the teacher later moves the due date past
+  it, it stops counting as late: they gave the class that time.
 - A pupil can replace their work while it would still be taken. Every version is kept
   as its own row and none is changed. The latest is the one the teacher marks.
 - With late work off, a version already marked can still be replaced before the due time.
@@ -89,7 +90,11 @@ A post goes to one class arm and one subject, for the current term.
   300 to 400 KB each). They go up as they are chosen, one at a time.
 - **Nothing says "submitted" until the server has answered that it has it.** If the
   network drops, the page says so in words and keeps the typed answer and the photos for
-  another try.
+  another try. After a lost answer it looks at what the server has before sending again,
+  so one press never makes two versions.
+- What was typed, and which photos are up already, live through a reload of the page: a
+  phone short of memory reloads it when the camera opens. Signing out forgets both.
+- The lists at home are the current term's.
 
 ## Marking and returning
 
@@ -122,8 +127,8 @@ admission number and the PIN on this term's exam slip.
 
 - **They stay signed in for 30 days** on that phone (`HOMEWORK_SIGNED_IN_DAYS`). It ends
   sooner if they sign out, the school prints them a new PIN, the term changes or they
-  leave the school. The cookie is for `/assignments/mine/` alone, is unreadable to scripts,
-  and only a digest of it is kept.
+  leave the school. The cookie is sent to `/api/assignments/home/` and nowhere else, is unreadable
+  to scripts, and only a digest of it is kept.
 - **Wrong PINs, per pupil**: after 5 wrong tries that pupil's home sign-in pauses for 15
   minutes, and after 20 in 24 hours it stays locked until the school prints a new PIN.
   This is counted for the pupil, whichever phone or network the tries came from.
@@ -132,6 +137,16 @@ admission number and the PIN on this term's exam slip.
   out of an exam from home. A phone already signed in stays signed in.
 - Every refusal is the same sentence, for a number nobody has, a wrong PIN, a pause and a
   lock, so the page tells a guesser nothing.
+
+## The pages
+
+- `/assignments/` for staff, the one new menu entry: a class at a time, with counts of
+  submitted, late and not submitted; the form; one assignment with its pupils; one pupil's
+  work with its mark; Send to CA. It follows the section switcher.
+- `/assignments/mine/` for pupils and parents, with Due, Submitted, Returned and Notes.
+  Linked from the school's own sign-in pages once a teacher there has posted this term, and
+  from a parent's Report cards page once their own child's arm has something.
+- Both are inside the 170 KB every page is held to (`tests/test_budget.py`).
 
 ## Storage
 
@@ -162,6 +177,7 @@ Every table but the two marked is append-only, held by a trigger as well as the 
 
 People are bare ids with the name they had copied beside them, as in `fileshare`.
 
+<!-- controls -->
 ## Out of scope
 
 - Editing a post's words, files or maximum mark (take it down and post again).

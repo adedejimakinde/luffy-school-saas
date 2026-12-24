@@ -11,7 +11,7 @@ import pages
 from schools.hosts import sign_in_host
 
 #: Every module each page loads, entry point last. `pages.import_map()` says why.
-_BOTH = ("web/html.js", "web/http.js", "shared/api.js", "shared/received.js")
+_BOTH = ("web/html.js", "web/http.js", "shared/api.js", "shared/words.js", "shared/received.js")
 SHARED_MODULES = (*_BOTH, "shared/photo.js", "shared/send.js", "shared/sent.js", "shared/app.js")
 FAMILY_MODULES = (*_BOTH, "shared-family/app.js")
 

@@ -56,7 +56,7 @@ CACHE_SECONDS = 5 * 60
 
 #: Bumped when the shape of the facts changes, so a deploy never reads a
 #: cached copy written by the code before it.
-VERSION = 4
+VERSION = 5
 
 #: The crest is stored as a 256px square (`results.look.CREST_SIDE`). The
 #: header draws it at 56px; this is twice that, for a sharp phone screen, and a
@@ -258,6 +258,10 @@ SELECT json_build_object(
         SELECT key FROM files_storedfile
         WHERE slot = 'crest' AND state = 'ready' AND schema_name = current_schema()
         LIMIT 1
+    ),
+    'pupils_work_bytes', (
+        SELECT coalesce(sum(bytes), 0) FROM files_storedfile
+        WHERE kind = 'submission_file' AND state = 'ready' AND schema_name = current_schema()
     ),
     'crest', (
         SELECT encode(crest, 'base64') FROM results_reportcardsettings

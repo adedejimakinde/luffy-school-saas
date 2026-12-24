@@ -1,0 +1,32 @@
+/*
+ * `/assignments/` and `/assignments/mine/`: what `shared/shared.css` does not already lay
+ * out. Colour, type, buttons and labels are `web/design.css`'s.
+ */
+.hw-card { margin: 16px 0 0; }
+.hw-text { white-space: pre-line; overflow-wrap: anywhere; }
+.hw-rows { list-style: none; margin: 0; padding: 0; }
+.hw-rows > li + li { border-top: 1px solid var(--divider); }
+.hw-row { display: grid; gap: 4px; min-height: var(--control); padding: 12px 0; color: var(--text); text-decoration: none; }
+.hw-row:hover .hw-title { color: var(--brand); }
+.hw-title { font-weight: 700; overflow-wrap: anywhere; }
+.hw-row > span:not(.hw-split) { display: block; }
+.hw-form .sf-tick + .sf-tick { margin-top: 8px; }
+.hw-row .label { margin-right: 6px; }
+.hw-split { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.hw-split > * { min-width: 0; margin: 0; }
+.hw-mark { font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.hw-photos { display: grid; gap: 12px; list-style: none; margin: 0 0 12px; padding: 0; }
+.hw-photos img { display: block; width: 100%; height: auto; border: 1px solid var(--border); border-radius: var(--radius); }
+.hw-photos a { overflow-wrap: anywhere; }
+.hw-form { display: grid; gap: 16px; }
+.hw-form p, .hw-form h2 { margin: 0; }
+.hw-form button[type="submit"] { width: 100%; }
+.hw-narrow { max-width: 24rem; }
+.hw-back { display: inline-flex; align-items: center; min-height: var(--control); }
+.hw-history { margin: 16px 0 0; padding-left: 20px; color: var(--muted); font-size: var(--small); }
+.hw-form [data-part] { display: grid; gap: 16px; }
+.hw-form [data-part="files"] { gap: 8px; }
+.problem button { margin-left: 4px; }
+@media (min-width: 640px) {
+  .hw-form button[type="submit"] { width: auto; justify-self: start; }
+}

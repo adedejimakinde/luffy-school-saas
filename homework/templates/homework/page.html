@@ -1,0 +1,29 @@
+{% load static shell %}
+{% include "design/doc_open.html" %}
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assignments</title>
+
+{% comment %}
+The title names no school, class or pupil: this is served to whoever opens the address,
+for the reason `homework/views.py` gives.
+{% endcomment %}
+
+{% include "design/head.html" %}
+<link rel="stylesheet" href="{% static 'web/picker.css' %}">
+<link rel="stylesheet" href="{% static 'web/dates.css' %}">
+<link rel="stylesheet" href="{% static 'shared/shared.css' %}">
+<link rel="stylesheet" href="{% static 'assignments/assignments.css' %}">
+<script type="importmap">{{ import_map|safe }}</script>
+<script type="module" defer src="{% static 'assignments/app.js' %}"></script>
+
+{% shell_open "assignments" %}
+    <main id="assignments" data-portal="{{ portal_host }}" data-time-zone="Africa/Lagos">
+      <noscript>
+        <h1>Assignments</h1>
+        <p>This page needs JavaScript. Please turn it on, or ask whoever set
+        up this system for you.</p>
+      </noscript>
+      <p class="state state-loading">Loading&hellip;</p>
+    </main>
+{% shell_close "assignments" %}

@@ -6,6 +6,8 @@ from files.kinds import Kind
 from .models import PostFile, SubmissionFile
 
 MAX_FILES = 5
+#: The principal is told from here on, on `/assignments/` and on Home.
+NEARLY_FULL = 0.8
 
 
 def _on_a_post(keys):
@@ -41,4 +43,10 @@ WORK = Desk(
     again="submit",
 )
 
-__all__ = ["LESSON", "MAX_FILES", "WORK"]
+
+def nearly_full(used: int, quota: int) -> bool:
+    """Whether the space for pupils' work has reached the point the principal is told at."""
+    return bool(quota) and used >= NEARLY_FULL * quota
+
+
+__all__ = ["LESSON", "MAX_FILES", "NEARLY_FULL", "WORK", "nearly_full"]

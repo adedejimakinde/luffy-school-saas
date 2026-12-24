@@ -39,7 +39,10 @@ from attendance.absences import VIEWING_ROLES as SCHOOL_ATTENDANCE_ROLES
 from attendance.services import MARKING_ROLES as REGISTER_ROLES
 from fees.authority import READING_ROLES as FEE_READING_ROLES
 from fees.authority import WRITING_ROLES as FEE_KEEPING_ROLES
+from files import service
+from files.kinds import SUBMISSIONS_POOL
 from gradebook.services import MARK_ENTERING_ROLES
+from homework.uploads import nearly_full
 from results import services as chain
 from results.comments_api import VIEWING_ROLES as REMARK_ROLES
 from schools.sections import ALL, NURSERY, SECONDARY, child_word, group_of, levels
@@ -779,6 +782,23 @@ def attention(facts, scope: Scope, school, user, today, term, week) -> list:
             "title": f"{plural(invited['n'], 'staff invitation')} not accepted",
             "detail": f"Oldest sent {days_ago(_at(invited['oldest']), today)}",
             "chip": _chip("brand", "i-clock", "Pending"),
+        })
+
+    # Told to the principal from 80% (`homework.uploads`): nothing of theirs is lost, but new
+    # photos are refused once it is full.
+    used, quota = facts["people"].get("pupils_work_bytes") or 0, service.quota_for(school, SUBMISSIONS_POOL)
+    if scope.may({Role.PRINCIPAL}) and nearly_full(used, quota):
+        full = used >= quota
+        items.append({
+            "key": "pupils-work",
+            "icon": "i-marks",
+            "href": "/assignments/",
+            "title": f"The space for pupils' work is {min(100, used * 100 // quota)}% full",
+            "detail": (
+                "New photos of work are being refused. Typed answers still come in" if full
+                else "Photos go 30 days after work is returned, so ask teachers to return what is marked"
+            ),
+            "chip": _chip("stop", "i-alert", "Full") if full else _chip("warn", "i-clock", "Nearly full"),
         })
 
     if not school.contact_email and scope.may(SETUP_ROLES):

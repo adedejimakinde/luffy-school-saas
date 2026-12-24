@@ -17,10 +17,11 @@ from schools.hosts import sign_in_host
 STAFF_MODULES = (
     "web/html.js",
     "web/http.js",
-    "web/classes.js",
     "web/picker.js",
     "web/dates.js",
+    "shared/api.js",
     "shared/photo.js",
+    "shared/words.js",
     "assignments/files.js",
     "assignments/api.js",
     "assignments/post.js",
@@ -31,7 +32,9 @@ STAFF_MODULES = (
 HOME_MODULES = (
     "web/html.js",
     "web/http.js",
+    "shared/api.js",
     "shared/photo.js",
+    "shared/words.js",
     "assignments/files.js",
     "assignments-home/api.js",
     "assignments-home/states.js",
