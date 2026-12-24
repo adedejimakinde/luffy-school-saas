@@ -87,6 +87,24 @@ class SigningInTests(base.HomeworkSetUp):
         with connected_to(self.stmarys):
             self.assertIsNone(door.pupil_of(self.stmarys, token))
 
+    def test_another_website_cannot_send_work_in_with_the_pupils_cookie(self):
+        """The cookie is the credential, so a write is refused without this page's own token."""
+        for school, child, group, parent in (
+            (None, self.ada, self.jss2a, self.ada_mother), (self.grace, self.ngozi, self.their_class, self.their_parent),
+        ):
+            with self.subTest(school=school):
+                post_id = self.posted(school=school)
+                self.signed_in(child, group, school=school)
+                cookie = self.client.cookies[COOKIE].value
+                self.client = self.client_class(enforce_csrf_checks=True)
+                self.client.cookies[COOKIE] = cookie
+                self.assertEqual(self.here(school=school), 200, "it is the pupil's own phone")
+                self.assertEqual(self.send_in(None, child, post_id, school=school).status_code, 403)
+                self.assertEqual(self.photo(school=school).status_code, 403)
+                self.assertEqual(self.knock(child.reference, WRONG, school=school).status_code, 403)
+                self.assertEqual(self.versions(post_id, child, school), [])
+                self.client = self.client_class()
+
     def test_a_parent_signed_in_is_a_parent_whatever_cookie_the_phone_holds(self):
         self.signed_in(self.bola, self.jss2a)
         self.client.force_login(self.ada_mother)

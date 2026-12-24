@@ -208,6 +208,7 @@ Each rule below was broken on purpose, its test seen to fail, and the rule put b
 | The submissions allowance, apart from the school's 2 GB | the check removed; then one sum for both | `test_full_submissions_refuse_photos_and_block_nothing_else` |
 | Work not marked and returned is never deleted | age alone decides | `WhenItGoesTests` |
 | A pupil's home sign-in pauses and locks | the pause and lock not asked | `GuessingAtOnePupilTests` |
+| A pupil's writes need this page's own token (CSRF) | the check switched off | `test_another_website_cannot_send_work_in_with_the_pupils_cookie` |
 | Tries at home never touch the exam door | one counter for both | `GuessingFromOnePlaceTests` |
 | The 80% notice is the principal's | shown to everybody | `test_home_tells_the_principal_alone_from_eighty_percent` |
 

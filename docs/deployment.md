@@ -313,8 +313,11 @@ bytes are **on the server's data volume, never in Postgres**:
 - **Sending**: Django decides who may have a file (the school's own schema,
   public or the school's office only) and answers with `X-Accel-Redirect`;
   Caddy's `handle_response` sends it. Gunicorn never streams a file.
-- **Quota**: 1 GB per school by default, changed per school on the platform
-  page (`/platform/`, "Storage"), which also shows each school's total.
+- **Quota**: 2 GB per school by default (`FILES_DEFAULT_QUOTA_BYTES`), changed per
+  school on the platform page (`/platform/`, "Storage"), which also shows each school's
+  total. Pupils' submitted work has a separate 2 GB for each school
+  (`FILES_SUBMISSIONS_QUOTA_BYTES`, the same for all), so plan the disk for both
+  (docs/assignments.md).
 - **The disk**: `manage.py check_storage` runs hourly (`deploy/cron/classnode`),
   writes a line to `/var/log/classnode-storage.log`, and past **70%** emails
   `OPS_ALERT_EMAIL` (hello@ the platform's domain) once a day; past **90%**
