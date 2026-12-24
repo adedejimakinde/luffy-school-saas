@@ -67,6 +67,7 @@ from django.utils import timezone
 from accounts import throttling
 from accounts.models import MembershipStatus, Role, SignInScope, User
 from accounts.services import grant_membership
+from schools.sections import SECTIONS
 
 from website import legal
 
@@ -174,6 +175,15 @@ def _extras(data):
     }
 
 
+def _sections(data):
+    """The sections ticked, youngest first. At least one: a school runs something."""
+    ticked = data.getlist("sections") if hasattr(data, "getlist") else (data.get("sections") or [])
+    chosen = [s for s in SECTIONS if s in ticked]
+    if not chosen:
+        raise Refused("Tick each section your school runs.", field="sections")
+    return chosen
+
+
 def _clean(data):
     full_name = " ".join((data.get("full_name") or "").split())
     school_name = " ".join((data.get("school_name") or "").split())
@@ -227,6 +237,7 @@ def start(data, *, address, confirmed_here=None, source=None):
         raise Refused("We could not check that you are a person. Tick the box and try again.")
 
     full_name, school_name, email, password, phone, role = _clean(data)
+    sections = _sections(data)
     extras = _extras(data)
     throttling.record_request(SignInScope.SIGNUP_ADDRESS, address)
     throttling.record_request(SignInScope.SIGNUP_EMAIL, email)
@@ -246,6 +257,7 @@ def start(data, *, address, confirmed_here=None, source=None):
         signup.school_name = school_name
         signup.phone = phone
         signup.role = role
+        signup.sections = sections
         signup.heard_from = extras["heard_from"]
         signup.referral_code = extras["referral_code"]
         for key in SOURCE_FIELDS:
@@ -416,7 +428,9 @@ def _hand_over(signup, school):
     """Make the person who signed up the school's administrator."""
     signup.school = school
     school.contact_email = signup.email
-    school.save(update_fields=["contact_email"])
+    if signup.sections:
+        school.sections = signup.sections
+    school.save(update_fields=["contact_email", "sections"])
     grant_membership(signup.user, school, Role.ADMIN, status=MembershipStatus.ACTIVE)
 
 

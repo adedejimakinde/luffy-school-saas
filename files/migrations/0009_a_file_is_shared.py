@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("files", "0007_a_receipt_for_an_expense"),
+        ("files", "0008_an_applicants_papers"),
     ]
 
     operations = [
@@ -34,6 +34,9 @@ class Migration(migrations.Migration):
                     ("question_image", "Question picture"),
                     ("receipt_photo", "Receipt photo"),
                     ("receipt_pdf", "Receipt PDF"),
+                    ("applicant_photo", "Applicant's photo"),
+                    ("applicant_paper", "Applicant's document, as a photo"),
+                    ("applicant_pdf", "Applicant's document, as a PDF"),
                     ("shared_file", "Shared file"),
                 ],
                 max_length=24,

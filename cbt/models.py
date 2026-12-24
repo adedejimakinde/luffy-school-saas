@@ -199,7 +199,7 @@ class QuestionBank(models.Model):
     """
 
     subject = models.ForeignKey("gradebook.Subject", related_name="question_banks", on_delete=models.PROTECT)
-    level = models.PositiveSmallIntegerField()
+    level = models.SmallIntegerField()
     created_by_id = models.PositiveBigIntegerField()
     created_at = models.DateTimeField(auto_now_add=True)
 

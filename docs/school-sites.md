@@ -393,6 +393,11 @@ Nothing here is a limit on what a theme may look like, only on how it gets there
 
 ## 5. Admissions
 
+> **Built, and changed in the building.** `docs/admissions.md` says what online
+> admissions is now: one form at `/apply/`, the staff page at `/applicants/`,
+> uploads, Turnstile, and an accepted applicant becoming a student. This section
+> and PR 9a and 9b below are kept as the plan it started from.
+
 ### 5.1 Forms
 
 Two forms on the public site, both drawn by the server, both working without

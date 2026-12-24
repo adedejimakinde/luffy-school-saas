@@ -14,6 +14,7 @@ says the dashboard lives on the school's own address.
 
 from django.shortcuts import render
 
+from academics.sections import view_for
 from gradebook import assignments
 from onboarding import first as first_days
 from onboarding import progress as onboarding
@@ -34,7 +35,8 @@ def home_page(request):
     roles = request.school_roles
     if not roles & dashboard.HOME_ROLES:
         return render(request, TEMPLATE, {"state": "not-yours"}, status=403)
-    dash = dashboard.build(facts.load(school), school=school, user=user, roles=roles)
+    view = view_for(request)
+    dash = dashboard.build(facts.load(school), school=school, user=user, roles=roles, view=view)
     # Setup, from `onboarding.progress`: the administrator's next step as a
     # card at the top, until setup is first finished; the principal, while
     # there are no students yet, how far the administrator has got. Never a
@@ -52,9 +54,9 @@ def home_page(request):
         "first": first_days.card_for(request, school, user, roles),
         # The principal's prompt to say who teaches what, read live rather than from
         # the cached facts so it goes the moment the first assignment is made.
-        "assign": not (dash["setup"] or dash["waiting"]) and assignments.prompt_for(roles),
+        "assign": not (dash["setup"] or dash["waiting"]) and view.shows_secondary and not dash["totals_only"] and assignments.prompt_for(roles, school),
         # Last term's subject teachers copied into this one, until the principal looks.
-        "carried": not (dash["setup"] or dash["waiting"]) and assignments.carried_for(roles),
+        "carried": not (dash["setup"] or dash["waiting"] or dash["totals_only"]) and assignments.carried_for(roles),
     })
 
 

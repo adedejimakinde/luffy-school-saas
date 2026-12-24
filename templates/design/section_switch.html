@@ -1,0 +1,9 @@
+{% load static %}{% comment %}
+The section switcher, over every page's content: only where the person works in more
+than one section (`academics.sections.View.choices`). Plain forms, so it needs no script.
+Somebody who works in one of a school's sections is told which. A school with one section
+gets neither, and nothing of this reaches its pages.
+{% endcomment %}{% if sections.choices or sections.names_one %}<link rel="stylesheet" href="{% static 'web/switcher.css' %}">
+{% if sections.choices %}<form class="section-switch" method="post" action="/section/" role="group" aria-label="Section">{% csrf_token %}<input type="hidden" name="next" value="{{ path }}">{% for key, label in sections.choices %}<button type="submit" name="section" value="{{ key }}" aria-pressed="{% if key == sections.chosen %}true{% else %}false{% endif %}">{{ label }}</button>{% endfor %}</form>
+{% else %}<p class="section-now">{{ sections.label }}</p>
+{% endif %}{% endif %}

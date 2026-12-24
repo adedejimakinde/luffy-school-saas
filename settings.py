@@ -210,6 +210,12 @@ TURNSTILE_SECRET_KEY = os.environ.get("TURNSTILE_SECRET_KEY", "").strip()
 TURNSTILE_VERIFY_URL = os.environ.get(
     "TURNSTILE_VERIFY_URL", "https://challenges.cloudflare.com/turnstile/v0/siteverify"
 ).strip()
+
+#: How many online applications one phone number, and one network address, may send to
+#: one school in 24 hours (`admissions.services`). The address's is higher because the
+#: mobile networks here put many families behind one address.
+ADMISSIONS_MAX_PER_PHONE = int(os.environ.get("ADMISSIONS_MAX_PER_PHONE", "5"))
+ADMISSIONS_MAX_PER_ADDRESS = int(os.environ.get("ADMISSIONS_MAX_PER_ADDRESS", "20"))
 #: Whether `/signup/` takes sign-ups at all. On by default; `SIGNUP_OPEN=0`
 #: closes the door without a deploy of code.
 SIGNUP_OPEN = os.environ.get("SIGNUP_OPEN", "1") == "1"
@@ -390,6 +396,10 @@ TENANT_APPS = [
     # log. Its own app because it reads the roll, the placements and the report
     # card's look without any of them depending on it.
     "idcards",
+    # Online admissions (`docs/admissions.md`): the applicants, what was sent and who
+    # moved each one on. Its own app because an applicant is not a student: it reads the
+    # roll and the classes, and nothing that keeps the roll depends on it.
+    "admissions",
     # Files staff share with staff or a class's parents, and who opened them
     # (`docs/file-share.md`). Its own app because it reads the roll, the
     # placements and who teaches what, and none of those may depend on it.

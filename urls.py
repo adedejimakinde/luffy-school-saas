@@ -16,9 +16,13 @@ routing rather than by a check inside a view somebody could forget to add.
 """
 
 from django.urls import path
+from django.views.generic import RedirectView
 
 from api import api
+from academics.section_views import choose_section, section_page, sections_page
 from academics.views import promotion_page, setup_page
+from admissions.public import apply_page, privacy_page, received_page
+from admissions.views import applicants_page
 from accounts.password_views import forgot_password_page, reset_password_page
 from accounts.views import (
     invitation_page,
@@ -73,6 +77,13 @@ urlpatterns = [
     path("", site.home, name="school-site"),
     path("about/", site.about, name="school-site-about"),
     path("admissions/", site.admissions, name="school-site-admissions"),
+    # Online applications (`admissions.public`, `docs/admissions.md`): the form, the
+    # school's privacy notice and the reference afterwards. On the website's terms: no
+    # login read and no cookie set. The older address is one a school's button may name.
+    path("admissions/apply/", RedirectView.as_view(url="/apply/")),
+    path("apply/", apply_page, name="apply"),
+    path("apply/privacy/", privacy_page, name="apply-privacy"),
+    path("apply/received/<str:token>/", received_page, name="apply-received"),
     path("news/", site.news, name="school-site-news"),
     path("gallery/", site.gallery, name="school-site-gallery"),
     path("gallery/<slug:slug>/", site.album, name="school-site-album"),
@@ -142,6 +153,11 @@ urlpatterns = [
     path("welcome/<str:token>/", signup_handoff, name="signup-handoff"),
     path("help/", help_page, name="help"),
     path("setup/", setup_page, name="school-setup"),
+    # School sections (docs/sections.md): what the school runs, one section's own
+    # settings, and the switcher's form.
+    path("setup/sections/", sections_page, name="school-sections"),
+    path("setup/sections/<slug:section>/", section_page, name="school-section"),
+    path("section/", choose_section, name="choose-section"),
     # Subjects, this term's papers and the class teachers: the office's, beside setup.
     path("teaching/", teaching_page, name="teaching"),
     # Who teaches which subject to which class: the principal's, read by the office too.
@@ -155,6 +171,9 @@ urlpatterns = [
     # (academic) and the administrator print; the card's QR code opens `verify/`,
     # a public page on this school's own host that says valid or expired.
     path("id-cards/", id_cards_page, name="id-cards"),
+    # The applicants (`docs/admissions.md`): the principal, the vice principal (academic)
+    # and the administrator, who alone makes one a student.
+    path("applicants/", applicants_page, name="applicants"),
     # Files staff share with staff and parents (`docs/file-share.md`): the staff page, and
     # a parent's own list, linked from `/cards/`. Frames; `/api/shared/` asks who is there.
     path("shared/", shared_page, name="shared"),

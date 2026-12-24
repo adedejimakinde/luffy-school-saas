@@ -88,6 +88,7 @@ class SignupCase(TestCase):
             "password": PASSWORD,
             "website": "",
             "agree": "1",
+            "sections": ["junior", "senior"],
         }
         data.update(overrides)
         return data

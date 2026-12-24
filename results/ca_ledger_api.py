@@ -11,10 +11,11 @@ from ninja import Router, Schema
 
 from academics.models import Term
 from accounts.session import session_auth
+from schools.sections import runs_secondary
 
 from . import ca_ledger, ca_sheets
 from .models import CaExam
-from .national_ca import NationalCaRefused, localdate_text
+from .national_ca import NOT_SECONDARY, NationalCaRefused, localdate_text
 from .national_ca_api import MessageOut, ProblemOut, ReopenOut, UploadOut
 
 router = Router(auth=session_auth)
@@ -115,6 +116,8 @@ def _answer(request, work):
         raise Http404("No CA ledger on this host.")
     if not ca_ledger.may_use(request.user, school):
         return 403, MessageOut(detail=ca_ledger.MAY_NOT_USE)
+    if not runs_secondary(school):
+        return 403, MessageOut(detail=NOT_SECONDARY)
     try:
         return 200, work(school)
     except ca_ledger.NotAllowed as exc:

@@ -49,7 +49,7 @@ from messaging.models import CodeDeliveryOutcome, FakeMessage, Outcome
 from messaging.providers import Outbound, Refused
 from messaging.tests.fake import SendsThroughTheFake
 from schools import crestfield, demo_slugs, quiet
-from schools.crestfield import people, questions
+from schools.crestfield import people, questions, young
 from schools.models import Domain, School
 from schools.tests.tenants import connected_to, make_school
 
@@ -158,8 +158,8 @@ class DemoSchoolTests(OwnFilesRoot, TestCase):
         self.assertTrue(school.sales_demo)
         self.assertEqual(list(Domain.objects.filter(tenant=school).values_list("domain", flat=True)), [DEMO])
         roles = list(Membership.objects.filter(school=school, status=MembershipStatus.ACTIVE).values_list("role", flat=True))
-        self.assertEqual(roles.count(Role.STUDENT), 12 * PER_CLASS)
-        self.assertEqual(roles.count(Role.TEACHER), 15)
+        self.assertEqual(roles.count(Role.STUDENT), (12 + len(young.CLASSES)) * PER_CLASS)
+        self.assertEqual(roles.count(Role.TEACHER), 15 + len(young.TEACHERS))
         for role in (Role.PRINCIPAL, Role.VICE_PRINCIPAL_ACADEMIC, Role.ADMIN, Role.BURSAR):
             self.assertEqual(roles.count(role), 1, role)
         self.assertIsNotNone(school.setup_completed_at, "every setup step holds, so it is written down")
@@ -169,15 +169,20 @@ class DemoSchoolTests(OwnFilesRoot, TestCase):
         from schoolsite.services import live_revision
 
         with schema_context(school.schema_name):
-            states = dict(ResultSheet.objects.values_list("class_group__name", "state"))
+            secondary = {name for name, _ in crestfield.CLASSES}
+            states = dict(
+                ResultSheet.objects.filter(class_group__name__in=secondary).values_list("class_group__name", "state")
+            )
             self.assertEqual(sorted(n for n, s in states.items() if s == "released"), sorted(crestfield.RELEASED))
             self.assertEqual(sorted(n for n, s in states.items() if s == "draft"), sorted(crestfield.OPEN))
-            self.assertEqual(ReleasedCard.objects.count(), len(crestfield.RELEASED) * PER_CLASS)
-            self.assertEqual({c.template for c in ReleasedCard.objects.all()}, {"ogun"})
+            cards = ReleasedCard.objects.filter(class_group_name__in=secondary)
+            self.assertEqual(cards.count(), len(crestfield.RELEASED) * PER_CLASS)
+            self.assertEqual({c.template for c in cards}, {"ogun"})
             # Every paper of every subject each child's class takes.
             papers = sum(len(crestfield.subjects_of(name)) * 4 for name, _ in crestfield.CLASSES)
-            self.assertEqual(Score.objects.count(), papers * PER_CLASS)
-            self.assertEqual(Register.objects.count(), 12 * len(crestfield.term_dates(timezone.localdate())[3]))
+            marks = Score.objects.exclude(assessment__subject__section="primary")
+            self.assertEqual(marks.count(), papers * PER_CLASS)
+            self.assertEqual(Register.objects.count(), (12 + len(young.CLASSES)) * len(crestfield.term_dates(timezone.localdate())[3]))
             self.assertTrue(FeeLedgerEntry.objects.filter(kind="payment").exists())
             self.assertIsNotNone(live_revision(school), "the website is published")
             from cbt.models import ExamPin
@@ -233,6 +238,31 @@ class DemoSchoolTests(OwnFilesRoot, TestCase):
             )
             self.assertFalse(TestRelease.objects.exists())
 
+    def test_its_nursery_and_primary_are_marked_by_their_class_teachers(self):
+        """`schools.crestfield.young`: one primary class released on the Standard card, one
+        waiting for the principal, one still open, and nursery with registers and no results."""
+        from results.models import ReleasedCard, ResultSheet
+
+        self.assertEqual(self.school.sections, ["nursery", "primary", "junior", "senior"])
+        with schema_context(self.school.schema_name):
+            states = dict(
+                ResultSheet.objects.filter(class_group__section__in=["nursery", "primary"]).values_list(
+                    "class_group__name", "state"
+                )
+            )
+            self.assertEqual(sorted(states), ["Primary 1", "Primary 3", "Primary 6"])
+            self.assertEqual([n for n, s in states.items() if s == "released"], list(young.RELEASED))
+            self.assertEqual([n for n, s in states.items() if s == "draft"], list(young.OPEN))
+            cards = list(ReleasedCard.objects.filter(class_group_name__in=young.RELEASED))
+            self.assertEqual(len(cards), PER_CLASS)
+            self.assertEqual({(c.template, c.position_printed) for c in cards}, {("standard", False)})
+            keepers = {self.member(key).user_id for key in ("p1", "p3", "p6")}
+            marks = Score.objects.filter(assessment__subject__section="primary")
+            self.assertEqual(set(marks.values_list("recorded_by_id", flat=True)), keepers)
+            self.assertFalse(Score.objects.filter(assessment__subject__section="nursery").exists())
+            pupils = Membership.objects.filter(school=self.school, reference__isnull=False, role=Role.STUDENT)
+            self.assertTrue(all(name.isascii() for name in pupils.values_list("user__full_name", flat=True)))
+
     def test_two_files_are_shared_one_with_staff_and_one_with_a_class(self):
         from fileshare import shares
         from fileshare.models import FileOpening, Share, ShareEmail
@@ -243,7 +273,7 @@ class DemoSchoolTests(OwnFilesRoot, TestCase):
         with connected_to(self.school):
             circular, practice = Share.objects.order_by("id")
             self.assertEqual((circular.audience, practice.audience), ("all_staff", "parents"))
-            self.assertEqual(circular.recipients.count(), 18, "all nineteen staff but the principal, who sent it")
+            self.assertEqual(circular.recipients.count(), 23, "all twenty four staff but the principal, who sent it")
             self.assertEqual(practice.sender_id, teacher.pk)
             self.assertEqual(practice.audience_label, "Parents of JSS 2A")
             self.assertEqual(FileOpening.objects.filter(file__share=circular).count(), len(shared_files.OPENED_BY))
@@ -314,6 +344,26 @@ class DemoSchoolTests(OwnFilesRoot, TestCase):
                     self.assertEqual(response.status_code, 200, response.content)
                     self.assertEqual(response.json()["student"]["class_name"], crestfield.SIT_DEMO_CLASS)
                     self.assertTrue(response.json()["test"]["calculator"])
+
+    def test_its_applicants_are_at_every_stage_but_accepted_and_the_form_is_open(self):
+        from admissions import services
+        from admissions.models import Application, ApplicationEvent
+        from messaging.reserved import is_fictional_phone
+        from schools.crestfield import applicants
+
+        year = timezone.localdate().year
+        with schema_context(self.school.schema_name):
+            kept = list(Application.objects.order_by("pk"))
+            self.assertEqual([a.reference for a in kept], [f"CFC-APP-{year}-{n:04d}" for n in range(1, 11)])
+            self.assertEqual([a.status for a in kept], [row[-1] for row in applicants.APPLICANTS])
+            self.assertTrue(all(is_fictional_phone(a.guardian_phone) for a in kept))
+            self.assertTrue(all(a.guardian_email.endswith("@example.com") for a in kept))
+            self.assertFalse([a for a in kept if a.student_membership_id], "the roll stays as it is")
+            self.assertEqual([level.name for level in services.open_levels(self.school)], list(applicants.OPEN))
+            self.assertTrue(all(ApplicationEvent.objects.filter(application=a).exists() for a in kept))
+        self.assertContains(self.client.get("/apply/", HTTP_HOST=DEMO), "Apply for a place")
+        with schema_context(self.other.schema_name):
+            self.assertFalse(Application.objects.exists())
 
     def test_the_timetable_is_whole_published_and_shows_what_the_brochure_shows(self):
         from django.db.models import F, Sum
@@ -801,7 +851,7 @@ class TheDemoDataTests(SimpleTestCase):
         Money keeps its naira sign and the questions their maths signs; nothing
         else in the demo's data is outside plain ASCII.
         """
-        from schools.crestfield import shared_files, site
+        from schools.crestfield import applicants, shared_files, site
 
         names = [n for pool in people.FIRST.values() for n in pool]
         names += [n for pool in people.SURNAMES.values() for n in pool]
@@ -809,6 +859,7 @@ class TheDemoDataTests(SimpleTestCase):
         names += [people.PARENT] + [n for _, n, _ in people.PARENT_CHILDREN]
         names += [crestfield.NAME, crestfield.ABOUT, crestfield.ADDRESS, crestfield.LGA]
         names += [name for name, _ in crestfield.SUBJECTS]
+        names += [json.dumps(applicants.APPLICANTS, ensure_ascii=False)]
         names += [json.dumps(v, ensure_ascii=False) for v in (shared_files.CIRCULAR, shared_files.PRACTICE)]
         names += [json.dumps(v, ensure_ascii=False) for v in (site.HERO, site.MOTTO, site.MESSAGE, site.FACTS,
                                                                site.ADMISSIONS, site.ABOUT, site.CONTACT, site.FOOTER)]

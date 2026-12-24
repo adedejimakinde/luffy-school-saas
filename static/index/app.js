@@ -69,7 +69,7 @@ export function htmlFor(
   const files = children.length
     ? `<p class="files-link"><a href="/shared/family/">Files from the school</a>${body.unread_files ? ` <span class="label label-brand">${esc(body.unread_files)} new</span>` : ""}</p>` : "";
   if (!cards) {
-    return hello + files + timetable + states.nothing({ hasChildren: children.length > 0 }) + payPanel(children, payInto) + after;
+    return hello + files + timetable + states.nothing({ hasChildren: children.length > 0, nursery: children.filter((c) => c.nursery), all: children.length }) + payPanel(children, payInto) + after;
   }
 
   const active = children.some((c) => c.student_membership_id === activeChild)
@@ -144,7 +144,7 @@ function child(record, active, pay) {
     payLine(pay),
     cards.length
       ? `<ul class="cards">${cards.map((c) => card(record, c)).join("")}</ul>`
-      : '<p class="blank">No cards released yet.</p>',
+      : `<p class="blank">${record.nursery ? states.NURSERY : "No cards released yet."}</p>`,
     "</section>",
   ].join("");
 }

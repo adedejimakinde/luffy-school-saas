@@ -12,20 +12,22 @@ below is about keeping it apart from them.
 
 ## What is in it
 
-A day secondary school in Abeokuta at the end of its first term. All of it is
+A day secondary school, with a small nursery and primary beside it, in Abeokuta at the end of its first term. All of it is
 made up; any match with a real person is chance.
 
 | | |
 |---|---|
 | Classes | JSS 1A to SS 3B, two arms a year, 25 students each (300) |
+| Nursery and primary | Nursery 1, Nursery 2, Primary 1, Primary 3 and Primary 6, six pupils each, each with a class teacher who enters every subject. Registers, fees and parents for all five. Primary 3's results are released on the Standard report card with no positions, Primary 6's wait for the principal, and Primary 1's are still with the class teacher. Nursery has no report card yet (`docs/sections.md`, `schools/crestfield/young.py`) |
 | People | Yoruba, Igbo and Hausa names in plain spelling, as schools record them (no tone marks or under-dots); one guardian per family, some with two children here |
-| Staff | principal, vice principal (academic), administrator, bursar, 15 teachers; who teaches what is set per class, so marking is narrowed |
+| Staff | principal, vice principal (academic), administrator, bursar, 15 secondary teachers and 5 nursery and primary class teachers; who teaches what is set per class, so marking is narrowed |
 | Term | twelve weeks ending on the day of the reset, less two days of mid-term; a register for every school day |
 | Results | the Ogun State sheet, every paper marked, both conduct sections rated, remarks written. Released: JSS 1A, JSS 2A, SS 1A (with result-checker slips printed). Waiting on the principal: six classes. Still open with the class teacher: JSS 2B, SS 3A, SS 3B |
 | Timetable | eight periods of 40 minutes, and a Friday that ends after six; a Laboratory and an ICT Room; periods a week for every class and subject; double practicals, Biology practicals for both arms of a year together and one elective split (SS 3B, Government with Literature in English) placed by hand, the rest by "Fill the rest"; published by the vice principal, so `cfc.teacher` has My timetable and `cfc.parent` sees both children's classes |
 | Fees | every class billed (tuition and two levies); about half paid in full, a third part-paid, the rest owing. Last session's third term is there too, paid but for six students whose balance came forward; one student (Tunde Oyelaran, SS 3B) left in the fourth week still owing |
 | Money | two terms of expenses recorded by the bursar: salaries as one total a month, diesel, repairs and the rest, with one typed wrong, reversed and recorded again (`schools/crestfield/money.py`). `cfc.principal` opens the Money pages: the debtor list with a balance brought forward and a student who left, and "Income and expenses" beside last term's. Samples of each file, made from this school: `docs/samples/money-*` |
 | CBT | the vice principal named exam officer; JSS 3A's exam slips printed; thirty questions written for Crestfield (Mathematics, Basic Science, English; nothing from WAEC, NECO or JAMB, `schools/crestfield/questions.py`) in three JSS 2 banks, each by its subject's teacher; one test approved and **open to sit**, JSS 2 Mathematics for JSS 2A and JSS 2B, set by `cfc.teacher`, calculator on, open from a minute or two after the reset for twelve hours; JSS 2B has sat it and is closed; JSS 2A's sitting is open with five students part way and `cfc.teacher` named invigilator ("Showing the live screen" below); `reset` prints its test code and three JSS 2A students' admission numbers and exam PINs, to sit it at `crestfield.<domain>/sit/` |
+| Applicants | online applications open for Nursery 1, Primary 3, JSS 1 and SS 1, form fee ₦5,000, references like CFC-APP-2027-0001 (the year is the year of the reset); ten made-up families at **Applicants** (`cfc.principal`), following the section switcher: three new (one for Nursery 1), two invited for a test, one scored, two offered a place with a letter to print (JSS 1 and Primary 3), one declined, one not admitted. None is accepted: only an administrator accepts, and the demo's administrator has no password, so show the offer and its letter. The form is `crestfield.<domain>/apply/`, and an application sent during a visit is gone at the next reset |
 | Shared files | two (`schools/crestfield/shared_files.py`): a circular from the principal to all staff, opened by seven of them and not by `cfc.teacher`; and holiday practice from `cfc.teacher` to the parents of JSS 2A, opened by about two in three and not by `cfc.parent`, so both show New |
 | Website | Modern Campus: a slideshow of three stock photos of adult staff (a principal, a teacher and a bursar; no child is shown), the facts, the principal's message with her portrait, an album of the same three photos, the admissions band and Visit us; the motto on About. Published |
 | Setup | finished, with the contact email and the crest in the setup log |

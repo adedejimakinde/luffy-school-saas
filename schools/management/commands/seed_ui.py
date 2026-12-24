@@ -37,24 +37,34 @@ register for or imports beside:
 photographs. Each file names its class, never "the first", and
 `schools/tests/test_seed_demo.py` checks that no two files name the same one.
 
+Applicants (docs/admissions.md): online applications open for one year, at Sunrise and
+a level in each section at Harbour, and Crestfield's made-up families for them (`schools.crestfield.applicants`), for the screens to read.
+
 The classes sit at level 9, after JSS 1A and JSS 1B, so every list the screens
 photograph starts as it always has. Sunrise's, in this term; the children have
 no password, as nobody signs in as one. One Mathematics bank at level 9 serves all
 three tests.
 
+Harbour gets every section (`every_section()`): one nursery and one primary class, and a
+teacher who teaches only the primary one, for the screens of the section switcher.
+
 **Refuses unless `DEBUG` is on**, as `seed_demo` does, **unless Sunrise is
 there**, and **twice**: a second run has nothing to add.
 """
 
+from datetime import timedelta
+
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
+from django.utils import timezone
 from django_tenants.utils import schema_context
 
 from academics import services as academics
 from academics.models import ClassGroup, Term
-from accounts.models import User
-from accounts.services import activate_guardian_links, enroll_student, link_guardian
+from accounts.models import Role, User
+from accounts.services import activate_guardian_links, enroll_student, grant_membership, link_guardian
+from schools.crestfield import applicants
 from schools.management.commands.seed_demo import DEFAULT_PASSWORD
 from schools.models import School
 
@@ -102,6 +112,10 @@ ID_CARD_EXPIRED = "UIidcardexpire01"
 
 SHARED_CLASS = "UI Shared"
 SHARED_PARENT = "sunrise.uishaparent"
+#: The combined school, and its teacher of one primary class.
+COMBINED = "harbour-demo"
+PRIMARY_TEACHER = "harbour.uiprimary"
+TEACHERS = {"nursery": "Folake Adewale", "primary": "Kelechi Okoro"}
 
 
 def sit_pin(n: int) -> str:
@@ -163,6 +177,69 @@ class Command(BaseCommand):
                 self.stdout.write(f"  Shared files      {SHARED_PARENT} is the parent in {SHARED_CLASS}")
                 id_cards(children[RESULTS_CLASS][:2], term)
                 self.stdout.write(f"  ID cards          /verify/{ID_CARD_VALID}/ and /verify/{ID_CARD_EXPIRED}/")
+                applicants.add(
+                    school, letters="SUN", years=("JSS 1",), resumes_on=term.ends_on + timedelta(days=21),
+                    **{key: User.objects.get(username=f"sunrise.{key}") for key in ("principal", "vp", "admin")},
+                )
+                self.stdout.write("  Applicants        five for one year, and the form open at /apply/")
+        combined = School.objects.filter(slug=COMBINED).first()
+        if combined is not None:
+            with transaction.atomic(), schema_context(combined.schema_name):
+                every_section(combined, password)
+                # The same families, one or more in each section, for the switcher on their page.
+                applicants.add(
+                    combined, letters="HAR", resumes_on=timezone.localdate() + timedelta(days=60),
+                    **{key: User.objects.get(username=f"harbour.{key}") for key in ("principal", "vp", "admin")},
+                )
+            self.stdout.write(f"  Harbour's nursery and primary, and {PRIMARY_TEACHER}, who teaches only Primary 3")
+
+
+def every_section(school, password):
+    """Harbour runs every section (`docs/sections.md`), for the screens of the switcher.
+
+    Sunrise stays junior and senior secondary, which is the school that must look as it
+    always did. Nursery 2 and Primary 3, six pupils each, a class teacher each and a week
+    of registers; Primary 3's teacher teaches nothing else and is the one who signs in.
+    """
+    from academics import sections
+    from attendance import services as attendance
+    from gradebook import services as gradebook
+    from gradebook.models import Assessment
+    from onboarding.build import add_usual_subjects_as
+    from schools.sections import NURSERY, PRIMARY
+
+    admin = User.objects.get(username="harbour.admin")
+    term = Term.objects.get(is_current=True)
+    for section, number, key in ((NURSERY, -96, "uinursery"), (PRIMARY, -47, "uiprimary")):
+        sections.switch_as(admin, school, section, True)
+        add_usual_subjects_as(admin, school, section)
+        group = sections.add_class_as(admin, school, section, number)
+        teacher = grant_membership(
+            User.objects.create_user(f"harbour.{key}", password, full_name=TEACHERS[section]), school, Role.TEACHER
+        )
+        academics.assign_class_teacher(group, term, teacher)
+        pupils = [
+            enroll_student(
+                User.objects.create_user(f"harbour.{key}{n:02d}", None, full_name=f"{first} {group.name.split()[0]}"),
+                school, reference=f"HAR/UI-{section[:3].upper()}-{n:02d}",
+            )
+            for n, first in enumerate(FIRST_NAMES, 1)
+        ]
+        for pupil in pupils:
+            academics.place_student(group, term, pupil)
+        # The last school days up to today, one pupil away on each.
+        day, taken = min(timezone.localdate(), term.ends_on), 0
+        while taken < 5 and day >= term.starts_on:
+            if day.weekday() < 5:
+                attendance.take_register(group, term, on=day, absent_ids=[pupils[taken].pk], by=teacher.user)
+                taken += 1
+            day -= timedelta(days=1)
+        if section == PRIMARY:
+            # Half the first test entered, so there are scores left to enter.
+            papers = Assessment.objects.filter(term=term, subject__section=PRIMARY, name="1st Test")
+            for paper in papers.order_by("subject__name")[:6]:
+                for n, pupil in enumerate(pupils):
+                    gradebook.set_score(paper, pupil, 11 + n, by=teacher.user)
 
 
 def id_cards(children, term):

@@ -36,6 +36,14 @@ served, for the oracle reason `home/views.py` gives.
           <h2>Your school is being set up</h2>
           <p class="quiet">This page fills in once the office has added classes and students.</p>
         </section>
+      {% elif dash.empty %}
+        <section class="panel" data-empty-section>
+          <h2>{{ dash.empty.title }}</h2>
+          <p class="quiet">{{ dash.empty.text }}</p>
+          {% if dash.empty.label %}<p><a class="btn btn-primary" href="{{ dash.empty.href }}">{{ dash.empty.label }}</a></p>{% endif %}
+        </section>
+      {% elif dash.totals_only %}
+        {% include "home/parts/tiles.html" %}
       {% else %}
         {% comment %}
         The reference screen (`docs/dashboard.md`): fees collected as the hero,

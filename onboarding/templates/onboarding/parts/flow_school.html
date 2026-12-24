@@ -22,14 +22,12 @@ the page again. Continue checks and builds (`onboarding.build`).
       <div class="group-head"><h2>Which sections do you run?</h2><p>Tick each one, then say how many arms each class has.</p></div>
       {% if errors.sections %}<p class="problem field-error" role="alert"><span>{{ errors.sections }}</span></p>{% endif %}
       <ul class="sections">
-        <li class="section{% if answers.jss %} on{% endif %}" data-section="jss">
-          <label><input type="checkbox" name="jss_on" value="1"{% if answers.jss %} checked{% endif %}><span><strong>Junior secondary</strong><small>JSS 1 to 3</small></span></label>
-          <div class="section-arms"><span id="jss-arms-label">Arms per class</span><span class="stepper"><button type="submit" name="adjust" value="jss-down" aria-label="Fewer junior secondary arms">&minus;</button><output aria-labelledby="jss-arms-label">{{ answers.jss|default:1 }}</output><input type="hidden" name="arms_jss" value="{{ answers.jss|default:1 }}"><button type="submit" name="adjust" value="jss-up" aria-label="More junior secondary arms">+</button></span></div>
+        {% for row in sections %}
+        <li class="section{% if row.on %} on{% endif %}" data-section="{{ row.key }}">
+          <label><input type="checkbox" name="{{ row.key }}_on" value="1"{% if row.on %} checked{% endif %}><span><strong>{{ row.name }}</strong><small>{{ row.years }}</small></span></label>
+          <div class="section-arms"><span id="{{ row.key }}-arms-label">Arms per class</span><span class="stepper"><button type="submit" name="adjust" value="{{ row.key }}-down" aria-label="Fewer {{ row.low }} arms">&minus;</button><output aria-labelledby="{{ row.key }}-arms-label">{{ row.arms }}</output><input type="hidden" name="arms_{{ row.key }}" value="{{ row.arms }}"><button type="submit" name="adjust" value="{{ row.key }}-up" aria-label="More {{ row.low }} arms">+</button></span></div>
         </li>
-        <li class="section{% if answers.ss %} on{% endif %}" data-section="ss">
-          <label><input type="checkbox" name="ss_on" value="1"{% if answers.ss %} checked{% endif %}><span><strong>Senior secondary</strong><small>SS 1 to 3</small></span></label>
-          <div class="section-arms"><span id="ss-arms-label">Arms per class</span><span class="stepper"><button type="submit" name="adjust" value="ss-down" aria-label="Fewer senior secondary arms">&minus;</button><output aria-labelledby="ss-arms-label">{{ answers.ss|default:1 }}</output><input type="hidden" name="arms_ss" value="{{ answers.ss|default:1 }}"><button type="submit" name="adjust" value="ss-up" aria-label="More senior secondary arms">+</button></span></div>
-        </li>
+        {% endfor %}
       </ul>
     </div>
 
@@ -58,7 +56,7 @@ the page again. Continue checks and builds (`onboarding.build`).
       <p>You can change any of this later under Setup.</p>
       <ul class="facts">
         <li><span>Classes</span><strong data-sum="classes">{{ summary.classes }}<span class="more" data-sum="class_range">{{ summary.class_range }}</span></strong></li>
-        <li><span>Subjects</span><strong><span data-sum="subjects">{{ summary.subjects }}</span><span class="more">The usual JSS and SS list</span></strong></li>
+        <li><span>Subjects</span><strong><span data-sum="subjects">{{ summary.subjects }}</span><span class="more" data-sum="subject_list">{{ summary.subject_list }}</span></strong></li>
         <li><span>Session</span><strong data-sum="session">{{ summary.session }}</strong></li>
         <li><span>Term</span><strong data-sum="term">{{ summary.term }}</strong></li>
         <li><span>Report card</span><strong data-sum="report_card">{{ summary.report_card }}</strong></li>

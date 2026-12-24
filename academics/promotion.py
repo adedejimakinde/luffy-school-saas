@@ -67,6 +67,9 @@ from django.db import connection, transaction
 
 from accounts.models import LIVE_STATUSES, Membership, Role
 from accounts.services import release_student
+from schools import sections
+from schools.models import School
+from schools.sections import SECONDARY, group_of
 
 from .models import ClassGroup, ClassPlacement, Term, TermName
 from .services import (
@@ -179,19 +182,45 @@ def _arm(name):
     return match.group(1).upper() if match else None
 
 
-def _suggest(group, active):
+def _above(group, active, school):
+    """(classes one level up, graduate) for `group`. `docs/sections.md`, Promotion.
+
+    Among the secondary classes the school's own `level` decides, as it always has. A
+    nursery or primary class goes up its own section's levels and then into the section
+    that follows it, never past it. Where the school offers the next level and has no
+    class there yet, nobody graduates by accident: the office is asked to choose.
+    """
+    if group_of(group.section) == SECONDARY:
+        above = [g for g in active if group_of(g.section) == SECONDARY and g.level > group.level]
+        if not above:
+            return [], True
+    else:
+        here = [lv.number for lv in sections.levels(school, group.section) if lv.on and lv.number > group.level]
+        section = group.section
+        if not here:
+            section = sections.SECTIONS[sections.SECTIONS.index(group.section) + 1]
+            if section not in sections.running(school):
+                return [], True
+        above = [g for g in active if g.section == section and (not here or g.level == here[0])]
+        first = here[0] if here else min(
+            (lv.number for lv in sections.levels(school, section) if lv.on), default=None
+        )
+        if group_of(section) != SECONDARY:
+            above = [g for g in above if g.level == first]
+    nearest = min((g.level for g in above), default=None)
+    return [g for g in above if g.level == nearest], False
+
+
+def _suggest(group, active, school):
     """(class, graduate) for `group`: the class above it, or graduation when none is.
 
-    The school's own `level` decides "above". Several classes at the next level
-    is several arms: the one with the same arm letter, if exactly one has it.
-    Otherwise nothing is suggested and the office must choose, which is better
-    than guessing which of JSS 2A and JSS 2B a JSS 1C child belongs in.
+    Several classes at the next level is several arms: the one with the same arm letter,
+    if exactly one has it. Otherwise nothing is suggested and the office must choose, which
+    is better than guessing which of JSS 2A and JSS 2B a JSS 1C child belongs in.
     """
-    above = [g for g in active if g.level > group.level]
-    if not above:
-        return None, True
-    nearest = min(g.level for g in above)
-    candidates = [g for g in above if g.level == nearest]
+    candidates, graduate = _above(group, active, school)
+    if not candidates:
+        return None, graduate
     if len(candidates) == 1:
         return candidates[0], False
     same_arm = [g for g in candidates if _arm(g.name) and _arm(g.name) == _arm(group.name)]
@@ -230,8 +259,12 @@ def _problem_with(term):
 
 
 def _live_children(term):
-    """`{class_group_id: [Membership, ...]}` for who sits in a class this term and is still ours."""
-    placements = list(ClassPlacement.objects.filter(term=term))
+    """`{class_group_id: [Membership, ...]}` for who sits in a class this term and is still ours.
+
+    Not the classes of a section that is switched off: they are hidden with their pupils,
+    nobody is asked to decide about them, and nothing moves or ends them.
+    """
+    placements = list(ClassPlacement.objects.filter(term=term, class_group__hidden_by_section=False))
     live = {
         m.pk: m
         for m in Membership.objects.filter(
@@ -357,6 +390,7 @@ def review() -> Review:
     result.pass_mark = config.pass_mark
 
     active = list(ClassGroup.objects.filter(is_active=True))
+    school = School.objects.get(schema_name=connection.schema_name)
     result.targets = active
     groups = {g.pk: g for g in ClassGroup.objects.all()}
     live = _live_children(term)
@@ -384,7 +418,7 @@ def review() -> Review:
         live.items(), key=lambda item: (groups[item[0]].level, groups[item[0]].name)
     ):
         group = groups[group_id]
-        suggested, graduate = _suggest(group, active)
+        suggested, graduate = _suggest(group, active, school)
         result.classes.append(
             ClassReview(
                 class_group=group,

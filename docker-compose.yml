@@ -88,7 +88,7 @@ services:
     image: postgres:15-bookworm
     # The same settings as production and CI (deploy/postgres/settings.sh, which
     # says why this one matters): the suite runs against this database too.
-    command: ["postgres", "-c", "max_locks_per_transaction=768"]
+    command: ["postgres", "-c", "max_locks_per_transaction=640"]
     restart: unless-stopped
     volumes:
       - postgres-data:/var/lib/postgresql/data

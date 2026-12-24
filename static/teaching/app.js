@@ -45,6 +45,12 @@ export function fromOverview(answer, kept = {}) {
   return { open: null, editing: null, confirming: null, ...kept, ...answer.body, step: "teaching", notes: {} };
 }
 
+/** The levels ticked for a subject; undefined where the page drew none. */
+function ticked(form) {
+  const boxes = form.querySelectorAll ? [...form.querySelectorAll('[name="level"]')] : [];
+  return boxes.length ? boxes.filter((b) => b.checked).map((b) => Number(b.value)) : undefined;
+}
+
 export async function mount(root, { fetchImpl = fetch } = {}) {
   const portal = root.dataset.portal || "";
   let state = fromOverview(await fetchOverview({ fetchImpl }));
@@ -94,7 +100,7 @@ export async function mount(root, { fetchImpl = fetch } = {}) {
     if (event.preventDefault) event.preventDefault();
     const which = form.dataset.form;
     if (which === "subject") {
-      await after("subject", await addSubject({ name: form.name.value, code: form.code.value, fetchImpl }));
+      await after("subject", await addSubject({ name: form.name.value, code: form.code.value, section: form.section ? form.section.value : undefined, fetchImpl }));
     } else if (which === "subject-edit") {
       await after(
         "subject",
@@ -103,6 +109,7 @@ export async function mount(root, { fetchImpl = fetch } = {}) {
           name: form.name.value,
           code: form.code.value,
           is_active: !form.retired.checked,
+          levels: ticked(form),
           fetchImpl,
         }),
       );

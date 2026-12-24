@@ -65,6 +65,12 @@ class Kind(models.TextChoices):
     #: on the generic `/files/` route: `money.api` asks who may read the money reports.
     RECEIPT_PHOTO = "receipt_photo", "Receipt photo"
     RECEIPT_PDF = "receipt_pdf", "Receipt PDF"
+    #: What a parent sends with an online application (`admissions.uploads`): the child's
+    #: passport photo, and the birth certificate or last report card as a photo or a PDF.
+    #: Private, and sent only by the admissions route that asks who may see applicants.
+    APPLICANT_PHOTO = "applicant_photo", "Applicant's photo"
+    APPLICANT_PAPER = "applicant_paper", "Applicant's document, as a photo"
+    APPLICANT_PDF = "applicant_pdf", "Applicant's document, as a PDF"
     #: A file staff share with staff or a class's parents (`fileshare`). Private,
     #: and never sent on `/files/`: only the share's own route, to its recipients.
     SHARED_FILE = "shared_file", "Shared file"
@@ -245,6 +251,21 @@ PROFILES = {
         Profile(
             Kind.RECEIPT_PDF, Family.DOCUMENT, "A receipt", 20 * MB,
             formats=frozenset(), readers=frozenset(), typical_bytes=1 * MB,
+        ),
+        # An online applicant's papers (`docs/admissions.md`). `readers` is empty for the
+        # class print's reason: the office sees them through the admissions route, which
+        # lets in the vice principal (academic) too. A paper is kept wide enough to read.
+        Profile(
+            Kind.APPLICANT_PHOTO, Family.PORTRAIT, "A photo", 15 * MB,
+            master_side=1200, frames=(("small", 140, 180),), readers=frozenset(), typical_bytes=200 * 1024,
+        ),
+        Profile(
+            Kind.APPLICANT_PAPER, Family.BLOG, "A photo of a document", 15 * MB,
+            widths=(1600,), readers=frozenset(), typical_bytes=400 * 1024,
+        ),
+        Profile(
+            Kind.APPLICANT_PDF, Family.DOCUMENT, "A document", 20 * MB,
+            formats=frozenset(), readers=frozenset(), typical_bytes=2 * MB,
         ),
         # What staff send to staff and parents (`fileshare`, docs/file-share.md).
         # `readers` is empty: only that app's route sends one, and only to somebody

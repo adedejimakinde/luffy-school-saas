@@ -231,6 +231,8 @@ from datetime import date  # noqa: E402
 from typing import Dict, List, Optional  # noqa: E402
 
 from . import calendar_preset, enrolment_check, oyo_calendar  # noqa: E402
+from schools import sections  # noqa: E402
+
 from .models import ClassGroup, TermName  # noqa: E402
 
 #: What a caller who may not shape the school is told. One sentence for every
@@ -306,6 +308,11 @@ class SetUpOut(Schema):
     terms: List[TermRowOut]
     classes: List[ClassRowOut]
     may_set_up: bool
+    #: "Nursery, Primary and Junior secondary", or null for a school with junior and senior
+    #: secondary only, whose page is what it always was. `docs/sections.md`.
+    sections: Optional[str] = None
+    #: Whether the settings that are about JSS and SS classes are this school's.
+    secondary: bool = True
     card: Optional[CardLookOut] = None
     #: Blank until the office sets it up. `docs/messaging.md` D17: every email
     #: this platform sends on the school's behalf carries this as `Reply-To`.
@@ -406,7 +413,9 @@ def setup(request):
 
     return SetUpOut(
         terms=[_term_row(t) for t in Term.objects.all()],
-        classes=[_class_row(g) for g in ClassGroup.objects.all()],
+        classes=[_class_row(g) for g in ClassGroup.objects.filter(hidden_by_section=False)],
+        sections=None if sections.as_before(school) else sections.names(school),
+        secondary=sections.runs_secondary(school),
         may_set_up=True,
         card=_card_look(school),
         contact_email=school.contact_email,
@@ -420,7 +429,7 @@ def setup(request):
         school_code=school.school_code,
         subjects=[
             {"subject_id": s.pk, "name": s.name, "department": s.department}
-            for s in Subject.objects.filter(is_active=True).order_by("name")
+            for s in Subject.objects.filter(is_active=True, section=sections.SECONDARY).order_by("name")
         ],
         departments=[{"value": d.value, "label": d.label} for d in Department],
         conduct=_conduct_settings(request.user, school),
@@ -754,6 +763,16 @@ def create_class_group(request, payload: NewClassIn):
 
     from django.core.exceptions import ValidationError
 
+    # A class added by name is a JSS or SS one; nursery and primary classes are added by
+    # their level, on the section's own page (`academics.sections.add_class_as()`).
+    section = sections.secondary_section(payload.name, payload.level)
+    if section not in sections.running(school):
+        return 422, MessageOut(
+            detail=f"{sections.LABELS[section]} is not switched on. Add nursery and primary classes under "
+            f"School sections, or ask the administrator to switch {sections.LABELS[section]} on there."
+        )
+    if payload.level < 0:
+        return 422, MessageOut(detail="Where it sits in your order is nought or more.")
     try:
         group = services.create_class_group_as(
             request.user, payload.name, school=school, level=payload.level

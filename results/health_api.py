@@ -84,6 +84,15 @@ def _text(value):
     return None if value is None else f"{value}"
 
 
+def _in_secondary(child, term) -> bool:
+    """The Ogun sheet, which prints the record, is a JSS or SS child's (`docs/sections.md`)."""
+    from academics.services import placement_of
+    from schools.sections import SECONDARY, group_of
+
+    placement = placement_of(child.pk, term)
+    return placement is None or group_of(placement.class_group.section) == SECONDARY
+
+
 def _out(request, school, child, term) -> HealthOut:
     row = health.record_for(child, term)
     locked = health.is_released(child, term)
@@ -98,7 +107,7 @@ def _out(request, school, child, term) -> HealthOut:
         illness=row.illness if row else "",
         may_edit=not locked and health.may_record(request.user, school, child, term),
         locked=locked,
-        printed=ogun.is_ogun(),
+        printed=ogun.is_ogun() and _in_secondary(child, term),
     )
 
 

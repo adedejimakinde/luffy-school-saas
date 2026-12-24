@@ -110,6 +110,8 @@ NOT_ON_THE_DESIGN = {
     # The student ID cards (`idcards.render`): CR80 cards on an A4 sheet in the school's own
     # colour, a WeasyPrint document like the report card's.
     "idcards/templates/idcards/sheet.html",
+    # The offer letter (`admissions.letter`): black on white, on paper only.
+    "admissions/templates/admissions/letter.html",
     # The printed timetables (`timetable.printing`): black on white, on paper only.
     "timetable/templates/timetable/print.html",
     # The CASS and BECE sheets (`results.ca_sheets`): black on white, on paper only.
@@ -127,6 +129,7 @@ WEASYPRINT_DOCUMENTS = {
     "results/templates/results/checker_slips.html",
     "cbt/templates/cbt/exam_slips.html",
     "idcards/templates/idcards/sheet.html",
+    "admissions/templates/admissions/letter.html",
     "results/templates/results/ca_sheet_print.html",
 }
 

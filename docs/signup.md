@@ -65,7 +65,9 @@ budget (`tests/test_budget.py`, `onboarding/tests/test_flow.py`).
    does, and hashing the template at any commit finds the wording it names. A
    confirmed sign-up without them cannot be saved
    (`a_confirmed_signup_agreed_to_the_terms`). They stay when an unconfirmed
-   sign-up is emptied; none of it is personal.
+   sign-up is emptied; none of it is personal. The form also asks which sections the school
+   runs (Nursery, Primary, Junior secondary, Senior secondary), at least one, kept on
+   `SignUp.sections` and written to the school when it is made (`docs/sections.md`).
 2. **The code.** Six digits, kept only as a hash (`SignUp.code_hash`), sealed
    on the broker on its way to the worker (`messaging.seal`). It lasts 30
    minutes (`SIGNUP_CODE_TTL`). Five wrong codes end it

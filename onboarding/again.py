@@ -259,6 +259,7 @@ def plan(school) -> Plan:
         ("Your school, its name, contact email, crest, colour and website", "These are your school, not its setup."),
         ("Every member of staff, their accounts, and invitations still waiting", "Staff are never removed by starting again."),
         ("Your report card choices", "The card, its traits and its grades stay as you chose them."),
+        ("Applicants and your admissions settings", "Families sent these. They are not setup."),
         ("The record of setup changes", "Starting again is written down there too."),
     ]
     for t in terms:

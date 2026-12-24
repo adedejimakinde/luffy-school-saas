@@ -18,6 +18,7 @@ from django.utils import timezone
 from ninja import Router, Schema
 
 from academics.models import ClassGroup
+from academics.sections import view_for
 from accounts.models import Membership, Role
 from accounts.session import session_auth
 from typography import keep_together
@@ -130,6 +131,10 @@ def _overview(request, school):
         if term is not None
         else []
     )
+    view = view_for(request)
+    if not view.plain:
+        shown = view.shown_ids()
+        rows = [r for r in rows if r.class_group_id in shown]
     names = _names(school, [r.teacher_membership_id for r in rows])
     rows.sort(key=lambda r: (r.class_group.level, r.class_group.name, r.subject.name, names.get(r.teacher_membership_id, "")))
     changes = (
@@ -150,8 +155,11 @@ def _overview(request, school):
             if carry
             else None
         ),
-        classes=[NamedOut(id=g.pk, name=g.name) for g in ClassGroup.objects.filter(is_active=True)],
-        subjects=[NamedOut(id=s.pk, name=s.name) for s in Subject.objects.filter(is_active=True).order_by("name")],
+        classes=[NamedOut(id=g.pk, name=g.name) for g in view.classes(ClassGroup.objects.filter(is_active=True))],
+        subjects=[
+            NamedOut(id=s.pk, name=view.subject_name(s))
+            for s in view.subjects(Subject.objects.filter(is_active=True).order_by("name"))
+        ],
         teachers=[NamedOut(id=m.pk, name=name) for m, name in curriculum.teachers_of(school)],
         assignments=[
             AssignmentOut(

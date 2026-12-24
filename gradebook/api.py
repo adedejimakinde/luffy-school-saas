@@ -60,8 +60,10 @@ from django.shortcuts import get_object_or_404
 from ninja import Router, Schema
 from pydantic import field_validator
 
+from schools.sections import group_of
 from sync import receipts
 
+from academics.sections import view_for
 from academics.services import SETUP_ROLES
 from academics.models import ClassGroup, ClassPlacement, Term
 from accounts.models import Membership, Role
@@ -184,6 +186,9 @@ class MarkableAssessmentOut(Schema):
     #: they hold, and no class list: picking the paper picks the class too.
     class_group_id: Optional[int] = None
     class_group: Optional[str] = None
+    #: The classes that take its subject, for a school with sections (`docs/sections.md`);
+    #: null where every class may be picked.
+    takes: Optional[List[int]] = None
 
 
 class PairOut(Schema):
@@ -516,34 +521,49 @@ def where_to_mark(request):
         if term is None
         else Assessment.objects.filter(term=term).select_related("subject")
     )
-    groups = ClassGroup.objects.filter(is_active=True)
-    narrowed = assignments.narrowed(request.user, school, term)
-    pairs = assignments.pairs_of(request.user, school, term) if narrowed else set()
+    view = view_for(request)
+    groups = view.classes(ClassGroup.objects.filter(is_active=True))
+    papers = papers if view.plain else papers.filter(subject__section__in=view.looking_at)
+    scope = assignments.scope_of(request.user, school, term)
+    # A narrowed teacher gets one list of paper and class, each entry naming both: a paper
+    # picked from one list and a class from another could make a pair that is not theirs.
+    # Only the sections being looked at count: being Primary 2A's class teacher narrows
+    # nobody in JSS (`docs/sections.md`).
+    looking = set(view.looking_at)
+    narrowed = bool(scope.narrowed & looking) or any(
+        group_of(section) in looking for section in scope.by_class_teacher
+    )
+    pairs = set()
     if narrowed:
-        markable = [
-            MarkableAssessmentOut(
-                id=a.pk,
-                name=a.name,
-                subject=a.subject.name,
-                max_score=a.max_score,
-                class_group_id=g.pk,
-                class_group=g.name,
-            )
-            for g in groups.filter(pk__in={group for _, group in pairs})
+        papers = list(papers)
+        theirs = [
+            (a, g)
+            for g in groups
             for a in papers
-            if (a.subject_id, g.pk) in pairs
+            if (view.plain or a.subject.taken_by(g)) and scope.covers(a.subject_id, g.pk, g.section)
         ]
-        groups = groups.none()
-    else:
         markable = [
             MarkableAssessmentOut(
-                id=a.pk, name=a.name, subject=a.subject.name, max_score=a.max_score
+                id=a.pk, name=a.name, subject=view.subject_name(a.subject), max_score=a.max_score,
+                class_group_id=g.pk, class_group=g.name,
+            )
+            for a, g in theirs
+        ]
+        pairs = assignments.pairs_of(request.user, school, term) if scope.by_class_teacher else set(scope.pairs)
+        groups = []
+    else:
+        groups = list(groups)
+        markable = [
+            MarkableAssessmentOut(
+                id=a.pk, name=a.name, subject=view.subject_name(a.subject), max_score=a.max_score,
+                # Which classes take it, where the school's subjects are not all everybody's.
+                takes=None if view.plain else [g.pk for g in groups if a.subject.taken_by(g)],
             )
             for a in papers
         ]
     return WhereToMarkOut(
         term_id=term.pk if term else None,
-        term=str(term) if term else None,
+        term=view.headed(term),
         assessments=markable,
         classes=[MarkableGroupOut(id=g.pk, name=g.name, level=g.level) for g in groups],
         user_id=request.user.pk,
@@ -626,6 +646,9 @@ def marking_sheet(
         request.user, school, assessment.term, assessment.subject_id, group.pk
     ):
         return 403, MessageOut(detail=_NOT_ASSIGNED)
+    view = view_for(request)
+    if not view.plain and not assessment.subject.taken_by(group):
+        return 403, MessageOut(detail=f"{group.name} does not take this {assessment.subject.name}.")
 
     roster = ClassPlacement.objects.student_ids(group, assessment.term)
     students = {
@@ -689,7 +712,7 @@ def marking_sheet(
         assessment_id=assessment.pk,
         assessment=assessment.name,
         subject=assessment.subject.name,
-        term=str(assessment.term),
+        term=view.headed(assessment.term, group),
         class_group_id=group.pk,
         class_group=group.name,
         max_score=assessment.max_score,
