@@ -66,11 +66,18 @@ const box = (name, value, label, on, hint = "") =>
 
 const group = (legend, boxes) => `<fieldset class="sf-ticks"><legend>${legend}</legend>${boxes}</fieldset>`;
 
+/** The classes, under the name of each section where there is more than one. */
+function classesPart(form, classes) {
+  const boxes = (list) => list.map((c) => box("classes", c.id, c.name, form.classes.includes(c.id))).join("");
+  const sections = [...new Set(classes.map((c) => c.section))];
+  if (sections.length < 2) return group("Which classes?", boxes(classes));
+  const listed = sections.map((name) => group(esc(name), boxes(classes.filter((c) => c.section === name)))).join("");
+  return `<fieldset class="sf-sections"><legend>Which classes?</legend>${listed}</fieldset>`;
+}
+
 /** The second question, which depends on the first: which classes, roles or people. */
 export function whoPart(form, overview) {
-  if (form.audience === "parents") {
-    return group("Which classes?", overview.classes.map((c) => box("classes", c.id, c.name, form.classes.includes(c.id))).join(""));
-  }
+  if (form.audience === "parents") return classesPart(form, overview.classes);
   if (form.audience === "roles") {
     return group("Which roles?", overview.roles.map((r) => box("roles", r.value, r.label, form.roles.includes(r.value))).join(""));
   }
@@ -93,9 +100,7 @@ export function sendPage(form, overview) {
     `<div data-part="files">${filesPart(form, overview.max_files)}</div>`,
     `<label class="field">Title<input name="title" maxlength="120" autocomplete="off" value="${esc(form.title)}"></label>`,
     `<fieldset class="sf-ticks"><legend>Who is it for?</legend>${radios}</fieldset>`,
-    overview.classes.length || overview.sees_everything
-      ? ""
-      : '<p class="hint">To send to parents, you need a class on the Subject teachers page. Your principal or administrator sets that.</p>',
+    overview.no_class ? `<p class="hint">${esc(overview.no_class)}</p>` : "",
     `<div data-part="who">${whoPart(form, overview)}</div>`,
     `<label class="field">Message (optional)<textarea name="message" rows="3" maxlength="2000">${esc(form.message)}</textarea></label>`,
     `<label class="sf-tick"><input type="checkbox" name="by_email"${form.byEmail ? " checked" : ""}> <span>Email them that it is here <span class="hint">The file is not attached. They sign in to open it.</span></span></label>`,

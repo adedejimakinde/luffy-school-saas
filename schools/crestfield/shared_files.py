@@ -26,7 +26,7 @@ CIRCULAR = {
     "name": "Second term staff circular.pdf",
     "heading": "Staff circular: second term",
     "lines": (
-        "Staff resume two days before students, at 8:00 am.",
+        "Staff resume two days before pupils and students, at 8:00 am.",
         "The staff meeting is at 9:00 am on the first day, in the staff room.",
         "Bring your scheme of work for the second term to the meeting.",
         "First term marking sheets still open should be submitted before we close.",

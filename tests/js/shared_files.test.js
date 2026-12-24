@@ -24,7 +24,7 @@ beforeEach(() => forgetToken());
 
 const TEACHER = {
   can_send: true, is_staff: true, sees_everything: false, max_files: 5, storage: null, unread: 1,
-  classes: [{ id: 4, name: "JSS 2A" }],
+  classes: [{ id: 4, name: "JSS 2A", section: "Junior secondary" }], no_class: "",
   roles: [{ value: "bursar", label: "Bursars" }],
   staff: [{ id: 9, name: "Mrs <Uche>", roles: "Teacher" }],
 };
@@ -177,10 +177,31 @@ test("a teacher of one class starts with its parents chosen", () => {
 });
 
 test("a teacher with no class is offered staff only, and told where classes are set", () => {
-  const none = { ...TEACHER, classes: [] };
+  const none = { ...TEACHER, classes: [], no_class: "To send to parents, you need a class you teach this term." };
   assert.deepEqual(audiencesFor(none).map(([v]) => v), ["all_staff", "roles", "staff"]);
-  assert.match(sendPage(blankForm(none), none), /Subject teachers page/);
+  assert.match(sendPage(blankForm(none), none), /you need a class you teach this term/);
   assert.equal(audiencesFor({ ...TEACHER, sees_everything: true })[0][0], "all_staff");
+});
+
+test("classes are listed under their sections, and one section needs no heading", () => {
+  const every = {
+    ...TEACHER,
+    classes: [
+      { id: 1, name: "Nursery 2", section: "Nursery" }, { id: 2, name: "Primary 3A", section: "Primary" },
+      { id: 3, name: "Primary 3B", section: "Primary" }, ...TEACHER.classes,
+    ],
+  };
+  const html = sendPage(blankForm(every), every);
+  assert.deepEqual([...html.matchAll(/<legend>([^<]+)<\/legend>/g)].map((m) => m[1]),
+    ["Who is it for?", "Which classes?", "Nursery", "Primary", "Junior secondary"]);
+  const primary = html.slice(html.indexOf("<legend>Primary"), html.indexOf("<legend>Junior"));
+  assert.deepEqual([...primary.matchAll(/name="classes" value="(\d+)"/g)].map((m) => m[1]), ["2", "3"]);
+  assert.doesNotMatch(sendPage(blankForm(TEACHER), TEACHER), /Junior secondary/);
+});
+
+test("a section with nothing sent says where the rest is", () => {
+  assert.match(sentList({ shares: [], section: "Primary" }), /Nothing shared for Primary yet/);
+  assert.match(sentList({ shares: [] }), /Nothing shared yet/);
 });
 
 test("what is missing is said before anything is sent, and only the chosen half goes", () => {

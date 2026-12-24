@@ -6,13 +6,16 @@ a guardian's code is a parent's and nothing more, whatever else that person does
 
 - **Anyone**: the principal, the vice principal (academic) and the administrator.
 - **Staff, and the parents of the classes they teach this term**: a teacher, by
-  `/subject-teachers/` (`gradebook.assignments.pairs_of`).
+  `/subject-teachers/` (`gradebook.assignments.given_pairs`), and in nursery and primary,
+  where the class teacher enters every subject (`docs/sections.md`), by being the
+  class's own teacher.
 - **Nobody**: a bursar, a parent, a student.
 """
 
 from academics.models import ClassGroup, Term
 from accounts.models import STAFF_ROLES, Role
-from gradebook.assignments import pairs_of
+from gradebook.assignments import class_teacher_sections, given_pairs, scope_of
+from schools.sections import NURSERY, PRIMARY, SECTIONS, running
 
 from .models import Audience
 
@@ -23,8 +26,12 @@ SENDING_ROLES = ANYONE_ROLES | {Role.TEACHER.value}
 
 MAY_NOT_SEND = "Files are shared by the school's teachers, principal, vice principal (academic) and administrator."
 NOT_YOUR_CLASS = (
-    "You can send only to the parents of classes you teach on the Subject teachers page. "
+    "You can send only to the parents of classes you teach this term. "
     "Ask your principal or administrator to send to the others."
+)
+NO_CLASS = (
+    "To send to parents, you need a class you teach this term. "
+    "Your principal or administrator sets that."
 )
 
 
@@ -47,20 +54,42 @@ def may_send(actor, school) -> bool:
     return bool(roles_of(actor, school) & SENDING_ROLES)
 
 
+def may_send_to_anyone(actor, school) -> bool:
+    return bool(roles_of(actor, school) & ANYONE_ROLES)
+
+
 def current_term():
     return Term.objects.filter(is_current=True).first()
 
 
 def classes_for(actor, school) -> list:
-    """The classes whose parents this person may send to, in the school's order."""
+    """The classes whose parents this person may send to, youngest section first.
+
+    Only classes in a section that is switched on. This is who may send, so the section
+    being looked at is not asked: that narrows only what the page offers.
+    """
     roles = roles_of(actor, school)
-    groups = ClassGroup.objects.filter(is_active=True)
-    if roles & ANYONE_ROLES:
-        return list(groups)
-    if Role.TEACHER.value in roles:
-        taught = {class_id for _, class_id in pairs_of(actor, school, current_term())}
-        return list(groups.filter(pk__in=taught))
-    return []
+    groups = ClassGroup.objects.filter(is_active=True, section__in=running(school))
+    if not roles & ANYONE_ROLES:
+        if Role.TEACHER.value not in roles:
+            return []
+        groups = groups.filter(pk__in=_taught_by(actor, school, current_term()))
+    return sorted(groups, key=lambda group: SECTIONS.index(group.section))
+
+
+def _taught_by(actor, school, term) -> set:
+    """The classes a teacher teaches in `term`, for sending to their parents.
+
+    Nursery and primary only for the class teacher: where a school has its class teachers
+    enter every secondary subject too, that is about marks, and who may write to those
+    parents is still the Subject teachers page.
+    """
+    taught = {class_id for _, class_id in given_pairs(actor, school, term)}
+    by_class_teacher = class_teacher_sections(school) & {NURSERY, PRIMARY}
+    if by_class_teacher:
+        keeps = scope_of(actor, school, term).form
+        taught |= set(ClassGroup.objects.filter(pk__in=keeps, section__in=by_class_teacher).values_list("pk", flat=True))
+    return taught
 
 
 def sees_every_share(actor, school) -> bool:
@@ -97,6 +126,7 @@ __all__ = [
     "ANYONE_ROLES",
     "MAY_NOT_SEND",
     "NOT_YOUR_CLASS",
+    "NO_CLASS",
     "SENDING_ROLES",
     "audiences_open_to",
     "classes_for",
@@ -105,6 +135,7 @@ __all__ = [
     "is_staff",
     "may_manage",
     "may_send",
+    "may_send_to_anyone",
     "roles_of",
     "sees_every_share",
 ]

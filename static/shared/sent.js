@@ -16,7 +16,14 @@ function line(s, everybody) {
   ].join("");
 }
 
-export function sentList({ shares = [], more = false } = {}, { everybody = false } = {}) {
+export function sentList({ shares = [], more = false, section = "" } = {}, { everybody = false } = {}) {
+  if (!shares.length && section) {
+    return emptyState({
+      key: "sent", icon: "i-sheet", title: `Nothing shared for ${section} yet`,
+      text: "Files for the parents of your other classes are under their own section, at the top.",
+      action: { data: "send", label: "Share a file" },
+    });
+  }
   if (!shares.length) {
     return emptyState({
       key: "sent", icon: "i-sheet", title: "Nothing shared yet",

@@ -13,13 +13,16 @@ from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
 from django.utils import timezone
 
+from academics.models import ClassGroup
+from academics.sections import PLAIN
 from files import service
 from files.models import State
 from notices import hours
 from schools import quiet
+from schools.sections import sections_in
 
 from . import access, emails
-from .models import EmailState, FileOpening, Share, ShareEmail, ShareFile, ShareRecipient, ShareReminder, ShareWithdrawal
+from .models import Audience, EmailState, FileOpening, Share, ShareEmail, ShareFile, ShareRecipient, ShareReminder, ShareWithdrawal
 from .sending import ShareRefused
 
 #: How many shares a list shows at a time.
@@ -95,9 +98,32 @@ def _managed(actor, school):
     return shares.none()
 
 
-def sent_by(actor, school, offset=0):
-    """`([Share], more)`: this person's own, or for the principal everybody's."""
-    rows = list(_managed(actor, school)[offset: offset + PAGE + 1])
+def _to_classes_in(groups, view):
+    """Shares sent to a class in one of these section groups, as far as they run here."""
+    sections = [s for g in groups for s in sections_in(g) if s in view.running]
+    clause = Q(pk__in=[])
+    for pk in ClassGroup.objects.filter(section__in=sections).values_list("pk", flat=True):
+        clause |= Q(sent_to__contains=[pk])
+    return Q(audience=Audience.PARENTS) & clause
+
+
+def _in_view(shares, view):
+    """`shares` without those for the parents of classes in a section not being looked at.
+
+    One sent to staff is in no section, so it is always listed. So is one that no choice on
+    the switcher would list, such as one to a class whose section is off: its sender must
+    still be able to find it and withdraw it.
+    """
+    elsewhere = [g for g in view.groups if g not in view.looking_at]
+    if view.plain or not elsewhere:
+        return shares
+    return shares.filter(~_to_classes_in(elsewhere, view) | _to_classes_in(view.looking_at, view))
+
+
+def sent_by(actor, school, offset=0, view=PLAIN):
+    """`([Share], more)`: this person's own, or for the principal everybody's, in the
+    section they are looking at (`academics.sections.View`)."""
+    rows = list(_in_view(_managed(actor, school), view)[offset: offset + PAGE + 1])
     return rows[:PAGE], len(rows) > PAGE
 
 

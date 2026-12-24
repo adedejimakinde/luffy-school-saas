@@ -177,6 +177,7 @@ asks for a register and not for marks.
 | Class tests | no | yes | yes | yes |
 | WASSCE and UTME practice modes | no | no | yes | yes |
 | Online admissions (`docs/admissions.md`) | yes | yes | yes | yes |
+| Shared files (`docs/file-share.md`) | yes | yes | yes | yes |
 
 ## Who sees what
 

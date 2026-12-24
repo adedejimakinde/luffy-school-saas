@@ -38,7 +38,7 @@ class WhoMaySendTests(base.FileShareSetUp):
             with self.subTest(classes=classes):
                 refused = self.send(self.teacher, classes=classes)
                 self.assertEqual(refused.status_code, 403, refused.content)
-                self.assertIn("Subject teachers page", refused.json()["detail"])
+                self.assertIn("classes you teach this term", refused.json()["detail"])
         self.assertEqual(self.shares(), 1)
 
         # A teacher of nothing has no class, and it is the same rule at the other school.
@@ -139,7 +139,7 @@ class WhoMaySendTests(base.FileShareSetUp):
 
         answer = self.send(self.teacher, classes=[self.jss2a])
 
-        self.assertIn("Shared with 2 parents. 2 children have no parent who can sign in yet", answer.json()["detail"])
+        self.assertIn("Shared with 2 parents. 2 students have no parent who can sign in yet", answer.json()["detail"])
         self.assertNotIn(waiting.pk, self.listed(answer.json()["id"]))
         theirs = self.send(self.their_teacher, school=self.grace, classes=[self.their_class])
         self.assertEqual(theirs.json()["detail"], "Shared with 1 parent.")

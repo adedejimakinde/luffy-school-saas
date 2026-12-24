@@ -219,9 +219,9 @@ class FileShareSetUp(TestCase):
         return user
 
     @classmethod
-    def group(cls, name, school=None):
+    def group(cls, name, school=None, **section):
         with connected_to(school or cls.stmarys):
-            return ClassGroup.objects.create(name=name, level=2).pk
+            return ClassGroup.objects.create(**{"name": name, "level": 2, **section}).pk
 
     @classmethod
     def teaches(cls, user, group_id, school=None):

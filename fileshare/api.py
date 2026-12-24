@@ -25,11 +25,14 @@ from django.http import Http404
 from django.utils import timezone
 from ninja import Router, Schema
 
+from academics.models import ClassGroup
+from academics.sections import view_for
 from accounts.session import session_auth
 from files import service
 from files import shared as shared_files
 from files.views import PRIVATE, send
 from schools.quiet import SwitchedOff
+from schools.sections import LABELS
 from typography import keep_together
 
 from . import access, sending, shares, uploads
@@ -50,6 +53,8 @@ class ChoiceOut(Schema):
 class ClassOut(Schema):
     id: int
     name: str
+    #: "Primary", "Junior secondary": the heading it is listed under.
+    section: str
 
 
 class PersonOut(Schema):
@@ -69,8 +74,10 @@ class OverviewOut(Schema):
     is_staff: bool
     #: The principal: "Sent" is then everybody's, and the space used is shown.
     sees_everything: bool
-    #: The classes whose parents they may send to. Empty for a teacher given no class.
+    #: The classes whose parents they may send to, in the section they are looking at.
     classes: List[ClassOut] = []
+    #: Why `classes` is empty, or "".
+    no_class: str = ""
     roles: List[ChoiceOut] = []
     staff: List[PersonOut] = []
     storage: Optional[StorageOut] = None
@@ -151,6 +158,8 @@ class SentLineOut(Schema):
 class SentListOut(Schema):
     shares: List[SentLineOut]
     more: bool
+    #: "Primary", where shares to the parents of another section's classes are left out.
+    section: str = ""
 
 
 class OpeningOut(Schema):
@@ -235,7 +244,15 @@ def overview(request):
         unread=shares.unread_by(user, school),
     )
     if out.can_send:
-        out.classes = [ClassOut(id=g.pk, name=g.name) for g in access.classes_for(user, school)]
+        theirs = access.classes_for(user, school)
+        view = view_for(request)
+        shown = theirs
+        if not view.plain:
+            looking = set(view.classes(ClassGroup.objects.filter(is_active=True)).values_list("pk", flat=True))
+            shown = [g for g in theirs if g.pk in looking]
+        out.classes = [ClassOut(id=g.pk, name=g.name, section=LABELS[g.section]) for g in shown]
+        if not shown:
+            out.no_class = _why_no_class(user, school, view, theirs)
         out.roles = [ChoiceOut(value=value, label=label) for value, label in sending.ROLE_WORDS.items()]
         out.staff = [
             PersonOut(id=p.user_id, name=p.name, roles=p.about)
@@ -251,6 +268,14 @@ def overview(request):
             "Photos and the school crest count too.",
         )
     return out
+
+
+def _why_no_class(user, school, view, theirs) -> str:
+    if theirs:
+        return f"You have no class in {view.label}. Choose another section at the top to send to parents."
+    if access.may_send_to_anyone(user, school):
+        return "To send to parents, your school needs a class first."
+    return access.NO_CLASS
 
 
 # -- receiving -------------------------------------------------------------------------
@@ -381,8 +406,8 @@ def _sent_sentence(sent) -> str:
     said = [f"Shared with {_s(sent.recipients, 'parent' if to_parents else 'member of staff', None if to_parents else 'members of staff')}."]
     if sent.children_without_a_parent:
         said.append(
-            f"{_s(sent.children_without_a_parent, 'child has', 'children have')} no parent who can sign in yet, "
-            "so nobody at home will see it for them."
+            f"{sent.children_without_a_parent} {'have' if sent.several_without else 'has'} no parent who can "
+            "sign in yet, so nobody at home will see it for them."
         )
     if sent.email_note:
         said.append(sent.email_note)
@@ -399,8 +424,13 @@ def _sent_sentence(sent) -> str:
 @router.get("/sent/", response={200: SentListOut}, tags=["shared"])
 def sent_list(request, offset: int = 0):
     school = _somebody_here(request)
-    rows, more = shares.sent_by(request.user, school, max(offset, 0))
-    return SentListOut(shares=[SentLineOut(**_line(s, request.user)) for s in rows], more=more)
+    view = view_for(request)
+    rows, more = shares.sent_by(request.user, school, max(offset, 0), view)
+    return SentListOut(
+        shares=[SentLineOut(**_line(s, request.user)) for s in rows],
+        more=more,
+        section=view.label if set(view.groups) - set(view.looking_at) and not view.plain else "",
+    )
 
 
 def _line(share, user) -> dict:

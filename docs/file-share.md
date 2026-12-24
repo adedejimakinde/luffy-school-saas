@@ -15,7 +15,8 @@ Checked on 23 December 2026 against `main` and the two pull requests open that d
 | `files` | The one upload service: size and type checks, a quota per school, files on disk under the school's schema, the nightly backup to B2 | All of it. A shared file is a new kind, `Kind.SHARED_FILE` |
 | `Kind.DOCUMENT` | A PDF kind with rules and no screen. Nothing uploads one | Its PDF rules (`files.pdf`) |
 | `notices` | Closed list of messages to families, each sent once | Its hours (07:00 to 20:00 Lagos), its verified channels, its cron |
-| `gradebook.assignments` | Who teaches which class this term (`/subject-teachers/`) | `pairs_of()` decides which classes a teacher may send to |
+| `gradebook.assignments` | Who teaches which class this term (`/subject-teachers/`), and where the class teacher enters every subject | `given_pairs()` and `scope_of()` decide which classes a teacher may send to |
+| `academics.sections` | The sections a school runs, and the one a person is looking at (`docs/sections.md`) | `view_for()` narrows the class picker and Sent |
 | `accounts` | Roles, guardian links | `Role`, `Guardianship`, active memberships |
 
 ## Who can send to whom
@@ -24,18 +25,36 @@ Checked on 23 December 2026 against `main` and the two pull requests open that d
 | --- | --- | --- |
 | Principal, vice principal (academic), administrator | yes | any open class |
 | Teacher | yes | only classes they teach this term on `/subject-teachers/` |
+| Class teacher in nursery or primary | yes | their own arm too, with no row there, while "Class teacher enters every subject" is on for that section |
 | Bursar, parent, student | no | no |
 
 - A share has one kind of audience: all staff, staff by role, chosen staff, or the
   parents of one or more classes.
-- A class teacher (form teacher) who teaches no subject to the class on
+- A secondary class teacher (form teacher) who teaches no subject to the class on
   `/subject-teachers/` may not send to its parents. Opening marking to every teacher
-  does not widen this.
+  does not widen this, nor does a school having its class teachers enter every
+  secondary subject.
+- Nobody sends to a class in a section that is switched off.
 - A bursar receives files and does not send them: the rule names the senders and a
   bursar is not one of them.
 - Somebody with two roles has the wider of the two.
 - Every rule is asked on the server when the share is sent (`fileshare.access`,
   `fileshare.sending`). The page only draws what the server offers.
+
+## Sections (`docs/sections.md`)
+
+- **The class picker** lists classes under their sections, youngest first, and only
+  sections that are switched on. It has no headings where all its classes are in one.
+- **The switcher** is on `/shared/` as on other staff pages. It narrows the picker, and
+  Sent: a share to parents is listed in the sections of its classes. It is a filter for
+  the eye: who may send, and a link to one share, do not ask it.
+- **Always listed**: a share sent to staff, which is about no section, in Sent and in
+  Shared with me; and a share no choice on the switcher would list, such as one to a
+  class whose section is now off, so that it can still be withdrawn.
+- **Parents** have no switcher. `/shared/family/` lists every share for each of their
+  children, whatever the section, and keeps what was sent before a section went off.
+- A child is a **pupil** in nursery and primary and a **student** in secondary, where the
+  sender is told how many have no parent who can sign in.
 
 ## The recipient list is fixed when it is sent
 

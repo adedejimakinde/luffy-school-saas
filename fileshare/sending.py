@@ -14,8 +14,11 @@ afterwards, so it is the answer to "who was this sent to" for good.
   school is not on it either; the sender is told how many children that leaves with
   nobody, because that is a list to print for.
 - Never the sender.
+
+A child is a pupil in nursery and primary and a student in secondary (`docs/sections.md`).
 """
 
+from collections import Counter
 from dataclasses import dataclass
 
 from django.db import transaction
@@ -25,6 +28,7 @@ from accounts.models import LIVE_STATUSES, STAFF_ROLES, Guardianship, Membership
 from files import service, shared
 from files.kinds import Kind
 from files.models import State
+from schools.sections import GROUPS, child_word, group_of
 
 from . import access, emails, uploads
 from .models import Audience, Share, ShareFile, ShareRecipient
@@ -62,8 +66,10 @@ class Person:
 class Sent:
     share: Share
     recipients: int
-    #: Children in the classes with no parent who can sign in. Zero for a staff share.
-    children_without_a_parent: int = 0
+    #: The children with no parent who can sign in, in words ("2 pupils and 1 student"),
+    #: and whether that is more than one. Empty for a staff share.
+    children_without_a_parent: str = ""
+    several_without: bool = False
     emails: int = 0
     without_email: int = 0
     #: Why no email went although one was asked for, or "".
@@ -89,10 +95,14 @@ def staff_here(school) -> list:
 
 
 def parents_of(school, class_ids, term):
-    """`([Person], children with nobody)` for the children placed in these classes this term."""
-    placed = ClassPlacement.objects.filter(class_group_id__in=class_ids, term=term).values_list(
-        "student_membership_id", flat=True
-    )
+    """`([Person], {section group: children with nobody})` for the children placed in these
+    classes this term."""
+    placed = {
+        child: group_of(section)
+        for child, section in ClassPlacement.objects.filter(class_group_id__in=class_ids, term=term).values_list(
+            "student_membership_id", "class_group__section"
+        )
+    }
     children = {
         m.pk: m.user.full_name
         for m in Membership.objects.filter(
@@ -117,12 +127,17 @@ def parents_of(school, class_ids, term):
         people.setdefault(link.guardian_id, (name, set()))[1].add(children[link.student_id])
     listed = [Person(pk, name, ", ".join(sorted(theirs))[:500]) for pk, (name, theirs) in people.items()]
     listed.sort(key=lambda person: (person.name.lower(), person.user_id))
-    return listed, len(set(children) - reached)
+    return listed, Counter(placed[child] for child in set(children) - reached)
 
 
 def _in_words(names) -> str:
     names = list(names)
     return names[0] if len(names) == 1 else ", ".join(names[:-1]) + f" and {names[-1]}"
+
+
+def _children_in_words(alone) -> str:
+    """"2 pupils and 1 student", youngest first."""
+    return _in_words(f"{alone[g]:,} {child_word(g, alone[g])}" for g in GROUPS if alone[g]) if alone else ""
 
 
 def _the_list(actor, school, audience, classes, roles, staff):
@@ -133,7 +148,11 @@ def _the_list(actor, school, audience, classes, roles, staff):
         if not wanted:
             raise ShareRefused("Choose at least one class.")
         if not set(wanted) <= set(allowed):
-            raise NotAllowedToSend(access.NOT_YOUR_CLASS)
+            raise (
+                ShareRefused("One of those classes is not open any more. Choose again.")
+                if access.may_send_to_anyone(actor, school)
+                else NotAllowedToSend(access.NOT_YOUR_CLASS)
+            )
         term = access.current_term()
         if term is None:
             raise ShareRefused("Your school has no current term, so nobody is in a class yet. Ask your administrator to set one.")
@@ -143,13 +162,13 @@ def _the_list(actor, school, audience, classes, roles, staff):
 
     everybody = staff_here(school)
     if audience == Audience.ALL_STAFF:
-        return [person for person, _ in everybody], 0, "All staff", []
+        return [person for person, _ in everybody], None, "All staff", []
     if audience == Audience.ROLES:
         wanted = [r for r in ROLE_WORDS if r in set(roles)]
         if not wanted or set(roles) - set(ROLE_WORDS):
             raise ShareRefused("Choose at least one role.")
         chosen = [person for person, theirs in everybody if theirs & set(wanted)]
-        return chosen, 0, _in_words(ROLE_WORDS[r] for r in wanted), wanted
+        return chosen, None, _in_words(ROLE_WORDS[r] for r in wanted), wanted
     if audience == Audience.STAFF:
         wanted = set(staff)
         chosen = [person for person, _ in everybody if person.user_id in wanted]
@@ -158,7 +177,7 @@ def _the_list(actor, school, audience, classes, roles, staff):
         if len(chosen) != len(wanted):
             raise ShareRefused("Somebody you chose is not on your school's staff any more. Choose again.")
         label = chosen[0].name if len(chosen) == 1 else f"{len(chosen)} chosen staff"
-        return chosen, 0, label, []
+        return chosen, None, label, []
     raise ShareRefused("Choose who to send it to.")
 
 
@@ -244,7 +263,9 @@ def send_as(actor, school, *, title, audience, files, message="", classes=(), ro
             ShareRecipient(share=share, user_id=p.user_id, name=p.name, about=p.about) for p in people
         )
         going, without, note = emails.first_emails(share, school) if by_email else (0, 0, "")
-    return Sent(share, len(people), alone, going, without, note)
+    return Sent(
+        share, len(people), _children_in_words(alone), bool(alone) and sum(alone.values()) > 1, going, without, note
+    )
 
 
 __all__ = [

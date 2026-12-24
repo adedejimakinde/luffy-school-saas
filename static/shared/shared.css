@@ -38,7 +38,9 @@ main { max-width: 44rem; }
 .sf-chosen + .sf-chosen { margin-top: 8px; }
 .sf-chosen-text { display: grid; gap: 2px; min-width: 0; }
 .sf-ticks { margin: 0; padding: 0; border: 0; min-width: 0; }
-.sf-ticks legend { padding: 0; }
+.sf-ticks legend, .sf-sections legend { padding: 0; }
+.sf-sections { display: grid; gap: 12px; margin: 0; padding: 0; border: 0; }
+.sf-sections .sf-ticks legend { color: var(--muted); font-size: var(--small); }
 .sf-tick { display: flex; align-items: center; gap: 12px; min-height: var(--control); overflow-wrap: anywhere; }
 .sf-tick input { flex: none; margin: 0; }
 .sf-tick .hint { display: block; }
