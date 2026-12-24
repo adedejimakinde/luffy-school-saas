@@ -192,7 +192,8 @@ and is far under that. Raising it is a deployment change and is not made here.
 `fileshare/tests/`, with two schools in every one that touches a school;
 `tests/js/shared_files.test.js` for the pages; and `tests/ui/shared_files.test.js`, which
 sends a photo from one phone and opens it on another. Each rule below was broken on
-purpose, its tests seen to fail, and put back (23 December 2026).
+purpose, its tests seen to fail, and put back (23 December 2026; the ones about sections,
+`fileshare/tests/test_sections.py`, the day after).
 
 | Rule | Broken by | Goes red |
 | --- | --- | --- |
@@ -227,6 +228,17 @@ purpose, its tests seen to fail, and put back (23 December 2026).
 | Withdrawn files go after 30 days | they are kept for 3,000 days | 1: `test_a_withdrawn_shares_files_go_after_30_days_and_its_history_stays` |
 | Not before 30 days | they go after 3 days | 1: `test_a_withdrawn_shares_files_go_after_30_days_and_its_history_stays` |
 | A sent file is never swept | the sweep does not ask whether it was sent | 2: `test_a_withdrawn_shares_files_go_after_30_days_and_its_history_stays` |
+| The class teacher of a nursery or primary arm sends to it | only a Subject teachers row counts | 9: `test_a_primary_class_teacher_sends_to_their_own_arms_parents_and_no_other_arms` |
+| Their own arm and no other | every arm of such a section counts | 3: the same test |
+| Only while the class teacher enters every subject | the setting is not asked | 1: `test_where_subject_teachers_enter_primary_a_row_is_needed_again` |
+| Not in secondary | secondary's marks setting counts too | 1: `test_a_secondary_class_teacher_still_needs_a_row_whatever_the_marks_setting` |
+| Nobody sends to a section that is off | closed classes are offered; then, only the section is not asked | 1 each: `test_nobody_sends_to_a_section_that_is_off_and_it_comes_back_with_it` |
+| The picker follows the switcher | it lists every class they may send to | 3: `test_the_picker_groups_by_section_and_follows_the_switcher` |
+| The picker names each section | no name is sent | 5: the same test |
+| Sent follows the switcher | nothing is narrowed | 1: `test_sent_follows_it_and_a_share_to_staff_is_in_every_section` |
+| A share to staff or to a section that is off is always listed | only the section looked at is listed | 2: `test_what_was_sent_there_before_is_still_the_familys_and_can_be_withdrawn` |
+| A parent sees every child's shares | only secondary's are listed | 3: `test_a_parent_with_a_child_in_primary_3_and_one_in_jss_2_sees_both` |
+| Pupil in primary, student in secondary | "student" for everybody | 1: `test_a_child_is_a_pupil_in_primary_and_a_student_in_secondary` |
 
 ## Out of scope
 
