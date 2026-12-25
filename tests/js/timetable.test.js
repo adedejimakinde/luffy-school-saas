@@ -84,14 +84,14 @@ test("a class's cell names the teacher, a teacher's the class, a room's both", (
   const both = week({ 1: [lesson({ classes: ["SS 2A", "SS 2B"], room: "Laboratory", double: true })] });
   const cls = grid(both, { by: "class", day: 1 });
   assert.match(cls, /Mr Ade/);
-  assert.match(cls, /With SS 2A, SS 2B/);
+  assert.match(cls, /With SS\u00a02A, SS\u00a02B/);
   assert.match(cls, /Laboratory/);
   assert.match(cls, /Double/);
   const teacher = grid(both, { by: "teacher", day: 1 });
-  assert.match(teacher, /SS 2A, SS 2B/);
+  assert.match(teacher, /SS\u00a02A, SS\u00a02B/);
   assert.doesNotMatch(teacher, /Mr Ade/);
   const room = grid(both, { by: "room", day: 1 });
-  assert.match(room, /SS 2A, SS 2B/);
+  assert.match(room, /SS\u00a02A, SS\u00a02B/);
   assert.match(room, /Mr Ade/);
 });
 

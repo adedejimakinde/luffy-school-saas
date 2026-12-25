@@ -264,6 +264,11 @@ class SeedUiTests(SendsThroughTheFake, TestCase):
                     self.assertEqual(len(members), count)
                     self.assertFalse(members & seen, "a child in two of the tests' classes")
                     seen |= members
+            from gradebook.models import SubjectTeacher
+
+            self.assertFalse(
+                SubjectTeacher.objects.exists(), "one row narrows `sunrise.teacher`, whom the browser tests mark as"
+            )
             demo = set(ClassPlacement.objects.filter(class_group__name__in=("JSS 1A", "JSS 1B")).values_list("student_membership_id", flat=True))
             self.assertFalse(seen & demo, "a test's child in a demo class")
             # CBT step 5: UI Results' six have sat a test of their own and had it released,
@@ -308,7 +313,7 @@ class SeedUiTests(SendsThroughTheFake, TestCase):
         from schools.management.commands.seed_ui import CLASSES
 
         files = {path.name: path.read_text() for path in (Path(settings.BASE_DIR) / "tests" / "ui").glob("*.test.js")}
-        names = ["JSS 1A", "JSS 1B", *(name for name, _, _ in CLASSES)]
+        names = ["JSS 1A", "JSS 1B", "Primary 4", *(name for name, _, _ in CLASSES)]
         for name in names:
             with self.subTest(name=name):
                 using = [file for file, text in files.items() if name in text]
@@ -317,7 +322,7 @@ class SeedUiTests(SendsThroughTheFake, TestCase):
                   "marking_focus.test.js": "UI Marking Focus", "roll_import_gap.test.js": "UI Import",
                   "teaching.test.js": "UI Teaching", "screens.test.js": "JSS 1A", "sit.test.js": "UI Sit",
                   "pwa.test.js": "UI PWA", "shared_files.test.js": "UI Shared",
-                  "assignments.test.js": "UI Homework"}
+                  "assignments.test.js": "Primary 4"}
         # Files that write no school's data at all, so have no class to own:
         # the blog's, which writes only the blog (`docs/blog.md`), the
         # picker's, which refuses every write in the browser, and a school

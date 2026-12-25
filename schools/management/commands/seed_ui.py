@@ -32,11 +32,12 @@ register for or imports beside:
   (`SHARED_PARENT`, the demo's password), whom the administrator shares a photo with.
   The principal has shared one file with all staff and one with that parent, so
   `screens.test.js`'s Shared files pages have something on them.
-- `assignments.test.js`: **UI Homework**, three children, a teacher who teaches them
-  Mathematics and nobody else (`HOMEWORK_TEACHER`), a parent of the first
-  (`HOMEWORK_PARENT`) and `sit_pin(1)` to `sit_pin(3)` for the pupils' own sign-in. A note
-  and two assignments are up, with work to mark, for `screens.test.js` to photograph; the
-  test posts one of its own.
+- `assignments.test.js`: **Primary 4** at Harbour (`homework()`), three children, a class
+  teacher (`HOMEWORK_TEACHER`), a parent of the first (`HOMEWORK_PARENT`) and `sit_pin(1)`
+  to `sit_pin(3)` for the pupils' own sign-in. A note and two assignments are up, with work
+  to mark, for `screens.test.js` to photograph; the test posts one of its own. Primary, and
+  not a class at Sunrise, because there a teacher needs a row on Who teaches what, and the
+  first row narrows every other teacher the browser tests mark as.
 
 `screens.test.js` also keeps `seed_demo`'s JSS 1A and JSS 1B, the classes it
 photographs. Each file names its class, never "the first", and
@@ -88,7 +89,6 @@ CLASSES = (
     ("UI PWA", "pwa", 2),
     ("UI Results", "res", 6),
     ("UI Shared", "sha", 1),
-    ("UI Homework", "hwk", 3),
 )
 
 #: The test code and the PINs `sit.test.js` types. Fake children, DEBUG only.
@@ -118,10 +118,10 @@ ID_CARD_EXPIRED = "UIidcardexpire01"
 
 SHARED_CLASS = "UI Shared"
 SHARED_PARENT = "sunrise.uishaparent"
-#: Its teacher teaches Mathematics to this class alone, and its first child has a parent.
-HOMEWORK_CLASS = "UI Homework"
-HOMEWORK_TEACHER = "sunrise.uihwkteacher"
-HOMEWORK_PARENT = "sunrise.uihwkparent"
+#: Harbour's class for the assignments pages: its class teacher, and the first child's parent.
+HOMEWORK_CLASS = "Primary 4"
+HOMEWORK_TEACHER = "harbour.uihwkteacher"
+HOMEWORK_PARENT = "harbour.uihwkparent"
 #: The combined school, and its teacher of one primary class.
 COMBINED = "harbour-demo"
 PRIMARY_TEACHER = "harbour.uiprimary"
@@ -185,8 +185,6 @@ class Command(BaseCommand):
                 self.stdout.write(f"  UI PWA's test     code {PWA_CODE}, PINs {sit_pin(1)} and {sit_pin(2)}")
                 shared_files(school, ClassGroup.objects.get(name=SHARED_CLASS), children[SHARED_CLASS][0], password)
                 self.stdout.write(f"  Shared files      {SHARED_PARENT} is the parent in {SHARED_CLASS}")
-                homework(school, term, ClassGroup.objects.get(name=HOMEWORK_CLASS), children[HOMEWORK_CLASS], password)
-                self.stdout.write(f"  Assignments       {HOMEWORK_TEACHER} and {HOMEWORK_PARENT}, in {HOMEWORK_CLASS}")
                 id_cards(children[RESULTS_CLASS][:2], term)
                 self.stdout.write(f"  ID cards          /verify/{ID_CARD_VALID}/ and /verify/{ID_CARD_EXPIRED}/")
                 applicants.add(
@@ -198,11 +196,13 @@ class Command(BaseCommand):
         if combined is not None:
             with transaction.atomic(), schema_context(combined.schema_name):
                 every_section(combined, password)
+                homework(combined, password)
                 # The same families, one or more in each section, for the switcher on their page.
                 applicants.add(
                     combined, letters="HAR", resumes_on=timezone.localdate() + timedelta(days=60),
                     **{key: User.objects.get(username=f"harbour.{key}") for key in ("principal", "vp", "admin")},
                 )
+            self.stdout.write(f"  Assignments       {HOMEWORK_TEACHER} and {HOMEWORK_PARENT}, in Harbour's {HOMEWORK_CLASS}")
             self.stdout.write(f"  Harbour's nursery and primary, and {PRIMARY_TEACHER}, who teaches only Primary 3")
 
 
@@ -310,23 +310,33 @@ def shared_files(school, group, child, password):
                         files=[(stored.key, f"{title}.pdf")], **to)
 
 
-def homework(school, term, group, children, password):
-    """UI Homework's teacher, parent, PINs and posts (`docs/assignments.md`): one piece of
-    work marked and returned, one waiting to be marked, and one still due."""
+def homework(school, password):
+    """Primary 4, its teacher, parent, PINs and posts (`docs/assignments.md`): one piece of
+    work marked and returned, one waiting to be marked, and one assignment still due."""
     from unittest import mock
 
+    from academics import sections
     from cbt import pins
-    from gradebook import assignments
     from gradebook.models import Subject
     from homework import marking, posting, work
     from homework.models import Post, SentBy
+    from schools.sections import PRIMARY
 
-    principal = User.objects.get(username="sunrise.principal")
-    maths = Subject.objects.get(code="MTH")
+    principal = User.objects.get(username="harbour.principal")
+    term = Term.objects.get(is_current=True)
+    group = sections.add_class_as(User.objects.get(username="harbour.admin"), school, PRIMARY, -46)
+    maths = Subject.objects.get(name="Mathematics", section=PRIMARY)
+    children = [
+        enroll_student(
+            User.objects.create_user(f"harbour.uihwk{n:02d}", None, full_name=f"{first} Homework"),
+            school, reference=f"HAR/UI-HWK-{n:02d}",
+        )
+        for n, first in enumerate(FIRST_NAMES[:3], 1)
+    ]
+    for child in children:
+        academics.place_student(group, term, child)
     teacher = User.objects.create_user(HOMEWORK_TEACHER, password, full_name="Teacher Homework")
-    assignments.assign_as(
-        principal, school, term, group, maths, grant_membership(teacher, school, Role.TEACHER)
-    )
+    academics.assign_class_teacher(group, term, grant_membership(teacher, school, Role.TEACHER))
     parent = User.objects.create_user(HOMEWORK_PARENT, password, full_name="Parent Homework")
     link_guardian(parent, children[0])
     activate_guardian_links(parent, school)

@@ -4,7 +4,7 @@
  * `data-day` names, and `watchDays()` moves it by a tap or a swipe.
  */
 
-import { esc } from "../web/html.js";
+import { esc, keepTogether } from "../web/html.js";
 
 /** The weekday to open on: today, or Monday at the weekend and where today has no lessons. */
 export function firstDay(week, now = new Date()) {
@@ -17,9 +17,9 @@ function lesson(l, by, editing) {
   const and = by === "class" && l.classes.length > 1 ? `With ${l.classes.join(", ")}` : by === "room" ? l.teacher : "";
   const marks = [l.double && "Double", l.split && "Elective split"].filter(Boolean);
   const inside =
-    `<span class="subject">${esc(l.subject)}</span><span>${esc(who)}</span>` +
-    [and, l.room && by !== "room" ? l.room : "", marks.join(", ")].filter(Boolean).map((t) => `<span class="quiet">${esc(t)}</span>`).join("") +
-    (l.warnings || []).map((w) => `<span class="warn">${esc(w)}</span>`).join("");
+    `<span class="subject">${esc(l.subject)}</span><span>${esc(keepTogether(who))}</span>` +
+    [and, l.room && by !== "room" ? l.room : "", marks.join(", ")].filter(Boolean).map((t) => `<span class="quiet">${esc(keepTogether(t))}</span>`).join("") +
+    (l.warnings || []).map((w) => `<span class="warn">${esc(keepTogether(w))}</span>`).join("");
   return editing
     ? `<button type="button" class="lesson" data-action="edit" data-lesson="${esc(l.lesson_id)}">${inside}</button>`
     : `<div class="lesson">${inside}</div>`;

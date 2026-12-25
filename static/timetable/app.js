@@ -49,7 +49,7 @@ function weekPage(state) {
     body = [
       `<h2>${esc(keepTogether(week.title))}</h2>`,
       grid(week, { by, day: state.day, editing, form, formHtml: form ? editor.lessonForm(index, week, form) : "" }),
-      week.warnings.length ? `<section class="warnings"><h2>Worth checking</h2>${states.list(week.warnings)}</section>` : "",
+      week.warnings.length ? `<section class="warnings"><h2>Worth checking</h2>${states.list(week.warnings.map(keepTogether))}</section>` : "",
       editing && targets ? editor.targets(targets) : "",
       printLinks(state),
     ].join("");

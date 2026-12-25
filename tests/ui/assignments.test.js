@@ -5,8 +5,8 @@
  * browser shows that two photos really are drawn smaller and sent, that a dropped connection
  * loses nothing, that a reload (which a phone short of memory does when its camera opens)
  * finds what was up already, and that the pupil's cookie signs them in. Runs against the same
- * demo as `screens.test.js`, as UI Homework's teacher, its first child's parent and its
- * pupils (`manage.py seed_ui`), all at 360px.
+ * demo as `screens.test.js`, as Harbour's Primary 4: its class teacher, its first child's parent and a
+ * pupil (`manage.py seed_ui`), all at 360px.
  */
 
 import assert from "node:assert/strict";
@@ -18,10 +18,10 @@ const DOMAIN = process.env.SCREENS_DOMAIN || "classnode.test";
 const PORT = process.env.SCREENS_PORT || "8000";
 const PASSWORD = process.env.SCREENS_PASSWORD || "demo-pass-2026";
 const PORTAL = `http://app.${DOMAIN}:${PORT}`;
-const SUNRISE = `http://sunrise-demo.${DOMAIN}:${PORT}`;
+const HARBOUR = `http://harbour-demo.${DOMAIN}:${PORT}`;
 const TITLE = `Exercise 9 ${Date.now()}`;
-/** The class this file writes to: UI Homework, and nobody else's. */
-const PUPIL = { number: "SUN/UI-HWK-01", pin: "20260001" };
+/** The class this file writes to: Harbour's Primary 4, and nobody else's. */
+const PUPIL = { number: "HAR/UI-HWK-01", pin: "20260001" };
 
 let browser;
 
@@ -86,9 +86,16 @@ const inADay = () => {
 
 describe("photos of written work", () => {
   test("are set, taken, submitted through a dropped connection, marked and returned", async () => {
-    const teacher = await signedIn("sunrise.uihwkteacher");
-    await teacher.goto(`${SUNRISE}/assignments/`);
+    const teacher = await signedIn("harbour.uihwkteacher");
+    await teacher.goto(`${HARBOUR}/assignments/`);
     await teacher.click('a[href="#new"]');
+    // A class teacher in primary has every subject of the class, so is asked which.
+    await teacher.waitForSelector('select[name="subject"]', { state: "attached" });
+    await teacher.evaluate(() => {
+      const field = document.querySelector('select[name="subject"]');
+      field.value = [...field.options].find((o) => o.textContent === "Mathematics").value;
+      field.dispatchEvent(new Event("change", { bubbles: true }));
+    });
     await teacher.fill('input[name="title"]', TITLE);
     await teacher.fill('textarea[name="text"]', "Do questions 1 to 4, then send a photo of each page.");
     await teacher.evaluate((due) => {
@@ -101,7 +108,7 @@ describe("photos of written work", () => {
     await teacher.getByText("They and their parents can see it now").waitFor();
 
     const pupil = await phone();
-    await pupil.goto(`${SUNRISE}/assignments/mine/`);
+    await pupil.goto(`${HARBOUR}/assignments/mine/`);
     await pupil.fill('input[name="admission_number"]', PUPIL.number);
     await pupil.fill('input[name="pin"]', PUPIL.pin);
     await pupil.click('main button[type="submit"]');
@@ -150,8 +157,8 @@ describe("photos of written work", () => {
     await teacher.click('main button[type="submit"]');
     await teacher.getByText("17 out of 20 saved").waitFor();
 
-    const parent = await signedIn("sunrise.uihwkparent");
-    await parent.goto(`${SUNRISE}/assignments/mine/`);
+    const parent = await signedIn("harbour.uihwkparent");
+    await parent.goto(`${HARBOUR}/assignments/mine/`);
     await parent.click('[data-tab="submitted"]');
     await parent.click(`a:has-text("${TITLE}")`);
     await parent.getByText("The school has it").waitFor();
@@ -164,7 +171,7 @@ describe("photos of written work", () => {
     await parent.getByText("Neat work.").waitFor();
 
     // Nobody signed in after the pupil signs out.
-    await pupil.goto(`${SUNRISE}/assignments/mine/`);
+    await pupil.goto(`${HARBOUR}/assignments/mine/`);
     await pupil.click('[data-action="sign-out"]');
     await pupil.getByText("You are signed out").waitFor();
     await pupil.reload();

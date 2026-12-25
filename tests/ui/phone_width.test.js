@@ -77,9 +77,9 @@ const KEY_PAGES = [
   ["shared-form", "sunrise.principal", `${SUNRISE}/shared/`, ['[data-action="send"]']],
   ["shared-share", "sunrise.principal", `${SUNRISE}/shared/`, ['[data-tab="sent"]', '[data-action="show"]']],
   ["shared-family", "sunrise.uishaparent", `${SUNRISE}/shared/family/`],
-  ["assignments", "sunrise.uihwkteacher", `${SUNRISE}/assignments/`],
-  ["assignments-form", "sunrise.uihwkteacher", `${SUNRISE}/assignments/#new`],
-  ["assignments-home", "sunrise.uihwkparent", `${SUNRISE}/assignments/mine/`, ['a:has-text("Exercise 7")']],
+  ["assignments", "harbour.uihwkteacher", `${HARBOUR}/assignments/`],
+  ["assignments-form", "harbour.uihwkteacher", `${HARBOUR}/assignments/#new`],
+  ["assignments-home", "harbour.uihwkparent", `${HARBOUR}/assignments/mine/`, ['a:has-text("Exercise 7")']],
   ["cards", "sunrise.parent", `${SUNRISE}/cards/`, [".child-switcher button:nth-of-type(2)", ".cards a:visible"]],
 ];
 
