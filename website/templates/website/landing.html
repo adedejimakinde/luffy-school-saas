@@ -1,146 +1,101 @@
 {% extends "website/base.html" %}{% load static typography %}
 {% block main %}
 {% comment %}
-A solution page (`website.landing`): one template for all eight, the pricing
-page among them. The homepage's parts, reused: the light top band and its
-hero type, the benefit rows on alternating grounds with a screen beside the
-words, the price card and the groups of everything in it (the pricing page
-only), the questions as native `<details>`, and the final band.
+A solution page (`website.landing`): one template for all of them, the pricing
+page among them. Its look is `static/website/marketing.css`.
 
-The top band is words and buttons only, so the first screen draws with no
-picture to wait for; every screenshot is below it and `loading="lazy"`. The
-questions are the page's FAQPage structured data, from the same list
+The first screen is words, buttons and the page's own drawing (`page.art`,
+`website/parts/art/`, inline SVG by `scripts/site_art.py`), so it draws with no picture
+to wait for; every screenshot is below it and `loading="lazy"`. Then each section:
+its words beside a drawing on the sky (`section.art`), beside a screen
+(`section.picture`), or in two columns, the heading at the left. The questions are
+native `<details>`, the page's FAQPage structured data from the same list
 (`website.landing.faq`), so what is shown and what is given cannot differ.
 {% endcomment %}
 <div class="top-band">
-<section class="hero land-hero" aria-labelledby="land-title">
+<section class="hero land-hero{% if page.place %} place-hero{% endif %}" aria-labelledby="land-title">
   <div class="wrap">
-    <p class="eyebrow">For Nigerian secondary schools</p>
-    <h1 id="land-title">{{ h1 }}</h1>
-    <p class="hero-lead">{{ lead|nobreak }}</p>
-    <p class="hero-actions">
-      <a class="btn btn-lg btn-primary" href="/#demo">Start your free first term</a>
-      {% if whatsapp %}<a class="btn btn-lg btn-outline" href="{{ whatsapp }}" rel="noopener">WhatsApp us</a>{% endif %}
-    </p>
-    <p class="hero-note">{{ price.sentence }} Or email <a href="mailto:{{ contact.email }}">{{ contact.email }}</a>.</p>
-    <p class="page-updated">Last updated <time datetime="{{ modified }}">{{ updated }}</time></p>
+    <div class="hero-words">
+      <h1 id="land-title">{{ h1 }}</h1>
+      <div>
+      <p class="hero-lead">{{ lead|nobreak }}</p>
+      <p class="hero-actions">
+        <a class="btn btn-lg btn-primary" href="/#demo">Start your free first term</a>
+        {% if whatsapp %}<a class="btn btn-lg btn-outline" href="{{ whatsapp }}" rel="noopener">WhatsApp us</a>{% endif %}
+      </p>
+      <p class="hero-note">{% if price_line %}{{ price_line }} {% endif %}Or email <a href="mailto:{{ contact.email }}">{{ contact.email }}</a>.</p>
+      <p class="page-updated">{{ page.audience }}. <span>Last updated <time datetime="{{ modified }}">{{ updated }}</time></span></p>
+      </div>
+    </div>
+    {% if page.art and not page.place %}<div class="hero-art">{% include page.art_file %}</div>{% endif %}
   </div>
+  {% if page.place %}{% include page.art_file %}{% endif %}
 </section>
 </div>
 
 {% if page.note %}<section class="land-related land-note" aria-labelledby="note-title">
   <div class="wrap">
     <h2 id="note-title">{{ page.note.heading }}</h2>
-    <p>{{ page.note.text|nobreak }}</p>
-    {% if note_link %}<p><a href="{{ note_link }}">{{ page.note.link }}</a></p>{% endif %}
+    <div class="ms-body"><p>{{ page.note.text|nobreak }}</p>
+    {% if note_link %}<p><a href="{{ note_link }}">{{ page.note.link }}</a></p>{% endif %}</div>
   </div>
 </section>{% endif %}
 
-{% if groups %}
-<div class="wrap pricing-page land-price">
-  <div class="price-card price-card-wide">
-    <div class="price-band">
-      <p class="price-label">The first term is free, then</p>
-      <p class="price"><span class="price-figure num">{{ price.figure }}</span></p>
-      <p class="price-sub">per student, per term. No setup fee.</p>
+{% if groups %}{% include "website/parts/price.html" %}{% endif %}
+
+{% for section in sections %}
+<section class="ms{% if section.long %} ms-long{% endif %}{% if section.art %} {% if section.tile %}ms-tile{% else %}ms-stage{% endif %}{% if section.flip %} ms-flip{% endif %}{% elif section.picture.phone %} ms-phone{% if section.flip %} ms-flip{% endif %}{% endif %}" aria-labelledby="part-{{ forloop.counter }}">
+  <div class="wrap">
+    <div class="ms-words{% if not section.art and not section.picture.phone %} ms-split{% endif %}">
+      <h2 id="part-{{ forloop.counter }}">{{ section.heading }}</h2>
+      <div class="ms-body">
+      {% for paragraph in section.body %}<p>{{ paragraph|nobreak }}</p>
+      {% endfor %}{% if section.steps %}<ol class="ms-steps{% if section.counted %} counted{% endif %}">
+        {% for point in section.points %}<li><span>{{ point|nobreak }}</span></li>
+        {% endfor %}
+      </ol>{% elif section.points %}<ul class="ticks{% if section.faults %} faults{% endif %}">
+        {% for point in section.points %}<li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{% if section.faults %}M6 6.5l12 11.5M17.5 6L6.5 18.5{% else %}M4.5 12.8l4.6 5L19.5 6.2{% endif %}" pathLength="1"/></svg><span>{{ point|nobreak }}</span></li>
+        {% endfor %}
+      </ul>{% endif %}
+      {% if not section.rows %}{% for paragraph in section.after %}<p>{{ paragraph|nobreak }}</p>
+      {% endfor %}{% endif %}
+      </div>
     </div>
-    <p class="price-action"><a class="btn btn-lg btn-primary" href="/#demo">Start your free first term</a></p>
-  </div>
-  <section class="cost-section" aria-labelledby="cost-title">
-    <h2 id="cost-title">What Classnode costs for your school</h2>
-    <p class="cost-intro">Your first term is free, so your first session has two paid terms. Every session after that has three.</p>
-    <div class="land-table cost-table">
-      <table aria-labelledby="cost-title">
-        <thead>
-          <tr>
-            <th scope="col">Students</th>
-            <th scope="col">Per term<span class="cost-sub">students &times; {{ price.figure }}</span></th>
-            <th scope="col">First session<span class="cost-sub">after the free term, 2 paid terms</span></th>
-            <th scope="col">Every session after<span class="cost-sub">3 terms</span></th>
-          </tr>
-        </thead>
+    {% if section.art %}<div class="ms-art">{% include section.art with below=True %}</div>{% endif %}
+    {% if section.rows %}<div class="land-table{% if section.header|length == 2 %} two{% endif %}">
+      <table>
+        <thead><tr>{% for cell in section.header %}{% if cell %}<th scope="col">{{ cell }}</th>{% else %}<td></td>{% endif %}{% endfor %}</tr></thead>
         <tbody>
-          {% for students, term, first, later in price.table %}<tr>
-            <th scope="row">{{ students }} <span class="cost-unit">students</span></th>
-            <td data-label="Per term" class="num">{{ term }}</td>
-            <td data-label="First session, 2 paid terms" class="num">{{ first }}</td>
-            <td data-label="Every session after, 3 terms" class="num">{{ later }}</td>
-          </tr>
+          {% for row in section.rows %}<tr>{% for cell in row %}{% if forloop.first %}<th scope="row">{{ cell }}</th>{% else %}<td>{{ cell }}</td>{% endif %}{% endfor %}</tr>
           {% endfor %}
         </tbody>
       </table>
-    </div>
-    <form class="cost-calc" data-price="{{ price.amount }}" aria-labelledby="calc-title" hidden>
-      <h3 id="calc-title">Work out your own number</h3>
-      <div class="cost-field">
-        <label for="calc-students">Number of students</label>
-        <input id="calc-students" name="students" type="number" inputmode="numeric" min="1" max="100000" step="1" value="300" autocomplete="off">
-      </div>
-      <dl class="cost-out" aria-live="polite">
-        <div><dt>Per term</dt><dd data-out="term"></dd></div>
-        <div><dt>First session, 2 paid terms</dt><dd data-out="first"></dd></div>
-        <div><dt>Every session after, 3 terms</dt><dd data-out="later"></dd></div>
-      </dl>
-    </form>
-    <script type="module" src="{% static 'website/cost-app.js' %}"></script>
-  </section>
-  <section class="included-section" aria-labelledby="included-title">
-    <h2 id="included-title">Everything in the price</h2>
-    <div class="included-groups">
-      {% for group in groups %}
-      <section class="included-group" aria-labelledby="group-{{ forloop.counter }}">
-        <h3 id="group-{{ forloop.counter }}">{{ group.heading }}</h3>
-        <ul class="included">
-          {% for item in group.items %}
-          <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span><b>{{ item.name }}</b><br><span class="quiet">{{ item.line }}{% if item.detail %} {{ item.detail }}{% endif %}</span></span></li>
-          {% endfor %}
-        </ul>
-      </section>
-      {% endfor %}
-    </div>
-  </section>
-</div>
-{% endif %}
-
-{% for section in sections %}
-<section class="land-row{% if section.tint %} tint{% endif %}" aria-labelledby="part-{{ forloop.counter }}">
-  <div class="wrap land{% if section.picture %} land-pair{% if section.flip %} land-flip{% endif %}{% endif %}">
-    <div class="land-text">
-      <h2 id="part-{{ forloop.counter }}">{{ section.heading }}</h2>
-      {% for paragraph in section.body %}<p>{{ paragraph|nobreak }}</p>
-      {% endfor %}{% if section.points %}<ul class="land-points">
-        {% for point in section.points %}<li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>{{ point|nobreak }}</span></li>
-        {% endfor %}
-      </ul>{% endif %}
+    </div>{% if section.after %}
+    <div class="ms-body ms-after">
       {% for paragraph in section.after %}<p>{{ paragraph|nobreak }}</p>
-      {% endfor %}{% if section.rows %}<div class="land-table">
-        <table>
-          <thead><tr>{% for cell in section.header %}<th scope="col">{{ cell }}</th>{% endfor %}</tr></thead>
-          <tbody>
-            {% for row in section.rows %}<tr>{% for cell in row %}{% if forloop.first %}<th scope="row">{{ cell }}</th>{% else %}<td>{{ cell }}</td>{% endif %}{% endfor %}</tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>{% endif %}
-    </div>
-    {% if section.picture %}{% with shot=section.picture %}
-    <figure class="land-shot{% if shot.phone %} land-shot-phone{% endif %}">
-      {% if shot.phone %}<div class="phone-frame">
-        <img src="{{ shot.src }}" srcset="{{ shot.srcset }}" sizes="(min-width: 900px) 260px, 240px" width="{{ shot.width }}" height="{{ shot.height }}" loading="lazy" decoding="async" alt="{{ shot.alt }}">
-      </div>{% else %}<div class="browser">
-        <div class="browser-bar" aria-hidden="true"><span class="dots"><i></i><i></i><i></i></span></div>
-        <img src="{{ shot.src }}" srcset="{{ shot.srcset }}" sizes="(min-width: 1180px) 540px, (min-width: 900px) calc(50vw - 64px), calc(100vw - 32px)" width="{{ shot.width }}" height="{{ shot.height }}" loading="lazy" decoding="async" alt="{{ shot.alt }}">
-      </div>{% endif %}
-    </figure>
-    {% endwith %}{% endif %}
+      {% endfor %}
+    </div>{% endif %}{% endif %}
+    {% if section.picture.phone %}{% with shot=section.picture %}<figure class="land-shot-phone">
+      <div class="phone-frame">
+        <img src="{{ shot.src }}" srcset="{{ shot.srcset }}" sizes="260px" width="{{ shot.width }}" height="{{ shot.height }}" loading="lazy" decoding="async" alt="{{ shot.alt }}">
+      </div>
+    </figure>{% endwith %}{% endif %}
   </div>
+  {% if section.picture and not section.picture.phone %}{% with shot=section.picture %}<figure class="land-shot">
+    <div class="wrap">
+      <div class="browser">
+        <div class="browser-bar" aria-hidden="true"><span class="dots"><i></i><i></i><i></i></span></div>
+        <div class="pan"><img src="{{ shot.src }}" srcset="{{ shot.srcset }}" sizes="(min-width: 1200px) 1160px, (min-width: 640px) calc(100vw - 32px), 640px" width="{{ shot.width }}" height="{{ shot.height }}" style="--shape: {{ shot.width }} / {{ shot.height }}" loading="lazy" decoding="async" alt="{{ shot.alt }}"></div>
+      </div>
+    </div>
+  </figure>{% endwith %}{% endif %}
 </section>
 {% endfor %}
 
-<section class="section faq tint land-faq" aria-labelledby="faq-title">
+<section class="ms faq land-faq" aria-labelledby="faq-title">
   <div class="wrap faq-inner">
     <div class="section-head section-head-start">
-      <h2 id="faq-title">Questions schools ask.</h2>
+      <h2 id="faq-title">Questions schools ask</h2>
     </div>
     <div class="faq-list">
       {% for question, answer in faq %}
@@ -168,7 +123,7 @@ questions are the page's FAQPage structured data, from the same list
     <h2 id="related-title">Read next</h2>
     <ul>
       {% for href, label in related %}<li><a href="{{ href }}">{{ label }}</a></li>
-      {% endfor %}<li><a href="/">Classnode home: school software for Nigerian schools</a></li>
+      {% endfor %}<li><a href="/">School management software in Nigeria: Classnode home</a></li>
     </ul>
   </div>
 </nav>
@@ -183,5 +138,6 @@ questions are the page's FAQPage structured data, from the same list
     </p>
     <p class="cta-mail">Or email <a href="mailto:{{ contact.email }}">{{ contact.email }}</a>. Support is by WhatsApp and email, Monday to Friday. We are in {{ contact.location }}.</p>
   </div>
+  {% include "website/parts/art/compound.html" %}
 </section>
 {% endblock %}

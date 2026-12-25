@@ -18,6 +18,11 @@ nothing else: no page declares a colour.
 - **Three accents, on the public site's icon tiles only**: teal `#0F766E`,
   amber `#B45309`, coral `#C2452D`, each with a white icon at 5:1 or better.
   Never for words.
+- **Two blues for the public site's marketing pages** (every one but the homepage,
+  `docs/website.md`): the sky they stand on, `#EEF4FF` (`--sky`), and One Blue brighter,
+  `#2F63D6` (`--bright`, 5.4:1 on white and 4.9:1 on the sky), for the line that runs
+  through their drawings, the numbered steps, the ticks and the arrows. Buttons and links
+  stay One Blue.
 - **Five gradients and no others**, each of One Blue: the public site's final
   band, One Blue deepening; on its light top band, the faintest blue along the
   hero photo's top edge and a faint glow behind its screens; the staff
@@ -427,7 +432,8 @@ The notes that used to sit beside the rules in `static/web/design.css`, moved he
 - **`.card, body > main, .empty-card, .tabbar, .account-menu, .topbar,`**: With no shadows to draw them, the cards and bars get a hairline.
 - **`--stat-down`, `--stat-up`, `--stat-action-*`**: The dashboard's three stat tiles (`home/dashboard.css`): a change for the worse, a change for the better, and the "needs action" tint with its label, figure and line.
 - **`--gold`**: The public site's one gold: the line that fills under the tour's current tab.
-- **`--teal`, `--amber`, `--coral`**: The public site's icon tiles only, never words.
+- **`--teal`, `--amber`, `--coral`**: The public site's icon tiles only, never words. Teal and coral are also the second and third schools' own colours in the school website page's drawing.
+- **`--sky`, `--bright`**: The public site's marketing pages (`website/marketing.css`): the light blue they stand on, and One Blue brighter, for the line through their drawings.
 - **`--ease`**: Short, and none under reduced motion (below).
 - **`--small`**: 15px: the smallest body text on a phone.
 - **`== Fit ==`** (`docs/phone-width-sweep.md`): what keeps every page whole on a 320px phone with its system font at 130%. Headings wrap to balanced lines. A `fieldset` may be narrower than its widest line (its default minimum is that line, which pushed the fee account's payment form off a 320px screen). The children of the shared flex rows (`.page-head`, `.card-head`, `.actions`, `.msg`) may shrink below their content, so a long word wraps instead of widening the row. A `<time>` stays on one line; text dates are held together by `typography.py` and `web/html.js`'s `keepTogether()`.

@@ -120,6 +120,14 @@ def visible_text(page, *, questions=True):
     return re.sub(r"\s+", " ", html.unescape(f"{text} {labels}")).strip()
 
 
+def without_drawings(page):
+    """The page with its inline drawings, and the description each carries, taken out: a drawing's
+    labels are the picture of a screen, not copy, the way a screenshot's are. For counting words
+    only: the writing rules read every label."""
+    page = re.sub(r"<svg\b.*?</svg>", " ", page, flags=re.S)
+    return re.sub(r'role="img" aria-label="[^"]*"', "", page)
+
+
 def words(fragment):
     """`visible_text` of a piece of a page rather than the whole of one."""
     return visible_text(f"<body>{fragment}").removeprefix(">").strip()
@@ -200,13 +208,14 @@ class TheWordsTests(SiteSetUp):
                 self.assertIn(sentence, text)
 
     def test_every_listed_feature_is_in_the_price_card(self):
-        """The card reads `website.features`, so it names each feature there is and no other."""
+        """The card reads `website.features`: the features marked for it, in order, and no other."""
         from website import features
 
         page = self.get().content.decode()
         card = page.split('class="included"', 1)[1].split("</ul>", 1)[0]
         shown = [html.unescape(name) for name in re.findall(r"</svg>([^<]+)</li>", card)]
-        self.assertEqual(shown, [feature.name for feature in features.FEATURES])
+        self.assertEqual(shown, [feature.name for feature in features.HOME_FEATURES])
+        self.assertEqual(features.HOME_FEATURES, [feature for feature in features.FEATURES if feature.home])
 
     def test_no_line_under_the_screens(self):
         """The owner took the line under the screens out (12 October 2026); each
@@ -275,7 +284,7 @@ class TheWordsTests(SiteSetUp):
         page = self.get().content.decode()
         for heading in re.findall(r"<h([123])\b[^>]*>(.*?)</h\1>", page, flags=re.S):
             self.assertNotIn("<br", heading[1])
-        css = without_comments(CSS.read_text())
+        css = without_comments(site_css())
         balanced = [sel for sel, body in re.findall(r"([^{}]+)\{([^}]*)\}", css) if "text-wrap: balance" in body]
         selectors = {part.strip() for sel in balanced for part in sel.split(",")}
         self.assertLessEqual({"h1", "h2", "h3", "summary"}, selectors)
@@ -399,12 +408,12 @@ class TheHeaderTests(SiteSetUp):
 
 
 class TheFooterTests(SiteSetUp):
-    """The footer: short and calm. The logo and one line, three groups of links, one bottom line."""
+    """The footer: calm. The logo and one line, five groups of links, one bottom line. The same on every page."""
 
     def footer(self, path="/"):
         return self.get(path).content.decode().split('<footer class="site-foot', 1)[1].split("</footer>", 1)[0]
 
-    def test_three_groups_hold_the_given_links_in_order(self):
+    def test_five_groups_hold_the_given_links_in_order(self):
         columns = re.findall(r'<div class="foot-col[^"]*">(.*?)</div>', self.footer(), flags=re.S)
         found = [
             (words(re.search(r"<h2[^>]*>(.*?)</h2>", column, flags=re.S).group(1)),
@@ -416,18 +425,27 @@ class TheFooterTests(SiteSetUp):
             ("Product", [("/#features", "Features"), ("/pricing/", "Pricing"), ("/blog/", "Blog"),
                          ("/tools/", "Free tools"), ("/about/", "About and security"), ("/facts/", "Facts"),
                          ("/#demo", "Book a demo")]),
-            # Every solution page (`website.landing`), so every page links to all eight.
-            ("Solutions", [("/result-computation-software/", "Result computation"),
-                           ("/cbt-software-for-schools/", "CBT software for secondary schools"),
-                           ("/school-result-checker/", "Result checker"),
-                           ("/school-fees-management-software/", "School fees"),
-                           ("/school-website-design/", "School website"), ("/pricing/", "Pricing"),
-                           ("/school-management-software-lagos/", "Schools in Lagos"),
-                           ("/excel-vs-school-software/", "Excel vs software"),
-                           # The Ibadan and Oyo State hub (`website.local`).
-                           ("/ibadan/", "Ibadan and Oyo"),
-                           # CBT centre setup (`website.cbt_centre`), last.
-                           ("/cbt-centre-setup/", "CBT centre setup in Nigeria")]),
+            # Every solution page but the price, which is above (`website.landing.FOOTER`), so the homepage, like
+            # every other page, links to all of them (the founder, 24 December 2026).
+            ("Results and tests", [("/result-computation-software/", "Result computation"),
+                                   ("/school-result-checker/", "Result checker"),
+                                   ("/cbt-software-for-schools/", "CBT software for secondary schools"),
+                                   ("/excel-vs-school-software/", "Excel vs software")]),
+            ("School office", [("/school-fees-management-software/", "School fees"),
+                               ("/school-accounting-software/", "School accounting"),
+                               ("/school-admission-software/", "Admissions"),
+                               ("/school-timetable-software/", "Timetable"),
+                               ("/school-attendance-software/", "Attendance"),
+                               ("/student-id-card-maker/", "Student ID cards")]),
+            ("Your school", [("/school-management-app/", "School app"),
+                             ("/school-website-design/", "School website"),
+                             ("/nursery-primary-school-management-software/", "Nursery and primary"),
+                             ("/school-management-software-lagos/", "Schools in Lagos"),
+                             ("/best-school-management-software-nigeria/", "How to choose software"),
+                             # The Ibadan and Oyo State hub (`website.local`).
+                             ("/ibadan/", "Ibadan and Oyo"),
+                             # CBT centre setup (`website.cbt_centre`), last.
+                             ("/cbt-centre-setup/", "CBT centre setup in Nigeria")]),
             ("Sign in", [(f"//{PORTAL}/staff-sign-in/", "Staff sign in"),
                          (f"//{PORTAL}/sign-in/", "Parent sign in")]),
         ])
@@ -612,7 +630,7 @@ class TheBudgetsTests(SiteSetUp):
         browser happens to fetch early. Uncompressed, so the bytes over the
         wire are fewer."""
         assets = self.assets()
-        for expected in ("web/design.css", "website/website.css",
+        for expected in ("web/design.css", "website/website.css", "website/home.css",
                          "web/fonts/hanken-grotesk-400.woff2", "web/fonts/hanken-grotesk-700.woff2"):
             self.assertIn(expected, assets)
         images = [self.served[url] for url in fetched_on_a_phone(self.page)]
@@ -693,8 +711,12 @@ class TheBudgetsTests(SiteSetUp):
         self.assertIn("prefers-reduced-motion: reduce", figures)
 
 
-CSS = Path(settings.BASE_DIR) / "static" / "website" / "website.css"
 DESIGN = Path(settings.BASE_DIR) / "static" / "web" / "design.css"
+
+
+def site_css():
+    """The homepage's two sheets as it loads them: what every public page stands on, then its own parts."""
+    return "".join((STATIC / "website" / name).read_text() for name in ("website.css", "home.css"))
 
 
 def without_comments(css):
@@ -719,7 +741,7 @@ def outside_media(css, query):
 
 class TheMotionRulesTests(TestCase):
     def test_nothing_moves_outside_no_preference(self):
-        css = without_comments(CSS.read_text())
+        css = without_comments(site_css())
         still = re.sub(r"@keyframes[^{]*{(?:[^{}]*{[^{}]*})*[^{}]*}", "", outside_media(
             css, "prefers-reduced-motion: no-preference"))
         self.assertNotRegex(still, r"\b(animation|transition)[a-z-]*\s*:")
@@ -728,7 +750,7 @@ class TheMotionRulesTests(TestCase):
         self.assertRegex(css, r"transition:")
 
     def test_the_report_sheet_fills_on_a_scroll_timeline_and_ends_drawn(self):
-        css = without_comments(CSS.read_text())
+        css = without_comments(site_css())
         motion = css.split("@media (prefers-reduced-motion: no-preference)", 1)[1]
         self.assertIn("view-timeline: --sheet block", motion)
         self.assertIn("animation-timeline: --sheet", motion)
@@ -744,7 +766,7 @@ class TheMotionRulesTests(TestCase):
         self.assertRegex(css, r"@keyframes write \{.*to \{ opacity: 1; translate: 0 0; \} \}")
 
     def test_the_float_and_the_rise(self):
-        css = without_comments(CSS.read_text())
+        css = without_comments(site_css())
         self.assertRegex(css, r"@keyframes float \{ 0%, 100% \{ translate: 0 0; \} 50% \{ translate: 0 -5px; \} \}")
         for seconds in re.findall(r"\.float-[a-f](?:, \.float-[a-f])* \{ animation-duration: ([\d.]+)s", css):
             self.assertTrue(4 <= float(seconds) <= 6, seconds)
@@ -756,10 +778,11 @@ def _hex(value):
     return tuple(int(value[i:i + 2], 16) for i in (1, 3, 5))
 
 
-def _tokens():
-    """design.css's colours and website.css's mixes of them, worked out."""
-    css = without_comments(DESIGN.read_text()) + without_comments(CSS.read_text())
-    roots = "".join(re.findall(r"(?<![\w-]):root \{([^}]*)\}", css))
+def _tokens(look=""):
+    """design.css's colours and the homepage's sheets' mixes of them, worked out. `look` is the
+    marketing pages' sheets, whose own mixes are on `.mk` (`website.tests.test_look`)."""
+    css = without_comments(DESIGN.read_text()) + without_comments(site_css())
+    roots = "".join(re.findall(r"(?<![\w-]):root \{([^}]*)\}", css) + re.findall(r"(?m)^\.mk \{([^}]*)\}", look))
     raw = dict(re.findall(r"--([a-z-]+):\s*([^;]+);", roots))
     resolved = {}
 

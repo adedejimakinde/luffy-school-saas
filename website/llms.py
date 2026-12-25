@@ -15,7 +15,7 @@ drift from it. Kept for a few minutes (`FULL_CACHE_SECONDS`), because it draws
 every page.
 
 Nothing in either is typed in twice. The price is `website.price`, from
-`settings.PRICE_PER_STUDENT_NAIRA`; the pages and what they say about themselves
+the two settings it reads; the pages and what they say about themselves
 are `website.views.pages()`, the privacy notice and the terms listed last and only
 once they are no longer a draft (as the sitemap does); the blog's posts are the
 published ones, never a draft; the contact details are `website.contact`. So the
@@ -74,12 +74,13 @@ def llms_text():
         "> Classnode is school management software in Nigeria, for secondary schools from JSS 1 to SSS 3, made by "
         f"Classnode Edtech Limited (RC 9926572), based in {where}. Teachers enter scores and "
         "take registers on their phones. The school approves results, prints report cards, tracks "
-        "fees and lets parents check results online. " + price.sentence(),
+        "fees and lets parents check results online. " + price.sentences(),
         "",
         "## Who it is for",
         "",
         "Private secondary schools across Nigeria: their principals, bursars, exam officers and "
-        "teachers, and the parents of their students. Report cards are the standard report card, "
+        "teachers, and the parents of their students. A school can run its nursery and primary on "
+        "Classnode as well, on the same login. Report cards are the standard report card, "
         "or your state's format such as the Ogun State report sheet.",
         "",
         "Classnode CBT is CBT software for secondary schools in Nigeria. Teachers set the tests, students sit "
@@ -88,7 +89,7 @@ def llms_text():
         "",
         "## Price",
         "",
-        price.sentence(),
+        price.sentences(),
         "",
         "## Key pages",
         "",
@@ -175,7 +176,7 @@ def llms_full_text():
     pages_listed = len(public_pages())
     # The posts are the entries after the pages; the newest `FULL_POSTS` of them.
     entries = entries[: pages_listed + FULL_POSTS]
-    key = "llms-full:" + site + ":" + price.figure() + ":" + ",".join(f"{u}@{m}" for u, m in entries)
+    key = "llms-full:" + site + ":" + price.figure() + price.pupil_figure() + ":" + ",".join(f"{u}@{m}" for u, m in entries)
     key += ":" + max(LASTMOD.values())
     cached = cache.get(key)
     if cached is not None:

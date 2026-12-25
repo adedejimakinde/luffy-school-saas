@@ -47,8 +47,8 @@ export const WIDTHS = [320, 375, 414, 768, 1280];
 const WRITER = "writer@blog-ui.classnode.test";
 const EDITOR = "editor@blog-ui.classnode.test";
 
-/** Text the design sets below body size on purpose: labels, counts, initials, the footer. */
-const SMALL_ON_PURPOSE = ".label, .tag, .count, .pane-head h2, .avatar, .avatar-sm, .site-foot";
+/** Text the design sets below body size on purpose: labels, counts, initials, the footer, a drawing's own labels. */
+const SMALL_ON_PURPOSE = ".label, .tag, .count, .pane-head h2, .avatar, .avatar-sm, .site-foot, .art";
 
 /**
  * GET `url` from this machine, naming its host: `*.classnode.test` resolves
@@ -145,7 +145,7 @@ const contexts = {};
 
 async function contextFor(who) {
   if (contexts[who]) return contexts[who];
-  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: "reduce" });
   if (who !== "anyone") {
     const key = sessionFor(who === "writer" ? WRITER : EDITOR);
     await context.addCookies([{ name: "sessionid", value: key, domain: `.${DOMAIN}`, path: "/" }]);

@@ -329,7 +329,7 @@ def exam_paper_shuffler(request):
         "website/tools/exam_paper_shuffler.html",
         {
             "nav_tools": True,
-            "stylesheets": ["website/tools.css", "website/shuffler.css"],
+            "stylesheets": ["website/tools.css", "website/shuffler.css", "website/art-types.css"],
             "import_map": mark_safe(pages.import_map(*SHUFFLER_MODULES)),
             "app_script": static("website/tools/shuffler/app.js"),
             "on_demand": {name: static(path) for name, path in SHUFFLER_ON_DEMAND.items()},

@@ -36,14 +36,17 @@ def shots(slug):
     return pictures
 
 
-def faq(slug, figure):
-    """A post's questions, drawn on the page and given as FAQPage data from this one list. Plain text."""
+def faq(slug, price):
+    """A post's questions, drawn on the page and given as FAQPage data from this one list. Plain text.
+
+    `price` is what a school pays after its first term (`website.price.both`).
+    """
     if slug != BEST_SOFTWARE:
         return []
     return [
         ("How much does school management software cost in Nigeria?",
          "Prices differ from one product to another. Classnode's price is this: the first term is free, "
-         f"then {figure} per student, per term, with no setup fee."),
+         f"then {price}, with no setup fee."),
         ("Can teachers enter scores on their phones?",
          "Yes. Teachers enter CA and exam scores in the browser on a phone. If the network drops, the "
          "scores stay on the phone and send when the connection comes back."),

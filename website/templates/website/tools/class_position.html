@@ -14,11 +14,14 @@ here posts a form, and the page has no form with an action. The addresses on
 chosen or a download is pressed.
 {% endcomment %}
 <div class="top-band">
-<section class="hero land-hero" aria-labelledby="cp-heading">
+<section class="hero land-hero tool-hero" aria-labelledby="cp-heading">
   <div class="wrap">
-    <p class="eyebrow">Free tool for teachers</p>
-    <h1 id="cp-heading">Class position and grade calculator</h1>
-    <p class="hero-lead">Upload or paste a score sheet and get totals, grades and positions for the whole class. It is free and works without signing in.</p>
+    <div class="hero-words">
+      <h1 id="cp-heading">Class position and grade calculator</h1>
+      <p class="hero-lead">Upload or paste a score sheet and get totals, grades and positions for the whole class. It is free and works without signing in.</p>
+      <p class="hero-note">Free tool for teachers.</p>
+    </div>
+    <div class="hero-art">{% include "website/parts/art/ranking.html" %}</div>
   </div>
 </section>
 </div>
@@ -132,20 +135,20 @@ chosen or a download is pressed.
   </div>
 </section>
 
-<section class="land-row" aria-labelledby="cp-points-title">
-  <div class="wrap land">
-    <div class="land-text">
-      <h2 id="cp-points-title">Worked out the way a report card needs</h2>
-      <ul class="cp-points">
+<section class="ms" aria-labelledby="cp-points-title">
+  <div class="wrap ms-split">
+    <h2 id="cp-points-title">Worked out the way a report card needs</h2>
+    <div class="ms-body">
+      <ul class="points">
         {% for heading, line in points %}<li><h3>{{ heading }}</h3><p>{{ line }}</p></li>
         {% endfor %}
       </ul>
-      <p>Also free: the <a href="/tools/exam-paper-shuffler/">exam paper shuffler</a>. <a href="/tools/">All tools</a></p>
+      <p>If you would rather keep the class in Excel, start from our free <a href="/tools/school-result-sheet-template/">result sheet template</a>. Also free: <a href="/tools/report-sheet-comments/">report sheet comments</a> and the <a href="/tools/exam-paper-shuffler/">exam paper shuffler</a>. <a href="/tools/">All tools</a></p>
     </div>
   </div>
 </section>
 
-<section class="section faq tint land-faq" aria-labelledby="faq-title">
+<section class="ms faq" aria-labelledby="faq-title">
   <div class="wrap faq-inner">
     <div class="section-head section-head-start">
       <h2 id="faq-title">Questions teachers ask.</h2>

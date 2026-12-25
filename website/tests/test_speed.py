@@ -28,7 +28,12 @@ PAGES = [
     "/", "/pricing/", "/faq/", "/about/", "/facts/", "/blog/",
     "/result-computation-software/", "/cbt-software-for-schools/", "/school-result-checker/",
     "/school-fees-management-software/", "/school-website-design/", "/school-management-software-lagos/",
-    "/excel-vs-school-software/", "/blog/a-live-post/", "/no-such-page/",
+    "/excel-vs-school-software/", "/school-accounting-software/", "/school-admission-software/",
+    "/school-timetable-software/", "/school-attendance-software/", "/student-id-card-maker/",
+    "/school-management-app/", "/nursery-primary-school-management-software/",
+    "/best-school-management-software-nigeria/", "/tools/school-result-sheet-template/",
+    "/ibadan/", "/ibadan/cbt-software-for-schools/", "/ibadan/result-computation-software/",
+    "/ibadan/school-website-design/", "/blog/a-live-post/", "/no-such-page/",
 ]
 
 
@@ -46,6 +51,20 @@ class PicturesAreLightAndStillTests(BlogSetUp):
         page = self.site(path).content.decode()
         # The header's logo is an inline drawing; every `<img>` is a picture of the content.
         return IMG.findall(page)
+
+    def test_a_screen_in_a_frame_keeps_its_place_before_it_arrives(self):
+        """`website.css` gives a framed screen the shape of the homepage's, so its width and height alone keep no
+        room for it: `landing.css` reads `--shape`, and without it a page jumps by the whole screen as it loads."""
+        self.assertIn("aspect-ratio: var(--shape)", (STATIC / "website/landing.css").read_text())
+        seen = 0
+        for path in PAGES[1:]:
+            page = self.site(path).content.decode()
+            for frame in page.split('<div class="browser">')[1:]:
+                tag = IMG.search(frame).group(0)
+                seen += 1
+                with self.subTest(path=path, image=tag[:90]):
+                    self.assertEqual(attribute(tag, "style"), f"--shape: {attribute(tag, 'width')} / {attribute(tag, 'height')}")
+        self.assertGreater(seen, 25)
 
     def test_every_picture_is_webp_with_its_width_and_height_set(self):
         seen = 0

@@ -89,7 +89,7 @@ A plain form post, CSRF-checked, that works with no script.
 
 Eight sections in order: the hero, four benefits (the first of them the
 report sheet), how it works, the price beside the demo form, the solutions
-(eight cards, one for each solution page below), six questions, a final call
+(eight cards, for the first eight solution pages below), six questions, a final call
 to action, and the footer.
 
 - **Only the hero has an eyebrow** (its small blue line over the headline); no
@@ -156,21 +156,18 @@ to action, and the footer.
 
 - **The words say what the product does and promise no outcome we cannot
   show.** Kept as the owner gave them: the price (the first term free, then ₦1,500 per student, per term,
-  no setup fee; changed from ₦2,500 on 26 October 2026), the call-back time (**two working days**) and the contact
-  address (hello@classnode.co). The footer, the same on every page of the site
-  (homepage, privacy notice, terms, the blog), is short and calm: the logo
-  with one line under it (School management for Nigerian secondary schools.),
-  three groups of links with small grey uppercase labels that run inline and
-  wrap (Product: Features, Pricing, Blog, Book a demo; Solutions: the eight
-  solution pages below; Sign in: Staff sign in, Parent sign in), a thin rule, and one bottom line: the legal line, the only
+  no setup fee; changed from ₦2,500 on 26 October 2026; the page is for secondary schools and gives their
+  price alone, and nursery and primary's is on the pricing page), the call-back time (**two working days**) and the contact
+  address (hello@classnode.co). The footer is calm, and the same on every page: the logo
+  with one line under it (School management for secondary schools across Nigeria.),
+  five groups of links (Product; every solution page in the three groups of
+  `website.landing.FOOTER`; Sign in), a thin rule, and one bottom line: the legal line, the only
   place the company is named (© 2026 Classnode Edtech Limited · RC 9926572),
-  and beside it Privacy, Terms and hello@classnode.co in small text. No
-  address; the registered address waits for the lawyer. Every link is 44px
-  tall by its own padding (32px from 900px). On a phone it is left-aligned and
-  about 330px tall, with 16px between the line under the logo and the first
-  label and 12px between the groups (`tests/ui/screens.test.js` holds it to
-  340, 350 under 375px); from 900px the logo and the two groups share one row and
-  the bottom line is a single line, about 150px.
+  and beside it the FAQ, Privacy, Terms and the contacts in small text. No
+  address; the registered address waits for the lawyer. On a phone it stacks at the left:
+  a group's links run inline and wrap, each 44px tall, and the whole is 874px tall at 360
+  (`tests/ui/screens.test.js` holds it to that). From 1000px the groups stand beside the logo,
+  a link to a line, in columns as wide as their longest link, and the bottom line is a single line.
   `website/tests/test_homepage.py` holds the page to that copy and to the
   writing rules: no en or em dash, no exclamation mark, no sentence starting
   "Imagine", none of the banned words, and **no question mark outside the six
@@ -192,7 +189,9 @@ to action, and the footer.
   (`is-scrolled`, set by the one inline script, outside the block a page
   overrides). On a phone the bar is the logo and the menu button, as ever;
   "Book a demo" is in the menu, the same small card at the right that opens
-  from the button (a popover, no animation), now hung from the sticky bar.
+  from the button (a popover, no animation), now hung from the sticky bar. On a phone on its side
+  its links stand three across, so all nine are on the screen at once, and on a screen shorter
+  still it scrolls inside itself: "Book a demo", the last of them, can always be reached.
   From 1024px the nav carries the button. The bar's background is solid, the
   band's colour, so nothing shows through it. `tests/ui/screens.test.js` (`siteHeader`)
   holds all of it at every width.
@@ -303,47 +302,160 @@ to action, and the footer.
     not scroll-written: the Ogun sheet's six lines for each, ticked in the
     column of a made-up 1 to 5 rating, with the sheet's key;
   - the cards' figures count up once as they come into view.
-- **One script, inline**: closing the phone menu on every page, plus the
+- **One script, inline**: closing the phone menu on every page (and opening it on an iPhone too
+  old for popovers), plus the
   tour (under 3 KB) and the counting figures (under 1 KB) on the homepage.
   No library and nothing from another host.
 - **Weight**: a phone fetches about 360 KB uncompressed with every image
   counted at 2x, the deferred screens and the lazy photos too (under the
   401 KB budget a test holds), and less over the wire.
 
+## The marketing pages: their look and their drawings
+
+Every public page but the homepage: the solution pages, Ibadan, the CBT centre, the tools
+and the practice tests, the questions, the facts, About, the blog, the legal pages and the
+404 (December 2026). The homepage keeps its own look, above, and its own sheet.
+
+- **Which sheet is where.** `website.css` is what every public page stands on: the sizes,
+  the header, the buttons, the questions, the last band, the footer. `home.css` is the
+  homepage's alone. Every other page has the class `mk` on its `<body>`
+  (`website/base.html`, block `body_class`) and loads `marketing.css` (the look) and
+  `art.css` (the drawings); its view adds the sheets of its kind through `stylesheets`:
+  `landing.css` (the solution and Ibadan pages, About, a blog post), `reader.css` (the pages
+  that are mostly read), `cost.css` (pricing), `local.css` (Ibadan), `tools.css` and a tool's
+  own, `sheets.css` (the result sheet and the comments), `blog/blog.css`, `practice/practice.css`.
+  The CBT centre is drawn by `centre.css` alone.
+- **The footer**, on the homepage too, lists every solution page in three groups, "Results and
+  tests", "School office" and "Your school" (`website.landing.FOOTER`), with pricing under Product.
+  The homepage had only the eight its cards name until 24 December 2026, when the founder asked for
+  all of them. Its cards are still the first eight.
+- **The look.** Light blue (`--sky`) and white, One Blue for the words' links and the main
+  buttons, and `--bright`, the same blue brighter, for the line that runs through the
+  drawings, the numbered steps, the ticks and the arrows. No navy ground, no gold, one font at
+  two weights, five sizes. Words start at the left. No label sits over a heading, a tag is a
+  word and not a pill, and only a sequence is numbered. A section's heading and its words
+  share the row, or its words stand beside a drawing or a screen.
+- **The drawings** (`website/templates/website/parts/art/`, one inline SVG each, classes and
+  no colours) are drawn by `scripts/site_art.py`: change a shape there and run
+  `python scripts/site_art.py`. A solution page opens on Classnode's own mark, very large and
+  pale, with three things from a school standing on its points and the bright line between
+  them, each doing its job when the line reaches it. The Lagos, Ibadan and About pages open
+  on the place instead, and every page ends on a school compound. A figure in a drawing is
+  made up and adds up: averages and positions are worked out in the script by the product's
+  own rules, never typed. The outline of Oyo State is from `@svg-maps/nigeria` (CC BY 4.0;
+  the credit is in the file).
+- **The words.** The look takes no words from a page. The phrase a page is searched for ("For
+  Nigerian secondary schools", "Ibadan and Oyo State", "Free tool for teachers") used to stand
+  as a small label over the heading; it is now in a line under the words or the buttons (a solution
+  page's is its `audience`, since some are for a primary school too), and
+  every product picture that a drawing took the place of is further down the page. The words
+  inside a drawing are for looking at: `data-nosnippet` on it keeps them out of what Google
+  shows under a page's title. Changing the look again means comparing titles, headings, words,
+  links, pictures and structured data before and after, page by page.
+- **Motion.** A drawing rests finished: under reduced motion, with no script, on paper. The
+  first screen's starts with the page (`play`, from the server); the one script on the page
+  empties each of the others while it is off screen and plays it when it comes on, three times
+  at most, and then leaves it finished. The steps' line reaches a step as it is read, a
+  desk screen moves across a phone so all of it is read, and the numbered screens on the
+  Ibadan pages move to the part being read. A section does not fade up because it was
+  scrolled to. All of it is inside `prefers-reduced-motion: no-preference`.
+- **Every phone, either way up.** From a folding phone's outer screen (280px) to the largest iPhone
+  on its side (956px) and the tablets, no page is wider than the screen, no word is cut, a field's
+  words are 16px (an iPhone zooms in on a smaller one and stays there), and what a thumb presses is
+  44px tall. `tests/ui/site_phones.test.js` opens every public page at 20 of those sizes. What runs
+  to the edge of the screen stops there (`max(0px, …)` in `landing.css`): `overflow-x` on the body
+  hides what sticks out, but a phone still zooms the whole page out to make room for it.
+- **Older phones.** An iPhone before iOS 16.2 (a 7 or an SE never gets there) and a Chrome before
+  111 cannot mix a colour, so a drawing filled with one is black. The page's script gives them
+  `old-phones.css`, each mix worked out, and `website/tests/test_phones.py` says what to write there
+  when a mix changes. An iPhone before iOS 17 (an 8 or an X never gets there) has no popovers, so
+  the script opens the menu itself. No script the public pages load has a pattern that looks
+  behind (`(?<!`), which an iPhone before iOS 16.4 cannot read: it would not run the script at all.
+- **Safari** can stop an animation a hair before its end, so a mark that appears all at once is a
+  keyframe at 98% and not `steps(1)`, which would leave it out for good (`art.css`, `art-type`).
+- **Speed.** On the solution, Ibadan and About pages a section further down is not laid out until
+  the reader is near it (`content-visibility`, in `landing.css`), so what is drawn below costs
+  the first screen nothing. Such a section draws nothing outside itself: a shadow at its foot
+  needs its room inside (`.lp-part` in `local.css`). It is off for a reader who asked for less
+  motion and on paper, so a page is whole in a print and in the browser suites' pictures: a
+  suite opens its pages with `reducedMotion: "reduce"`.
+- **Held by** `website/tests/test_look.py`: the homepage's sheet on the homepage alone, one
+  drawing playing from the server on each page, no id twice on a page, every drawing equal to
+  what the script draws, described, inline and in the design's colours, nothing moving for a
+  reader who asked for less, and words on white and on the sky at 4.5:1 or better.
+
 ## The solution pages
 
-Eight pages, one for each thing a school searches for, each with its main
+Sixteen pages, one for each thing a school searches for, each with its main
 search phrase in its title (first, 60 characters or fewer), its one h1 and its
-first lines:
+first lines. No two pages are for the same search, so none competes with another:
 
 | address | main search phrase |
 | --- | --- |
-| `/result-computation-software/` | result computation software for schools |
-| `/cbt-software-for-schools/` | CBT software for schools in Nigeria |
-| `/school-result-checker/` | online result checker for schools |
+| `/result-computation-software/` | school result management software |
+| `/cbt-software-for-schools/` | CBT software for secondary schools in Nigeria |
+| `/school-result-checker/` | school result checker |
 | `/pricing/` | school management software price in Nigeria |
-| `/school-fees-management-software/` | school fees management software |
+| `/school-fees-management-software/` | school fees management system |
 | `/school-website-design/` | school website design in Nigeria |
 | `/school-management-software-lagos/` | school management software in Lagos |
 | `/excel-vs-school-software/` | Excel result template vs school software |
+| `/school-accounting-software/` | school accounting software |
+| `/school-admission-software/` | school admission software |
+| `/school-timetable-software/` | school timetable software |
+| `/school-attendance-software/` | school attendance software |
+| `/student-id-card-maker/` | student ID card maker |
+| `/school-management-app/` | school management app |
+| `/nursery-primary-school-management-software/` | nursery and primary school management software |
+| `/best-school-management-software-nigeria/` | best school management software in Nigeria |
 
-- **One template, one list.** `website/landing.py` holds every page's words
-  (`LANDINGS`): title, description, h1, lead, sections, questions and related
-  pages. `website/templates/website/landing.html` draws them all, and
+"School management software in Nigeria" itself is the homepage's. The phrases are
+what people in Nigeria type (Google's own suggestions, 24 December 2026), matched
+to a page that already had some standing in Search Console where there was one: an
+address never changes, only its words. The free tools take the searches a teacher
+makes before a school buys: result sheets in Excel, positions, report sheet
+comments (`docs/website-tools.md`).
+
+- **One template, one list.** A page is its words (`website/solution.py` says what
+  a page and a section are): title, description, h1, lead, sections, questions and
+  related pages. The first eight are written in `website/landing.py`, the school
+  office's in `website/landing_office.py`, and the app, nursery and primary and the
+  buyer's guide in `website/landing_school.py`; `website.landing.LANDINGS` is all of
+  them. `website/templates/website/landing.html` draws them, and
   `website.views.landing` is the one view. `/pricing/` is one of them, with the
   price card and the feature groups (`website.features`) drawn before its
-  sections. A page added to the list is added to `urls_site.py` too.
-- **The pricing page's cost table and calculator.** "What Classnode costs for your
-  school" sits between the price card and "Everything in the price": 100, 200, 300,
-  500 and 1,000 students, with the cost per term, for the first session (the first
+  sections. A page added to the list is added to `urls_site.py`,
+  `website.views.LASTMOD`, `website.landing.SOLUTIONS` and `FOOTER` too, and to
+  `website/related.py` so the blog's posts can link it.
+- **The buyer's guide names other companies**, so it is held to more than the rest
+  (`website/landing_school.py`, and `TheGuideTests`). Its first words say that we
+  make Classnode, it ranks nobody, it says that ours is not the cheapest and what we
+  do not have, and all it says of another product is its published price, whether
+  that plan lists CBT, and what it gives free, in `SURVEY`. Each price was read on
+  the company's own website on the day in `CHECKED`, which the page prints. **To
+  bring it up to date** (each term, or when a company writes to us): open every
+  address in `SURVEY`, change what has changed, move `CHECKED` and the page's
+  `LASTMOD`, run `python scripts/site_art.py` (the drawing is of the same prices),
+  and read the two sentences that give the range, here and on `/pricing/`; a test
+  fails if they disagree with the table. A company that takes its price down comes
+  out of the table. Nothing is linked to them, and nothing is quoted from them.
+- **What it does not do is on the page.** Each of the newer pages has a short part
+  that says so (no payroll, no fingerprint machine, no exam timetable, no nursery
+  report card). A school that finds out before the demo costs nobody a term, and a
+  buyer who reads it believes the rest.
+- **The pricing page's two prices, tables and calculator.** The price card sets the two side by
+  side: ₦1,500 per student in secondary, ₦400 per pupil in nursery and primary. "What Classnode
+  costs for your school" sits between it and "Everything in the price", with a table for each (100,
+  200, 300, 500 and, in secondary, 1,000): the cost per term, for the first session (the first
   term is free, so 2 paid terms) and for every session after (3 terms). The rows
-  are computed in `website.price.table()` from `PRICE_PER_STUDENT_NAIRA`, never
-  typed, and the FAQ answer for 300 students and the SoftwareApplication offer
-  (price, `NGN`, per student per term) read the same setting. The calculator under
-  the table (`static/website/cost-app.js`, tested in `tests/js/cost.test.js`) is
-  `hidden` until the script runs, so without JavaScript the table is the page. Its
-  styles are `static/website/cost.css`, loaded on this page alone to keep the
-  homepage inside its weight budget. Under 560px each row is three short lines.
+  are computed in `website.price.sections()` from the two settings, never
+  typed, and the FAQ answers for 300 students and 200 pupils and the SoftwareApplication offers
+  (price, `NGN`, per student or per pupil per term) read the same settings. The calculator before
+  the tables (`static/website/cost-app.js`, tested in `tests/js/cost.test.js`) has a field for each, a number
+  typed or slid, each carrying its own price, and adds the two for a school that runs both. It
+  is `hidden` until the script runs, so without JavaScript the tables are the
+  page. Its styles are `static/website/cost.css`, loaded on this page alone. Under 640px each
+  row is three short lines.
 
 ## Ibadan and Oyo State
 
@@ -366,10 +478,10 @@ Four pages for schools in Ibadan and the rest of Oyo State, under one hub:
   screens that exist.
 - **Links.** The hub links its three pages and `/pricing/`; each page links its
   national page, the hub and one sibling, all with words that say where they go. The
-  footer's Solutions group ends with "Ibadan and Oyo", on every page.
-- **Pictures.** The hero is a Crestfield (demo school) screenshot in a laptop or phone
-  frame, loaded eagerly at `fetchpriority="high"`; every other picture is lazy, and
-  each has its width and height. The school website pictures are cut from the demo's
+  footer's last group of solution pages has "Ibadan and Oyo", on every page.
+- **Pictures.** The first screen is Ibadan itself, drawn (`page.art`), with the page's own
+  thing standing in the city: no picture to wait for. Every picture is a Crestfield (demo
+  school) screenshot below it, lazy, with its width and height. The school website pictures are cut from the demo's
   own site by `scripts/local_shots.py`, from parts with no photos and no address.
   Each page has its own 1200 by 630 share card in `static/website/share/`, drawn by
   `scripts/local_share.mjs`.
@@ -386,8 +498,7 @@ Four pages for schools in Ibadan and the rest of Oyo State, under one hub:
   school and photos there and set `IBADAN_CASE_STUDY_ENABLED=1`, only with the
   school's written permission.
 - **On a phone** a bar at the foot of the screen offers WhatsApp (the support phone)
-  and "Start your free first term". Parts fade and rise as they scroll in, by CSS
-  alone, and only where the reader has not asked for reduced motion.
+  and "Start your free first term".
 - `/facts/` lists the areas served and links the four pages; `/llms.txt` has an
   "Ibadan and Oyo State" section. Tests: `website/tests/test_local.py`.
 
@@ -430,7 +541,7 @@ the questions, the quote form and a closing band.
   `scripts/centre_share.mjs`), WebPage, BreadcrumbList, FAQPage, Service (`serviceType` "CBT centre
   setup", its alternate names, Nigeria and the six states; no `offers` price) and LocalBusiness
   (service area only: no street address and no phone, as there is no public office). Linked from
-  the footer's Solutions group ("CBT centre setup in Nigeria"), from `/cbt-software-for-schools/`
+  the footer's last group of solution pages ("CBT centre setup in Nigeria"), from `/cbt-software-for-schools/`
   ("CBT centre setup") and from the sitemap.
 - **Drawings**: inline SVG, classes only. The hero room and the exploded room are generated by
   `scripts/centre_art.py` into `website/templates/website/parts/centre_hero.svg.html` and
@@ -480,13 +591,13 @@ curl -sI https://app.classnode.co/sign-in/  | grep -iE '^(HTTP|location)'  # unc
   is empty), in the top band and the final band, with `hello@classnode.co`.
   The final band says support is by WhatsApp and email, Monday to Friday, and
   where Classnode is based (`SITE_LOCATION`).
-- **Questions**: four to six a page, drawn and given as that page's FAQPage
+- **Questions**: four to six a page (ten on the CBT page, seven on the pricing page), drawn and given as that page's FAQPage
   structured data from one list, word for word. No ratings and no reviews.
 - **Links**: each page links two or three related pages and the homepage
-  ("Read next"); every page's footer has a Solutions group with all eight, and
+  ("Read next"); the footer of every page, the homepage's too, lists all of them, and
   the homepage has a Solutions section of eight cards (between the price and
-  the questions), so every public page links to every other, as
-  `test_seo.py` asks.
+  the questions). The
+  pricing page's list links each feature to the page that says more (`Feature.page`).
 - **Only what is built.** Each feature a page describes is in the feature list
   or is a detail of the code today: the approval chain (class teacher, vice
   principal, principal; send back with a reason; locked at release), dense
@@ -496,7 +607,12 @@ curl -sI https://app.classnode.co/sign-in/  | grep -iE '^(HTTP|location)'  # unc
   D11), the fee ledger, receipts, reminders and the daily summary
   (`docs/fees.md`, `docs/messaging.md`), withholding for fees
   (`docs/withholding.md`), the website editor and who publishes
-  (`schoolsite/access.py`), and the roll import (`docs/roll-import.md`).
+  (`schoolsite/access.py`), the roll import (`docs/roll-import.md`), income,
+  expenses and debtors (`docs/money-reports.md`), admissions
+  (`docs/admissions.md`), the timetable and its generator (`docs/timetable.md`),
+  registers and the absence list (`docs/attendance.md`), ID cards and their QR
+  page (`docs/id-cards.md`), the installed app (`docs/pwa.md`), the four sections
+  (`docs/sections.md`) and the file share (`docs/file-share.md`).
   The owner's service terms, not code (confirmed 23 November 2026): a Lagos
   school is set up within 48 hours of receiving its student list and its
   staff are trained in person at the school; support for every school is by
@@ -515,11 +631,14 @@ curl -sI https://app.classnode.co/sign-in/  | grep -iE '^(HTTP|location)'  # unc
   reused. All are `loading="lazy"` and described as a demo school's.
 - **Held by** `website/tests/test_landing.py`: the addresses, 200 on the site
   and nothing on a school's host or the portal, one h1 with the phrase, titles
-  and descriptions, canonical, share card, sitemap, 700 to 1,200 words (1,500 to 2,500 on the CBT page), the
+  and descriptions, canonical, share card, sitemap, 700 to 1,200 words (1,500 to 2,500 on the CBT page, up to
+  1,700 on the pricing page, which carries both prices' tables and the whole list of features), one search
+  phrase to one page, the
   writing rules (no en or em dash anywhere in the page), no paragraph shared by
   two pages, the questions and their structured data, the actions, the links,
-  the screens, and the homepage's SoftwareApplication price (₦1,500, `1500`
-  NGN, per student per term). `tests/ui/screens.test.js` photographs each at
+  the screens, the buyer's guide against its survey, both prices on every page any school may
+  read, and the homepage's
+  SoftwareApplication price (₦1,500, `1500` NGN, per student per term). `tests/ui/screens.test.js` photographs each at
   320, 360, 390, 768 and 1280.
 - **Measured** with Lighthouse mobile against a local server with `DEBUG` off
   (the pull request that added them has the figures).
@@ -540,7 +659,8 @@ curl -sI https://app.classnode.co/sign-in/  | grep -iE '^(HTTP|location)'  # unc
   follows an item, so none ends a line. Links have no side padding, so every
   line starts at the same left edge. `tests/ui/screens.test.js` ("the footer's
   separators", 320, 390 and 1280) measures it. Its phone height caps are the
-  smallest that pass (437px below 400 wide, 416px above).
+  smallest that pass there (962px at 320, 918px at 360, 874px at 390, 809px at 414); a phone sets
+  the words a little tighter and is a line shorter at 360 and 390.
 - **The RC number** is in the footer's legal line on every page
   (`website/base.html`), and a test holds it there.
 - **Contacts come from one place**, `settings.py`, read through
@@ -565,30 +685,43 @@ curl -sI https://app.classnode.co/sign-in/  | grep -iE '^(HTTP|location)'  # unc
 - There is no separate contact page: the "Talk to us" section of `/about/`
   and the FAQ's "Something else?" are where the contacts sit.
 
-## One list of features, one price
+## One list of features, two prices
 
 **The features** are written once, in `website/features.py` (`GROUPS`): a name,
-one plain line and, where there is more to say, a detail. The homepage's price
-card, the pricing page (`/pricing/`, in the file's groups), the FAQ's feature
-answers and `/llms.txt` all read it, so none can say what another does not. It
-lists only what is live (checked against `main` on 9 November 2026): results,
-report cards, CBT, fees, attendance and registers, parents, the school's own
-portal, the installable app, the school website, speed on slow networks and
-nightly off-site backups. There is no "coming soon" label and no setting for
+one plain line, where there is more to say a detail, and the solution page that
+says the rest (`page`). The homepage's price card, the pricing page (`/pricing/`,
+in the file's groups), the FAQ's feature answers, `/facts/` and `/llms.txt` all
+read it, so none can say what another does not. The homepage's card keeps to the
+features marked `home`, so its length does not change; the pricing page has them
+all. It lists only what is live (checked against `main` on 24 December 2026):
+results, report cards, CBT, fees, attendance and registers, income and expenses,
+parents, files for staff and parents, online admissions, the timetable, student ID
+cards, the school's own portal, the installable app, the school website, nursery
+and primary beside secondary, speed on slow networks and nightly off-site backups.
+There is no "coming soon" label and no setting for
 one (the `COMING_SOON_*` settings and the premium add-on are gone). Not built,
-so never mentioned on a public page as a feature: news posts, admissions forms, custom
-domains, school email, ID cards and forgot-password. A feature is added to the
+so never mentioned on a public page as a feature: news posts, custom
+domains and school email. A feature is added to the
 list the day it ships. The one exception is a line on the pricing page, the
 owner's (23 November 2026): "Custom domains and school email are offered as
 optional paid add-ons." (`website.landing.ADD_ONS`), outside the price and on
 no other page.
 
-**The price** is one setting, `PRICE_PER_STUDENT_NAIRA` in `settings.py`
-(1500), read through `website/price.py` on every request by the homepage, the
+**The price** is two settings in `settings.py`: `PRICE_PER_STUDENT_NAIRA` (1500), for a
+student in secondary, and `PRICE_PER_PUPIL_NAIRA` (400), for a pupil in nursery or primary
+(the founder's figure, 24 December 2026). Both are per term, after a free first term, with no
+setup fee. They are read through `website/price.py` on every request by the homepage, the
 pricing page, the FAQ, `/terms/` (`#price`), `/llms.txt`, every page's meta and
-share description and the structured data. A test fails if any public page
-shows a naira amount other than the setting (the showcase school's own figures
-in the homepage's screens are the only exception).
+share description and the structured data. **Which page says which**: the homepage and the
+pages for secondary schools give secondary's (`price.sentence()`, `{figure}`); a page any
+school may read gives both, in one phrase (`price.both()`, `{both}`); the nursery and primary
+page gives its own (`price.pupil_sentence()`). A page's own line is `Landing.price`. In words,
+secondary has students and nursery and primary have pupils. A test fails if any public page
+shows a naira amount other than the settings', or if a page for every school gives
+secondary's alone. The exceptions are named: the showcase
+school's own figures in the homepage's screens, and other companies' published
+prices, in the guide's table and as a range on the pricing page
+(`website.landing_school.SURVEY`).
 
 ## Search engines and shared links
 
@@ -645,10 +778,11 @@ The site is the only thing on the platform a search engine is asked to index.
   title to 59 characters and its description to 154 (`blog.models.SEO_TITLE_LIMIT`),
   so every public title is under 60 and every description under 155.
 - **The price is written "The first term is free, then ₦1,500 per student, per
-  term. No setup fee."**, with its comma, in the description, the share card's
-  and the structured data's words (`website.price`), as the page writes
-  it. The structured data's `price` fields stay bare numbers (`0` for the first
-  term, `1500` after it): schema.org asks for that, and a comma would read as a
+  term. No setup fee."**, with its comma, in the homepage's description, the share card's
+  words and on every page for secondary schools (`website.price`). A page any school may read, the
+  structured data and `/llms.txt` say "₦1,500 per student in secondary and ₦400 per pupil in nursery
+  and primary, per term". The structured data's `price` fields stay bare numbers (`0` for the first
+  term, then an offer for each, `1500` and `400`): schema.org asks for that, and a comma would read as a
   decimal point. Classnode's price is on the homepage (hero line and price
   card), the pricing page, the terms (`#price`), every page's meta and share
   descriptions that carry it, the structured data, and the tests that hold
@@ -780,6 +914,9 @@ under the same rules.
   60 KB, images sized, described and lazy below the hero, the one inline
   script and its sizes, motion only inside `no-preference`, and the contrast
   of every word on every blue.
+- `website/tests/test_look.py`: the marketing pages' look and their drawings (above).
+- `website/tests/test_result_sheet.py` and `test_report_comments.py`: the two free tools a
+  teacher takes away (`docs/website-tools.md`).
 - `website/tests/test_ai_search.py`: robots.txt names the eight AI crawlers on
   the site and lets none into the portal or a school, `/llms.txt` (shape, every
   feature, the price, links that answer, the price from the setting, cache headers,

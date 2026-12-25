@@ -34,7 +34,8 @@ STYLESHEETS = ("blog/blog.css",)
 #: is offered under the post. The post's words live in the database and are
 #: written on the portal, so the link is drawn here rather than typed into each
 #: post (`website.tools`, `docs/website-tools.md`). The tool is offered after the
-#: opening paragraph, with a short answer to the post's question under it.
+#: opening paragraph, with a short answer to the post's question under it. `also` is a
+#: second tool for the same reader, as (the words before the link, its address, its words).
 FREE_TOOLS = {
     "calculate-class-positions-nigerian-report-card": {
         "href": "/tools/class-position-calculator/",
@@ -42,6 +43,8 @@ FREE_TOOLS = {
         "line": "Free. Upload or paste your scores and get totals, grades and positions. "
                 "It runs in your browser, so your scores stay private.",
         "button": "Open the free calculator",
+        "also": ("If you keep results in Excel, start from our", "/tools/school-result-sheet-template/",
+                 "free result sheet template"),
         "answer": "To calculate class position, add each student's subject scores, divide by the number "
                   "of subjects to get the average, then rank the class from the highest average to the "
                   "lowest. Students with the same average share a position.",
@@ -127,7 +130,7 @@ def post(request, slug):
     more = list(published().exclude(pk=found.pk)[:3])
     tool = FREE_TOOLS.get(found.slug)
     opening, rest = split_after_opening(found.html) if tool else (found.html, "")
-    faq = extras.faq(found.slug, price.figure())
+    faq = extras.faq(found.slug, price.both())
     return site_page(
         request,
         "blog/post.html",
@@ -155,7 +158,7 @@ def post(request, slug):
             ],
             "landing": landing_for(found),
             "nav_blog": True,
-            "stylesheets": STYLESHEETS,
+            "stylesheets": ("website/landing.css", *STYLESHEETS),
         },
     )
 

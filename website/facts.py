@@ -72,15 +72,16 @@ def sections():
             "Classnode CBT has three test modes: a class test, UTME-style practice of up to four subjects on one "
             "timer with each subject scored out of 100, and WASSCE-style objectives scored in marks and a percentage.",
             "Classnode is for Nigerian secondary schools, from JSS 1 to SSS 3.",
+            "A school can run its nursery and primary on Classnode as well, on the same login as its secondary.",
             "Classnode is used by a school's principal, bursar, exam officer and teachers, "
             "and its parents check results on it.",
             f"Classnode is made by Classnode Edtech Limited, based in {where}.",
         ]),
         ("live", "Live today", _live_today()),
         ("price", "Price", [
-            price.sentence(),
+            price.sentences(),
             "Classnode is priced in naira, per student, per term.",
-            "Everything listed under Live today is in that one price.",
+            "Everything listed under Live today is in the price.",
         ]),
         ("works", "Where it works", [
             "Classnode works in the browser on any phone, and on a computer. There is nothing to install.",

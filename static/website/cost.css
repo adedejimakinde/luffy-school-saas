@@ -1,33 +1,88 @@
-/* The pricing page's cost table and calculator, loaded on that page alone. The land table's own look, with
-   the figures set in tabular numerals and ruled to the right. Under 560px each
+/* The pricing page's own part (`website/parts/price.html`), loaded on that page alone: the two prices, what
+   they come to for a school with the calculator beside the tables, and everything in them. Under 640px each
    school size is a short list of three lines, so no figure is ever squeezed. */
-.cost-section { max-width: 760px; }
-.cost-section > h2 { margin: 0 0 12px; font-size: clamp(1.5rem, 1.1rem + 1.6vw, 2.125rem); }
-.cost-intro { margin: 0; color: var(--muted); font-size: var(--copy-lg); line-height: 1.6; max-width: 38em; }
-.cost-table table { table-layout: auto; }
-.cost-table thead th { vertical-align: bottom; }
-.cost-sub { display: block; margin-top: 2px; color: var(--text); font-size: var(--label-sm); font-weight: 400; line-height: 1.35; }
+.cost-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--section); padding-top: var(--section); }
+
+.price-card { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: 24px; padding-bottom: 32px; border-bottom: 1px solid var(--hair); }
+.mk .price-label, .mk .price-sub { margin: 0; color: var(--text); font-size: clamp(1.125rem, 1rem + 0.5vw, 1.375rem); font-weight: 700; letter-spacing: -0.015em; }
+.mk .price-label { margin-bottom: -20px; }
+.mk .price-figure { margin: 0 0 8px -0.04em; color: var(--brand); font-weight: 700; text-align: left; font-size: min(clamp(4.5rem, 2.6rem + 6vw, 8rem), 23vw); line-height: 1; letter-spacing: -0.055em; }
+/* Each half stays whole where there is room for it. */
+.price-sub span { display: inline-block; }
+.mk .price-action { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin: 8px 0 0; padding: 0; }
+.price-action span { font-weight: 700; }
+@media (min-width: 700px) {
+  .price-card { grid-template-columns: auto minmax(0, 1fr); column-gap: clamp(48px, 8vw, 112px); padding-bottom: 48px; }
+  .mk .price-label, .mk .price-action { grid-column: 1 / -1; }
+}
+
+.cost-section > h2, .included-section > h2 { margin: 0 0 20px; }
+.cost-intro { max-width: 38em; margin: 0; color: var(--soft); font-size: clamp(1rem, 0.95rem + 0.25vw, 1.125rem); line-height: 1.6; }
+.cost-tables { margin-top: 40px; }
+.cost-tables h3 { margin: 0; }
+.cost-tables .cost-table { margin: 20px 0 0; }
+.cost-tables .cost-table + h3 { margin-top: 48px; }
+/* The same columns in both tables, so the second's figures stand under the first's. */
+.cost-table table { table-layout: fixed; }
+.cost-table thead :first-child:is(th, td) { width: 23%; }
 .cost-table td { color: var(--text); font-variant-numeric: tabular-nums; }
 .cost-table .num { text-align: right; white-space: nowrap; }
+.cost-table tbody th { white-space: nowrap; }
 .cost-table thead th:not(:first-child) { text-align: right; }
+.cost-table th:last-child, .cost-table td:last-child { padding-right: 0; }
+.cost-sub { display: block; margin-top: 2px; color: var(--soft); font-size: 0.875rem; font-weight: 400; line-height: 1.35; text-wrap: balance; }
 .cost-unit { font-weight: 400; }
-@media (max-width: 559px) {
+@media (max-width: 639.98px) {
   .cost-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .cost-table table, .cost-table tbody, .cost-table tr, .cost-table th, .cost-table td { display: block; }
-  .cost-table tbody tr { padding: 12px 16px; border-top: 1px solid var(--divider); }
-  .cost-table tbody tr:first-child { border-top: 0; }
+  .cost-table tbody tr { padding: 14px 0; border-top: 1px solid var(--hair); }
   .cost-table tbody th, .cost-table tbody td { padding: 0; border: 0; }
-  .cost-table tbody th { margin-bottom: 4px; font-size: var(--copy-lg); }
+  .cost-table tbody th { margin-bottom: 4px; font-size: 1.125rem; }
   .cost-table td { display: flex; justify-content: space-between; gap: 16px; padding: 4px 0; }
   .cost-table td::before { content: attr(data-label); font-weight: 400; white-space: normal; }
 }
-.cost-calc { margin-top: 24px; padding: 20px var(--card-pad) var(--card-pad); background: var(--card); border: 1px solid var(--border); border-radius: 12px; }
+
+/* The calculator: a number typed or slid, and what it comes to. */
+.cost-calc { margin: 32px -16px 0; padding: 28px 16px 20px; background: var(--sky); }
 .cost-calc[hidden] { display: none; }
-.cost-calc h3 { margin: 0 0 16px; font-size: 1.25rem; }
-.cost-field { display: grid; gap: 8px; max-width: 16rem; margin-bottom: 20px; }
+.cost-calc h3 { margin: 0 0 20px; }
+.cost-field { display: grid; gap: 8px; margin-bottom: 16px; }
 .cost-field label { font-weight: 700; }
+.mk .cost-field input[type="number"] { width: 100%; height: 72px; padding: 0 18px; color: var(--brand); font-size: 2.25rem; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; background: var(--card); border: 1.5px solid var(--hair); border-radius: 12px; }
+.mk .cost-slide { -webkit-appearance: none; appearance: none; width: 100%; height: 44px; margin: 0; padding: 0; background: none; border: 0; cursor: pointer; }
+.cost-slide::-webkit-slider-runnable-track { height: 5px; background: var(--t3); border-radius: 3px; }
+.cost-slide::-moz-range-track { height: 5px; background: var(--t3); border-radius: 3px; }
+.cost-slide::-moz-range-progress { height: 5px; background: var(--bright); border-radius: 3px; }
+.cost-slide::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -11.5px; background: var(--bright); border: 4px solid var(--card); border-radius: 50%; }
+.cost-slide::-moz-range-thumb { width: 20px; height: 20px; background: var(--bright); border: 4px solid var(--card); border-radius: 50%; }
 .cost-out { display: grid; gap: 0; margin: 0; }
-.cost-out div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 10px 0; border-top: 1px solid var(--divider); }
+.cost-out div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 16px; padding: 12px 0; border-top: 1px solid var(--t2); }
 .cost-out dt { color: var(--text); }
-.cost-out dd { margin: 0; color: var(--text); font-weight: 700; font-variant-numeric: tabular-nums; }
-.cost-out div:first-child dd { color: var(--brand); }
+.cost-out dd { margin: 0 0 0 auto; color: var(--text); font-size: 1.125rem; font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.cost-out .cost-term { color: var(--brand); font-size: 1.75rem; letter-spacing: -0.03em; }
+/* On a line of its own, kept when it is empty, so the figures stay where they are as a school types. */
+.cost-out .cost-working { flex-basis: 100%; margin: 0; min-height: 1.4em; color: var(--soft); font-size: 0.9375rem; font-weight: 400; letter-spacing: 0; line-height: 1.4; }
+@media (min-width: 640px) { .cost-calc { margin-inline: 0; padding: 32px; border-radius: 28px; } }
+@media (min-width: 1000px) {
+  .cost-section { display: grid; grid-template: auto auto 1fr / minmax(0, 5fr) minmax(0, 7fr); column-gap: 72px; }
+  .cost-section > h2, .cost-intro, .cost-calc { grid-column: 1; }
+  .cost-tables { grid-column: 2; grid-row: 1 / span 3; margin: 0; }
+  .cost-calc { align-self: start; }
+  .cost-table :is(th, td) { padding: 24px 12px; font-size: 1.125rem; }
+  .cost-table thead th { padding: 0 12px 16px; font-size: 1.0625rem; }
+}
+
+/* Everything in the price: a group's name, and its features beside it. */
+.included-group { padding-top: 28px; }
+.included-group h3 { margin: 0 0 16px; }
+.included-group .ticks { margin: 0; }
+.included-group .ticks span { color: var(--soft); font-size: clamp(1rem, 0.95rem + 0.25vw, 1.0625rem); line-height: 1.55; }
+.included-group b { color: var(--text); }
+@media (min-width: 900px) {
+  .included-section > h2 { margin-bottom: 40px; }
+  .included-group { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 72px; padding: 0; border-top: 1px solid var(--hair); }
+  .included-group h3 { position: sticky; top: 112px; align-self: start; margin: 0; padding: 18px 0; }
+  .included-group .ticks { border-top: 0; }
+  .included-group .ticks li { padding: 18px 0; }
+  .included-group .ticks li:last-child { border-bottom: 0; }
+}

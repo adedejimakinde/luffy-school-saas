@@ -6,9 +6,11 @@ a name, one plain line and, where there is more to say, a detail.
 
 **Only what is live.** A feature is added here the day it ships and not before.
 Nothing here is labelled "coming soon", and a test refuses the words anywhere on
-the public site. News posts, admissions forms, custom domains, a school's own
-email domain, ID cards and password reset are not built yet and are not listed
-(`docs/website.md`).
+the public site. Custom domains and a school's own email domain are not built yet
+and are not listed (`docs/website.md`).
+
+The homepage's price card keeps to the features marked `home`, so its list stays the
+length it was designed at; every other reader of the list has them all.
 """
 
 from dataclasses import dataclass
@@ -20,6 +22,10 @@ class Feature:
     name: str
     line: str
     detail: str = ""
+    #: The solution page that says more, by route name (`website.landing`). The pricing page links it.
+    page: str = ""
+    #: Whether the homepage's price card names it.
+    home: bool = True
 
 
 #: (heading, features). The headings are the pricing page's groups, in its order.
@@ -32,6 +38,7 @@ GROUPS = [
             "Class positions follow your school's tie rule. A paper that has not been marked shows as \"-\", "
             "never as zero. Results go through the school's approval chain before release, and are "
             "locked after release.",
+            page="site-result-computation",
         ),
         Feature(
             "report-cards", "Report cards",
@@ -50,6 +57,7 @@ GROUPS = [
             "calculator. A test can be UTME-style practice or WASSCE-style objectives. "
             "Answers survive a network drop or a power cut. Scores are sent into CA, "
             "and results are released to students and parents. Teachers get item analysis.",
+            page="site-cbt",
         ),
     ]),
     ("Fees, registers and parents", [
@@ -59,11 +67,48 @@ GROUPS = [
             "take the register on their phones.",
             "The register and score entry keep working when the network drops, and send when it "
             "comes back.",
+            page="site-fees",
+        ),
+        Feature(
+            "money-reports", "Income and expenses",
+            "The bursar records each expense with its receipt, and the proprietor sees money received, money "
+            "spent and who still owes.",
+            "Reports download as CSV files, and the debtor list prints one class to a page.",
+            page="site-accounting", home=False,
         ),
         Feature(
             "parents", "Parents",
             "Parents see their children's released results and report cards online.",
             "A parent can also use the result checker, with the PIN on a paper slip.",
+            page="site-school-result-checker",
+        ),
+        Feature(
+            "file-share", "Files for staff and parents",
+            "Send a circular, a scheme of work or holiday work to staff or to a class's parents, and see who "
+            "has opened it.",
+            home=False,
+        ),
+    ]),
+    ("The school office", [
+        Feature(
+            "admissions", "Online admissions",
+            "Parents apply on your school's address from a phone, and an accepted child joins the class list "
+            "without being typed in again.",
+            "The office invites, offers and prints the offer letter.",
+            page="site-admissions", home=False,
+        ),
+        Feature(
+            "timetable", "Timetable",
+            "No teacher, class or room is booked twice, and the lessons you do not place by hand are filled in "
+            "for you.",
+            "Teachers see their own week on a phone, and parents see their child's class.",
+            page="site-timetable", home=False,
+        ),
+        Feature(
+            "id-cards", "Student ID cards",
+            "A class's cards print ten to an A4 sheet, front and back.",
+            "A code on each card shows whether it is still valid.",
+            page="site-id-cards", home=False,
         ),
     ]),
     ("Your school, under its own name", [
@@ -77,6 +122,7 @@ GROUPS = [
             "Staff and parents add the school's own app to the home screen of a phone or "
             "computer.",
             "No app store is needed.",
+            page="site-app",
         ),
         Feature(
             "school-website", "School website",
@@ -85,6 +131,13 @@ GROUPS = [
             "Up to 20 pages in all, the six standard ones and 14 of your own, with pictures, albums, "
             "a hero video and a map. The editor shows a preview, and the principal approves a "
             "change before it goes live.",
+            page="site-school-website",
+        ),
+        Feature(
+            "sections", "Nursery, primary and secondary",
+            "One login for every section your school runs, each with its own classes and subjects.",
+            "Primary prints the Standard report card, filled in by the class teacher. Nursery has no report card.",
+            page="site-nursery-primary", home=False,
         ),
     ]),
     ("Fast and safe", [
@@ -101,6 +154,9 @@ GROUPS = [
 
 #: Every feature, in the order the pricing page draws them.
 FEATURES = [feature for _, features in GROUPS for feature in features]
+
+#: The homepage's price card.
+HOME_FEATURES = [feature for feature in FEATURES if feature.home]
 
 _BY_KEY = {feature.key: feature for feature in FEATURES}
 

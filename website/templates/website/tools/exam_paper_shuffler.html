@@ -12,11 +12,14 @@ shuffled in their browser and goes nowhere: nothing here posts a form, and the p
 The addresses on `#sp-tool` are the modules fetched only when a .docx is chosen or a download is pressed.
 {% endcomment %}
 <div class="top-band">
-<section class="hero land-hero" aria-labelledby="sp-heading">
+<section class="hero land-hero tool-hero" aria-labelledby="sp-heading">
   <div class="wrap">
-    <p class="eyebrow">Free tool for teachers</p>
-    <h1 id="sp-heading">Exam paper shuffler for Nigerian teachers</h1>
-    <p class="hero-lead" id="sp-answer">{{ answer }}</p>
+    <div class="hero-words">
+      <h1 id="sp-heading">Exam paper shuffler for Nigerian teachers</h1>
+      <p class="hero-lead" id="sp-answer">{{ answer }}</p>
+      <p class="hero-note">Free tool for teachers.</p>
+    </div>
+    <div class="hero-art">{% include "website/parts/art/types.html" %}</div>
   </div>
 </section>
 </div>
@@ -141,11 +144,11 @@ The addresses on `#sp-tool` are the modules fetched only when a .docx is chosen 
   <div id="sp-print-area" aria-hidden="true"></div>
 </section>
 
-<section class="land-row" id="how-it-works" aria-labelledby="sp-how-title">
-  <div class="wrap land">
-    <div class="land-text">
-      <h2 id="sp-how-title">How it works</h2>
-      <ol class="sp-how">
+<section class="ms" id="how-it-works" aria-labelledby="sp-how-title">
+  <div class="wrap ms-split">
+    <h2 id="sp-how-title">How it works</h2>
+    <div class="ms-body">
+      <ol class="ms-steps">
         {% for name, text in steps %}<li><h3>{{ name }}</h3><p>{{ text }}</p></li>
         {% endfor %}
       </ol>
@@ -153,23 +156,23 @@ The addresses on `#sp-tool` are the modules fetched only when a .docx is chosen 
   </div>
 </section>
 
-<section class="land-row" aria-labelledby="sp-gets-title">
-  <div class="wrap land">
-    <div class="land-text">
-      <h2 id="sp-gets-title">What you get</h2>
-      <ul class="sp-list">
-        {% for line in gets %}<li>{{ line }}</li>
+<section class="ms" aria-labelledby="sp-gets-title">
+  <div class="wrap ms-split">
+    <h2 id="sp-gets-title">What you get</h2>
+    <div class="ms-body">
+      <ul class="ticks">
+        {% for line in gets %}<li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.8l4.6 5L19.5 6.2" pathLength="1"/></svg><span>{{ line }}</span></li>
         {% endfor %}
       </ul>
     </div>
   </div>
 </section>
 
-<section class="land-row" aria-labelledby="sp-why-title">
-  <div class="wrap land">
-    <div class="land-text">
-      <h2 id="sp-why-title">Why schools use Type A and Type B papers</h2>
-      <ul class="cp-points">
+<section class="ms" aria-labelledby="sp-why-title">
+  <div class="wrap ms-split">
+    <h2 id="sp-why-title">Why schools use Type A and Type B papers</h2>
+    <div class="ms-body">
+      <ul class="points">
         {% for heading, line in why %}<li><h3>{{ heading }}</h3><p>{{ line }}</p></li>
         {% endfor %}
       </ul>
@@ -177,10 +180,10 @@ The addresses on `#sp-tool` are the modules fetched only when a .docx is chosen 
   </div>
 </section>
 
-<section class="land-row" aria-labelledby="sp-formats-title">
-  <div class="wrap land">
-    <div class="land-text">
-      <h2 id="sp-formats-title">Question formats it understands</h2>
+<section class="ms" aria-labelledby="sp-formats-title">
+  <div class="wrap ms-split">
+    <h2 id="sp-formats-title">Question formats it understands</h2>
+    <div class="ms-body">
       <p>Type or paste your objective questions the way you already write them. These all work:</p>
       <ul class="sp-list sp-formats">
         {% for what, examples in formats %}<li>{{ what }}: {% for example in examples %}<code>{{ example }}</code>{% if not forloop.last %}, {% endif %}{% endfor %}</li>
@@ -190,12 +193,12 @@ The addresses on `#sp-tool` are the modules fetched only when a .docx is chosen 
   </div>
 </section>
 
-<section class="land-row" aria-labelledby="sp-who-title">
-  <div class="wrap land">
-    <div class="land-text">
-      <h2 id="sp-who-title">Who it is for</h2>
+<section class="ms" aria-labelledby="sp-who-title">
+  <div class="wrap ms-split">
+    <h2 id="sp-who-title">Who it is for</h2>
+    <div class="ms-body">
       <p>{{ who }}</p>
-      <ul class="cp-points">
+      <ul class="points">
         {% for heading, line in points %}<li><h3>{{ heading }}</h3><p>{{ line }}</p></li>
         {% endfor %}
       </ul>
@@ -203,7 +206,7 @@ The addresses on `#sp-tool` are the modules fetched only when a .docx is chosen 
   </div>
 </section>
 
-<section class="section faq tint land-faq" aria-labelledby="faq-title">
+<section class="ms faq" aria-labelledby="faq-title">
   <div class="wrap faq-inner">
     <div class="section-head section-head-start">
       <h2 id="faq-title">Questions teachers ask.</h2>
@@ -219,10 +222,10 @@ The addresses on `#sp-tool` are the modules fetched only when a .docx is chosen 
   </div>
 </section>
 
-<section class="land-row" aria-labelledby="sp-more-title">
-  <div class="wrap land">
-    <div class="land-text">
-      <h2 id="sp-more-title">More free tools</h2>
+<section class="ms" aria-labelledby="sp-more-title">
+  <div class="wrap ms-split">
+    <h2 id="sp-more-title">More free tools</h2>
+    <div class="ms-body">
       <p>Work out class positions with the <a href="/tools/class-position-calculator/">class position and grade calculator</a>, see <a href="/tools/">all the free tools</a>, or read about <a href="/cbt-software-for-schools/">CBT software for secondary schools</a>.</p>
       <p class="cp-hint">Last updated: <time datetime="{{ updated_iso }}">{{ updated }}</time></p>
     </div>

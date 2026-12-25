@@ -1,6 +1,8 @@
 # Free tools on classnode.co
 
-`/tools/` lists them: the **class position and grade calculator**,
+`/tools/` lists them: the **result sheets in Excel**, `/tools/school-result-sheet-template/`, and the
+**report sheet comments**, `/tools/report-sheet-comments/` (both in "Two things to take away", at the
+end), the **class position and grade calculator**,
 `/tools/class-position-calculator/`, the **exam paper shuffler**,
 `/tools/exam-paper-shuffler/` (its own section at the end), and the free JAMB-style
 **CBT practice**, `/tools/cbt-practice/`, which `docs/cbt-practice.md` is about. Public, no sign in, on the site host only
@@ -148,3 +150,32 @@ Tests: `tests/js/shuffler_parse.test.js`, `shuffler_shuffle.test.js`, `shuffler_
 .docx files, with and without a picture, made by `tests/fixtures/tools/make_fixtures.py`, and the PDF and Word
 files read back), `website/tests/test_shuffler.py`, and `tests/ui/exam_paper_shuffler.test.js` (the whole flow at
 320, 360 and 390 wide and at 130% text, and that no request carries a question).
+
+## Two things to take away
+
+Both are for the searches a teacher makes before a school looks for software ("school result sheet in Excel", "how
+to calculate position in Excel", "report sheet comments"), and both are useful to somebody who never buys anything.
+
+**The result sheets in Excel**, `/tools/school-result-sheet-template/` (`website/tool_sheet.py`): three files, for JSS,
+SSS and primary, each with a class list, twelve subject sheets, a broadsheet and a report card that prints one child at
+a time, for a class of up to 50. The page says how to use them and prints the formulas for somebody who would rather
+build their own; every formula on it was worked out in a spreadsheet first.
+
+- **The files are made, not drawn by hand**: `scripts/result_sheet.py` writes all three into
+  `static/website/tools/templates/`. A file it has just written has no figures worked out in it, and a phone that only
+  shows a file would show none: open and save each once in LibreOffice, or run it through a recalculation, before
+  committing it. `website/tests/test_result_sheet.py` compares the committed files with the script, cell by cell.
+- **The sums are Classnode's own rules**: a paper that is not marked is a blank and never nought, a child with a paper
+  still to come has no average and no position, a subject a child does not offer is left out, ties share a place and the
+  school chooses what follows. The JSS and SSS scales are the calculator's. A school types its own scale, of up to nine
+  grades, and its own marks for each paper.
+- **Nothing in them can surprise a school**: no macro, no password (the formulas are locked, and Review, Unprotect Sheet
+  opens them), no link to another file, and only functions that Excel 2007, LibreOffice and Google Sheets share.
+- `python scripts/result_sheet.py --demo sheet.xlsx` fills one in for a made-up class; `scripts/landing_shots.py` cuts the
+  page's picture from its broadsheet.
+
+**The report sheet comments**, `/tools/report-sheet-comments/` (`website/tool_comments.py`): a hundred short comments by
+result, by conduct, for the principal and for nursery and primary, then how to write one. They are plain text in the page.
+`static/website/comments-app.js` shows a Copy button beside each, and without it the page is whole. Each comment is under 60
+characters, so it fits the line on a report card, says nothing about a boy or a girl, and uses none of the hard words the
+page asks a teacher to leave out (`website/tests/test_report_comments.py`, `tests/js/report_comments.test.js`).

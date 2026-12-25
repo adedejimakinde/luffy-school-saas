@@ -1,0 +1,109 @@
+{% extends "website/base.html" %}
+{% block main %}
+{% comment %}
+Report sheet comments (`website.tool_comments`): every comment is plain text in a list, drawn by the server.
+`static/website/comments-app.js` shows the Copy buttons, which start hidden, and copies a line when one is pressed.
+{% endcomment %}
+<div class="top-band">
+<section class="hero land-hero" aria-labelledby="comments-title">
+  <div class="wrap">
+    <div class="hero-words">
+      <h1 id="comments-title">Report sheet comments for teachers and principals</h1>
+      <div>
+      <p class="hero-lead">{{ count }} short comments for a school report card, from an excellent result to a weak one, for the class teacher, the principal and the head teacher. Find the one that fits the child, copy it and change a word.</p>
+      <p class="hero-actions">
+        <a class="btn btn-lg btn-primary" href="#class-teacher">Class teacher's</a>
+        <a class="btn btn-lg btn-outline" href="#principal">Principal's</a>
+        <a class="btn btn-lg btn-outline" href="#primary">Nursery and primary</a>
+      </p>
+      <p class="hero-note">Free for teachers. Each one fits the line on a report sheet.</p>
+      <p class="page-updated">For Nigerian schools. <span>Last updated <time datetime="{{ modified }}">{{ updated }}</time></span></p>
+      </div>
+    </div>
+    <div class="hero-art">{% include "website/parts/art/remarks.html" %}</div>
+  </div>
+</section>
+</div>
+
+<div class="remarks" id="remarks">
+<p class="sr" role="status" id="copied"></p>
+{% for id, heading, groups in parts %}
+<section class="ms remarks-part" id="{{ id }}" aria-labelledby="{{ id }}-title">
+  <div class="wrap">
+    <h2 id="{{ id }}-title">{{ heading }}</h2>
+    {% for name, lines in groups %}
+    <div class="remarks-group">
+      <h3>{{ name }}</h3>
+      <ul>
+        {% for line in lines %}<li><span>{{ line }}</span><button type="button" class="remarks-copy" hidden>Copy</button></li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endfor %}
+</div>
+
+<section class="ms" aria-labelledby="write-title">
+  <div class="wrap">
+    <div class="ms-words ms-split">
+      <h2 id="write-title">How to write a good report card comment</h2>
+      <div class="ms-body">
+      <ul class="ticks">
+        {% for line in advice %}<li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.8l4.6 5L19.5 6.2" pathLength="1"/></svg><span>{{ line }}</span></li>
+        {% endfor %}
+      </ul>
+      </div>
+    </div>
+    <div class="land-table two">
+      <table>
+        <thead><tr><th scope="col">Instead of</th><th scope="col">Write</th></tr></thead>
+        <tbody>
+          {% for hard, kind in instead %}<tr><th scope="row">{{ hard }}</th><td>{{ kind }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="ms" aria-labelledby="next-title">
+  <div class="wrap">
+    <div class="ms-words ms-split">
+      <h2 id="next-title">Write them once, print the class</h2>
+      <div class="ms-body">
+      <p>If your results are in Excel, our free <a href="/tools/school-result-sheet-template/">school result sheet template</a> has a report card with room for both comments.</p>
+      <p>In Classnode, the class teacher and the principal each write their remarks on a phone, beside the child's results, and the whole class prints as one file. See <a href="/result-computation-software/">school result management software</a>, or what it does for a <a href="/nursery-primary-school-management-software/">nursery and primary school</a>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="ms faq land-faq" aria-labelledby="faq-title">
+  <div class="wrap faq-inner">
+    <div class="section-head section-head-start">
+      <h2 id="faq-title">Questions teachers ask</h2>
+    </div>
+    <div class="faq-list">
+      {% for question, answer in faq %}
+      <details>
+        <summary>{{ question }}</summary>
+        <p>{{ answer }}</p>
+      </details>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="cta" aria-labelledby="cta-title">
+  <div class="wrap cta-inner">
+    <h2 id="cta-title">Report cards without the late nights.</h2>
+    <p>Scores, positions, remarks and report cards for every class, on the phones your teachers already have. First term free.</p>
+    <p class="cta-actions"><a class="btn btn-lg btn-light" href="/result-computation-software/">See results in Classnode</a></p>
+    <p class="cta-mail"><a href="/tools/">All the free tools</a></p>
+  </div>
+  {% include "website/parts/art/compound.html" %}
+</section>
+<script type="module" src="{{ app_script }}"></script>
+{% endblock %}

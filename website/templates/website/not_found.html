@@ -5,28 +5,35 @@ The public site's 404 (`website.views.not_found`): the site's own header and
 footer, a plain line, and a link to each main page. Not indexable, no canonical
 address and no structured data. The one `<h1>` is the heading below.
 {% endcomment %}
-<div class="top-band legal-top"><div class="wrap"><h1>We could not find that page</h1></div></div>
-<article class="legal wrap">
-  <div class="legal-body">
-    <section id="pages">
-      <h2>Pages you may want</h2>
-      <p>The address may have a typo, or the page may have moved. These are the main pages.</p>
-      <ul>
-        {% for href, label, line in main_links %}<li><a href="{{ href }}">{{ label }}</a>: {{ line }}</li>
-        {% endfor %}
-      </ul>
-    </section>
-    {% if solutions %}<section id="solutions">
-      <h2>Solutions</h2>
-      <ul>
-        {% for href, label in solutions %}<li><a href="{{ href }}">{{ label }}</a></li>
-        {% endfor %}
-      </ul>
-    </section>{% endif %}
-    <section id="help">
-      <h2>Need a hand?</h2>
-      <p>Email <a href="mailto:{{ contact.email }}">{{ contact.email }}</a> or <a href="/#demo">book a demo</a> and we will call you.</p>
-    </section>
+<div class="top-band">
+<section class="hero land-hero reader-hero" aria-labelledby="page-title">
+  <div class="wrap">
+    <div class="hero-words">
+      <h1 id="page-title">We could not find that page</h1>
+      <p class="hero-lead">The address may have a typo, or the page may have moved. These are the main pages.</p>
+    </div>
+    <div class="hero-art">{% include "website/parts/art/absent.html" %}</div>
   </div>
-</article>
+</section>
+</div>
+<div class="wrap reader-lost">
+  <section id="pages" class="ms-split" aria-labelledby="pages-title">
+    <h2 id="pages-title">Pages you may want</h2>
+    <ul class="lines">
+      {% for href, label, line in main_links %}<li><a href="{{ href }}">{{ label }}</a><span>{{ line }}</span></li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% if solutions %}<section id="solutions" class="ms-split" aria-labelledby="solutions-title">
+    <h2 id="solutions-title">Solutions</h2>
+    <ul class="lines">
+      {% for href, label in solutions %}<li><a href="{{ href }}">{{ label }}</a></li>
+      {% endfor %}
+    </ul>
+  </section>{% endif %}
+  <section id="help" class="ms-split" aria-labelledby="help-title">
+    <h2 id="help-title">Need a hand?</h2>
+    <p>Email <a href="mailto:{{ contact.email }}">{{ contact.email }}</a> or <a href="/#demo">book a demo</a> and we will call you.</p>
+  </section>
+</div>
 {% endblock %}

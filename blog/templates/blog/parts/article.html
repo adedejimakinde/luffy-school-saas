@@ -17,6 +17,7 @@ address, so a writer previews exactly what will be published.
       <h2 id="tool-title">Try it: {{ free_tool.name }}</h2>
       <p>{{ free_tool.line }}</p>
       <a class="btn btn-primary" href="{{ free_tool.href }}">{{ free_tool.button }}</a>
+      {% if free_tool.also %}<p class="post-tool-also">{{ free_tool.also.0 }} <a href="{{ free_tool.also.1 }}">{{ free_tool.also.2 }}</a>.</p>{% endif %}
     </aside>
     <div class="prose"><p>{{ free_tool.answer }}</p></div>
     <div class="prose">{{ after }}</div>{% endif %}</div>
