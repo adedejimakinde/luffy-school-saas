@@ -769,7 +769,8 @@ FIRST = (
                 body=(
                     "Your school pays for the students on its roll each term. There is no setup fee, and "
                     "staff and parent logins are not charged. CBT, the result checker and your school "
-                    "website, on your school's classnode.co address, are included at no extra cost.",
+                    "website, on your school's classnode.co address, are included at no extra cost. So are the "
+                    "timetable, online admissions, ID cards, and income and expenses.",
                 ),
                 points=(
                     "<b>First term free.</b> Your school's first term on Classnode costs nothing, with every "
@@ -841,6 +842,10 @@ FIRST = (
             ("Are CBT and the school website extra?",
              "No. CBT, the result checker, fees, registers, report cards and your school website on your "
              "school's classnode.co address are all in the same price, at no extra cost."),
+            ("Are the timetable, online admissions and ID cards in the price?",
+             "Yes. The timetable, online admissions, ID cards, income and expenses, promotion and every other "
+             "feature listed on this page are in both prices: {figure} per student in secondary and "
+             "{pupil_figure} per pupil in nursery and primary."),
             ("How much does a school portal cost for 300 students?",
              "The first term is free. After that, 300 secondary students cost {term300} per term (300 students at "
              "{figure} each). Your first session, with its 2 paid terms, costs {first300}, and every "

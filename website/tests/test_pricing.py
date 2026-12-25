@@ -171,6 +171,32 @@ class ThePricingPageTests(SiteSetUp):
         for word in ("custom domain", "news post", "email domain", "forgot password", "premium", "mailbox",
                      "payroll", "hostel", "library", "bulk sms"):
             self.assertNotIn(word, text)
+        # Built, and with no page a school can use them from, or in a payment company's test mode.
+        for word in ("withh", "reminder", "account number", "text message"):
+            self.assertNotIn(word, text)
+
+    def test_the_list_opens_by_saying_that_all_of_it_is_in_both_prices(self):
+        for (student, pupil), shown in (((1500, 400), "₦1,500 per student in secondary and ₦400 per pupil"),
+                                        ((1800, 450), "₦1,800 per student in secondary and ₦450 per pupil")):
+            with override_settings(PRICE_PER_STUDENT_NAIRA=student, PRICE_PER_PUPIL_NAIRA=pupil):
+                intro = self.get("/pricing/").content.decode().split('id="included-title"', 1)[1].split("<nav", 1)[0]
+                self.assertIn(f"Every feature here is in both prices, {shown} in nursery and primary, per term. "
+                              "None of them is an extra.", html.unescape(intro))
+
+    def test_a_link_above_the_list_goes_to_each_group(self):
+        jump = self.page.split('class="included-jump"', 1)[1].split("</nav>", 1)[0]
+        links = re.findall(r'<a href="#([^"]+)">([^<]+)</a>', jump)
+        self.assertEqual([name for _, name in links], [heading for heading, _ in features.GROUPS])
+        for target, name in links:
+            self.assertIn(f'<h3 id="{target}">{name}</h3>', self.page)
+
+    def test_what_a_proprietor_asks_about_is_answered_by_name(self):
+        """The question that started it: is the timetable, and are ID cards, in the ₦1,500?"""
+        text = visible_text(self.page)
+        answer = text.split("Are the timetable, online admissions and ID cards in the price?", 1)[1][:260]
+        self.assertTrue(answer.strip().startswith("Yes."), answer)
+        for name in ("₦1,500 per student", "₦400 per pupil", "timetable", "ID cards", "promotion"):
+            self.assertIn(name, answer)
 
     def test_the_writing_rules_hold(self):
         text = visible_text(self.page)

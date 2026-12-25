@@ -18,10 +18,10 @@ from blog.tests.fixtures import BlogSetUp
 from website.tests.sitemaps import sitemap_xml
 from website.crawlers import NOINDEX
 from website.tests.test_homepage import BANNED, SITE, SiteSetUp, visible_text
+from website.views import LEGAL_IN_DRAFT, PRIVACY_UPDATED, TERMS_UPDATED
 
 PAGES = ("/privacy/", "/terms/")
 TEMPLATES = Path(__file__).resolve().parent.parent / "templates" / "website"
-DRAFT_LINE = "This notice is being finalised with our lawyer. Questions: hello@classnode.co."
 
 #: The privacy notice's sections, by the NDPA topic each one answers.
 PRIVACY_SECTIONS = [
@@ -76,7 +76,8 @@ class TheLegalPagesTests(SiteSetUp):
             "Classnode is the processor.",
             "Paystack", "Termii", "Our email provider", "Our SMS provider",
             "Nigeria Data Protection Commission",
-            "We do not collect data from children directly.",
+            "What a child gives us directly is their own work: their answers when they sit a test, and the "
+            "homework they send in.",
         ):
             with self.subTest(needed=needed):
                 self.assertIn(needed, text)
@@ -87,13 +88,9 @@ class TheLegalPagesTests(SiteSetUp):
             with self.subTest(path=path):
                 self.assertGreaterEqual(text.count("TODO"), at_least)
                 self.assertIn("TODO: lawyer", text)
-                if path == "/terms/":
-                    self.assertIn("Last updated 24 December 2026", text)
-                    self.assertNotIn("TODO: date.", text)
-                else:
-                    self.assertIn("TODO: date.", text)
-                # Filled in: the company, its RC number and the address to
-                # write to. Still to come: the registered address.
+                # Filled in: the date, the company, its RC number and the address
+                # to write to. Still to come: the registered address.
+                self.assertNotIn("TODO: date", text)
                 self.assertIn("Classnode is run by Classnode Edtech Limited, RC 9926572.", text)
                 self.assertIn("Email: hello@classnode.co", text)
                 self.assertNotIn("TODO: RC number", text)
@@ -129,6 +126,34 @@ class TheLegalPagesTests(SiteSetUp):
             self.assertEqual(self.client.get(path, HTTP_HOST=SITE).status_code, 404)
 
 
+class WhatIsCollectedIsAllThereTests(SiteSetUp):
+    """The notice names what the product records. A new kind of record is a new line here."""
+
+    @override_settings(SHOW_LEGAL_TODOS=False)
+    def test_it_names_what_a_student_record_a_test_an_application_and_a_sign_up_hold(self):
+        collect = self.get("/privacy/").content.decode().split('<section id="collect">', 1)[1].split("</section>", 1)[0]
+        text = visible_text("<body>" + collect)
+        for needed in (
+            "a photo, date of birth, sex, state and local government area of origin",
+            "National Identification Number (NIN)", "National Learner Identification Number (NLIN)",
+            "Tests taken on Classnode: the answers, the score",
+            "Homework sent in on Classnode: the photos, PDFs or typed answers",
+            "from a previous school",
+            "The parent's or guardian's name, phone number, home address",
+            "The photo and papers sent with the form.",
+            "When you sign a school up", "When you ask for a quote", "When you book a demo",
+        ):
+            with self.subTest(needed=needed):
+                self.assertIn(needed, text)
+
+    @override_settings(SHOW_LEGAL_TODOS=False)
+    def test_it_claims_no_agreement_a_school_does_not_sign(self):
+        """A school that signs itself up ticks the terms and the notice, and signs nothing else."""
+        text = visible_text(self.get("/privacy/").content.decode())
+        self.assertNotIn("data processing agreement", text)
+        self.assertIn("Each school agrees to our terms of use, which say what we may do with its data.", text)
+
+
 class TheLegalTodosSwitchTests(SiteSetUp):
     """`SHOW_LEGAL_TODOS`: off, a public reader sees no TODO box and no TODO word."""
 
@@ -162,51 +187,61 @@ class TheKnownFactsTests(SiteSetUp):
             self.assertIn("TODO: registered address", self.get(path).content.decode())
 
 
-class TheDraftMarksTests(SiteSetUp):
-    """While `LEGAL_IN_DRAFT`: one plain line, noindex, and no place in the sitemap."""
+class BothArePublicPagesTests(SiteSetUp):
+    """Open to search engines like the rest of the site, and nothing on either says it is unfinished.
 
-    def test_each_page_says_it_is_being_finalised_in_one_line_at_the_top(self):
+    The owner's decision, 25 December 2026. `LEGAL_IN_DRAFT` still hides them both if it is ever wanted.
+    """
+
+    def test_neither_page_says_it_is_unfinished(self):
+        """The owner's decision, 25 December 2026: no line about a lawyer on either page."""
         for path in PAGES:
+            with self.subTest(path=path), override_settings(SHOW_LEGAL_TODOS=False):
+                text = visible_text(self.get(path).content.decode()).lower()
+                for word in ("finalised", "finalized", "lawyer", "draft"):
+                    self.assertNotIn(word, text)
+
+    def test_each_page_has_the_date_it_promises(self):
+        """Both say "we will change the date below", so both have one under it."""
+        for path, date in (("/privacy/", PRIVACY_UPDATED), ("/terms/", TERMS_UPDATED)):
             for show in (False, True):
                 with self.subTest(path=path, show=show), override_settings(SHOW_LEGAL_TODOS=show):
-                    page = self.get(path).content.decode()
-                    text = visible_text(page)
-                    self.assertEqual(text.count("This notice is being finalised"), 1)
-                    self.assertIn(DRAFT_LINE, text)
-                    # Above the contents list, which is above every section.
-                    self.assertLess(page.index("being finalised"), page.index('class="legal-contents"'))
+                    text = visible_text(self.get(path).content.decode())
+                    self.assertEqual(text.count(f"Last updated {date}"), 1)
+                    self.assertLess(text.index("the date below"), text.index(f"Last updated {date}"))
 
-    def test_each_page_is_noindex_in_the_page_and_in_the_header(self):
+    def test_a_search_engine_may_index_both_and_finds_them_in_the_sitemap(self):
+        self.assertFalse(LEGAL_IN_DRAFT)
+        listed = re.findall(r"<loc>([^<]*)</loc>", sitemap_xml(self.get))
+        robots = self.get("/robots.txt").content.decode()
         for path in PAGES:
             with self.subTest(path=path):
                 response = self.get(path)
                 self.assertEqual(response.status_code, 200)
-                self.assertEqual(response["X-Robots-Tag"], NOINDEX)
-                self.assertIn('<meta name="robots" content="noindex, nofollow">', response.content.decode())
+                self.assertFalse(response.has_header("X-Robots-Tag"))
+                self.assertNotIn("noindex", response.content.decode())
+                self.assertIn(f"https://{SITE}{path}", listed)
+                self.assertNotIn(f"Disallow: {path}", robots)
 
-    def test_robots_txt_lets_a_crawler_read_the_noindex(self):
-        """A page a crawler may not fetch is a page whose noindex it never sees."""
-        robots = self.get("/robots.txt").content.decode()
+    def test_what_a_search_result_says_of_each_is_on_the_page(self):
+        """The description names the terms' sections: one that is only a lawyer's note is not drawn, so not named."""
         for path in PAGES:
-            self.assertNotIn(f"Disallow: {path}", robots)
+            page = self.get(path).content.decode()
+            said = re.search(r'<meta name="description" content="([^"]*)">', page).group(1)
+            self.assertNotIn("our responsibility", said)
+        self.assertIn('<h2>Our price</h2>', self.get("/terms/").content.decode())
 
-    def test_neither_is_in_the_sitemap_and_the_rest_still_are(self):
-        listed = re.findall(r"<loc>([^<]*)</loc>", sitemap_xml(self.get))
-        for path in PAGES:
-            self.assertNotIn(f"https://{SITE}{path}", listed)
-        self.assertIn(f"https://{SITE}/", listed)
-        self.assertIn(f"https://{SITE}/blog/", listed)
-
-    def test_when_the_lawyers_version_is_in_all_of_it_reverses(self):
-        with mock.patch("website.views.LEGAL_IN_DRAFT", False):
+    def test_the_switch_still_hides_both(self):
+        """In the page, in the header and in the sitemap, with robots.txt letting a crawler read the noindex."""
+        with mock.patch("website.views.LEGAL_IN_DRAFT", True):
             listed = re.findall(r"<loc>([^<]*)</loc>", sitemap_xml(self.get))
             for path in PAGES:
                 with self.subTest(path=path):
                     response = self.get(path)
-                    self.assertFalse(response.has_header("X-Robots-Tag"))
-                    self.assertNotIn("noindex", response.content.decode())
-                    self.assertNotIn("being finalised", response.content.decode())
-                    self.assertIn(f"https://{SITE}{path}", listed)
+                    self.assertEqual(response["X-Robots-Tag"], NOINDEX)
+                    self.assertIn('<meta name="robots" content="noindex, nofollow">', response.content.decode())
+                    self.assertNotIn(f"https://{SITE}{path}", listed)
+            self.assertIn(f"https://{SITE}/", listed)
 
     def test_the_homepage_and_the_blog_are_still_indexable(self):
         for path in ("/", "/blog/"):

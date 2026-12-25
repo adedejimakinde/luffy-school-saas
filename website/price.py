@@ -127,6 +127,7 @@ def context():
     return {
         "figure": figure(),
         "pupil_figure": pupil_figure(),
+        "both": both(),
         "table": table(),
         "sections": sections(),
         "sentence": sentence(),

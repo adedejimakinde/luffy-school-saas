@@ -38,9 +38,8 @@ PAGE_TYPES = {
     "/school-management-software-lagos/": ["WebPage", "FAQPage", "BreadcrumbList"],
     "/excel-vs-school-software/": ["WebPage", "FAQPage", "BreadcrumbList"],
     "/blog/a-live-post/": ["Article", "BreadcrumbList"],
-    # While they wait for the lawyer these are noindex, and still say who publishes them.
-    "/privacy/": [],
-    "/terms/": [],
+    "/privacy/": ["BreadcrumbList"],
+    "/terms/": ["BreadcrumbList"],
 }
 
 #: What no page may say about Classnode itself.

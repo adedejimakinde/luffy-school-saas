@@ -1,4 +1,4 @@
-{% extends "website/legal.html" %}
+{% extends "website/legal.html" %}{% load typography %}
 {% block heading %}Privacy notice{% endblock %}
 {% block contents %}
   <li><a href="#who">Who we are</a></li>
@@ -18,9 +18,9 @@
 {% block body %}
 <section id="who">
   <h2>Who we are</h2>
-  <p>Classnode is software that schools use to run results, fees, the register and messages to parents.</p>
+  <p>Classnode is software that schools use to run results, tests, fees, the register, admissions and messages to parents.</p>
   <p>Classnode is run by Classnode Edtech Limited, RC 9926572.{% if registered_address %} Its registered office is {{ registered_address }}.{% else %} <span class="todo">TODO: registered address.</span>{% endif %}</p>
-  <p>This notice is for parents, students, school staff and anyone who books a demo with us. It uses the words "controller" and "processor" as the Nigeria Data Protection Act 2023 (NDPA) does. <span class="todo">TODO: lawyer.</span></p>
+  <p>This notice is for parents, students, school staff and anyone who books a demo, asks us for a quote or signs a school up. It uses the words "controller" and "processor" as the Nigeria Data Protection Act 2023 (NDPA) does. <span class="todo">TODO: lawyer.</span></p>
 </section>
 
 <section id="roles">
@@ -28,17 +28,22 @@
   <p><strong>Your child's school is the controller.</strong> The school decides what is recorded about its students, parents and staff, and what it is used for.</p>
   <p><strong>Classnode is the processor.</strong> We store and handle that data for the school, on the school's instructions, and for nothing else.</p>
   <p>So if you are a parent, a student or a member of staff, your first contact for anything about your data is the school. We will help the school answer you. <span class="todo">TODO: lawyer.</span></p>
-  <p>Each school signs a data processing agreement with us. <span class="todo">TODO: lawyer to draft the agreement and confirm it exists before launch.</span></p>
-  <p>Classnode is the controller only for the details you give us when you book a demo, and for the records we keep to run and secure the service. <span class="todo">TODO: lawyer.</span></p>
+  <p>Each school agrees to our <a href="/terms/">terms of use</a>, which say what we may do with its data. <span class="todo">TODO: lawyer to draft a data processing agreement, and say whether the terms are enough until it exists.</span></p>
+  <p>Classnode is the controller for two things only. One is what you give us when you book a demo, ask for a quote or sign a school up. The other is the records we keep to run and secure the service. <span class="todo">TODO: lawyer.</span></p>
 </section>
 
 <section id="collect">
   <h2>What we collect</h2>
-  <p>The school enters most of this. We do not ask children for it directly.</p>
+  <p>The school enters most of this. Some comes from parents, when they apply for a place, and from students, when they sit a test or send in homework.</p>
   <h3>About students</h3>
   <ul>
     <li>Name, admission number, class and the terms they were in each class.</li>
-    <li>Marks, grades, positions, teachers' remarks and released report cards.</li>
+    <li>Where the school keeps them: a photo, date of birth, sex, state and local government area of origin, and the name on the birth certificate.</li>
+    <li>Where the school keeps them: the National Identification Number (NIN), the National Learner Identification Number (NLIN) and a state learner ID. Only the principal, the administrators and the one officer the school names can read a NIN.</li>
+    <li>Marks, grades, positions, teachers' remarks, promotion decisions and released report cards.</li>
+    <li>Tests taken on Classnode: the answers, the score, and when the test was started and sent in.</li>
+    <li>Homework sent in on Classnode: the photos, PDFs or typed answers, who sent them and when, the mark and the teacher's comment.</li>
+    <li>Continuous assessment from a previous school, where the school enters it.</li>
     <li>Attendance: present, absent or late, by day.</li>
     <li>At schools that use the Ogun State report card: height and weight at the start and end of each term, days missed through illness, and the illness. See <a href="#children">children's data</a>.</li>
     <li>Fees: what was billed, paid, discounted or reversed, and the child's own bank account number for fees.</li>
@@ -53,12 +58,30 @@
   <ul>
     <li>Name, email address or phone number, role at the school, and a password stored only as a secure hash.</li>
     <li>What they did in Classnode where it matters later: who entered a mark, who released a result, who recorded or reversed a payment.</li>
+    <li>What they teach, and to which classes.</li>
   </ul>
   <h3>About everyone who uses the service</h3>
   <ul>
     <li>The network address a request came from, and failed sign-in attempts, to stop people guessing passwords and codes.</li>
     <li>A cookie that keeps you signed in. We use no advertising or tracking cookies.</li>
+    <li>Which files the school shared with you that you have opened, and when.</li>
     <li>Error reports when something breaks. We remove personal data from these before they are sent.</li>
+  </ul>
+  <h3>When a parent applies for a place at a school</h3>
+  <ul>
+    <li>The child's name, date of birth, sex, state and local government area of origin, previous school and the class applied for.</li>
+    <li>The parent's or guardian's name, phone number, home address, and email address if given.</li>
+    <li>The photo and papers sent with the form. Only the staff who handle admissions can open them.</li>
+  </ul>
+  <p>The form shows the school's own privacy notice before it is sent.</p>
+  <h3>When you sign a school up</h3>
+  <ul>
+    <li>Your name, your role, the school's name, your email address, your phone number if you give it, and a password stored only as a secure hash.</li>
+    <li>How you heard of us, and the link that brought you to our site.</li>
+  </ul>
+  <h3>When you ask for a quote</h3>
+  <ul>
+    <li>Your name, phone number, the school's name, town and state, what you need, and the network address the request came from.</li>
   </ul>
   <h3>When you book a demo</h3>
   <ul>
@@ -72,10 +95,13 @@
     <li>To produce results and report cards, and show them to the right parents.</li>
     <li>To record fees and payments, put each payment on the right child's record, and send receipts.</li>
     <li>To keep the register, and email a parent when their child is absent.</li>
+    <li>To run the school's tests and homework, mark them and put the scores into a student's CA.</li>
+    <li>To make the CA files the school sends to the exam bodies.</li>
+    <li>To handle applications for a place at the school.</li>
     <li>To send parents and staff sign-in codes, invitations and messages the school chooses to send.</li>
-    <li>To send the school's proprietor a daily summary of what came in and what is still owed.</li>
+    <li>To send the staff the school chooses a daily summary of what was collected and billed.</li>
     <li>To keep the service secure and working, and to fix errors.</li>
-    <li>To call you back when you book a demo.</li>
+    <li>To call you back when you book a demo or ask for a quote, and to set up a school you sign up.</li>
   </ul>
   <p>We do not sell personal data. We do not use it for advertising. We do not use it to train software. <span class="todo">TODO: lawyer.</span></p>
 </section>
@@ -99,7 +125,7 @@
   <h2>Who we share it with</h2>
   <ul>
     <li><strong>The school.</strong> It is the school's data. Its staff see what their role allows.</li>
-    <li><strong>Parents.</strong> A parent sees their own children's released report cards and fee accounts, and nobody else's.</li>
+    <li><strong>Parents.</strong> A parent sees their own children's released report cards, test scores, homework, timetable and fee account number, and nobody else's.</li>
     <li><strong>Our email provider.</strong> <span class="todo">TODO: name.</span> It delivers emails: codes, receipts, absence emails and summaries.</li>
     <li><strong>Our SMS provider</strong>, Termii. It delivers sign-in codes and messages by text.</li>
     <li><strong>Paystack.</strong> It creates each child's fee account number and tells us when a payment arrives. Paystack is regulated by the Central Bank of Nigeria and has its own privacy notice. <span class="todo">TODO: lawyer.</span></li>
@@ -113,17 +139,18 @@
   <h2>How long we keep it</h2>
   <p>We keep school records for as long as the school uses Classnode. <span class="todo">TODO: lawyer and owner to set how long records are kept after a school leaves.</span></p>
   <p>Released report cards and payment records are never edited. A mistake is reversed with a reason, and both stay on record. This is so a result or a payment says the same thing years later. <span class="todo">TODO: lawyer.</span></p>
+  <p>Photos and PDFs of homework are deleted 30 days after the teacher returns the work. The marks, the comments and the typed answers stay.</p>
   <p>Backups are kept for up to 12 months, then deleted. <span class="todo">TODO: confirm once backups are running.</span></p>
   <p><span class="todo">TODO: how long demo bookings are kept.</span></p>
-  <p>A count of failed sign-ins covers only the last few minutes.</p>
+  <p>A count of failed sign-ins covers only the last few minutes. For a student's homework sign-in it covers the last day.</p>
 </section>
 
 <section id="children">
   <h2>Children's data and parents' consent</h2>
   <p>Most of the people in Classnode's records are children. We take that seriously.</p>
-  <p>We do not collect data from children directly. The school enters it.</p>
+  <p>The school enters almost everything about a child. What a child gives us directly is their own work: their answers when they sit a test, and the homework they send in.</p>
   <p>The school is responsible for having a parent's or guardian's consent where the law requires it. <span class="todo">TODO: lawyer to confirm what section 31 of the NDPA requires and how the school records consent.</span></p>
-  <p>A parent sees only their own children. A student who has their own sign-in sees only their own report cards. <span class="todo">TODO: lawyer.</span></p>
+  <p>A parent sees only their own children. A student who has their own sign-in sees only their own report cards. A student who signs in for homework sees what their class was given, and their own work and marks. <span class="todo">TODO: lawyer.</span></p>
   <h3>Health records</h3>
   <p>A school using the Ogun State report card may record a child's height and weight, days missed through illness, and what the illness was.</p>
   <p>This is health data about a child, so we hold it more tightly than anything else.</p>
@@ -163,6 +190,6 @@
 <section id="changes">
   <h2>Changes to this notice</h2>
   <p>If we change this notice, we will change the date below. If a change matters, we will tell the schools first. <span class="todo">TODO: lawyer.</span></p>
-  <p><span class="todo">TODO: date. Write "Last updated" in front of it.</span></p>
+  <p>Last updated {{ privacy_updated|nobreak }}</p>
 </section>
 {% endblock %}

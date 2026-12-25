@@ -80,7 +80,7 @@ class TheFullFileTests(BlogSetUp):
 
     def test_nothing_that_is_not_reading_is_in_it(self):
         text = self.text()
-        for noise in ("Skip to content", "Book a demo\nBook a demo", "Request a call", "Your name", "{{", "{%"):
+        for noise in ("Skip to content", "Book a demo\nBook a demo", "Request a call", "\nYour name\n", "{{", "{%"):
             self.assertNotIn(noise, text)
         self.assertNotIn("function(", text)
 
@@ -92,9 +92,13 @@ class TheFullFileTests(BlogSetUp):
         self.assertIn(live.title, text)
         self.assertNotIn("a-draft-post", text)
 
-    def test_the_legal_pages_are_left_out_while_they_wait_for_the_lawyer(self):
-        sources = re.findall(r"^Source: (\S+)$", self.text(), flags=re.M)
-        self.assertEqual([s for s in sources if "/privacy/" in s or "/terms/" in s], [])
+    def test_the_legal_pages_are_in_it_without_the_lawyers_notes(self):
+        text = self.text()
+        sources = re.findall(r"^Source: (\S+)$", text, flags=re.M)
+        for path in ("/privacy/", "/terms/"):
+            self.assertEqual(sources.count(f"https://{SITE}{path}"), 1)
+        self.assertNotIn("TODO", text)
+        self.assertNotIn("lawyer", text.lower())
 
     def test_it_follows_the_price_setting(self):
         with override_settings(PRICE_PER_STUDENT_NAIRA=1800):

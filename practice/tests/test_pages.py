@@ -223,7 +223,7 @@ class SitemapAndLlmsTests(PageSetUp):
         self.assertIn(f"[Free JAMB UTME Mock Exam: 180 Questions | Classnode](https://{SITE}{MOCK})", line)
         for subject in SUBJECTS:
             self.assertIn(f"[{subject.name}](https://{SITE}{subject.path})", line)
-        self.assertLess(len(text.splitlines()), 72, "and the file stays short")
+        self.assertLess(len(text.splitlines()), 76, "and the file stays short")
 
 
 class TheWordsTests(PageSetUp):

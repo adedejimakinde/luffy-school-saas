@@ -8,7 +8,8 @@ Two guards, both reading `website.features` (the one list of what is live):
 - The FAQPage structured data is the visible FAQ, word for word, on `/faq/` and on the
   homepage.
 
-And the claims the features list makes about the school website are held to the code.
+And the features list is held to the code: every feature has a page in the app that a
+school uses it from (`WHERE`), and the school website's claims are the model's.
 """
 
 import html
@@ -16,7 +17,11 @@ import json
 import re
 from pathlib import Path
 
+from django.conf import settings
+from django.urls import resolve
+
 from schoolsite.models import CUSTOM_PAGE_SLOTS
+from schools.paths import RESERVED
 from website import features
 from website.landing import ADD_ONS
 from website.tests.test_homepage import SiteSetUp, visible_text
@@ -36,20 +41,83 @@ NOT_LIVE = re.compile(
 ALSO_CALLED = {
     "results": ["results"],
     "report-cards": ["report card"],
+    "broadsheets": ["broadsheet"],
+    "grades": ["grade", "tie rule"],
+    "remarks": ["remark", "conduct"],
+    "promotion": ["promotion", "pass mark"],
+    "ca-files": ["national ca", "cass", "bece"],
     "cbt": ["cbt", "computer-based test", "item analysis", "calculator"],
+    "question-banks": ["question bank"],
+    "invigilation": ["invigilat", "exam slip"],
+    "assignments": ["assignment", "homework"],
+    "notes": ["class note", "home activit"],
     "fees-and-registers": ["fees", "attendance", "register"],
+    "billing": ["bill a", "discount", "receipt"],
     "money-reports": ["expense", "debtor"],
+    "daily-summary": ["daily summary", "money summary"],
+    "absences": ["absence", "absent"],
     "parents": ["parents"],
+    "emails": ["emails to parents"],
     "file-share": ["circular", "scheme of work", "holiday work"],
     "admissions": ["admission", "applicant", "offer letter"],
     "timetable": ["timetable"],
     "id-cards": ["id card"],
+    "records": ["class list", "student record"],
+    "staff": ["who teaches what", "join link"],
+    "dashboards": ["home page for each role", "dashboard"],
+    "setup": ["guided setup"],
     "portal": ["portal"],
     "app": ["app", "install"],
     "school-website": ["website", "web site", "hero video", "custom page"],
     "sections": ["nursery", "primary school"],
     "fast": ["slow network", "cheap phone"],
+    "offline": ["network drops"],
     "backups": ["backup"],
+    "roles": ["only their own"],
+    "fee-log": ["fee log"],
+}
+
+#: Where a school uses each feature: a page on its own address. None is for what is true of
+#: every page, or done for the school. **A feature with no page is not live, whatever the
+#: code behind it can do**: withholding a report card over fees and switching fee reminders
+#: on are both built, and neither has a page, so neither is on the list.
+WHERE = {
+    "results": "/marking/",
+    "report-cards": "/results/",
+    "broadsheets": "/broadsheet/",
+    "grades": "/results/settings/",
+    "remarks": "/comments/",
+    "promotion": "/promotion/",
+    "ca-files": "/results/national-ca/",
+    "cbt": "/tests/",
+    "question-banks": "/tests/",
+    "invigilation": "/tests/live/",
+    "assignments": "/assignments/",
+    "notes": "/assignments/mine/",
+    "fees-and-registers": "/fees/",
+    "billing": "/fees/",
+    "money-reports": "/money/",
+    "daily-summary": "/notices/settings/",
+    "absences": "/absences/",
+    "parents": "/cards/",
+    "emails": "/notices/settings/",
+    "file-share": "/shared/",
+    "admissions": "/applicants/",
+    "timetable": "/timetable/",
+    "id-cards": "/id-cards/",
+    "records": "/roll/import/",
+    "staff": "/staff/join/",
+    "dashboards": "/home/",
+    "setup": "/start/",
+    "portal": "/setup/",
+    "app": "/site.webmanifest",
+    "school-website": "/website/",
+    "sections": "/setup/sections/",
+    "fast": None,
+    "offline": "/register/",
+    "backups": None,
+    "roles": "/subject-teachers/",
+    "fee-log": "/fees/log/",
 }
 
 TEMPLATES = [
@@ -136,6 +204,22 @@ class NothingLiveIsCalledComingSoonTests(SiteSetUp):
             with self.subTest(path=path):
                 text = self.get(path).content.decode().replace(ADD_ONS, "").lower()
                 self.assertNotRegex(text, r"your own domain|custom domain|own domain name|\.com\.ng|\.sch\.ng")
+
+
+class EveryFeatureHasAPageTests(SiteSetUp):
+    """Live means a school can use it from its own address (`WHERE`), not that the code can do it."""
+
+    def test_every_feature_says_where_a_school_uses_it(self):
+        self.assertEqual({f.key for f in features.FEATURES}, set(WHERE))
+
+    def test_each_of_those_pages_is_in_the_app(self):
+        held = {f"/{name}/" for name in RESERVED}
+        for key, path in WHERE.items():
+            if path is None:
+                continue
+            with self.subTest(feature=key, path=path):
+                self.assertNotIn(path, held, "a name held for work not built")
+                self.assertTrue(resolve(path, urlconf=settings.ROOT_URLCONF))
 
 
 class TheWebsiteClaimsAreTheCodesTests(SiteSetUp):

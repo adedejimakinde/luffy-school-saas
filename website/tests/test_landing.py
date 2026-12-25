@@ -41,11 +41,12 @@ NURSERY = "/nursery-primary-school-management-software/"
 DASHES = re.compile("[\u2013\u2014]")
 
 #: How many words a page may have: a page is read on a phone. The CBT page answers a longer brief, and the
-#: pricing page carries both prices' tables and the whole list of features, each with its line.
-WORDS = {CBT: (1500, 2500), "/pricing/": (700, 1700)}
-#: How many questions: four to six, bar the CBT page's ten and the pricing page's seven, one of them for each kind
-#: of school it has a price for.
-QUESTIONS = {CBT: (10, 10), "/pricing/": (4, 7)}
+#: pricing page carries both prices' tables and the whole list of features, each with its line: a school reads it
+#: to see whether the thing it needs is in the price, so the list is whole, and each line is short.
+WORDS = {CBT: (1500, 2500), "/pricing/": (700, 2400)}
+#: How many questions: four to six, bar the CBT page's ten and the pricing page's eight, one of them for each kind
+#: of school it has a price for and two for what the price covers.
+QUESTIONS = {CBT: (10, 10), "/pricing/": (4, 8)}
 
 
 def main(page):

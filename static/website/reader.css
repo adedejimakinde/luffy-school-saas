@@ -38,13 +38,10 @@
 .reader > nav a:hover { color: var(--brand); }
 .mk .legal-contents { margin: 0 0 40px; padding: 20px; background: var(--sky); border-radius: 20px; }
 .mk .legal-contents h2 { margin: 0 0 8px; color: var(--text); font-size: 1.125rem; letter-spacing: -0.01em; }
-.mk .legal-draft { margin: 0 0 32px; padding: 16px 20px; background: var(--sky); border-radius: 16px; }
-.mk .legal-draft p { margin: 0; }
 @media (max-width: 999.98px) { .reader-index { display: none; } }
 
 @media (min-width: 1000px) {
   .reader { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: 0 72px; padding-top: 88px; }
-  .legal-draft { grid-column: 1 / -1; }
   .mk .reader > nav { position: sticky; top: 104px; align-self: start; max-height: calc(100vh - 136px); overflow-y: auto; margin: 0; padding: 0; background: none; border-radius: 0; scroll-target-group: auto; }
   .mk .reader > nav ol { columns: auto; border-left: 3px solid var(--t2); }
   .reader > nav li { break-inside: auto; }

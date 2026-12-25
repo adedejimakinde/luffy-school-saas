@@ -25,7 +25,7 @@ from website.crawlers import AI_CRAWLERS, CLOSED_ROBOTS, PRIVATE_PATHS, SCHOOL_R
 from website.tests.test_homepage import BANNED, PORTAL, SITE, SiteSetUp, visible_text
 from website.tests.test_seo import SCHOOL, DASHES, SchoolSetUp, meta, structured
 from website.tools import CALCULATOR_TITLE_MAX, SHUFFLER_TITLE_MAX
-from website.views import FAQ, LEGAL_PAGES, pages
+from website.views import FAQ, pages
 
 PAGES = pages()
 PRICE = price.sentences()
@@ -165,8 +165,8 @@ class LlmsTxtTests(BlogSetUp):
     def test_it_is_short_and_leaves_the_features_to_the_facts_and_the_full_text(self):
         text = self.text()
         # One line a page and no more: sixteen solution pages, five free tools, and the Ibadan and Oyo State
-        # section (`website.local`) with its line and four links.
-        self.assertLess(len(text.splitlines()), 72)
+        # section (`website.local`) with its line and four links, and the two legal pages under their own heading.
+        self.assertLess(len(text.splitlines()), 76)
         self.assertNotIn("oming soon", text)
         self.assertIn(f"(https://{SITE}/facts/)", text)
         self.assertIn(f"(https://{SITE}/llms-full.txt)", text)
@@ -191,8 +191,6 @@ class LlmsTxtTests(BlogSetUp):
         by_name = {subject.route: subject.name for subject in PRACTICE_SUBJECTS}
         by_name[PRACTICE_MOCK[0]] = PRACTICE_MOCK[1]
         for name, (title, about) in PAGES.items():
-            if name in LEGAL_PAGES:
-                continue
             if name in by_name:
                 with self.subTest(page=name):
                     self.assertIn(f"[{by_name[name]}](https://{SITE}{reverse(name, urlconf='urls_site')})", text)
@@ -215,15 +213,15 @@ class LlmsTxtTests(BlogSetUp):
             with self.subTest(url=url):
                 self.assertEqual(self.site(url.removeprefix(f"https://{SITE}")).status_code, 200)
 
-    def test_the_legal_pages_are_left_out_while_drafts_as_the_sitemap_leaves_them_out(self):
-        text = self.text()
+    def test_the_legal_pages_are_left_out_while_the_switch_hides_them(self):
+        with mock.patch("website.llms.LEGAL_IN_DRAFT", True):
+            text = self.text()
         self.assertNotIn("/privacy/", text)
         self.assertNotIn("/terms/", text)
         self.assertNotIn("## Optional", text)
 
-    def test_and_listed_last_once_they_are_not(self):
-        with mock.patch("website.llms.LEGAL_IN_DRAFT", False):
-            text = self.text()
+    def test_the_legal_pages_are_listed_last(self):
+        text = self.text()
         self.assertEqual(text.count("/privacy/"), 1)
         self.assertEqual(text.count("/terms/"), 1)
         self.assertLess(text.index("## Optional"), text.index("/privacy/"))
@@ -408,9 +406,9 @@ class StructuredDataTests(SiteSetUp):
     def test_every_other_page_carries_the_organization_and_the_site_and_no_questions(self):
         # The pricing page is a solution page and carries its own questions'
         # FAQPage (`website/tests/test_landing.py`).
-        # The pages a search engine lists also say where they sit (`BreadcrumbList`); the two
-        # legal pages, noindex until the lawyer's version is in, do not.
-        for path, then in (("/privacy/", []), ("/terms/", []), ("/blog/", ["BreadcrumbList"]),
+        # The pages a search engine lists also say where they sit (`BreadcrumbList`), the two legal
+        # pages among them since 25 December 2026.
+        for path, then in (("/privacy/", ["BreadcrumbList"]), ("/terms/", ["BreadcrumbList"]), ("/blog/", ["BreadcrumbList"]),
                            ("/about/", ["BreadcrumbList"]), ("/facts/", ["BreadcrumbList"])):
             with self.subTest(path=path):
                 page = self.get(path).content.decode()
@@ -472,10 +470,16 @@ class FaqPageTests(SiteSetUp):
             self.assertIn(needed, answer)
         self.assertNotIn("oming soon", answer)
 
-    def test_the_what_does_it_do_answer_names_every_feature(self):
+    def test_the_what_does_it_do_answer_names_the_main_features_and_says_where_the_rest_are(self):
+        """Every feature by name would be a paragraph nobody finishes: the pricing page has them all."""
         answer = self.answers()[QUESTIONS[1]]
-        for feature in features.FEATURES:
+        for feature in features.MAIN_FEATURES:
             self.assertIn(feature.name.lower(), answer.lower())
+        self.assertIn("See everything in the price on the pricing page.", answer)
+        self.assertEqual(features.MAIN_FEATURES, [feature for feature in features.FEATURES if feature.main])
+        # Whatever the homepage's price card names, this names too.
+        self.assertLessEqual({feature.key for feature in features.HOME_FEATURES},
+                             {feature.key for feature in features.MAIN_FEATURES})
 
     def test_the_price_is_written_one_way(self):
         page = html.unescape(self.page())
