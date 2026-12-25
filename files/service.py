@@ -39,7 +39,7 @@ from django.db.models import Count, Sum
 from django.utils import timezone
 
 from . import images, pdf, shared, storage, video
-from .kinds import PRINT_KEPT_FOR_HOURS, Family, Kind, profile_for
+from .kinds import PRINT_KEPT_FOR_HOURS, SCHOOL_POOL, SUBMISSIONS_POOL, Family, Kind, kinds_in, profile_for
 from .models import State, StoredFile
 
 logger = logging.getLogger(__name__)
@@ -96,15 +96,21 @@ def school_here():
 # -- the quota and the disk ----------------------------------------------------
 
 
-def quota_for(school) -> int:
+def quota_for(school, pool: str = SCHOOL_POOL) -> int:
+    """One allowance of this school's. Pupils' work has its own, the same for every school."""
+    if pool == SUBMISSIONS_POOL:
+        return settings.FILES_SUBMISSIONS_QUOTA_BYTES
     if school is None:
         return settings.FILES_DEFAULT_QUOTA_BYTES
     return school.storage_quota_bytes or settings.FILES_DEFAULT_QUOTA_BYTES
 
 
-def usage() -> dict:
-    """What this schema keeps: bytes and files, ready ones only."""
-    totals = _here().filter(state=State.READY).aggregate(bytes=Sum("bytes"), files=Count("pk"))
+def usage(pool: str = SCHOOL_POOL) -> dict:
+    """What this schema keeps in one allowance: bytes and files, ready ones only."""
+    rows = _here().filter(state=State.READY)
+    apart = kinds_in(SUBMISSIONS_POOL)
+    rows = rows.filter(kind__in=apart) if pool == SUBMISSIONS_POOL else rows.exclude(kind__in=apart)
+    totals = rows.aggregate(bytes=Sum("bytes"), files=Count("pk"))
     return {"bytes": totals["bytes"] or 0, "files": totals["files"]}
 
 
@@ -117,10 +123,10 @@ def _refuse_when_full(profile, incoming_bytes):
     school = school_here()
     if school is None:
         return
-    quota = quota_for(school)
-    used = usage()["bytes"]
+    quota = quota_for(school, profile.pool)
+    used = usage(profile.pool)["bytes"]
     if used + min(incoming_bytes, profile.typical_bytes) > quota:
-        raise UploadRefused(_over_quota_sentence(used, quota))
+        raise UploadRefused(_over_quota_sentence(used, quota, profile.pool))
 
 
 def check_room(kind, incoming_bytes: int):
@@ -132,7 +138,17 @@ def check_room(kind, incoming_bytes: int):
     _refuse_when_full(profile_for(kind), incoming_bytes)
 
 
-def _over_quota_sentence(used, quota):
+#: What a pupil or a parent reads when the school's space for work is full. They can do
+#: nothing about it but tell somebody, and a typed answer needs no space.
+SUBMISSIONS_FULL = (
+    "Your school's space for photos of work is full, so this photo was not sent. "
+    "Please tell your teacher. Typed answers can still be sent."
+)
+
+
+def _over_quota_sentence(used, quota, pool=SCHOOL_POOL):
+    if pool == SUBMISSIONS_POOL:
+        return SUBMISSIONS_FULL
     return (
         f"Your school has used {said_size(used)} of its {said_size(quota)} of storage. "
         "Remove photos or files you no longer need, or ask Classnode for more space."
@@ -319,13 +335,13 @@ def process(schema, key):
             return stored
         school = school_here()
         if school is not None and stored.origin == "upload":
-            used = usage()["bytes"]
+            used = usage(profile.pool)["bytes"]
             previous = _here().filter(slot=stored.slot, state=State.READY).exclude(slot="")
             freed = sum(p.bytes for p in previous)
-            quota = quota_for(school)
+            quota = quota_for(school, profile.pool)
             if used - freed + total > quota:
                 transaction.on_commit(lambda: storage.delete_variants(schema, key, written))
-                return _fail(stored, _over_quota_sentence(used, quota), locked=True)
+                return _fail(stored, _over_quota_sentence(used, quota, profile.pool), locked=True)
         if stored.slot:
             newer = _here().filter(slot=stored.slot, state=State.READY, created_at__gt=stored.created_at)
             if newer.exists():

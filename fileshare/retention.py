@@ -6,17 +6,14 @@ Only the stored file goes. The share, its list and who opened it are never delet
 
 from datetime import timedelta
 
-from django.db import transaction
 from django.utils import timezone
 
 from files import service
-from files.kinds import Kind
-from files.models import State
 
+from . import uploads
 from .models import ShareFile
 
 KEEP_WITHDRAWN_FOR = timedelta(days=30)
-KEEP_UNSENT_FOR = timedelta(hours=24)
 
 
 def sweep(now=None) -> dict:
@@ -30,17 +27,7 @@ def sweep(now=None) -> dict:
         service.discard(stored)
         withdrawn += 1
 
-    unsent = 0
-    old = service.kept(Kind.SHARED_FILE).filter(state=State.READY, created_at__lte=now - KEEP_UNSENT_FOR)
-    for pk in list(old.values_list("pk", flat=True)):
-        with transaction.atomic():
-            # Locked, as `sending` locks it: a file being sent this moment is not removed.
-            stored = service.kept(Kind.SHARED_FILE).select_for_update().filter(pk=pk).first()
-            if stored is None or ShareFile.objects.filter(file_key=stored.key).exists():
-                continue
-            service.discard(stored)
-            unsent += 1
-    return {"shares_withdrawn": withdrawn, "shares_unsent": unsent}
+    return {"shares_withdrawn": withdrawn, "shares_unsent": uploads.DESK.sweep_unused(now)}
 
 
-__all__ = ["KEEP_UNSENT_FOR", "KEEP_WITHDRAWN_FOR", "sweep"]
+__all__ = ["KEEP_WITHDRAWN_FOR", "sweep"]

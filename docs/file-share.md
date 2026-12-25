@@ -115,7 +115,8 @@ a share is read from its rows (withdrawn if it has a `ShareWithdrawal`), never a
 - **The quota** is the school's one storage allowance (`files.service`), shared with its
   photos and crest. The default goes from 1 GB to **2 GB**
   (`settings.FILES_DEFAULT_QUOTA_BYTES`), and platform staff set a school's own on the
-  platform page, as before. The principal sees the space used on `/shared/`.
+  platform page, as before. The principal sees the space used on `/shared/`. Pupils'
+  submitted work has an allowance of its own (`docs/assignments.md`), so it never fills this.
 - **Where**: `<FILES_ROOT>/<schema>/...`, the school's own directory.
 - **Uploaded first, then sent.** A file is uploaded as soon as it is chosen, while the
   sender types a title. One never sent is removed after 24 hours, and a person may have

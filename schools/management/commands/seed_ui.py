@@ -32,6 +32,12 @@ register for or imports beside:
   (`SHARED_PARENT`, the demo's password), whom the administrator shares a photo with.
   The principal has shared one file with all staff and one with that parent, so
   `screens.test.js`'s Shared files pages have something on them.
+- `assignments.test.js`: **Primary 4** at Harbour (`homework()`), three children, a class
+  teacher (`HOMEWORK_TEACHER`), a parent of the first (`HOMEWORK_PARENT`) and `sit_pin(1)`
+  to `sit_pin(3)` for the pupils' own sign-in. A note and two assignments are up, with work
+  to mark, for `screens.test.js` to photograph; the test posts one of its own. Primary, and
+  not a class at Sunrise, because there a teacher needs a row on Who teaches what, and the
+  first row narrows every other teacher the browser tests mark as.
 
 `screens.test.js` also keeps `seed_demo`'s JSS 1A and JSS 1B, the classes it
 photographs. Each file names its class, never "the first", and
@@ -112,6 +118,10 @@ ID_CARD_EXPIRED = "UIidcardexpire01"
 
 SHARED_CLASS = "UI Shared"
 SHARED_PARENT = "sunrise.uishaparent"
+#: Harbour's class for the assignments pages: its class teacher, and the first child's parent.
+HOMEWORK_CLASS = "Primary 4"
+HOMEWORK_TEACHER = "harbour.uihwkteacher"
+HOMEWORK_PARENT = "harbour.uihwkparent"
 #: The combined school, and its teacher of one primary class.
 COMBINED = "harbour-demo"
 PRIMARY_TEACHER = "harbour.uiprimary"
@@ -186,11 +196,13 @@ class Command(BaseCommand):
         if combined is not None:
             with transaction.atomic(), schema_context(combined.schema_name):
                 every_section(combined, password)
+                homework(combined, password)
                 # The same families, one or more in each section, for the switcher on their page.
                 applicants.add(
                     combined, letters="HAR", resumes_on=timezone.localdate() + timedelta(days=60),
                     **{key: User.objects.get(username=f"harbour.{key}") for key in ("principal", "vp", "admin")},
                 )
+            self.stdout.write(f"  Assignments       {HOMEWORK_TEACHER} and {HOMEWORK_PARENT}, in Harbour's {HOMEWORK_CLASS}")
             self.stdout.write(f"  Harbour's nursery and primary, and {PRIMARY_TEACHER}, who teaches only Primary 3")
 
 
@@ -296,6 +308,67 @@ def shared_files(school, group, child, password):
             stored = service.accept(Kind.SHARED_FILE, ContentFile(page.getvalue()), by=principal)
         sending.send_as(principal, school, title=title, message="Please read it before Friday.",
                         files=[(stored.key, f"{title}.pdf")], **to)
+
+
+def homework(school, password):
+    """Primary 4, its teacher, parent, PINs and posts (`docs/assignments.md`): one piece of
+    work marked and returned, one waiting to be marked, and one assignment still due."""
+    from unittest import mock
+
+    from academics import sections
+    from cbt import pins
+    from gradebook.models import Subject
+    from homework import marking, posting, work
+    from homework.models import Post, SentBy
+    from schools.sections import PRIMARY
+
+    principal = User.objects.get(username="harbour.principal")
+    term = Term.objects.get(is_current=True)
+    group = sections.add_class_as(User.objects.get(username="harbour.admin"), school, PRIMARY, -46)
+    maths = Subject.objects.get(name="Mathematics", section=PRIMARY)
+    children = [
+        enroll_student(
+            User.objects.create_user(f"harbour.uihwk{n:02d}", None, full_name=f"{first} Homework"),
+            school, reference=f"HAR/UI-HWK-{n:02d}",
+        )
+        for n, first in enumerate(FIRST_NAMES[:3], 1)
+    ]
+    for child in children:
+        academics.place_student(group, term, child)
+    teacher = User.objects.create_user(HOMEWORK_TEACHER, password, full_name="Teacher Homework")
+    academics.assign_class_teacher(group, term, grant_membership(teacher, school, Role.TEACHER))
+    parent = User.objects.create_user(HOMEWORK_PARENT, password, full_name="Parent Homework")
+    link_guardian(parent, children[0])
+    activate_guardian_links(parent, school)
+    minted = iter(sit_pin(n) for n in range(1, len(children) + 1))
+    with mock.patch("cbt.pins.new_pin", side_effect=lambda *args, **kwargs: next(minted)):
+        for child in children:
+            pins.print_student_as(principal, school, group.pk, child.pk)
+
+    def post(title, text, **what):
+        made = posting.post_as(
+            teacher, school, class_group_id=group.pk, subject_id=maths.pk, title=title, text=text, **what
+        )
+        return Post.objects.as_it_is().get(pk=made.pk)
+
+    def due(days):
+        return (timezone.localtime() + timedelta(days=days)).strftime("%Y-%m-%dT18:00")
+
+    post("Notes: solving simple equations", "Do the same to both sides, one step at a time.", kind="note")
+    typed = post(
+        "Word problems, page 41", "Answer questions 1 to 4. Show how you got each answer.", kind="assignment",
+        due=due(9), max_mark=10, answer_by="typed", late_allowed=True,
+    )
+    post(
+        "Exercise 7: simple equations", "Do questions 1 to 6 in your exercise book, then send a photo of each page.",
+        kind="assignment", due=due(12), max_mark=20, answer_by="upload",
+    )
+    for child in children[:2]:
+        work.submit(typed, child, submitted_by=SentBy.PUPIL, by=child.user, by_name=child.user.full_name,
+                    text="1. x = 7\n2. y = 8\n3. p = 7\n4. 12 oranges")
+    marking.mark_as(teacher, school, typed.pk, children[0].pk, mark=8, comment="Good. Check question 4 again.",
+                    submission_id=work.standing(typed, children[0].pk).latest.pk)
+    marking.return_as(teacher, school, typed.pk)
 
 
 def results_test(school, group, children, password):

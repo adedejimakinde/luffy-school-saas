@@ -49,6 +49,9 @@ JPEG = b"\xff\xd8\xff"
 ZIP = b"PK\x03\x04"
 COMPOUND = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
 
+#: How the types a kind may be narrowed to begin (`Profile.types`).
+_STARTS = {"pdf": b"%PDF-", "png": PNG, "jpg": JPEG}
+
 #: The name each type is kept under, and so the type it is sent as (`files.storage`).
 VARIANTS = {
     "pdf": "document.pdf",
@@ -88,6 +91,9 @@ def _bytes_of(upload) -> bytes:
 def identify(upload, profile) -> dict:
     """`{"type": "docx"}`, with `width` and `height` for a picture. Raises `Refused`."""
     raw = _bytes_of(upload)
+    if profile.types and not raw.startswith(tuple(_STARTS[kind] for kind in sorted(profile.types))):
+        # A kind that takes only some of the types says so, whatever else is wrong with it.
+        raise Refused(profile.not_allowed)
     if raw.startswith(b"%PDF-"):
         return {"type": "pdf"}
     if raw.startswith((PNG, JPEG)):

@@ -52,6 +52,7 @@ from schools import crestfield, demo_slugs, quiet
 from schools.crestfield import people, questions, young
 from schools.models import Domain, School
 from schools.tests.tenants import connected_to, make_school
+from timetable.publish import children_of
 
 PASSWORDS = {"principal": "principal-pass-123", "teacher": "teacher-pass-1234", "parent": "parent-pass-12345"}
 SUFFIX = "testserver"
@@ -287,6 +288,31 @@ class DemoSchoolTests(OwnFilesRoot, TestCase):
             self.assertFalse(ShareEmail.objects.exists())
         with connected_to(self.other):
             self.assertFalse(Share.objects.exists())
+
+    def test_a_note_and_two_assignments_with_work_sent_in(self):
+        from homework import family
+        from homework.models import Mark, Post, Submission, SubmissionFile
+
+        teacher, parent = (self.member(key).user for key in ("teacher", "parent"))
+        with connected_to(self.school):
+            note, typed, photos = Post.objects.order_by("id")
+            self.assertEqual((note.kind, typed.answer_by, photos.answer_by), ("note", "typed", "upload"))
+            self.assertEqual({p.class_name for p in (note, typed, photos)}, {"JSS 2A"})
+            self.assertEqual({p.by_id for p in (note, typed, photos)}, {teacher.pk})
+            sent = Submission.objects.filter(post=typed).order_by("at")
+            self.assertEqual([s.late for s in sent], [False, True], "one each from the two in the class")
+            self.assertEqual(Submission.objects.filter(post=photos, late=False).count(), PER_CLASS - 1)
+            self.assertEqual(SubmissionFile.objects.count(), PER_CLASS - 1)
+            self.assertEqual(Mark.objects.filter(returned__isnull=False).count(), 1)
+            self.assertEqual(Mark.objects.count(), 1, "the late one is still to be marked")
+            self.assertTrue(all(name.isascii() for name in Submission.objects.values_list("student_name", flat=True)))
+
+            # What `cfc.parent` opens: one returned, one still due, and the note.
+            child, group = next((c, g) for c, g in children_of(parent, self.school) if g and g.name == "JSS 2A")
+            states = [i.state for i in family.items_for(family.Child(child, group), timezone.now())]
+            self.assertEqual(sorted(states), ["due", "read", "returned"])
+        with connected_to(self.other):
+            self.assertFalse(Post.objects.exists())
 
     def test_the_money_pages_have_something_to_show(self):
         """A balance from last session, a student who left owing, two terms of expenses and
@@ -851,7 +877,7 @@ class TheDemoDataTests(SimpleTestCase):
         Money keeps its naira sign and the questions their maths signs; nothing
         else in the demo's data is outside plain ASCII.
         """
-        from schools.crestfield import applicants, shared_files, site
+        from schools.crestfield import applicants, lessons, shared_files, site
 
         names = [n for pool in people.FIRST.values() for n in pool]
         names += [n for pool in people.SURNAMES.values() for n in pool]
@@ -861,6 +887,8 @@ class TheDemoDataTests(SimpleTestCase):
         names += [name for name, _ in crestfield.SUBJECTS]
         names += [json.dumps(applicants.APPLICANTS, ensure_ascii=False)]
         names += [json.dumps(v, ensure_ascii=False) for v in (shared_files.CIRCULAR, shared_files.PRACTICE)]
+        names += [json.dumps(v, ensure_ascii=False)
+                  for v in (lessons.NOTE, lessons.TYPED, lessons.PHOTOS, lessons.ANSWERS, lessons.PAGE)]
         names += [json.dumps(v, ensure_ascii=False) for v in (site.HERO, site.MOTTO, site.MESSAGE, site.FACTS,
                                                                site.ADMISSIONS, site.ABOUT, site.CONTACT, site.FOOTER)]
         names += [line for lines in (crestfield.TEACHER_SAYS, crestfield.PRINCIPAL_SAYS)

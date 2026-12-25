@@ -201,7 +201,7 @@ class UploadingTests(base.FileShareSetUp):
         self.assertEqual(self.stored(), 1)
 
     def test_ten_may_wait_and_no_more(self):
-        with base.mock.patch.object(uploads, "MAX_WAITING", 2):
+        with base.mock.patch.object(uploads.DESK, "max_waiting", 2):
             keys = [self.uploaded(self.teacher) for _ in range(2)]
             self.assertEqual(self.upload(self.teacher).json()["detail"], uploads.TOO_MANY)
             self.uploaded(self.other_teacher)

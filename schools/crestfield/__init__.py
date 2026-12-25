@@ -45,6 +45,8 @@ school in Abeokuta at the end of its first term:
 - **Shared files**: a circular from the principal to all staff, some of whom have
   opened it, and holiday practice from `cfc.teacher` to the parents of JSS 2A, which
   `cfc.parent` has not opened yet (`shared_files.py`).
+- **Assignments**: a note and two assignments from `cfc.teacher` to JSS 2A, with eight
+  pieces of work sent in, one late, and three marks returned (`lessons.py`).
 - **Its website**, Modern Campus with the school's details and drawn photos, published.
 
 ## What keeps it apart from real schools
@@ -477,7 +479,7 @@ def _school(school, staff, children, parents, by_class, pupils, rng, write):
     from results import look, ogun
     from schools import contact
 
-    from . import applicants, shared_files, site
+    from . import applicants, lessons, shared_files, site
 
     principal, admin = staff["principal"].user, staff["admin"].user
 
@@ -547,6 +549,10 @@ def _school(school, staff, children, parents, by_class, pupils, rng, write):
     write("  shared files ...")
     parent = next(p for p in parents if p.username == username("parent"))
     shared_files.send(school, staff, groups, parent.pk)
+    write("  a note and two assignments ...")
+    lessons.add(
+        school, staff["teacher"].user, groups[lessons.CLASS], subjects["MTH"], placed[lessons.CLASS], parent
+    )
     site.publish(principal, school)
 
 

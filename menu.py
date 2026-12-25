@@ -43,6 +43,7 @@ from cbt.access import TEST_ROLES
 from fees.authority import READING_ROLES as FEES_ROLES
 from gradebook.assignments import VIEWING_ROLES as SUBJECT_TEACHER_ROLES
 from gradebook.services import MARK_ENTERING_ROLES
+from homework.access import STAFF_ROLES_HERE as ASSIGNMENT_ROLES
 from home.dashboard import HOME_ROLES
 from money.authority import READING_ROLES as MONEY_ROLES
 from idcards.access import PRINTING_ROLES as ID_CARD_ROLES
@@ -85,6 +86,8 @@ LINKS = (
     # A member of staff the principal or an exam officer named invigilator of a test: the
     # live view of that test, by naming alone (`named_keys()`, `cbt.access.offers_invigilate()`).
     Link("invigilate", "/tests/live/", "i-people", "Invigilate", frozenset(), "Teaching"),
+    # Notes and assignments: teachers, and everybody who reads them all (`homework.access`).
+    Link("assignments", "/assignments/", "i-book", "Assignments", ASSIGNMENT_ROLES, "Teaching"),
     # Files shared with them, and for the four who may send, what they sent (`fileshare`).
     Link("shared", "/shared/", "i-sheet", "Shared files", STAFF_ROLES, "Teaching"),
     Link("results", "/results/", "i-results", "Results", CHAIN_ROLES, "Results"),

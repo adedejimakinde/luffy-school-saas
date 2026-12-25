@@ -46,6 +46,11 @@ TIPS = {
         ("Draft first, then publish", "Teachers and parents see only what has been published."),
         ("Fill the rest", "Set the periods a week for each subject, place what must be fixed, and let Classnode place the others."),
     )),
+    "assignments": ("Assignments", (
+        ("Post it once, mark it here", "Choose the class, the due date and how they answer. A photo of written work is enough."),
+        ("Marks wait for you", "Nobody at home sees a mark until you press Return. Then the pupil and parents see it with your comment."),
+        ("Send to CA when you are ready", "Pick the CA part, check the old and new marks, and send. Nothing goes into CA without that."),
+    )),
     "shared": ("Shared files", (
         ("Take a photo and send it", "On a phone, tap Share a file, then Take a photo. Parents get it as a picture they can save."),
         ("See who has opened it", "Open a file you sent to see who has opened it and when, and remind the rest once a day."),

@@ -212,7 +212,7 @@ def scope_of(actor, school, term) -> Scope:
         return Scope(everything=True)
     by = class_teacher_sections(school)
     held = frozenset(g for g in sections.groups(school) if in_force(term, g))
-    form = _form_classes(actor, school, term) if by and term is not None else frozenset()
+    form = form_classes(actor, school, term) if by and term is not None else frozenset()
     pairs = frozenset(given_pairs(actor, school, term)) if held or by else frozenset()
     return Scope(narrowed=held, pairs=pairs, form=form, by_class_teacher=by)
 
@@ -230,12 +230,12 @@ def pairs_of(actor, school, term) -> set:
     from .models import Subject
 
     subjects = list(Subject.objects.filter(is_active=True))
-    for group in ClassGroup.objects.filter(pk__in=_form_classes(actor, school, term), section__in=by):
+    for group in ClassGroup.objects.filter(pk__in=form_classes(actor, school, term), section__in=by):
         pairs |= {(s.pk, group.pk) for s in subjects if s.taken_by(group)}
     return pairs
 
 
-def _form_classes(actor, school, term) -> frozenset:
+def form_classes(actor, school, term) -> frozenset:
     """The classes this actor is class teacher of in `term`."""
     from academics.models import ClassTeacher
 
@@ -543,6 +543,7 @@ __all__ = [
     "can_view",
     "carried_for",
     "carry_forward",
+    "form_classes",
     "in_force",
     "marking_in",
     "may_mark",

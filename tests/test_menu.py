@@ -48,6 +48,7 @@ FIRST_FETCH = {
     "exam-slips": "/api/cbt/slips/",
     "id-cards": "/api/id-cards/",
     "applicants": "/api/applicants/",
+    "assignments": "/api/assignments/",
     "shared": "/api/shared/",
     "tests": "/api/cbt/tests/",
     "website": "/api/website/",
@@ -59,13 +60,13 @@ FIRST_FETCH = {
 
 TEACHER = {
     "home", "register", "marking", "comments", "timetable", "my-timetable", "tests", "results", "broadsheet",
-    "shared",
+    "shared", "assignments",
 }
 PRINCIPAL = {
     "home", "register", "marking", "comments", "timetable", "tests",
     "results", "broadsheet", "absences", "fees", "bank", "money", "setup", "teaching", "subject-teachers", "exam-slips",
     "id-cards", "applicants", "promotion", "roll", "notices-settings", "website", "national-ca",
-    "results-settings", "shared",
+    "results-settings", "shared", "assignments",
 }
 
 _SIDEBAR = re.compile(r'<nav id="sidebar".*?</nav>', re.S)

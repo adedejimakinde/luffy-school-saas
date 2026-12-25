@@ -54,4 +54,5 @@ portal it is Classnode's (`schools/brand.py`).
   </noscript>
 </main>
 {% if take_a_test %}<p class="door-test"><a href="/sit/">Take a test</a></p>
+{% endif %}{% if assignments %}<p class="door-test"><a href="/assignments/mine/">Pupils: assignments and notes</a></p>
 {% endif %}<p class="door-foot">{% if brand %}<a href="{{ classnode_href }}">Powered by Classnode</a>{% else %}Classnode{% endif %}</p>
