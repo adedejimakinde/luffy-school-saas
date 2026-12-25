@@ -63,11 +63,12 @@ class TheFactsPageTests(BlogSetUp):
 
     def test_the_price_is_the_pricing_pages_first_term_free_and_no_setup_fee(self):
         statements = self.section("price")
-        self.assertEqual(statements[0], price.sentence())
+        self.assertEqual(statements[0], price.sentences())
         self.assertIn("first term is free", statements[0])
         self.assertIn("No setup fee", statements[0])
-        with override_settings(PRICE_PER_STUDENT_NAIRA=1800):
-            self.assertIn("₦1,800", visible_text(self.site("/facts/").content.decode()))
+        with override_settings(PRICE_PER_STUDENT_NAIRA=1800, PRICE_PER_PUPIL_NAIRA=450):
+            text = visible_text(self.site("/facts/").content.decode())
+            self.assertIn("₦1,800 per student in secondary and ₦450 per pupil in nursery and primary", text)
 
     def test_where_it_works_says_any_phone_browser_and_offline_for_registers_scores_and_cbt(self):
         works = " ".join(self.section("works"))

@@ -1,16 +1,29 @@
 {% extends "website/base.html" %}
 {% block main %}
 {% comment %}
-The questions and answers (`website.views.faq_page`): the eleven things a school
-asks first, each answered in plain words under its own heading, all open so a
-reader, a search engine and an AI search tool see the same page. The same list
-is the page's FAQPage structured data (`website.views.faq_structured_data`), so
-what is shown and what is given cannot differ. Dressed as the legal pages are
-(`.legal`): the title in the top band and one reading column.
+The questions and answers (`website.views.faq_page`): the things a school asks first,
+each answered in plain words under its own heading, all open so a reader, a search
+engine and an AI search tool see the same page. The same list is the page's FAQPage
+structured data (`website.views.faq_structured_data`), so what is shown and what is
+given cannot differ. On a desk the questions stand beside the answers as an index
+(`website/reader.css`).
 {% endcomment %}
-<div class="top-band legal-top"><div class="wrap"><h1>Questions and answers</h1></div></div>
-<article class="legal wrap">
-  <div class="legal-body">
+<div class="top-band">
+<section class="hero land-hero reader-hero" aria-labelledby="page-title">
+  <div class="wrap">
+    <div class="hero-words"><h1 id="page-title">Questions and answers</h1></div>
+    <div class="hero-art">{% include "website/parts/art/asked.html" %}</div>
+  </div>
+</section>
+</div>
+<div class="wrap reader">
+  <nav class="reader-index" aria-label="The questions">
+    <ol>
+      {% for question, answer in faq %}<li><a href="#q{{ forloop.counter }}">{{ question }}</a></li>
+      {% endfor %}
+    </ol>
+  </nav>
+  <article class="legal-body">
     {% for question, answer in faq %}
     <section id="q{{ forloop.counter }}">
       <h2>{{ question }}</h2>
@@ -21,6 +34,7 @@ what is shown and what is given cannot differ. Dressed as the legal pages are
       <h2>Something else?</h2>
       <p>Email <a href="mailto:{{ contact.email }}">{{ contact.email }}</a>{% if contact.phone %}, call <a href="{{ contact.tel }}">{{ contact.phone }}</a>{% endif %} or <a href="/#demo">book a demo</a> and we will call you.{% if contact.linkedin or contact.google %} You can also find us on{% if contact.linkedin %} <a href="{{ contact.linkedin }}" rel="noopener">LinkedIn</a>{% endif %}{% if contact.linkedin and contact.google %} and{% endif %}{% if contact.google %} <a href="{{ contact.google }}" rel="noopener">Google</a>{% endif %}.{% endif %}</p>
     </section>
-  </div>
-</article>
+  </article>
+</div>
+<div class="ground">{% include "website/parts/art/compound.html" %}</div>
 {% endblock %}

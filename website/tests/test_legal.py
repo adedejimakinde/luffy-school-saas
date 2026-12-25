@@ -88,7 +88,7 @@ class TheLegalPagesTests(SiteSetUp):
                 self.assertGreaterEqual(text.count("TODO"), at_least)
                 self.assertIn("TODO: lawyer", text)
                 if path == "/terms/":
-                    self.assertIn("Last updated 9 November 2026", text)
+                    self.assertIn("Last updated 24 December 2026", text)
                     self.assertNotIn("TODO: date.", text)
                 else:
                     self.assertIn("TODO: date.", text)

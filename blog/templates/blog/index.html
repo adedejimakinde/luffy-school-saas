@@ -6,10 +6,17 @@ yet it says the first posts are coming, and nothing else.
 {% endcomment %}
 {% block preload %}{% if lead_image %}<link rel="preload" as="image" href="/blog/images/{{ lead_image.key }}.webp" imagesrcset="/blog/images/{{ lead_image.key }}-small.webp {{ lead_image.small_width }}w, /blog/images/{{ lead_image.key }}.webp {{ lead_image.width }}w" imagesizes="(min-width: 768px) 58vw, 100vw" fetchpriority="high">{% endif %}{% endblock %}
 {% block main %}
-<div class="top-band blog-top"><div class="wrap">
-  <h1>Blog</h1>
-  <p>Notes for principals, bursars and teachers on running a secondary school in Nigeria: results, fees, registers and the term in between.</p>
-</div></div>
+<div class="top-band">
+<section class="hero land-hero blog-hero" aria-labelledby="blog-title">
+  <div class="wrap">
+    <div class="hero-words">
+      <h1 id="blog-title">Blog</h1>
+      <p class="hero-lead">Notes for principals, bursars and teachers on running a secondary school in Nigeria: results, fees, registers and the term in between.</p>
+    </div>
+    <div class="hero-art">{% include "website/parts/art/notebook.html" %}</div>
+  </div>
+</section>
+</div>
 <div class="wrap blog-list">
 {% if not posts %}
   <section class="blog-empty" aria-labelledby="empty-title">

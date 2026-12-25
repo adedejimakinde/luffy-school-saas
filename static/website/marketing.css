@@ -1,0 +1,175 @@
+/*
+ * The marketing pages' look: every public page but the homepage (`body.mk`,
+ * `website/base.html`). Loaded after `website.css`, whose header, footer, buttons
+ * and tokens it uses, and before a page's own sheet.
+ *
+ * - They stand on the sky (`--sky`) and on white. No navy ground, no gold.
+ * - One font at 400 and 700, five sizes: the h1, the h2, 1.25rem, the reading size
+ *   and 0.9375rem.
+ * - Words start at the left. No label sits over a heading, and no tag is a pill.
+ * - A section fills its row: its heading at the left and its words beside it, or its
+ *   words beside a drawing (`art.css`) or a screen.
+ * - Motion belongs to the drawings and to what a reader touches. A section does not
+ *   fade up because it was scrolled to.
+ */
+
+.mk { --section: 72px; --hair: color-mix(in srgb, var(--brand) 14%, var(--card)); --soft: color-mix(in srgb, var(--text) 78%, var(--card)); }
+@media (min-width: 900px) { .mk { --section: 120px; } }
+
+.mk h1, .mk h2 { letter-spacing: -0.035em; }
+.mk h1 { max-width: none; font-size: clamp(2.125rem, 1.3rem + 3vw, 3.5rem); line-height: 1.06; }
+.mk h2 { font-size: clamp(1.75rem, 1.2rem + 2.1vw, 2.75rem); line-height: 1.1; }
+.mk h3 { font-size: 1.25rem; line-height: 1.3; letter-spacing: -0.015em; }
+.mk main :focus-visible { outline: 3px solid var(--bright); outline-offset: 3px; }
+
+/* An arrow and a plus, as masks, so they take a token's colour. */
+.mk { --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E"); --plus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E"); }
+
+/* ---------------------------------------------------------------- the first screen */
+
+.mk .land-hero { padding: 20px 0 24px; }
+.mk .land-hero .wrap { display: grid; gap: 24px; }
+.mk .land-hero h1 { margin: 0 0 20px; }
+.mk .hero-lead { max-width: 34em; margin-bottom: 28px; color: var(--soft); font-size: clamp(1.0625rem, 1rem + 0.35vw, 1.25rem); line-height: 1.5; }
+.mk .hero-note { max-width: 34em; color: var(--soft); font-size: 0.9375rem; line-height: 1.55; }
+.mk .hero-note a { color: var(--brand); }
+.mk .page-updated { font-size: 0.9375rem; }
+.page-updated span { display: inline-block; }
+/* On a phone each button is as wide as its words, so neither breaks onto two lines
+   unless the reader's own type is too large for one. */
+@media (max-width: 639.98px) {
+  .mk .hero-actions .btn { flex: 1 1 auto; max-width: 100%; min-height: 48px; padding: 4px 14px; font-size: 0.9375rem; }
+}
+.hero-words { position: relative; z-index: 1; min-width: 0; }
+/* The drawing runs to the edges of a phone, so nothing in it is drawn small. */
+.hero-art { min-width: 0; margin-inline: -16px; }
+@media (min-width: 640px) { .hero-art { width: min(100%, 560px); margin-inline: auto; } }
+@media (min-width: 900px) {
+  .mk .land-hero { padding: 24px 0 56px; }
+  .mk .land-hero .wrap { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 48px; align-items: center; }
+  .hero-art { width: 100%; }
+}
+
+/* A tool's drawing is a strip on a phone, so the tool itself is never far down. */
+@media (max-width: 899.98px) {
+  .mk .tool-hero { padding-bottom: 0; }
+  .tool-hero .hero-art { max-height: 216px; overflow: hidden; }
+}
+
+/* A place: the heading and the rest side by side, and the place across the whole width under them. */
+.mk .place-hero { padding-bottom: 0; }
+.place-hero .art { margin-top: 24px; }
+@media (min-width: 900px) {
+  .mk .place-hero .wrap { grid-template-columns: minmax(0, 1fr); }
+  .place-hero .hero-words { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 6fr); gap: 72px; align-items: start; padding-top: 32px; }
+  .mk .place-hero h1 { margin: 0; }
+}
+
+/* ---------------------------------------------------------------- a section */
+
+.ms { padding: var(--section) 0 0; }
+.ms:last-of-type { padding-bottom: var(--section); }
+.ms-body { min-width: 0; overflow-wrap: anywhere; }
+.ms-body p, .ms-body li { max-width: 38em; color: var(--soft); font-size: clamp(1rem, 0.95rem + 0.25vw, 1.125rem); line-height: 1.6; }
+.ms-body p { margin: 0 0 1em; }
+.ms-body > :last-child { margin-bottom: 0; }
+.ms-body a:not(.btn) { color: var(--brand); text-underline-offset: 3px; }
+.ms-body b { color: var(--text); }
+.ms h2 { margin: 0 0 20px; }
+
+/* Words alone: the heading in its own column, and there while they are read. */
+@media (min-width: 900px) {
+  .ms-split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 72px; align-items: start; }
+  .ms-split h2 { position: sticky; top: 112px; margin: 0; }
+}
+
+/* A list ticked by hand: each tick is drawn as the list comes on screen. */
+.ticks { display: grid; margin: 0 0 1.5em; padding: 0; list-style: none; border-top: 1px solid var(--hair); }
+.ticks li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--hair); }
+.ticks svg { width: 24px; height: 24px; margin-top: 2px; fill: none; stroke: var(--bright); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Steps, in order, down the bright line. */
+.ms-steps { display: grid; gap: 28px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.ms-steps li { position: relative; padding: 5px 0 0 64px; counter-increment: step; }
+.ms-steps li::before { content: counter(step); position: absolute; top: 0; left: 0; z-index: 1; display: grid; place-items: center; width: 40px; height: 40px; color: var(--card); font-weight: 700; font-size: 1.0625rem; font-variant-numeric: tabular-nums; line-height: 1; background: var(--bright); border-radius: 50%; }
+/* "Step 1." is said, for a reader who hears the page or takes a line of it: the figure is drawn. */
+.counted span > b:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ms-steps li:not(:last-child)::after { content: ""; position: absolute; top: 20px; bottom: -48px; left: 17.5px; width: 5px; background: var(--bright); }
+
+/* Points: a heading and a line each, ruled off. */
+.points { display: grid; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--hair); }
+.points li { padding: 20px 0; border-bottom: 1px solid var(--hair); }
+.points h3 { margin: 0 0 6px; }
+.points p { margin: 0; }
+.points + p { margin-top: 24px; }
+
+/* A row of things, each with a drawing on the sky over its name. A link's whole card is the link. */
+.picks { display: grid; gap: 40px; margin: 40px 0 0; padding: 0; list-style: none; }
+.picks li { position: relative; display: flex; flex-direction: column; align-items: flex-start; }
+.picks .art { order: -1; width: 100%; margin: 0 0 20px; background: var(--sky); border-radius: 20px; }
+.picks h3 { margin: 0 0 6px; }
+.picks p { max-width: 36em; margin: 0 0 16px; color: var(--soft); line-height: 1.55; }
+.picks p:has(> .btn) { margin: auto 0 0; }
+.picks h3 a { color: var(--text); text-decoration: none; }
+.picks h3 a::after { content: ""; position: absolute; inset: 0; border-radius: 20px; }
+.picks .btn { position: relative; }
+.picks li:hover h3 a { color: var(--brand); }
+.art-crop { overflow: hidden; }
+@media (min-width: 760px) { .picks { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; } }
+@media (min-width: 900px) { .picks { margin-top: 56px; } }
+
+/* ---------------------------------------------------------------- questions */
+
+.mk .faq { background: none; }
+.mk .faq-inner { gap: 72px; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
+.mk .faq .section-head { margin-bottom: 24px; }
+.mk .faq-list { background: none; border: 0; border-top: 1px solid var(--hair); border-radius: 0; box-shadow: none; }
+.mk .faq-list details, .mk .faq-list details + details { border: 0; border-bottom: 1px solid var(--hair); }
+.mk .faq-list summary { min-height: 68px; padding: 18px 0; font-size: clamp(1.0625rem, 1rem + 0.35vw, 1.25rem); line-height: 1.35; letter-spacing: -0.01em; border-radius: 6px; }
+.mk .faq-list summary::after { width: 24px; height: 24px; margin: 0; background: var(--bright); border: 0; -webkit-mask: var(--plus); mask: var(--plus); transform: none; }
+.mk .faq-list details[open] summary::after { transform: rotate(45deg); }
+.mk .faq-list details p { max-width: 40em; padding: 0 40px 24px 0; color: var(--soft); }
+
+/* ---------------------------------------------------------------- the last band */
+
+.mk .cta { padding: var(--section) 0 0; margin-top: var(--section); color: var(--text); background: var(--sky); }
+.mk .cta .art { margin-top: 32px; }
+.mk .cta:not(:has(.art)) { padding-bottom: var(--section); }
+.mk .cta h2 { color: var(--text); }
+.mk .cta p { color: var(--soft); }
+.mk .cta .cta-mail a, .mk .cta-mail a { color: var(--brand); }
+.mk .cta :focus-visible { outline-color: var(--bright); }
+.mk .cta .btn-light { color: var(--card); background: var(--brand); border-color: var(--brand); }
+.mk .cta .btn-light:hover { color: var(--card); background: var(--brand-strong); border-color: var(--brand-strong); }
+.mk .cta .btn-on-blue { color: var(--text); background: var(--card); border-color: var(--hair); }
+.mk .cta .btn-on-blue:hover { color: var(--brand); border-color: var(--bright); }
+
+/* ---------------------------------------------------------------- motion */
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  /* From one page to the next, the page under the header changes and the header stays. */
+  @view-transition { navigation: auto; }
+  .site-head { view-transition-name: head; }
+
+  /* The line reaches a step as the step is read. */
+  @supports (animation-timeline: view()) {
+    .ms-steps li { view-timeline: --step block; }
+    .ms-steps li::before { animation: step-on linear both; animation-timeline: --step; animation-range: cover 8% cover 24%; }
+    .ms-steps li:not(:last-child)::after { transform-origin: top; animation: step-line linear both; animation-timeline: --step; animation-range: cover 24% cover 44%; }
+  }
+
+  .ticks path { transition: stroke-dashoffset 420ms ease-out calc(var(--i, 0) * 160ms + 120ms); }
+  .ticks li:nth-child(2) { --i: 1; } .ticks li:nth-child(3) { --i: 2; } .ticks li:nth-child(4) { --i: 3; } .ticks li:nth-child(5) { --i: 4; } .ticks li:nth-child(6) { --i: 5; } .ticks li:nth-child(7) { --i: 6; } .ticks li:nth-child(8) { --i: 7; }
+  .ticks.armed path { stroke-dasharray: 1 2; stroke-dashoffset: 1.02; transition: none; }
+  .ticks.play path { stroke-dasharray: 1 2; stroke-dashoffset: 0; }
+
+  .picks .art-crop svg { transition: translate 260ms cubic-bezier(.2, .7, .2, 1); }
+  .picks li:hover .art-crop svg { translate: 0 -8px; }
+
+  .mk .faq-list summary::after { transition: transform 260ms cubic-bezier(.3, .7, .2, 1); }
+  .mk .faq-list { interpolate-size: allow-keywords; }
+  .mk .faq-list details::details-content { height: 0; overflow: clip; transition: height 300ms cubic-bezier(.3, .7, .2, 1), content-visibility 300ms allow-discrete; }
+  .mk .faq-list details[open]::details-content { height: auto; }
+}
+@keyframes step-on { from { color: var(--brand); background: var(--t1); } }
+@keyframes step-line { from { transform: scaleY(0); } }

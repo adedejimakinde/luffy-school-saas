@@ -110,15 +110,20 @@ class EveryPageTypeCarriesValidStructuredDataTests(BlogSetUp):
         for path in ("/", "/pricing/"):
             with self.subTest(path=path):
                 app = {n["@type"]: n for n in self.graph(path)[0]}["SoftwareApplication"]
-                first, then = app["offers"]
+                first, then, primary = app["offers"]
                 self.assertEqual((first["price"], first["priceCurrency"]), ("0", "NGN"))
                 self.assertEqual((then["price"], then["priceCurrency"]), ("1500", "NGN"))
+                self.assertEqual(then["name"], "Every term after the first, secondary")
                 self.assertEqual(then["priceSpecification"]["unitText"], "per student, per term")
                 self.assertEqual(then["description"], "₦1,500 per student, per term. No setup fee.")
+                self.assertEqual((primary["price"], primary["priceCurrency"]), ("400", "NGN"))
+                self.assertEqual(primary["name"], "Every term after the first, nursery and primary")
+                self.assertEqual(primary["priceSpecification"]["unitText"], "per pupil, per term")
+                self.assertEqual(primary["description"], "₦400 per pupil, per term. No setup fee.")
                 self.assertEqual(app["publisher"], {"@id": f"https://{SITE}/#organization"})
 
     def test_the_software_is_the_same_one_node_on_every_page(self):
-        """Site-wide, after the organization and the site: one product, one price, everywhere."""
+        """Site-wide, after the organization and the site: one product and its two prices, everywhere."""
         home = {n["@type"]: n for n in self.graph("/")[0]}["SoftwareApplication"]
         self.assertEqual(home["applicationCategory"], "EducationalApplication")
         self.assertEqual(home["operatingSystem"], "Web")

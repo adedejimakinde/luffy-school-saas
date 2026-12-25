@@ -233,11 +233,14 @@ SIGNUP_DEMO_HOST = os.environ.get(
 #: anywhere else; `docs/handover.md` lists every note still open.
 SHOW_LEGAL_TODOS = os.environ.get("SHOW_LEGAL_TODOS", "1" if DEBUG else "0") == "1"
 
-#: **The price, in whole naira per student per term** (the first term is free and
-#: there is no setup fee). The one place the number is written: the homepage, the
-#: pricing page, the FAQ, the terms, `/llms.txt`, every page's description and the
-#: structured data read it through `website/price.py`. `docs/website.md`.
+#: **The price, in whole naira per term**: for each student in secondary, and for each
+#: pupil in nursery and primary (the founder's figure, 24 December 2026). The first term
+#: is free and there is no setup fee, whichever sections a school runs. The one place the
+#: numbers are written: the homepage, the pricing page, the FAQ, the terms, `/llms.txt`,
+#: every page's description and the structured data read them through `website/price.py`.
+#: `docs/website.md`.
 PRICE_PER_STUDENT_NAIRA = 1500
+PRICE_PER_PUPIL_NAIRA = 400
 
 #: **Development only: the whole demo through one host.** A Codespace forwards
 #: one port, which is one hostname, so the portal and a school cannot both be

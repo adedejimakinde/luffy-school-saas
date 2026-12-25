@@ -262,7 +262,7 @@ body.editing > main { padding-bottom: calc(96px + env(safe-area-inset-bottom)); 
 .site-preview { margin: 0 -16px; background: var(--card); }
 @media (min-width: 640px) { .site-preview { margin: 0; border: 1px solid var(--border); border-radius: var(--radius-card); overflow: hidden; } }
 .site-preview .wrap { width: min(100% - 32px, 1160px); margin-inline: auto; }
-.site-preview .post-top { padding-top: 24px; background: var(--brand-wash); }
+.site-preview .post-top { padding-top: 24px; background: var(--sky); }
 .site-preview .post-top h1 { margin-bottom: 14px; }
 
 /* A submit button that is not the page's main action: design.css draws

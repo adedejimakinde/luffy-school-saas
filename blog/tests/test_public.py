@@ -282,6 +282,9 @@ class FreeToolLinkTests(BlogSetUp):
         self.assertEqual(page.count('class="post-tool"'), 1)
         self.assertRegex(page, r'(?s)<aside class="post-tool"[^>]*>.*?<a class="btn btn-primary" '
                                r'href="/tools/class-position-calculator/">Open the free calculator</a>')
+        # And, in the same block, the template for a class that is already in Excel.
+        self.assertRegex(page, r'(?s)<aside class="post-tool"[^>]*>.*?<a href="/tools/school-result-sheet-template/">'
+                               r'free result sheet template</a>\.</p>\s*</aside>')
         order = [page.index(part) for part in (
             "The opening paragraph.", 'class="post-tool"', "To calculate class position, add each student",
             "<h2>Step one</h2>")]

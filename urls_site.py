@@ -19,6 +19,8 @@ from practice.subjects import SUBJECTS as PRACTICE_SUBJECTS
 from schools.pwa import site_manifest
 from website import indexnow
 from website.llms import llms, llms_full
+from website.tool_comments import comments
+from website.tool_sheet import result_sheet
 from website.tools import class_position_calculator, exam_paper_shuffler, tools
 from website.views import about, cbt_centre_setup, faq, facts, homepage, landing, local_page, privacy, sitemap, sitemap_part, terms
 
@@ -35,6 +37,8 @@ urlpatterns = [
     path("tools/", tools, name="site-tools"),
     path("tools/class-position-calculator/", class_position_calculator, name="site-tool-class-position"),
     path("tools/exam-paper-shuffler/", exam_paper_shuffler, name="site-tool-exam-paper-shuffler"),
+    path("tools/school-result-sheet-template/", result_sheet, name="site-tool-result-sheet"),
+    path("tools/report-sheet-comments/", comments, name="site-tool-comments"),
     # The free JAMB-style CBT practice (`practice`, `docs/cbt-practice.md`): the choice, the
     # full mock, a page per subject, and the two routes the test calls.
     path("tools/cbt-practice/", practice.home, name="site-cbt-practice"),
@@ -56,6 +60,15 @@ urlpatterns = [
     path("school-website-design/", landing, name="site-school-website"),
     path("school-management-software-lagos/", landing, name="site-lagos"),
     path("excel-vs-school-software/", landing, name="site-excel-vs-software"),
+    # The school office's (`website.landing_office`) and the whole school's (`website.landing_school`).
+    path("school-accounting-software/", landing, name="site-accounting"),
+    path("school-admission-software/", landing, name="site-admissions"),
+    path("school-timetable-software/", landing, name="site-timetable"),
+    path("school-attendance-software/", landing, name="site-attendance"),
+    path("student-id-card-maker/", landing, name="site-id-cards"),
+    path("school-management-app/", landing, name="site-app"),
+    path("nursery-primary-school-management-software/", landing, name="site-nursery-primary"),
+    path("best-school-management-software-nigeria/", landing, name="site-best-software"),
     # CBT centre setup (`website.cbt_centre`): the page and its quote form.
     path("cbt-centre-setup/", cbt_centre_setup, name="site-cbt-centre"),
     # The Ibadan and Oyo State pages (`website.local`): a hub and three under it,

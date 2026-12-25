@@ -1,0 +1,139 @@
+/*
+ * What only the landing pages have: the eight solution pages (`website/landing.html`),
+ * the Ibadan pages (`website/local.html`) and About. Loaded after `marketing.css` and
+ * `art.css`: words beside a drawing on the sky, the tables, the screens, "Read next",
+ * and the Excel page's handle.
+ */
+
+/* ---------------------------------------------------------------- words beside a drawing */
+
+/* Words beside a drawing, on the sky, the panel running off one side of the screen. */
+.ms-stage { position: relative; isolation: isolate; }
+.ms-stage > .wrap { padding-block: 40px; }
+.ms-stage::before { content: ""; position: absolute; z-index: -1; inset: var(--section) 0 0; background: var(--sky); }
+.ms-art { min-width: 0; }
+.ms-stage .ms-art { width: min(100%, 520px); margin: 28px auto 0; }
+/* Words on white beside a drawing on a tile of the sky. */
+.ms-tile .ms-art { margin: 32px -16px 0; padding: 20px 0; background: var(--sky); }
+.ms-tile .art { width: min(100%, 480px); margin: 0 auto; }
+@media (min-width: 640px) { .ms-tile .ms-art { margin-inline: 0; border-radius: 28px; } }
+@media (min-width: 900px) {
+  .ms-stage > .wrap, .ms-tile > .wrap, .ms-phone > .wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 72px; align-items: center; }
+  .ms-stage > .wrap { padding-block: 72px; }
+  /* 48px outside the words, and never past the screen's edge: a tablet, or a phone on its side, would zoom out to fit it. */
+  .ms-stage::before { left: max(0px, calc(50% - min(50% - 24px, 580px) - 48px)); border-radius: 28px 0 0 28px; }
+  .ms-stage.ms-flip::before { right: max(0px, calc(50% - min(50% - 24px, 580px) - 48px)); left: 0; border-radius: 0 28px 28px 0; }
+  .ms-flip .ms-words { order: 2; }
+  .ms-stage .ms-art { margin: 0 auto; }
+  .ms-tile .ms-art { margin: 0; padding: 40px 24px; }
+  /* Beside a long read, the drawing stays while it is read. */
+  .ms-long .ms-art, .ms-long .land-shot-phone { position: sticky; top: max(112px, calc(50vh - 260px)); align-self: start; }
+}
+
+/* A list of what goes wrong: crosses for ticks. */
+.faults svg { stroke: var(--stop); }
+
+/* ---------------------------------------------------------------- a table */
+
+/* A table: rules, no box. The first column is the question, the last is Classnode. */
+.land-table { margin-top: 40px; }
+.land-table table { width: 100%; border-collapse: collapse; font-size: clamp(0.9375rem, 0.9rem + 0.2vw, 1.0625rem); line-height: 1.5; table-layout: fixed; overflow-wrap: anywhere; }
+.land-table th, .land-table td { padding: 14px 8px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--hair); }
+.land-table th:first-child, .land-table td:first-child { padding-left: 0; }
+.land-table thead :is(th, td) { color: var(--text); background: none; font-size: 1em; font-weight: 700; letter-spacing: 0; text-transform: none; white-space: normal; vertical-align: bottom; border-bottom: 2.5px solid var(--bright); }
+.land-table tbody th { color: var(--text); font-weight: 700; }
+.land-table td { color: var(--soft); }
+@media (min-width: 640px) { .land-table th, .land-table td { padding: 18px 24px; } .land-table:not(.cost-table) thead :first-child:is(th, td) { width: 30%; } .land-table.two:not(.cost-table) thead :first-child:is(th, td) { width: 42%; } }
+/* On a phone the question has a line of its own, and the answers stand side by side under it. A table of
+   two columns (`two`) stays as it is: they fit, and one heading without the other says the wrong thing. */
+@media (max-width: 639.98px) {
+  .land-table:not(.cost-table):not(.two) tr { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; column-gap: 20px; padding: 14px 0; border-bottom: 1px solid var(--hair); }
+  .land-table:not(.cost-table):not(.two) thead tr { padding-top: 0; border-bottom: 2.5px solid var(--bright); }
+  .land-table:not(.cost-table):not(.two) :is(th, td) { grid-row: 2; padding: 0; border: 0; }
+  .land-table:not(.cost-table):not(.two) thead :first-child:is(th, td) { display: none; }
+  .land-table:not(.cost-table):not(.two) tbody th { grid-row: 1; grid-column: 1 / span 2; margin-bottom: 4px; }
+  .land-table:not(.cost-table):not(.two) td:only-of-type, .land-table:not(.cost-table):not(.two) thead th:only-of-type { grid-column: 1 / span 2; }
+}
+
+/* What is said once the table has been read, under its answers. */
+.ms-after { margin-top: 32px; }
+@media (min-width: 900px) { .ms-after { width: calc((100% - 72px) * 6 / 11); margin-left: auto; } }
+
+/* ---------------------------------------------------------------- a screen */
+
+/* A desk screen stands on a ledge of the sky that runs the width of the page. On a phone it is shown
+   larger than the phone, and moves across so that all of it is read. */
+.land-shot { position: relative; isolation: isolate; margin: 40px 0 0; padding-bottom: 32px; }
+.land-shot::before { content: ""; position: absolute; z-index: -1; inset: 45% 0 0; background: var(--sky); }
+.mk .land-shot .browser { width: 100%; height: auto; padding: 0; overflow: hidden; background: var(--card); border-radius: 12px; box-shadow: 0 0 0 1px var(--hair), 0 24px 48px -20px color-mix(in srgb, var(--brand) 34%, transparent); }
+.mk .land-shot .browser-bar { height: 28px; background: var(--card); border-bottom: 1px solid var(--hair); }
+.mk .land-shot .dots i { background: var(--t2); }
+/* `--shape` is the picture's own width and height, from its tag: its place is kept before it arrives, so nothing jumps. */
+.mk .land-shot .browser img { display: block; width: 100%; height: auto; aspect-ratio: var(--shape); border-radius: 0; }
+@media (min-width: 900px) { .land-shot { margin-top: 64px; padding-bottom: 72px; } }
+
+/* A phone's screen, on a tile of the sky. */
+.land-shot-phone { margin: 32px -16px 0; padding: 32px 0; background: var(--sky); }
+.land-shot-phone .phone-frame { width: min(248px, 72%); height: auto; margin-inline: auto; box-shadow: 8px 10px 0 var(--cast); }
+.land-shot-phone .phone-frame img { display: block; width: 100%; height: auto; }
+@media (min-width: 640px) { .land-shot-phone { margin-inline: 0; border-radius: 28px; } }
+@media (min-width: 900px) { .land-shot-phone { margin: 0; padding: 48px 0; } }
+
+/* ---------------------------------------------------------------- read next */
+
+.land-related { padding: var(--section) 0 0; }
+.land-related h2 { margin: 0 0 20px; }
+.land-related ul { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--hair); }
+.land-related li { border-bottom: 1px solid var(--hair); }
+.land-related li a { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 68px; padding: 16px 0; color: var(--text); font-size: clamp(1.0625rem, 1rem + 0.35vw, 1.25rem); font-weight: 700; line-height: 1.35; letter-spacing: -0.01em; text-decoration: none; }
+.land-related li a::after { content: ""; flex: none; width: 24px; height: 24px; background: var(--bright); -webkit-mask: var(--arrow); mask: var(--arrow); }
+.land-related li a:hover { color: var(--brand); }
+.land-note { padding-bottom: 0; }
+@media (min-width: 900px) {
+  .land-related .wrap { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 72px; }
+}
+
+/* ---------------------------------------------------------------- the Excel page's drawing */
+
+/* Two sheets of one class, a handle between them (`excel`): Excel's is cut at `--cut`. */
+@property --cut { syntax: "<percentage>"; inherits: true; initial-value: 51.3%; }
+.cmp { position: relative; }
+.cmp svg:not(.cmp-g) { position: absolute; inset: 0; }
+.cmp-a { clip-path: inset(-20px calc(100% - var(--cut)) -20px -20px); }
+.cmp-b { clip-path: inset(-20px -20px -20px var(--cut)); }
+.cmp-l, .cmp-r { position: absolute; top: 9%; font-size: 1.0625rem; letter-spacing: -0.01em; }
+.cmp-l { left: 3%; }
+.cmp-r { right: 3%; color: var(--brand); }
+.cmp-h { position: absolute; top: 14%; bottom: 5%; left: var(--cut); width: 3px; margin-left: -1.5px; background: var(--bright); border-radius: 2px; }
+.cmp-h::before { content: ""; position: absolute; top: 50%; left: 50%; width: 40px; height: 40px; margin: -20px; background: var(--bright); border: 3px solid var(--card); border-radius: 50%; }
+.cmp-h::after { content: ""; position: absolute; top: 50%; left: 50%; width: 24px; height: 24px; margin: -12px; background: var(--card); -webkit-mask: var(--sides); mask: var(--sides); }
+.mk { --sides: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8.5 7.5L4 12l4.5 4.5M15.5 7.5L20 12l-4.5 4.5'/%3E%3C/svg%3E"); }
+.art-excel input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; }
+.art-excel:focus-within .cmp-h::before { outline: 3px solid var(--bright); outline-offset: 3px; }
+
+/* ---------------------------------------------------------------- motion */
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  /* What is further down is not worked out until the reader is near it, so a page opens as fast as
+     its first screen however much is drawn below. The sizes are only what the scroll bar goes by
+     until then. Asked for less motion, or printed, a page is drawn whole. */
+  .mk :is(main, .lp) > :is(.ms, .cta, .land-related, .lp-statement) { content-visibility: auto; contain-intrinsic-size: auto 440px; }
+  .mk :is(main, .lp) > :is(.ms-tile, .ms-stage, .ms-phone, .ms-long) { contain-intrinsic-size: auto 900px; }
+  @media (min-width: 900px) { .mk :is(main, .lp) > :is(.ms-tile, .ms-stage, .ms-phone, .ms-long) { contain-intrinsic-size: auto 680px; } }
+
+  @media (max-width: 639.98px) {
+    .pan { overflow: hidden; container-type: inline-size; aspect-ratio: 1; }
+    .mk .land-shot .browser .pan img { width: auto; max-width: none; height: 100%; animation: art-pan 11s ease-in-out infinite alternate; }
+  }
+
+  .land-related li a::after { transition: transform 260ms cubic-bezier(.3, .7, .2, 1); }
+  .land-related li a:hover::after { transform: translateX(6px); }
+
+  /* The Ibadan pages' marks (`local.css`). */
+  .lp-mark { transition: scale 260ms cubic-bezier(.2, .7, .2, 1); }
+  .lp-marked { transition: transform 700ms cubic-bezier(.3, .1, .2, 1); }
+
+  .art-excel.play:not(.held) { animation: art-cut 12s cubic-bezier(.6, 0, .3, 1) .8s 2.8 both; }
+}
+@keyframes art-pan { 0%, 8% { transform: none; } 92%, 100% { transform: translateX(calc(100cqw - 100%)); } }
+@keyframes art-cut { 0%, 14% { --cut: 100%; } 34%, 52% { --cut: 0%; } 70%, 92% { --cut: 51.3%; } 100% { --cut: 100%; } }

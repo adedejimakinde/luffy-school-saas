@@ -19,16 +19,27 @@ const FLAGS = /[\uE000\uE001]/g;
 const NUMBER = /^\s*(?:(?:question|q)\s*\.?\s*(\d{1,3})(?:\s*[.):\-]|(?=\s))|\(?(\d{1,3})\s*[.)\]:\-]\s?(?!\d))\s*/i;
 const ANSWER = /^\s*(?:the\s+)?(?:correct\s+)?(?:answer|ans)\b\s*(?:is\b)?\s*([:.=\-]?)\s*(.*?)\s*$/i;
 const TAIL_ANSWER = /\s+(?:answer|ans)\s*[:=]\s*\(?([A-Ha-h])\)?\s*$/i;
-const MARKER = /(?<![A-Za-z0-9])(\*+\s*)?(?:\(([A-Ha-h])\)|([A-Ha-h])(?:\)|[.:](?=\s)))/g;
+const MARKER = /(\*+\s*)?(?:\(([A-Ha-h])\)|([A-Ha-h])(?:\)|[.:](?=\s)))/g;
 const START = /^\s*(\*+\s*)?(?:\(([A-Ha-h])\)|([A-Ha-h])(?:\)|[.:](?=\s)))\s*/;
 
 const clean = (s) => s.replace(/[ \t]+/g, " ").replace(/\s+/g, " ").trim();
 const letterIndex = (l) => LETTERS.indexOf(l.toUpperCase());
 
+/** Every option's letter in a line, bar one that runs on from a letter or a figure. The character before is
+    looked at here and not in the pattern: an iPhone before iOS 16.4 cannot read a pattern that looks behind,
+    and one it cannot read stops the whole tool. */
+function* markers(line) {
+  MARKER.lastIndex = 0;
+  for (let m; (m = MARKER.exec(line));) {
+    if (m.index && /[A-Za-z0-9]/.test(line[m.index - 1])) MARKER.lastIndex = m.index + 1;
+    else yield m;
+  }
+}
+
 function splitOptions(line, from) {
   const found = [];
   let next = from;
-  for (const m of line.matchAll(MARKER)) {
+  for (const m of markers(line)) {
     const label = m[2] || m[3];
     if (letterIndex(label) !== next) continue;
     found.push({ at: m.index, end: m.index + m[0].length, label: label.toUpperCase(), star: !!m[1] });

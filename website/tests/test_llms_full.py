@@ -58,6 +58,7 @@ class TheFullFileTests(BlogSetUp):
         text = self.text()
         for needed in (
             price.sentence(),
+            price.sentences(),
             "Classnode Edtech Limited (RC 9926572)",
             "Not available yet",
             "Custom domains",
@@ -98,6 +99,9 @@ class TheFullFileTests(BlogSetUp):
     def test_it_follows_the_price_setting(self):
         with override_settings(PRICE_PER_STUDENT_NAIRA=1800):
             self.assertIn("₦1,800", self.text())
+        # The file is kept for a few minutes, under both prices: a change of either draws it again.
+        with override_settings(PRICE_PER_PUPIL_NAIRA=450):
+            self.assertIn("₦450 per pupil", self.text())
 
     def test_it_is_the_public_sites_alone(self):
         for host in (PORTAL, "sunrise.classnode.testserver"):

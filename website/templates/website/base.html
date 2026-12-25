@@ -49,11 +49,13 @@ covers a line of the page. Its background is solid; once the page scrolls it
 turns white and gains a hairline and a shadow (`is-scrolled`, set by the
 script below). The phone menu is the small card it always was, hung from the
 header at its right. The footer is one short, calm
-block: the logo and one line, three groups of links that run inline and wrap
-(Product, Solutions: the eight solution pages of `website.landing` and the Ibadan and Oyo hub, Sign in), and a bottom line with the copyright, Privacy, Terms and
+block, the same on every page: the logo and one line, groups of links that run inline and wrap
+(Product; every solution page, in the three groups of `website.landing.FOOTER`, the last with the Ibadan and Oyo hub
+and the CBT centre page; Sign in), and a bottom line with the copyright, Privacy, Terms and
 the contacts (email, support phone, LinkedIn, Google).
 
-The one script is inline and a module, so it waits for the page: it marks the
+The one script is inline and a module, so it waits for the page: it gives a phone too old
+to mix a colour each mix worked out (`old-phones.css`), marks the
 header once the page has scrolled, closes the phone menu after a tap, and the homepage adds its slider and its counting
 figures to it (`{% block script %}`). Nothing else on the site runs.
 {% endcomment %}
@@ -61,10 +63,12 @@ figures to it (`{% block script %}`). Nothing else on the site runs.
 <link rel="preload" href="{% static 'web/fonts/hanken-grotesk-700.woff2' %}" as="font" type="font/woff2" crossorigin>
 {% block preload %}{% endblock %}
 <link rel="stylesheet" href="{% static 'website/website.css' %}">
-{% for sheet in stylesheets %}<link rel="stylesheet" href="{% static sheet %}">
+{% block look %}<link rel="stylesheet" href="{% static 'website/marketing.css' %}">
+<link rel="stylesheet" href="{% static 'website/art.css' %}">
+{% endblock %}{% for sheet in stylesheets %}<link rel="stylesheet" href="{% static sheet %}">
 {% endfor %}{% if structured_data %}<script type="application/ld+json">{{ structured_data }}</script>
 {% endif %}{% block head %}{% endblock %}
-<body class="site">
+<body class="{% block body_class %}site mk{% endblock %}">
 {% include "design/icons.html" %}
 {% include "website/parts/icons.html" %}
 <a class="skip" href="#main">Skip to content</a>
@@ -122,13 +126,13 @@ figures to it (`{% block script %}`). Nothing else on the site runs.
             <li><a href="/#demo">Book a demo</a></li>
           </ul>
         </div>
-        {% if solutions %}<div class="foot-col foot-solutions">
-          <h2 class="foot-heading">Solutions</h2>
+        {% for heading, links in foot_groups %}<div class="foot-col foot-solutions">
+          <h2 class="foot-heading">{{ heading }}</h2>
           <ul>
-            {% for href, label in solutions %}<li><a href="{{ href }}">{{ label }}</a></li>{% endfor %}
-            <li><a href="/ibadan/"{% if nav_ibadan %} aria-current="page"{% endif %}>Ibadan and Oyo</a></li><li><a href="/cbt-centre-setup/"{% if nav_cbt_centre %} aria-current="page"{% endif %}>CBT centre setup in Nigeria</a></li>
+            {% for href, label in links %}<li><a href="{{ href }}"{% if href == request.path %} aria-current="page"{% endif %}>{{ label }}</a></li>{% endfor %}{% if forloop.last %}
+            <li><a href="/ibadan/"{% if nav_ibadan %} aria-current="page"{% endif %}>Ibadan and Oyo</a></li><li><a href="/cbt-centre-setup/"{% if nav_cbt_centre %} aria-current="page"{% endif %}>CBT centre setup in Nigeria</a></li>{% endif %}
           </ul>
-        </div>{% endif %}
+        </div>{% endfor %}
         {% if portal_host %}<div class="foot-col">
           <h2 class="foot-heading">Sign in</h2>
           <ul>
@@ -152,13 +156,59 @@ figures to it (`{% block script %}`). Nothing else on the site runs.
   </div>
 </footer>
 <script type="module">
+/* A phone too old to mix a colour is given each mix worked out; no other phone asks for the file. */
+CSS.supports("color", "color-mix(in srgb, red, red)") || document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: "{% static 'website/old-phones.css' %}" }));
 const head = document.querySelector(".site-head");
 const mark = () => head.classList.toggle("is-scrolled", scrollY > 4);
 addEventListener("scroll", mark, { passive: true });
 mark();
-{% block script %}/* The phone menu closes once a link in it is tapped. */
+{% block script %}/* The phone menu closes once a link in it is tapped. An iPhone before iOS 17 has no
+   popovers, so there its button opens and closes it here. */
 const menu = document.getElementById("site-menu");
-menu?.addEventListener("click", (e) => { if (e.target.closest("a")) menu.hidePopover(); });
+if ("popover" in menu) menu.addEventListener("click", (e) => { if (e.target.closest("a")) menu.hidePopover(); });
+else addEventListener("click", (e) => {
+  const on = e.target.closest(".menu-toggle");
+  if (on || !e.target.closest(".site-menu") || e.target.closest("a")) menu.classList.toggle("is-open", !!on && !menu.classList.contains("is-open"));
+});
+/* A handle a reader takes hold of (the Excel page's) stops moving by itself. */
+document.querySelectorAll(".art input").forEach((input) => input.addEventListener("input", () => {
+  const art = input.closest(".art");
+  art.classList.add("held");
+  art.style.setProperty("--cut", `${input.value}%`);
+}));
+/* The drawings (`website/parts/art/`) and the ticked lists. Each is emptied while it is off screen,
+   plays when it comes on and rests finished; a drawing plays three times, then leaves the reader
+   to read. Asked for less motion, none of this runs and every one of them is finished. */
+if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  const timers = new WeakMap();
+  const later = (el, ms, run) => timers.set(el, setTimeout(run, ms));
+  /* A figure counts up to itself as it appears (`--a`), and nothing is drawn for it until then. */
+  const count = (el) => {
+    const to = +el.dataset.n, places = (el.dataset.n.split(".")[1] ?? "").length;
+    const step = (from, now) => {
+      const k = el.closest(".play") ? Math.min(1, Math.max(0, (now - from) / 700)) : 1;
+      el.textContent = (to * (1 - (1 - k) ** 3)).toFixed(places);
+      if (k < 1) requestAnimationFrame((at) => step(from, at));
+    };
+    clearTimeout(timers.get(el));
+    later(el, parseFloat(getComputedStyle(el).getPropertyValue("--a")) * 1000, () => step(performance.now(), performance.now()));
+  };
+  const play = (el, again = 2) => {
+    el.classList.remove("armed", "rest");
+    el.classList.add("play");
+    el.querySelectorAll("[data-n]").forEach(count);
+    if (again && +el.dataset.cycle) later(el, el.dataset.cycle * 1000, () => {
+      el.classList.add("rest");
+      later(el, 460, () => { arm(el); el.getBoundingClientRect(); play(el, again - 1); });
+    });
+  };
+  const arm = (el) => { clearTimeout(timers.get(el)); el.classList.remove("play", "rest"); el.classList.add("armed"); };
+  const onScreen = new IntersectionObserver((seen) => seen.forEach(({ target, isIntersecting }) => {
+    if (!isIntersecting) { if (target.dataset.cycle || !target.classList.contains("play")) arm(target); }
+    else if (target.classList.contains("armed") || target.dataset.cycle && !timers.has(target)) play(target);
+  }), { threshold: 0.25 });
+  document.querySelectorAll(".art, .ticks").forEach((el) => onScreen.observe(el));
+}
 {% endblock %}
 </script>
 </body>

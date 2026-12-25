@@ -73,6 +73,7 @@ from timetable.views import FAMILY_MODULES as TIMETABLE_FAMILY_MODULES
 from timetable.views import MINE_MODULES as TIMETABLE_MINE_MODULES
 from timetable.views import SETUP_MODULES as TIMETABLE_SETUP_MODULES
 from timetable.views import TIMETABLE_MODULES
+from website.tool_comments import MODULES as REPORT_COMMENTS_MODULES
 from website.tools import CALCULATOR_MODULES, ON_DEMAND, SHUFFLER_MODULES
 from website.views import COST_MODULES
 from onboarding.flow import SETUP_MODULES as SETUP_FLOW_MODULES
@@ -179,6 +180,8 @@ PAGES = {
     "shuffler-sample": ("website/tools/shuffler/sample-app.js",),
     "shuffler-output": ("website/tools/shuffler/output-app.js",),
     "shuffler-docx": ("website/tools/shuffler/docx-app.js",),
+    # The report sheet comments' Copy buttons on classnode.co (`website.tool_comments`): one module, no map.
+    "report-sheet-comments": REPORT_COMMENTS_MODULES,
     # The free CBT practice on classnode.co (`practice.views`): the exam screen is `/sit/`'s,
     # and `practice/exam.js` is fetched at Start, through this same map.
     "cbt-practice": PRACTICE_MODULES,
@@ -189,7 +192,7 @@ PAGES = {
 
 #: Pages whose modules build no markup of their own, and so import no escaping
 #: (`test_a_page_that_draws_no_markup_imports_no_escaping` says what holds them).
-DRAWS_NO_MARKUP = {"blog-editor", "school-site", "portal", "apply", "pricing", "setup-flow", "signup-flow", "results-crest", "shuffler-sample", "shuffler-output", "shuffler-docx"} | {f"calculator-{n}" for n, p in ON_DEMAND.items() if p.endswith("-app.js")}
+DRAWS_NO_MARKUP = {"blog-editor", "school-site", "portal", "apply", "pricing", "report-sheet-comments", "setup-flow", "signup-flow", "results-crest", "shuffler-sample", "shuffler-output", "shuffler-docx"} | {f"calculator-{n}" for n, p in ON_DEMAND.items() if p.endswith("-app.js")}
 
 #: `from "./x.js"` and `from "../web/x.js"`, and `import("../web/x.js")` for
 #: the one module a page loads only if it can (`web/picker.js`): a dynamic

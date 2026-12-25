@@ -12,7 +12,7 @@
   --cc-f4: color-mix(in srgb, var(--brand) 45%, var(--card));
   --cc-f5: color-mix(in srgb, var(--brand) 72%, var(--card));
   --cc-line: color-mix(in srgb, var(--brand) 88%, var(--text));
-  --cc-wash: color-mix(in srgb, var(--brand) 4%, var(--card));
+  --cc-wash: var(--sky);
   --cc-rule: color-mix(in srgb, var(--brand) 14%, var(--card));
   --cc-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --cc-body: clamp(1.0625rem, 1rem + 0.2vw, 1.125rem);
@@ -237,11 +237,10 @@
 
 /* cost */
 
-.cc-costs { counter-reset: cost; display: grid; gap: 0 var(--cc-gap); margin: 0; padding: 0; list-style: none; }
+.cc-costs { display: grid; gap: 0 var(--cc-gap); margin: 0; padding: 0; list-style: none; }
 @media (min-width: 640px) { .cc-costs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 1024px) { .cc-costs { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.cc-costs li { counter-increment: cost; padding: 28px 0 32px; border-top: 1px solid var(--cc-rule); }
-.cc-costs li::before { content: counter(cost, decimal-leading-zero); display: block; margin-bottom: 16px; color: var(--brand); font-size: 1rem; font-weight: 700; }
+.cc-costs li { padding: 28px 0 32px; border-top: 1px solid var(--cc-rule); }
 .cc-cost-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; margin-top: 40px !important; }
 
 /* how it works */
@@ -351,7 +350,8 @@
 
 /* closing band */
 
-.cc-close { padding: var(--cc-space) 0; background: var(--cc-f2); }
+/* A shade deeper than the quote's sky above it, so the two read as two. */
+.cc-close { padding: var(--cc-space) 0; background: color-mix(in srgb, var(--bright) 11%, var(--sky)); }
 .cc-close-grid { align-items: center; row-gap: 48px; }
 .cc-close h2 { margin-bottom: 20px; }
 .cc-close p { max-width: 32em; }

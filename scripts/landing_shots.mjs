@@ -25,6 +25,13 @@
  *   printed for a lost slip from JSS 2A's row on the results page (or
  *   `results.checker.print_slips(sheet, actor=principal, admission_number=...)`).
  *
+ * `SHOTS_ONLY=timetable,money` takes those alone, and `SHOTS_BROWSER` is a Chrome to use in
+ * place of Playwright's own. The school office's screens (`OFFICE`, the pages in
+ * `website/landing_office.py` and `website/landing_school.py`) are all Crestfield's. Two more
+ * pictures are not screens but print: a class's ID cards ("Print ID cards", JSS 2A) and a
+ * released Primary 3 report card, each saved as `ids.pdf` and `primary-card.pdf` in `SHOTS_OUT`
+ * for `scripts/landing_shots.py` to cut.
+ *
  * Writes PNGs at twice the pixels to `SHOTS_OUT` (default `shots/`);
  * `scripts/landing_shots.py` cuts them into `static/website/shots/landing-*.webp`.
  */
@@ -46,11 +53,17 @@ const pair = (name) => (process.env[name] || "").split(",").map((s) => s.trim())
 const PHONE = { width: 390, height: 844 };
 const DESK = { width: 1280, height: 800 };
 
-const browser = await chromium.launch({ args: [`--host-resolver-rules=MAP *.${DOMAIN} 127.0.0.1`] });
+const ONLY = (process.env.SHOTS_ONLY || "").split(",").filter(Boolean);
+const wanted = (...names) => !ONLY.length || names.some((name) => ONLY.includes(name));
+
+const browser = await chromium.launch({
+  executablePath: process.env.SHOTS_BROWSER || undefined,
+  args: [`--host-resolver-rules=MAP *.${DOMAIN} 127.0.0.1`],
+});
 mkdirSync(OUT, { recursive: true });
 
 async function open(size, who) {
-  const context = await browser.newContext({ viewport: size, deviceScaleFactor: 2 });
+  const context = await browser.newContext({ viewport: size, deviceScaleFactor: 2, locale: "en-NG", timezoneId: "Africa/Lagos" });
   // The demo is plain http, where a browser has no `crypto.randomUUID`; the
   // fee page asks for one to key its forms. Served over https it has one.
   await context.addInitScript(() => {
@@ -83,6 +96,7 @@ async function settle(page) {
 }
 
 async function shoot(size, who, url, name, steps = async () => {}, fullPage = false) {
+  if (!wanted(name)) return;
   const { context, page } = await open(size, who);
   await page.goto(url);
   await settle(page);
@@ -104,7 +118,52 @@ async function sit(page, [number, pin]) {
   if (await start.count()) await start.click();
 }
 
+/** The section switcher, where the school runs more than one. */
+const section = (name) => async (page) => {
+  await page.getByRole("button", { name, exact: true }).click();
+  await settle(page);
+};
+
+//: The school office's screens: size, who, address, name, and what to do on the page first.
+const OFFICE = [
+  [DESK, "cfc.principal", "/timetable/", "timetable", async (page) => {
+    await page.locator('#key').selectOption({ label: "JSS 2A" });
+    await settle(page);
+    await page.getByRole("button", { name: "Published" }).click();
+    await settle(page);
+    // The week itself, under its class's name.
+    await page.locator("table").first().evaluate((el) => {
+      window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 124);
+    });
+  }],
+  [PHONE, "cfc.teacher", "/timetable/mine/", "my-week"],
+  [DESK, "cfc.principal", "/money/", "money"],
+  [DESK, "cfc.principal", "/money/income/", "income", async (page) => {
+    await page.evaluate(() => window.scrollTo(0, 225));
+  }],
+  [DESK, "cfc.principal", "/applicants/", "applicants"],
+  [PHONE, null, "/apply/", "apply", async (page) => {
+    const boxes = page.locator('input[type="text"]:visible');
+    for (const [i, words] of ["Zainab", "Ireti", "Balogun"].entries()) await boxes.nth(i).fill(words);
+    await page.locator('input[type="date"]').first().fill("2015-03-14");
+    await page.getByLabel("Female").check();
+  }],
+  [DESK, "cfc.principal", "/absences/", "absences"],
+  [PHONE, "cfc.teacher", "/register/", "register-day", async (page) => {
+    // A class whose register for today is still to be taken.
+    await page.getByText("JSS 2B", { exact: true }).first().click();
+    await settle(page);
+    for (const name of ["Tunde Adebayo", "Maryam Danjuma"]) await page.getByText(name, { exact: true }).click();
+  }],
+  [PHONE, "cfc.teacher", "/home/", "app-home"],
+  [PHONE, "cfc.parent", "/cards/", "parent-home"],
+  [DESK, "cfc.principal", "/home/", "home-primary", section("Primary")],
+];
+
 try {
+  for (const [size, who, address, name, steps] of OFFICE) {
+    await shoot(size, who, `${CRESTFIELD}${address}`, name, steps);
+  }
   // Results: JSS 2A's released broadsheet, and the principal's results page.
   await shoot(DESK, "crestfield.principal", `${SHOWCASE}/broadsheet/`, "broadsheet", async (page) => {
     await page.locator('[data-action="open-class"]', { hasText: "JSS 2A" }).first().click();

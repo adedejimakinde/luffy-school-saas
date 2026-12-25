@@ -58,6 +58,10 @@ PALETTE = {
     "#B45309",  # amber
     "#C2452D",  # coral
     "#C9A24A",  # gold: the line that fills under the tour's current tab
+    # The public site's marketing pages (`static/website/marketing.css`): the light blue they
+    # stand on, and One Blue brighter, for the line that runs through their drawings.
+    "#EEF4FF",  # sky
+    "#2F63D6",  # bright
 }
 
 #: The only gradients, each of One Blue: the public site's final band, One Blue
@@ -69,8 +73,8 @@ PALETTE = {
 #: (file, selector)
 GRADIENTS = {
     ("static/website/website.css", ".cta"),
-    ("static/website/website.css", ".photo-hero::after"),
-    ("static/website/website.css", ".hero-visual::before"),
+    ("static/website/home.css", ".photo-hero::after"),
+    ("static/website/home.css", ".hero-visual::before"),
     ("static/staff-signin/staff-signin.css", "body.door"),
     ("static/write/write.css", ".tabs"),
 }
@@ -180,8 +184,10 @@ class OnePaletteInOneFileTests(SimpleTestCase):
         self.assertIsNone(NAMED.search(css), "a colour written as a name")
 
     def test_no_other_stylesheet_declares_a_colour(self):
+        """Bar the one an old phone alone is given, whose every colour is a mix of the palette's, worked
+        out: `website/tests/test_phones.py` holds each to its mix."""
         for name, css in stylesheets():
-            if name == str(DESIGN.relative_to(ROOT)):
+            if name in (str(DESIGN.relative_to(ROOT)), "static/website/old-phones.css"):
                 continue
             with self.subTest(stylesheet=name):
                 self.assertEqual(colours_in(css), set(), "use a design.css token")

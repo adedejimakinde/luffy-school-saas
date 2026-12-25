@@ -1,0 +1,135 @@
+{% extends "website/base.html" %}
+{% block main %}
+{% comment %}
+The free result sheets in Excel (`website.tool_sheet`): three files to download, what is in them, how to use
+them, and the formulas for somebody who would rather build their own. Drawn by the server, with no script.
+{% endcomment %}
+<div class="top-band">
+<section class="hero land-hero" aria-labelledby="sheet-title">
+  <div class="wrap">
+    <div class="hero-words">
+      <h1 id="sheet-title">Free school result sheet template in Excel</h1>
+      <div>
+      <p class="hero-lead">Enter the tests and the exam. The totals, grades, positions, broadsheet and report cards for the whole class work themselves out, in one Excel file.</p>
+      <p class="hero-actions">
+        {% for label, address, name in files %}<a class="btn btn-lg {% if forloop.first %}btn-primary{% else %}btn-outline{% endif %}" href="{{ address }}" download="{{ name }}">{{ label }}</a>
+        {% endfor %}
+      </p>
+      <p class="hero-note">Free for teachers, with no sign in. For Excel, Google Sheets and LibreOffice.</p>
+      <p class="page-updated">For Nigerian schools. <span>Last updated <time datetime="{{ modified }}">{{ updated }}</time></span></p>
+      </div>
+    </div>
+    <div class="hero-art">{% include "website/parts/art/workbook.html" %}</div>
+  </div>
+</section>
+</div>
+
+<section class="ms" aria-labelledby="in-title">
+  <div class="wrap">
+    <div class="ms-words ms-split">
+      <h2 id="in-title">What is in the result sheet</h2>
+      <div class="ms-body">
+      <p>There is a file for junior secondary, one for senior secondary and one for primary, each with its own subjects and grades. It holds a class of up to 50 and twelve subjects. White cells are yours to fill in. Blue cells hold the formulas, and are locked so nobody types over one by accident. There is no password.</p>
+      <ul class="ticks">
+        {% for name, line in sheets %}<li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.8l4.6 5L19.5 6.2" pathLength="1"/></svg><span><b>{{ name }}:</b> {{ line }}</span></li>
+        {% endfor %}
+      </ul>
+      </div>
+    </div>
+  </div>
+  <figure class="land-shot">
+    <div class="wrap">
+      <div class="browser">
+        <div class="browser-bar" aria-hidden="true"><span class="dots"><i></i><i></i><i></i></span></div>
+        <div class="pan"><img src="{{ picture.src }}" srcset="{{ picture.srcset }}" sizes="(min-width: 1200px) 1160px, (min-width: 640px) calc(100vw - 32px), 640px" width="{{ picture.width }}" height="{{ picture.height }}" style="--shape: {{ picture.width }} / {{ picture.height }}" loading="lazy" decoding="async" alt="{{ picture.alt }}"></div>
+      </div>
+    </div>
+  </figure>
+</section>
+
+<section class="ms" aria-labelledby="use-title">
+  <div class="wrap">
+    <div class="ms-words ms-split">
+      <h2 id="use-title">How to use the template</h2>
+      <div class="ms-body">
+      <ol class="ms-steps">
+        {% for step in steps %}<li><span>{{ step }}</span></li>
+        {% endfor %}
+      </ol>
+      <p>For the two comments on each card, copy a line from our <a href="/tools/report-sheet-comments/">report sheet comments</a>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="ms" aria-labelledby="formula-title">
+  <div class="wrap">
+    <div class="ms-words ms-split">
+      <h2 id="formula-title">How to calculate total, average, grade and position in Excel</h2>
+      <div class="ms-body">
+      <p>If you would rather build your own school broadsheet in Excel, these are the formulas. Here a class of 40 is on rows 2 to 41, the scores are in columns C to E and the total is in column F. Type each one beside the first child, then copy it down.</p>
+      </div>
+    </div>
+    <div class="land-table formulas">
+      <table>
+        <thead><tr><th scope="col">To work out</th><th scope="col">Type this</th><th scope="col">What to know</th></tr></thead>
+        <tbody>
+          {% for what, formula, note in formulas %}<tr><th scope="row">{{ what }}</th><td><code>{{ formula }}</code></td><td>{{ note }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="ms" aria-labelledby="blank-title">
+  <div class="wrap">
+    <div class="ms-words ms-split">
+      <h2 id="blank-title">Why a blank must never count as zero</h2>
+      <div class="ms-body">
+      <p>The commonest mistake in a school result sheet is a script that was not marked in time. Many templates add it up as nought, the child drops ten places, and nobody notices until a parent does.</p>
+      <p>In this template a missing score stays missing. The subject shows a dash on the broadsheet, the child has no average and no position, and both appear as soon as the score is typed. Somebody who does not offer a subject at all is ranked on the average of the ones they do.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="ms" aria-labelledby="more-title">
+  <div class="wrap">
+    <div class="ms-words ms-split">
+      <h2 id="more-title">When one file is no longer enough</h2>
+      <div class="ms-body">
+      <p>One class teacher with one class can run on this file for years. It gets harder when twelve teachers share a copy each, and the principal wants to know which one is final.</p>
+      <p>Classnode is <a href="/result-computation-software/">school result management software</a> that does the same sums for the whole school. Each teacher enters scores on a phone, the principal approves, and parents check results online. Read an <a href="/excel-vs-school-software/">honest comparison with Excel</a> first.</p>
+      <p>For a score sheet you already have, the free <a href="/tools/class-position-calculator/">class position calculator</a> works out the totals and positions from a paste.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="ms faq land-faq" aria-labelledby="faq-title">
+  <div class="wrap faq-inner">
+    <div class="section-head section-head-start">
+      <h2 id="faq-title">Questions teachers ask</h2>
+    </div>
+    <div class="faq-list">
+      {% for question, answer in faq %}
+      <details>
+        <summary>{{ question }}</summary>
+        <p>{{ answer }}</p>
+      </details>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="cta" aria-labelledby="cta-title">
+  <div class="wrap cta-inner">
+    <h2 id="cta-title">Do this for every class, automatically.</h2>
+    <p>Classnode works out scores, grades and positions for every class and prints the report cards. First term free.</p>
+    <p class="cta-actions"><a class="btn btn-lg btn-light" href="/result-computation-software/">See results in Classnode</a></p>
+    <p class="cta-mail"><a href="/tools/">All the free tools</a></p>
+  </div>
+  {% include "website/parts/art/compound.html" %}
+</section>
+{% endblock %}

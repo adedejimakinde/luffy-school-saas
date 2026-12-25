@@ -1,7 +1,8 @@
 {% extends "website/base.html" %}
 {% comment %}
-The privacy notice and the terms: the homepage's header and footer, the title
-in the top band, one reading column, and a contents list at the top. Each page
+The privacy notice and the terms: the site's header and footer, the title in the
+top band, one reading column, and a contents list over it, or beside it on a desk
+(`website/reader.css`). Each page
 fills `heading`, `contents` (one `<li><a href="#id">` per section) and `body`
 (one `<section id>` per entry, in the same order; `website/tests/test_legal.py`
 holds the two lists to each other). Every legal claim and every fact still to
@@ -11,7 +12,7 @@ top says the page is being finalised.
 {% endcomment %}
 {% block main %}
 <div class="top-band legal-top"><div class="wrap"><h1>{% block heading %}{% endblock %}</h1></div></div>
-<article class="legal wrap">
+<article class="legal wrap reader">
 {% if legal_draft %}  <div class="legal-body legal-draft"><p>This notice is being finalised with our lawyer. Questions: <a href="mailto:hello@classnode.co">hello@classnode.co</a>.</p></div>
 {% endif %}  <nav class="legal-contents" aria-labelledby="contents-title">
     <h2 id="contents-title">Contents</h2>
