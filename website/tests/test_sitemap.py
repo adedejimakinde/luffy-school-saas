@@ -95,10 +95,11 @@ class TheSitemapTests(BlogSetUp):
         self.assertNotIn("a-draft-post", listed)
         self.assertNotIn("a-post-in-review", listed)
 
-    def test_the_legal_pages_wait_for_the_lawyer(self):
-        listed = " ".join(loc for loc, _ in self.entries())
-        self.assertNotIn("/privacy/", listed)
-        self.assertNotIn("/terms/", listed)
+    def test_the_legal_pages_are_in_it(self):
+        """Since 25 December 2026, the owner's decision."""
+        listed = [loc for loc, _ in self.entries()]
+        self.assertEqual(sum("/privacy/" in loc for loc in listed), 1)
+        self.assertEqual(sum("/terms/" in loc for loc in listed), 1)
 
     def test_no_private_host_is_in_it_and_it_is_the_sites_alone(self):
         listed = " ".join(loc for loc, _ in self.entries())

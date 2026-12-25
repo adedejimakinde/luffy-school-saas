@@ -258,20 +258,20 @@ A short pass over what a phone shows. Everything here is layout or one setting; 
 - **Pricing card.** The "Pricing" label above the heading is gone (the heading is now the `h2`), and "No setup fee." is one unbreakable phrase, so it never leaves a word alone on a line.
 - **Principal home, Today.** A row with no time no longer carries an empty `<time>` that held the time column open; it starts at the left, as the timed rows' times do.
 - **Tab bar.** `--tabbar` (61px: the links' 60px and the rule above them) is one token: the page's bottom padding is exactly it plus the phone's safe area, which is the bar's whole height, so the last control is never under the bar (it used to be the bar plus 24px, so the last button now sits right against the bar's edge). The layout test at 390px covers register, marks, remarks and timetable, at 844 and 640px tall: the last control ends above the bar, and the padding equals the bar. The old `.sticky-actions` rule, which nothing used, was removed: the CSS budget has no room for rules nothing needs (see below). Keyboard focus is kept clear of the bar by `scroll-padding-bottom` on `html` (`design.css`).
-- **Legal TODO notes.** `SHOW_LEGAL_TODOS` (settings.py) draws the TODO boxes on the privacy notice and the terms. Off by default, so a public visitor sees neither the boxes nor the word. On when `DJANGO_DEBUG=1` (development and the demo, including the CI screens job), switched on by the legal tests for themselves, and `SHOW_LEGAL_TODOS=1` turns it on anywhere. Off, a note that stood in the middle of a sentence would leave the sentence short, so each note now sits in a sentence of its own and the public page simply leaves the fact out. These pages are still not ready for the public until the list below is done: "we will change the date below" points at a date that is not there yet. `website/views.py` strips the notes from the rendered page, and also any paragraph or section a note leaves empty (the terms' "Our responsibility" was only a note, so it and its contents line are left out until the lawyer writes it).
+- **Legal TODO notes.** `SHOW_LEGAL_TODOS` (settings.py) draws the TODO boxes on the privacy notice and the terms. Off by default, so a public visitor sees neither the boxes nor the word. On when `DJANGO_DEBUG=1` (development and the demo, including the CI screens job), switched on by the legal tests for themselves, and `SHOW_LEGAL_TODOS=1` turns it on anywhere. Off, a note that stood in the middle of a sentence would leave the sentence short, so each note now sits in a sentence of its own and the public page simply leaves the fact out. The list below is still the lawyer's and the owner's to settle. `website/views.py` strips the notes from the rendered page, and also any paragraph or section a note leaves empty (the terms' "Our responsibility" was only a note, so it and its contents line are left out until the lawyer writes it).
 
-- **The legal pages are drafts (`website.views.LEGAL_IN_DRAFT`).** While it is `True`, each page opens with one line, "This notice is being finalised with our lawyer. Questions: hello@classnode.co.", carries `noindex, nofollow` (the page and the `X-Robots-Tag` header), and is left out of `sitemap.xml`. When the lawyer's version is in and the notes are gone, set it to `False`: the line goes, the pages become indexable and the sitemap lists them. `robots.txt` does not block them, so a crawler can read the `noindex`. Until the date notes are settled, "we will change the date below" on both pages points at a date that is not shown.
+- **The legal pages are public (`website.views.LEGAL_IN_DRAFT` is `False`).** Since 25 December 2026, by the owner's word: the line "This notice is being finalised with our lawyer" is off both, search engines may index them, and `sitemap.xml`, `/llms.txt` and `/llms-full.txt` list them. The notes below are still open and no reader sees them. Set it to `True` and each page carries `noindex, nofollow` again (the page and the `X-Robots-Tag` header) and leaves all three lists. Each page prints the date it was last changed (`TERMS_UPDATED` and `PRIVACY_UPDATED` in `website/views.py`): change it with the wording.
 
-## Every open TODO (59 on the legal pages)
+## Every open TODO (57 on the legal pages)
 
-Filled in since: the company name and RC number (Classnode Edtech Limited, RC 9926572) on both pages, and Backblaze B2's region (EU Central) on the privacy notice. Turn `SHOW_LEGAL_TODOS=1` on to see each one in place. "lawyer" is the lawyer's to settle, "owner" is the owner's. The first line of each is the section's id and heading.
+Filled in since: the company name and RC number (Classnode Edtech Limited, RC 9926572) on both pages, Backblaze B2's region (EU Central) on the privacy notice, and the date each page was last changed. Turn `SHOW_LEGAL_TODOS=1` on to see each one in place. "lawyer" is the lawyer's to settle, "owner" is the owner's. The first line of each is the section's id and heading.
 
 **Privacy notice (`/privacy/`)**
 
 1. `#who`, Who we are: TODO: registered address.
 2. `#who`, Who we are: TODO: lawyer.
 3. `#roles`, The school decides. We process.: TODO: lawyer.
-4. `#roles`, The school decides. We process.: TODO: lawyer to draft the agreement and confirm it exists before launch.
+4. `#roles`, The school decides. We process.: TODO: lawyer to draft a data processing agreement, and say whether the terms are enough until it exists.
 5. `#roles`, The school decides. We process.: TODO: lawyer.
 6. `#why`, Why we use it: TODO: lawyer.
 7. `#basis`, Our legal basis: TODO: lawyer to state the bases under section 25 of the NDPA.
@@ -298,7 +298,6 @@ Filled in since: the company name and RC number (Classnode Edtech Limited, RC 99
 28. `#contact`, Contact us: TODO: registered address, for post.
 29. `#contact`, Contact us: TODO: Data Protection Officer, by name, or whether one is required.
 30. `#changes`, Changes to this notice: TODO: lawyer.
-31. `#changes`, Changes to this notice: TODO: date. Write "Last updated" in front of it.
 
 **Terms (`/terms/`)**
 
@@ -328,8 +327,7 @@ Filled in since: the company name and RC number (Classnode Edtech Limited, RC 99
 24. `#law`, The law that applies: TODO: lawyer.
 25. `#law`, The law that applies: TODO: lawyer to set what happens next, and where.
 26. `#law`, The law that applies: TODO: lawyer.
-27. `#law`, The law that applies: TODO: date. Write "Last updated" in front of it.
-28. `#contact`, Contact us: TODO: registered address, for post.
+27. `#contact`, Contact us: TODO: registered address, for post.
 
 ## The 150 KB budget
 

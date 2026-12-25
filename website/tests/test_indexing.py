@@ -12,9 +12,9 @@ checker, the CBT door `/sit/`, a demo school and a school's own website host. Ea
 says `noindex, nofollow` in a header, says it in the page too when it is a page,
 and is nowhere in the sitemap. A change that loses it on any of them fails here.
 
-The privacy notice and the terms are in neither list: they are `noindex` and out
-of the sitemap while the lawyer's wording is awaited (`website.views.LEGAL_IN_DRAFT`),
-and a test below holds them to that.
+The privacy notice and the terms are on the public list since 25 December 2026, the
+owner's decision. The switch that hides them (`website.views.LEGAL_IN_DRAFT`) is held
+by a test below.
 """
 
 import os
@@ -47,6 +47,8 @@ PUBLIC_NAMES = [
     "site-faq",
     "site-about",
     "site-facts",
+    "site-privacy",
+    "site-terms",
     "site-blog",
     "site-tools",
     "site-tool-class-position",
@@ -283,29 +285,21 @@ class ThePrivateListStaysShutTests(IndexingSetUp):
                 self.assertEqual(self.site(path).status_code, 404)
 
 
-class TheLegalPagesWaitForTheLawyerTests(IndexingSetUp):
-    """In neither list: noindex and out of the sitemap while `LEGAL_IN_DRAFT`, and in both once it is flipped."""
+class TheLegalPagesHaveASwitchTests(IndexingSetUp):
+    """Public like the rest (`PUBLIC_NAMES`), and out of search engines' reach while `LEGAL_IN_DRAFT` is set."""
 
-    def test_in_draft_they_are_noindex_and_not_in_the_sitemap(self):
-        listed = self.sitemap()
-        for path in ("/privacy/", "/terms/"):
-            with self.subTest(path=path):
-                response = self.site(path)
-                self.assertEqual(response.status_code, 200)
-                self.assertEqual(response["X-Robots-Tag"], NOINDEX)
-                self.assertEqual(ROBOTS_META.findall(response.content.decode()), [NOINDEX])
-                self.assertNotIn(f"https://{SITE}{path}", listed)
+    def test_set_they_are_noindex_and_not_in_the_sitemap(self):
         self.assertEqual(LEGAL_PAGES, {"site-privacy", "site-terms"})
-
-    def test_once_final_they_are_public_like_the_rest(self):
-        with mock.patch("website.views.LEGAL_IN_DRAFT", False):
+        self.assertLessEqual(LEGAL_PAGES, set(PUBLIC_NAMES))
+        with mock.patch("website.views.LEGAL_IN_DRAFT", True):
             listed = self.sitemap()
             for path in ("/privacy/", "/terms/"):
                 with self.subTest(path=path):
                     response = self.site(path)
-                    self.assertFalse(response.has_header("X-Robots-Tag"))
-                    self.assertEqual(ROBOTS_META.findall(response.content.decode()), [INDEX])
-                    self.assertIn(f"https://{SITE}{path}", listed)
+                    self.assertEqual(response.status_code, 200)
+                    self.assertEqual(response["X-Robots-Tag"], NOINDEX)
+                    self.assertEqual(ROBOTS_META.findall(response.content.decode()), [NOINDEX])
+                    self.assertNotIn(f"https://{SITE}{path}", listed)
 
 
 class TheControlsTests(IndexingSetUp):

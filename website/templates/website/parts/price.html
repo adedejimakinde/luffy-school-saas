@@ -1,4 +1,4 @@
-{% load static %}{% comment %}The pricing page's own part of a solution page: the two prices, what they come to for a school (the calculator, then a table for each), and everything in the price.{% endcomment %}
+{% load static %}{% comment %}The pricing page's own part of a solution page: the two prices, what they come to for a school (the calculator, then a table for each), and everything in the price: every live feature (`website.features`), under its group.{% endcomment %}
 <div class="wrap cost-page">
   <div class="price-card">
     <p class="price-label">The first term is free, then</p>
@@ -53,6 +53,8 @@
   </section>
   <section class="included-section" aria-labelledby="included-title">
     <h2 id="included-title">Everything in the price</h2>
+    <p class="cost-intro">Every feature here is in both prices, {{ price.both }}. None of them is an extra.</p>
+    <nav class="included-jump" aria-label="Features by group">{% for group in groups %}<a href="#group-{{ forloop.counter }}">{{ group.heading }}</a> {% endfor %}</nav>
     {% for group in groups %}
     <section class="included-group" aria-labelledby="group-{{ forloop.counter }}">
       <h3 id="group-{{ forloop.counter }}">{{ group.heading }}</h3>

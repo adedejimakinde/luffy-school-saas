@@ -4,13 +4,16 @@ The homepage's price card, the pricing page, the FAQ's feature answers and
 `/llms.txt` all read `GROUPS` and nothing else, so a feature is written once:
 a name, one plain line and, where there is more to say, a detail.
 
-**Only what is live.** A feature is added here the day it ships and not before.
-Nothing here is labelled "coming soon", and a test refuses the words anywhere on
-the public site. Custom domains and a school's own email domain are not built yet
-and are not listed (`docs/website.md`).
+**Only what is live.** A feature is added here the day a school can use it from its
+own pages, and not before. Nothing here is labelled "coming soon", and a test refuses
+the words anywhere on the public site. Custom domains and a school's own email domain
+are not built yet and are not listed, and neither is anything the code can do and no
+page of a school's can (`docs/website.md`, "The features").
 
 The homepage's price card keeps to the features marked `home`, so its list stays the
-length it was designed at; every other reader of the list has them all.
+length it was designed at, and the FAQ's one-paragraph answer to those marked `main`,
+so it can be read in one breath. Every other reader of the list has them all, the
+pricing page above all: it is where a school looks to see what the price covers.
 """
 
 from dataclasses import dataclass
@@ -26,6 +29,13 @@ class Feature:
     page: str = ""
     #: Whether the homepage's price card names it.
     home: bool = True
+    #: Whether "What does Classnode do" on `/faq/` names it (`website.views.faq_page`).
+    main: bool = True
+
+
+def _more(key, name, line, detail="", page=""):
+    """A feature for the full list alone: the price card and that answer leave it out."""
+    return Feature(key, name, line, detail, page, home=False, main=False)
 
 
 #: (heading, features). The headings are the pricing page's groups, in its order.
@@ -46,8 +56,33 @@ GROUPS = [
             "A preview stamp shows on every card until release. The master "
             "broadsheet opens on screen, as a PDF and in Excel.",
         ),
+        _more(
+            "broadsheets", "Broadsheets",
+            "Every student, subject, total, average and position in one table for each class, and a page that "
+            "compares your classes.",
+        ),
+        _more(
+            "grades", "Your own grades and positions",
+            "Set the letters, the mark each one starts from and its remark, and choose what position follows "
+            "a tie.",
+        ),
+        _more(
+            "remarks", "Remarks and ratings",
+            "The class teacher and the principal each write a remark, and you can switch on ratings for conduct "
+            "and skills.",
+        ),
+        _more(
+            "promotion", "End-of-year promotion",
+            "Each student's average for the year is set against your school's pass mark.",
+            "The principal decides who moves up, then every class moves in one step.",
+        ),
+        _more(
+            "ca-files", "National CA, WAEC CASS and NECO BECE sheets",
+            "Approved CA downloads in Excel or CSV for the national CA upload, after a check of what is missing.",
+            "CA over three years comes out as one sheet, for WAEC CASS or NECO BECE entry.",
+        ),
     ]),
-    ("Tests", [
+    ("Tests and homework", [
         Feature(
             "cbt", "CBT",
             "Computer-based tests, set by your teachers and marked by the computer.",
@@ -59,15 +94,38 @@ GROUPS = [
             "and results are released to students and parents. Teachers get item analysis.",
             page="site-cbt",
         ),
+        _more(
+            "question-banks", "Question banks",
+            "Questions are kept by subject and class, with pictures, maths and chemistry formulas.",
+            "Pick them for a test by hand, by topic or at random.",
+        ),
+        _more(
+            "invigilation", "Live invigilation",
+            "See who is writing, who is offline and how long each student has left.",
+            "Exam slips with each student's PIN print a class at a time.",
+        ),
+        _more(
+            "assignments", "Assignments",
+            "Teachers set work for a class, and students or their parents send in a photo, a PDF or a typed answer.",
+            "The teacher marks it on Classnode, returns it, and can send the marks into CA.",
+        ),
+        _more(
+            "notes", "Class notes",
+            "A teacher posts a note to a class, with files or pictures, for students and parents to read at home.",
+            "Nursery classes get home activities the same way.",
+        ),
     ]),
     ("Fees, registers and parents", [
         Feature(
             "fees-and-registers", "Fees, attendance and registers",
             "Each child has their own fee account, you see what is still owed, and class teachers "
             "take the register on their phones.",
-            "The register and score entry keep working when the network drops, and send when it "
-            "comes back.",
             page="site-fees",
+        ),
+        _more(
+            "billing", "Bills, discounts and receipts",
+            "Bill a whole class at once, give a discount child by child, and print or email a numbered receipt "
+            "for every payment.",
         ),
         Feature(
             "money-reports", "Income and expenses",
@@ -76,11 +134,27 @@ GROUPS = [
             "Reports download as CSV files, and the debtor list prints one class to a page.",
             page="site-accounting", home=False,
         ),
+        _more(
+            "daily-summary", "Daily money summary",
+            "An email each day, to the staff your school chooses, says what was collected and billed the day "
+            "before.",
+        ),
+        _more(
+            "absences", "Absences",
+            "A list shows who is away too often, by the limit your school sets.",
+            "Days present and absent are counted for the report card.",
+            page="site-attendance",
+        ),
         Feature(
             "parents", "Parents",
             "Parents see their children's released results and report cards online.",
             "A parent can also use the result checker, with the PIN on a paper slip.",
             page="site-school-result-checker",
+        ),
+        _more(
+            "emails", "Emails to parents",
+            "The receipt when a payment is recorded, and a message when a child is marked absent.",
+            "Your school switches each one on.",
         ),
         Feature(
             "file-share", "Files for staff and parents",
@@ -109,6 +183,26 @@ GROUPS = [
             "A class's cards print ten to an A4 sheet, front and back.",
             "A code on each card shows whether it is still valid.",
             page="site-id-cards", home=False,
+        ),
+        _more(
+            "records", "Class lists and student records",
+            "Bring in a class or the whole school from an Excel or CSV file, with every row checked first.",
+            "Each record holds the photo, guardians, date of birth and NIN, and a list shows what is missing.",
+        ),
+        _more(
+            "staff", "Staff, and who teaches what",
+            "Invite staff by email, or share one link and approve the teachers who join.",
+            "The principal says who teaches what, and teachers then enter scores for those classes only.",
+        ),
+        _more(
+            "dashboards", "A home page for each role",
+            "The principal opens on fees, attendance and results to approve, a teacher on their own class, and "
+            "the bursar on the money.",
+        ),
+        _more(
+            "setup", "Guided setup",
+            "Three steps make your term, classes and subjects, add your students and bring in your teachers.",
+            "A school on the Oyo State report card can load the state's calendar too.",
         ),
     ]),
     ("Your school, under its own name", [
@@ -145,9 +239,24 @@ GROUPS = [
             "fast", "Fast on slow networks and phones",
             "Pages are kept light, so they open quickly on a cheap phone and a slow connection.",
         ),
+        _more(
+            "offline", "Works when the network drops",
+            "The register and score entry keep working when the network drops, and send when it "
+            "comes back.",
+        ),
         Feature(
             "backups", "Nightly off-site backups",
             "The database is backed up every night, to a place away from the server.",
+        ),
+        _more(
+            "roles", "Each person sees only their own part",
+            "Teachers see nothing about fees, only the principal releases results, and a parent sees only "
+            "their own children.",
+        ),
+        _more(
+            "fee-log", "A record of every payment",
+            "A payment is never edited or deleted, only reversed with a reason, and the fee log keeps who "
+            "recorded it and when.",
         ),
     ]),
 ]
@@ -157,6 +266,9 @@ FEATURES = [feature for _, features in GROUPS for feature in features]
 
 #: The homepage's price card.
 HOME_FEATURES = [feature for feature in FEATURES if feature.home]
+
+#: What the FAQ's one-paragraph answer names.
+MAIN_FEATURES = [feature for feature in FEATURES if feature.main]
 
 _BY_KEY = {feature.key: feature for feature in FEATURES}
 

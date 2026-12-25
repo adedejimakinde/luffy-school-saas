@@ -37,7 +37,7 @@ from . import local
 from . import price
 from . import schema
 from . import tool_comments, tool_sheet
-from .features import FEATURES, HOME_FEATURES, feature, groups
+from .features import HOME_FEATURES, MAIN_FEATURES, feature, groups
 from practice import subjects as practice
 from .facts import sections as facts_sections
 from .forms import STATES_OTHER, STATES_SERVED, DemoRequestForm, QuoteRequestForm
@@ -86,7 +86,7 @@ _PAGES = {
     "site-terms": (
         "Terms of use: Classnode",
         "The terms for schools using Classnode: what the service does, signing in, fees, "
-        "the school's data, our responsibility and ending the service.",
+        "our price, the school's data and ending the service.",
     ),
     "site-blog": (
         "Classnode blog: results, fees and registers",
@@ -197,7 +197,7 @@ def faq_page():
     results, cards, cbt = feature("results"), feature("report-cards"), feature("cbt")
     parents, backups, fast = feature("parents"), feature("backups"), feature("fast")
     portal, app, site = feature("portal"), feature("app"), feature("school-website")
-    names = [f.name if f.name.isupper() else f.name[0].lower() + f.name[1:] for f in FEATURES]
+    names = [f.name if f.name.isupper() else f.name[0].lower() + f.name[1:] for f in MAIN_FEATURES]
     # Three short sentences, so none runs on.
     third = -(-len(names) // 3)
     listed = [", ".join(names[at:at + third]) for at in range(0, len(names), third)]
@@ -223,7 +223,7 @@ def faq_page():
          "If you would like to see it first, book a demo and we will call you within two working days."),
         ("Does it work on weak networks and cheap phones?",
          _text("Yes.", fast.line, "Classnode works in the browser on the phones your teachers already "
-               "carry, and nothing needs installing.", feature("fees-and-registers").detail)),
+               "carry, and nothing needs installing.", feature("offline").line)),
         ("Can parents check results on their phones?",
          _text("Yes.", parents.line, parents.detail, "Parents see a result only after you have "
                "approved the class and released it.")),
@@ -350,13 +350,12 @@ MAIN_PAGES = (
 )
 
 
-#: Whether the privacy notice and the terms are still waiting for the lawyer's
-#: wording. While they are, each says so in one line at the top, asks search
-#: engines not to index it (the page and the `X-Robots-Tag` header, which says
-#: it for a reader that is not a browser), and is left out of the sitemap. Flip
-#: it to `False` when the lawyer's version is in: the line goes, the pages
-#: become indexable and the sitemap lists them again. `docs/handover.md`.
-LEGAL_IN_DRAFT = True
+#: Whether the privacy notice and the terms are kept from search engines. `False` since
+#: 25 December 2026, the owner's decision: both are public pages like the rest, while the
+#: lawyer's notes in them stay open (`docs/handover.md`) and unseen. Set to `True`, each asks
+#: not to be indexed (the page and the `X-Robots-Tag` header, which says it for a reader that
+#: is not a browser), and is left out of the sitemap, `/llms.txt` and `/llms-full.txt`.
+LEGAL_IN_DRAFT = False
 
 #: The routes of the pages `LEGAL_IN_DRAFT` governs.
 LEGAL_PAGES = frozenset({"site-privacy", "site-terms"})
@@ -380,16 +379,17 @@ def _without_todo_notes(page):
     return _EMPTY_SECTION.sub("", page)
 
 
-#: When the terms were last changed, as the page prints it. Change it with the wording.
+#: When each legal page was last changed, as the page prints it. Change it with the wording.
 TERMS_UPDATED = "24 December 2026"
+PRIVACY_UPDATED = "25 December 2026"
 
 
 def legal_page(request, template):
-    """A legal page: its TODO notes only where the setting asks, and a draft's marks while it is one."""
+    """A legal page: its TODO notes only where the setting asks, and closed to search engines while it is a draft."""
     response = site_page(
         request,
         template,
-        {"indexable": not LEGAL_IN_DRAFT, "legal_draft": LEGAL_IN_DRAFT, "terms_updated": TERMS_UPDATED,
+        {"indexable": not LEGAL_IN_DRAFT, "terms_updated": TERMS_UPDATED, "privacy_updated": PRIVACY_UPDATED,
          "stylesheets": READER},
     )
     if not settings.SHOW_LEGAL_TODOS:
@@ -704,8 +704,8 @@ LASTMOD = {
     "site-home": "2026-12-24",
     "site-faq": "2026-12-24",
     "site-about": "2026-12-11",
-    "site-facts": "2026-12-24",
-    "site-privacy": "2026-11-30",
+    "site-facts": "2026-12-25",
+    "site-privacy": "2026-12-25",
     "site-terms": "2026-12-24",
     "site-blog": "2026-12-11",
     "site-tools": "2026-12-24",
@@ -716,7 +716,7 @@ LASTMOD = {
     "site-cbt-practice": "2026-12-11",
     "site-cbt-practice-mock": "2026-12-11",
     **{subject.route: "2026-12-11" for subject in practice.SUBJECTS},
-    "site-pricing": "2026-12-24",
+    "site-pricing": "2026-12-25",
     "site-result-computation": "2026-12-24",
     "site-cbt": "2026-12-24",
     "site-school-result-checker": "2026-12-24",

@@ -177,9 +177,12 @@ to action, and the footer.
   the school's written permission, and is empty until then.
 - **TODO notes** on the privacy notice and the terms are drawn only when `SHOW_LEGAL_TODOS` is on (off by
   default; on with `DJANGO_DEBUG=1` and in the legal tests). Every open one is listed in `docs/handover.md`.
-  While `website.views.LEGAL_IN_DRAFT` is set, the two pages say so in one line at the top, are `noindex`
-  and are not in the sitemap; `website/tests/test_legal.py` holds all three, and that no page the site serves
-  has "TODO" in it.
+  The two pages are public like the rest: search engines may index them, and neither says to a reader that
+  it is waiting for a lawyer (the owner's decisions, 25 December 2026). `website.views.LEGAL_IN_DRAFT` hides
+  both again if that is ever wanted. Each prints the date it was last changed. **The privacy notice names
+  what the product records**: a feature that keeps something new about a person adds its line there in the
+  same change. `website/tests/test_legal.py` holds all of it, and that no page the site serves has "TODO"
+  in it.
 - **The header is sticky.** It stays at the top while the page scrolls and
   takes its own 72px in the flow (`--head`), in the top band's colour, so the
   band runs on under it and it never covers the page: the hero's and a legal
@@ -456,6 +459,12 @@ comments (`docs/website-tools.md`).
   is `hidden` until the script runs, so without JavaScript the tables are the
   page. Its styles are `static/website/cost.css`, loaded on this page alone. Under 640px each
   row is three short lines.
+- **"Everything in the price"** is the whole feature list, in its groups. From 700px it is two
+  to a line on one grid, so the hairlines run straight across, and in a group with an odd number the
+  first takes a line to itself. From 1000px each group's name stands beside its features and stays in
+  sight; under that a row of links at the top goes to each group, because on a phone the list is long.
+  Each tick draws itself as its own line comes up the screen (a scroll timeline; without one, or
+  under reduced motion, it is simply there).
 
 ## Ibadan and Oyo State
 
@@ -691,13 +700,28 @@ curl -sI https://app.classnode.co/sign-in/  | grep -iE '^(HTTP|location)'  # unc
 one plain line, where there is more to say a detail, and the solution page that
 says the rest (`page`). The homepage's price card, the pricing page (`/pricing/`,
 in the file's groups), the FAQ's feature answers, `/facts/` and `/llms.txt` all
-read it, so none can say what another does not. The homepage's card keeps to the
-features marked `home`, so its length does not change; the pricing page has them
-all. It lists only what is live (checked against `main` on 24 December 2026):
-results, report cards, CBT, fees, attendance and registers, income and expenses,
-parents, files for staff and parents, online admissions, the timetable, student ID
-cards, the school's own portal, the installable app, the school website, nursery
-and primary beside secondary, speed on slow networks and nightly off-site backups.
+read it, so none can say what another does not. Two short lists leave most of it out:
+the homepage's card keeps to the features marked `home`, so its length does not change,
+and the FAQ's "What does Classnode do?" to those marked `main`, so it is one paragraph.
+**The pricing page has every one**, 36 on 25 December 2026, because it is where a school
+looks to see whether what it needs is in the price. The list says at its head that all of
+it is in both prices and none of it is an extra.
+
+**Live means a school can use it from a page of its own**, not that the code can do it.
+`WHERE` in `website/tests/test_claims.py` names the page for each, and a feature with none
+is not added. Checked against `main` on 25 December 2026 and left out for that reason:
+
+- holding a released report card while fees are owed (`results/withholding.py`): no page
+  switches it on, and none holds a card;
+- fee reminders, and "Tell families" that results are out (`NoticeSettings.fee_reminders`
+  and `result_notices`): the pages that send them are there, and no page switches either on;
+- a corrected copy of a released card (`results/revision.py`): no page issues one;
+- a bank account number for each child: Paystack is in test mode (`fees/paystack.py`
+  refuses a live key);
+- the OGSERA file (`/ogsera/`), which has not been tried on a real one.
+
+Give any of them its page, or its live key, and it joins the list in the same change.
+
 There is no "coming soon" label and no setting for
 one (the `COMING_SOON_*` settings and the premium add-on are gone). Not built,
 so never mentioned on a public page as a feature: news posts, custom
@@ -830,7 +854,7 @@ The site is the only thing on the platform a search engine is asked to index.
   support phone, LinkedIn, Google Business Profile, from the contact settings).
   It is served as `text/markdown`, public and cached for an hour. Nothing in it is
   typed twice, so it follows the pricing page. The privacy notice and the terms
-  join it, last, when `LEGAL_IN_DRAFT` goes, as they join the sitemap. It is the
+  are listed last. It is the
   site host's alone (the portal and every school host answer it with their usual
   noindex 404).
 - **`/llms-full.txt`** is the plain text of every public page and the newest 50

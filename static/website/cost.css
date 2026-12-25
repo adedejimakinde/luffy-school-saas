@@ -72,17 +72,36 @@
   .cost-table thead th { padding: 0 12px 16px; font-size: 1.0625rem; }
 }
 
-/* Everything in the price: a group's name, and its features beside it. */
-.included-group { padding-top: 28px; }
+/* Everything in the price: a group's name, and its features under it, or beside it on a desk. Two to a line
+   where there is room, on one row of the grid, so the hairline above them runs straight across. In a group
+   with an odd number the first feature has a line to itself, and no line is left half empty. */
+.included-section > .cost-intro { max-width: 42em; text-wrap: pretty; }
+.included-jump { display: flex; flex-wrap: wrap; gap: 0 24px; margin: 12px 0 0; }
+.included-jump a { display: inline-flex; align-items: center; min-height: 44px; text-decoration-color: var(--t3); }
+.included-group { padding-top: 36px; }
 .included-group h3 { margin: 0 0 16px; }
 .included-group .ticks { margin: 0; }
 .included-group .ticks span { color: var(--soft); font-size: clamp(1rem, 0.95rem + 0.25vw, 1.0625rem); line-height: 1.55; }
 .included-group b { color: var(--text); }
-@media (min-width: 900px) {
-  .included-section > h2 { margin-bottom: 40px; }
-  .included-group { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 72px; padding: 0; border-top: 1px solid var(--hair); }
-  .included-group h3 { position: sticky; top: 112px; align-self: start; margin: 0; padding: 18px 0; }
-  .included-group .ticks { border-top: 0; }
-  .included-group .ticks li { padding: 18px 0; }
-  .included-group .ticks li:last-child { border-bottom: 0; }
+@media (min-width: 700px) {
+  .included-group .ticks { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 48px; border-top: 0; }
+  .included-group .ticks li { padding: 18px 0 24px; border-top: 1px solid var(--hair); border-bottom: 0; }
+  .included-group .ticks li:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
+  .included-group .ticks li:first-child:nth-last-child(odd) span { max-width: 42em; }
 }
+@media (min-width: 1000px) {
+  /* The name beside its features stays in sight, so the links to each group are not needed. */
+  .included-jump { display: none; }
+  .included-group { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 9fr); gap: 48px; margin-top: 32px; padding: 0; border-top: 1px solid var(--hair); }
+  .included-group h3 { position: sticky; top: var(--head); align-self: start; margin: 0; padding: 18px 0; }
+  .included-group .ticks li:is(:first-child, :first-child:nth-last-child(even) + li) { border-top-color: transparent; }
+}
+/* Each tick draws itself as its own line comes up the screen, not as the list does: the lists are long. */
+@media (prefers-reduced-motion: no-preference) {
+  .included-group .ticks:is(.armed, .play) path { stroke-dasharray: none; stroke-dashoffset: 0; transition: none; }
+  @supports (animation-timeline: view()) {
+    .included-group .ticks li { view-timeline: --tick block; }
+    .included-group .ticks:is(.ticks, .armed, .play) path { stroke-dasharray: 1 2; animation: tick-in linear both; animation-timeline: --tick; animation-range: cover 6% cover 24%; }
+  }
+}
+@keyframes tick-in { from { stroke-dashoffset: 1.02; } to { stroke-dashoffset: 0; } }

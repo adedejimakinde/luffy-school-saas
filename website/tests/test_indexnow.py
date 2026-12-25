@@ -206,7 +206,8 @@ class TheCommandTests(BlogSetUp):
         sent, _ = self.run_command("--all")
         self.assertIn(f"https://{SITE}/blog/a-live-post/", sent[0])
         self.assertIn(f"https://{SITE}/pricing/", sent[0])
-        self.assertNotIn("/privacy/", " ".join(sent[0]))
+        self.assertIn(f"https://{SITE}/privacy/", sent[0])
+        self.assertIn(f"https://{SITE}/terms/", sent[0])
 
     def test_named_addresses_are_sent_and_private_ones_are_not(self):
         sent, _ = self.run_command(f"https://{SITE}/faq/", f"https://{PORTAL}/sign-in/")

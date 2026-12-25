@@ -33,7 +33,7 @@ from website.crawlers import CLOSED_ROBOTS, ICONS, NOINDEX, SCHOOL_ROBOTS
 from website.tests.test_homepage import BARE, PORTAL, SITE, SiteSetUp, words
 from website.schema import LOGO
 from website.tools import CALCULATOR_TITLE_MAX, SHUFFLER_TITLE_MAX
-from website.views import FAQ, LEGAL_PAGES, pages
+from website.views import FAQ, pages
 
 #: Each page's title and description at the setting's price.
 PAGES = pages()
@@ -49,9 +49,9 @@ NOT_IN_EVERY_FOOTER = {"site-tool-class-position", "site-tool-exam-paper-shuffle
 
 SCHOOL = "sunrise-school.classnode.testserver"
 PAGE_PATHS = {name: reverse(name, urlconf=settings.SITE_URLCONF) for name in PAGES}
-#: The pages the sitemap lists and search engines may index: not the privacy
-#: notice and the terms while they wait for the lawyer (`website.views.LEGAL_IN_DRAFT`).
-INDEXED_PATHS = {name: path for name, path in PAGE_PATHS.items() if name not in LEGAL_PAGES}
+#: The pages the sitemap lists and search engines may index: every one, the privacy notice and
+#: the terms among them since 25 December 2026 (`website.views.LEGAL_IN_DRAFT`).
+INDEXED_PATHS = dict(PAGE_PATHS)
 ROBOTS_META = re.compile(r'<meta name="robots" content="([^"]*)">')
 DASHES = re.compile("[\u2013\u2014]")
 
@@ -374,7 +374,7 @@ class TheStructuredDataTests(SiteSetUp):
         for path in ("/privacy/", "/terms/"):
             page = self.get(path).content.decode()
             self.assertEqual([i["@type"] for i in structured(page)["@graph"]],
-                             ["Organization", "WebSite", "SoftwareApplication"])
+                             ["Organization", "WebSite", "SoftwareApplication", "BreadcrumbList"])
 
 
 class ThePagesReadInOrderTests(SiteSetUp):
