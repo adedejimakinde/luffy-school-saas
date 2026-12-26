@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 
 import { mount, busValues, routeValues } from "../../static/transport/app.js";
 import { newKey } from "../../static/transport/api.js";
-import { riders } from "../../static/transport/states.js";
+import { clock, riders } from "../../static/transport/states.js";
 import { creditOf, koboFrom, missing, newTotal } from "../../static/transport/forms.js";
 import { mount as mountFamily } from "../../static/transport-family/app.js";
 import { forgetToken } from "../../static/web/http.js";
@@ -270,4 +270,8 @@ test("a route whose riders are all in another section says so, and never that no
     assert.match(shown(0), /Nobody is on this route yet\./);
     assert.doesNotMatch(shown(0), /another section/);
   }
+});
+
+test("times are written as the bus list writes them", () => {
+  assert.deepEqual(["06:30", "15:40", "12:05", "00:10", "11:59"].map(clock), ["6:30 AM", "3:40 PM", "12:05 PM", "12:10 AM", "11:59 AM"]);
 });

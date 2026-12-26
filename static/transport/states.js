@@ -25,6 +25,9 @@ export function refusal(step, { portal = "" } = {}) {
 
 export const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
+/** "15:40" as the bus list and the parents' page write it: "3:40 PM". */
+export const clock = (at) => `${Number(at.slice(0, 2)) % 12 || 12}:${at.slice(3, 5)} ${at < "12" ? "AM" : "PM"}`;
+
 export function note({ note: said = "", warning = "", problem = "" } = {}) {
   return [
     problem ? `<p class="msg" role="alert"><span class="label label-stop">Not done</span>${esc(problem)}</p>` : "",
@@ -56,7 +59,7 @@ function routeCard(route, may) {
     `<li class="card" data-route="${esc(route.id)}"><div class="card-head"><h3>${esc(route.name)}</h3>${route.in_use ? "" : '<span class="pill">Not in use</span>'}</div>`,
     `<p>${esc(route.bus)}. ${count(route.riders, "rider")}.${may ? ` ${naira(route.one_way_kobo)} one way, ${naira(route.both_ways_kobo)} both ways, for the term.` : ""}</p>`,
     `<ol class="stops">${route.stops.map((s) =>
-      `<li><b>${esc(s.name)}</b>${s.landmark ? `, ${esc(s.landmark)}` : ""} <span class="quiet">${esc(s.morning_at)} and ${esc(s.afternoon_at)}, ${count(s.riders, "rider")}</span></li>`).join("")}</ol>`,
+      `<li><b>${esc(s.name)}</b>${s.landmark ? `, ${esc(s.landmark)}` : ""} <span class="quiet">${esc(clock(s.morning_at))} and ${esc(clock(s.afternoon_at))}, ${count(s.riders, "rider")}</span></li>`).join("")}</ol>`,
     `<p class="actions">${button("riders", "Who rides", { id: route.id })}${may ? button("route", "Change", { id: route.id }) : ""}</p></li>`,
   ].join("");
 }

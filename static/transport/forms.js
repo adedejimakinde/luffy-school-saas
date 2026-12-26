@@ -6,7 +6,7 @@
 
 import { balanceWords, naira } from "../fees/money.js";
 import { esc } from "../web/html.js";
-import { back, note } from "./states.js";
+import { back, clock, note } from "./states.js";
 
 /** "16,154" or "₦16154.50" as kobo; null for anything that is not an amount above nothing. */
 export function koboFrom(typed) {
@@ -118,7 +118,7 @@ export function place({ data, form, ...said }) {
     ].join(""),
     `<label class="field">Route <select id="f-routeId" data-field="routeId" data-again>${options(routes.map((r) => [r.id, r.name]), form.routeId, "Choose a route")}</select></label>`,
     route ? `<label class="field">Stop <select id="f-stopId" data-field="stopId" data-again>${options(route.stops.map((s) =>
-      [s.id, `${s.name}, ${s.morning_at} and ${s.afternoon_at}`]), form.stopId, "Choose a stop")}</select></label>` : "",
+      [s.id, `${s.name}, ${clock(s.morning_at)} and ${clock(s.afternoon_at)}`]), form.stopId, "Choose a stop")}</select></label>` : "",
     `<fieldset class="how"><legend>When do they ride?</legend>${tick("morning", "Morning", form.morning, " data-again")}${tick("afternoon", "Afternoon", form.afternoon, " data-again")}</fieldset>`,
     `<label class="field">From <input type="date" id="f-day" data-field="day" data-again value="${esc(form.day)}" min="${esc(data.term.starts_on)}" max="${esc(data.term.ends_on)}" required></label>`,
     plan ? bill(plan, form.credit, form.charge) : "",
