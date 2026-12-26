@@ -5,8 +5,9 @@ fee on each rider's bill, a printed list for each bus, and an optional boarding 
 the attendant's phone. The app will be `transport`, a school's own (in `TENANT_APPS`), so
 every row is in the schema of the school it belongs to.
 
-Status: **the design, written before the code. Nothing here is built yet.** One rule is
-still to be decided by the owner: see "To decide", below.
+Status: **the design, written before the code.** The one rule it left open, what a move in
+the middle of a term adds to the bill, was decided by the owner on 26 December 2026: see
+"Moving or removing a pupil", below.
 
 ## What was here before
 
@@ -47,8 +48,8 @@ People are bare ids (`docs/tenancy.md`, option 2). Money is whole kobo.
 | `Bus` | bus | name, plate number, seats, driver's name and phone, attendant (a staff membership, optional), in use or not |
 | `Route` | route | name, bus, one-way fee, both-ways fee, in use or not |
 | `Stop` | stop on a route | name, landmark, morning pickup time, afternoon drop time, position |
-| `Rider` | pupil's place on a route, for one term | pupil, term, stop, morning, afternoon, start date, last day (empty while they ride) |
-| `RiderCharge` | place that was charged | the place, the ledger entry, the kind of fee (one-way or both ways) |
+| `Rider` | pupil's place on a route, for one term | pupil, term, stop, morning, afternoon, start date, the day it stopped (empty while they ride; they do not ride that day) |
+| `RiderCharge` | place that was charged | the place, the ledger entry, the kind of fee (one-way or both ways), the fee for the full term on that day |
 | `RiderCredit` | credit given when a place ended | the place, the ledger entry |
 | `Boarding` | pupil, day and direction | boarded and dropped, each with when and by whom |
 
@@ -76,7 +77,8 @@ runs in one morning is counted as one, so the warning can come early for such a 
 - Assigning a pupil posts one charge for the term through `fees.services.charge()`. The
   narration is copied when it is posted ("School bus: Panseke route, both ways"), so
   renaming a route changes no bill.
-- The full term's fee is charged whatever the start date. Nothing is worked out by the day.
+- The full term's fee is charged for a pupil's first place in a term, whatever the start
+  date. Nothing is worked out by the day.
 - **Once, however many times it is saved.** The place and its charge are written in one
   transaction, a place has at most one charge (`RiderCharge` is one to one with both the
   place and the ledger entry), and saving the same place again finds the one that is there.
@@ -94,29 +96,46 @@ every bus rider without their tuition. `charge()` with no line is the ledger's o
 bill one child, and the class's bill takes no notice of it. A test will hold that a rider is
 still charged their class's bill.
 
-### Removing or moving a pupil
+### Moving or removing a pupil
 
-- Nothing is reversed and nothing is deleted.
-- The bursar or administrator must choose, with nothing chosen for them:
-  - **keep the charge**, or
-  - **add a credit**, with an amount and a reason, posted by `fees.services.discount_once()`.
-    It cannot be more than that place's charge, less credits already given on it.
+**Nothing is reversed and nothing is deleted.** The new route's fee is its own charge, in
+full unless the bursar says otherwise, and the old route's charge stays unless the bursar
+credits some or all of it. Decided by the owner on 26 December 2026.
+
+One form does it. Before anything is saved it shows, worked out by the server:
+
+| | What the bursar may do with it |
+| --- | --- |
+| **Suggested credit** for the old route, by the weeks of term left | use it, give another amount, or keep the charge with no credit |
+| **Suggested charge** for the new route, the same way | use it, give another amount, or charge the fee in full |
+| What the family owes now, and **what they will owe** with the choices made | read it before saving |
+
+- **Nothing changes the bill until it is saved.** The form asks the server for the figures
+  and writes nothing.
+- Neither choice is made for the bursar. A save without them is refused.
+- **Any credit needs a reason**, and cannot be more than that place's charge less the
+  credits already given on it. It is posted by `fees.services.discount_once()`.
+- A new charge is above zero and not more than the new route's fee.
+- If the family's balance has changed since the form was shown (a payment came in), the save
+  is refused and the form shows the new figures, so nobody saves a total they did not see.
+- Taking a pupil off a route altogether asks for the credit half only.
+- A pupil put back on a route in the same term is asked for the charge half, because they
+  have been charged once already. A pupil's **first** place in a term is always the full fee.
 - Changing only the stop, on the same route and in the same direction, charges nothing and
   asks nothing.
 
-### To decide
+**The weeks.** A term's weeks are its days divided by seven, rounded up. The weeks gone are
+the whole weeks from the first day of term to the day of the move. The weeks left are the
+rest. A move in the seventh week of thirteen has six weeks gone and seven left:
 
-**When a pupil moves in the middle of a term to a route or direction with another fee, what
-is added to the bill?** Not decided. For a pupil billed N30,000 for Route A who moves to
-Route B, at N40,000:
+| | Fee for the term | Suggested |
+| --- | --- | --- |
+| Credit for the old route | N30,000 | 7/13, N16,154 |
+| Charge for the new route | N40,000 | 7/13, N21,538 |
 
-| | Added | Owed if the old charge is kept | Owed if N30,000 is credited |
-| --- | --- | --- | --- |
-| **1. The new fee in full** (suggested) | N40,000 | N70,000 | N40,000 |
-| **2. Only the difference** | N10,000 | N40,000 | N10,000 |
-| **3. The bursar picks 1 or 2 each time** | either | either | either |
-
-The same answer settles a pupil who is taken off a route and put back in the same term.
+Both are rounded to the nearest naira. The credit is worked out from the fee for the full
+term as it was when the pupil was put on the route, not from what they were charged for part
+of a term, and never comes to more than what is left of the charge.
 
 ## The bus list
 
@@ -196,7 +215,8 @@ A school setting, off by default.
 - A new "attendant" or "driver" role, and any sign-in for a driver.
 - A driver's licence, ID number or documents; fuel, repairs and mileage (an expense is
   recorded in `/money/`).
-- Fees worked out by the day or the distance.
+- Fees worked out by the day or the distance. The weeks in "Moving or removing a pupil" are a
+  suggestion a person accepts, never a charge the system makes.
 - Copying riders from one term to the next. A place is for one term.
 - Pupils seeing their own route.
 - More than one current place for a pupil, such as one route in the morning and another in
