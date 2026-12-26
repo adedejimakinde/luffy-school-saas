@@ -1,12 +1,14 @@
 """Who sees what in school transport, asked of the real routes. Two schools in every test."""
 
 import uuid
+from datetime import timedelta
+from unittest import mock
 
 from accounts.models import Membership, MembershipStatus, Role
 from audit.models import Change
 from schools.models import School
 from schools.tests.tenants import connected_to
-from transport import fleet
+from transport import fleet, places
 from transport.models import Boarding, Rider
 from transport.places import FULL, KEEP, Choice
 
@@ -221,6 +223,19 @@ class AParentTests(base.TransportSetUp):
         theirs = self.body("get", "family/", self.their_parent, school=self.grace)
         self.assertEqual([(c["name"], c["ride"]["stop"]) for c in theirs["children"]], [("Ngozi Ade", "Their Gate")])
         self.assertIsNone(self.body("get", "family/", self.chidi_mother)["children"][0]["ride"])
+
+    def test_shown_before_the_first_day_and_in_the_holiday_until_the_next_term(self):
+        """The place in the school's current term, though nobody rides that day; never one that ended."""
+        with connected_to(self.stmarys):
+            [bolas] = Rider.objects.filter(student_membership_id=self.bola.pk)
+            places.end_as(self.bursar, self.stmarys, bolas.pk, day=TODAY, credit=Choice(KEEP), form_key=uuid.uuid4())
+        for day in (base.STARTS - timedelta(days=3), base.ENDS + timedelta(days=5)):
+            with self.subTest(day=day), mock.patch("django.utils.timezone.localdate", return_value=day):
+                stops = [
+                    self.body("get", "family/", user, school=school)["children"][0]["ride"]
+                    for user, school in ((self.ada_mother, self.stmarys), (self.their_parent, self.grace), (self.bola_father, self.stmarys))
+                ]
+                self.assertEqual([ride and ride["stop"] for ride in stops], ["Panseke Junction", "Their Gate", None])
 
     def test_never_the_driver_until_the_school_switches_it_on(self):
         for user, school, by, driver in (

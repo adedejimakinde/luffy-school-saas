@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 
 import { mount, busValues, routeValues } from "../../static/transport/app.js";
 import { newKey } from "../../static/transport/api.js";
+import { riders } from "../../static/transport/states.js";
 import { creditOf, koboFrom, missing, newTotal } from "../../static/transport/forms.js";
 import { mount as mountFamily } from "../../static/transport-family/app.js";
 import { forgetToken } from "../../static/web/http.js";
@@ -259,5 +260,14 @@ test("a parent sees their child's bus and the school's number, and the driver on
     assert.match(shown, /Driver: <b>Baba Sule, <a href="tel:08031"/);
     assert.match(await show(404, {}), /There is nothing to show here/);
     assert.match(await show(401, {}), /Please sign in/);
+  }
+});
+
+test("a route whose riders are all in another section says so, and never that nobody rides", () => {
+  for (const bus of ["Bus 1", "Their bus"]) {
+    const shown = (elsewhere) => riders({ data: { may_change: true }, route: { name: "Panseke route", bus }, found: { riders: [], elsewhere } });
+    assert.match(shown(3), /Nobody in this section is on this route\.[\s\S]*3 more riders are in another section/);
+    assert.match(shown(0), /Nobody is on this route yet\./);
+    assert.doesNotMatch(shown(0), /another section/);
   }
 });

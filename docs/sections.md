@@ -180,6 +180,7 @@ asks for a register and not for marks.
 | Shared files (`docs/file-share.md`) | yes | yes | yes | yes |
 | Notes (`docs/assignments.md`) | yes, and home activities | yes | yes | yes |
 | Assignments, with marks that can go into CA | no | yes | yes | yes |
+| School transport (`docs/transport.md`) | yes | yes | yes | yes |
 
 ## Who sees what
 

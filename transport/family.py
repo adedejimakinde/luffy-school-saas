@@ -18,8 +18,8 @@ from .models import Rider
 def children_on_buses(actor, school) -> list:
     """`[(child, class group or None, Rider or None)]`, or [] for anybody with no child here.
 
-    The place is the one they ride today; before term starts, or before their first day, the
-    one that is coming.
+    The place is the one they ride today; else the one they have in the school's current term,
+    so it shows before their first day, and in the holiday until the next term is set.
     """
     if not access.is_on(school):
         return []
@@ -28,11 +28,8 @@ def children_on_buses(actor, school) -> list:
         return []
     term, today = current_term(), timezone.localdate()
     mine = [child.pk for child, _group in children]
-    coming = Rider.objects.filter(term=term, ended_on__isnull=True, starts_on__gt=today)
-    if today > term.ends_on:
-        coming = Rider.objects.none()
     places = {}
-    for rows in (coming, riding_on(term, today)):
+    for rows in (Rider.objects.filter(term=term, ended_on__isnull=True), riding_on(term, today)):
         for place in rows.filter(student_membership_id__in=mine).select_related("stop__route__bus"):
             places[place.student_membership_id] = place
     return [(child, group, places.get(child.pk)) for child, group in children]

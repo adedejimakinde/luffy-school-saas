@@ -2,12 +2,12 @@
 
 Routes and their stops, the school's buses, which pupils ride which bus, the transport
 fee on each rider's bill, a printed list for each bus, and an optional boarding check on
-the attendant's phone. The app will be `transport`, a school's own (in `TENANT_APPS`), so
+the attendant's phone. The app is `transport`, a school's own (in `TENANT_APPS`), so
 every row is in the schema of the school it belongs to.
 
-Status: **the design, written before the code.** The one rule it left open, what a move in
-the middle of a term adds to the bill, was decided by the owner on 26 December 2026: see
-"Moving or removing a pupil", below.
+Status: **built.** This was written before the code; the one rule it left open, what a move
+in the middle of a term adds to the bill, was decided by the owner on 26 December 2026: see
+"Moving or removing a pupil", below. "Controls", at the end, says how each rule was proved.
 
 ## What was here before
 
@@ -15,8 +15,8 @@ Checked on 26 December 2026 against `main` at `715b129`, with no pull request op
 
 - **No** routes, buses or riders anywhere. "Transport" is only a name in the list of
   expense categories (`money/migrations/0003`), for what the school spends.
-- `website/landing_school.py` tells schools that Classnode has no school bus records. That
-  sentence changes in the same pull request that ships this.
+- `website/landing_school.py` told schools that Classnode has no school bus records. The
+  sentence went in the pull request that shipped this.
 
 | | What it is | What this reuses |
 | --- | --- | --- |
@@ -32,7 +32,7 @@ Checked on 26 December 2026 against `main` at `715b129`, with no pull request op
 
 - **Off by default** (`schools.School.transport_on`). It is on the school's shared row, as
   `sections` is, so the menu knows without one more query on every page.
-- Only the **administrator** switches it, from Setup. Each switch is a row in the audit trail.
+- Only the **administrator** switches it, from Setup (`/setup/transport/`). Each switch is a row in the audit trail.
 - While it is off, every page and route of it answers "not here" to everybody, and the menu
   and the parents' pages do not name it.
 - Switching it off deletes nothing. Charges already on a bill stay. Switched on again,
@@ -93,7 +93,7 @@ A bill line belongs to a class: applying the bill charges **everybody** in it. A
 who holds a charge naming a line of some other bill is skipped by their own class's bill
 (`AppliedSummary.billed_elsewhere`), so a "transport bill" made of such lines would leave
 every bus rider without their tuition. `charge()` with no line is the ledger's own way to
-bill one child, and the class's bill takes no notice of it. A test will hold that a rider is
+bill one child, and the class's bill takes no notice of it. A test holds that a rider is
 still charged their class's bill.
 
 ### Moving or removing a pupil
@@ -113,9 +113,12 @@ One form does it. Before anything is saved it shows, worked out by the server:
 - **Nothing changes the bill until it is saved.** The form asks the server for the figures
   and writes nothing.
 - Neither choice is made for the bursar. A save without them is refused.
-- **Any credit needs a reason**, and cannot be more than that place's charge less the
-  credits already given on it. It is posted by `fees.services.discount_once()`.
+- **Any credit needs a reason**, and cannot be more than what is left of that place's charge
+  (nothing, once the bursar has reversed it in the fee book). A place ends once, so it has at
+  most one credit from here. It is posted by `fees.services.discount_once()`.
 - A new charge is above zero and not more than the new route's fee.
+- "What they owe" is the pupil's own account, as the fee book keeps it: a brother or sister
+  has an account of their own.
 - If the family's balance has changed since the form was shown (a payment came in), the save
   is refused and the form shows the new figures, so nobody saves a total they did not see.
 - Taking a pupil off a route altogether asks for the credit half only.
@@ -163,16 +166,19 @@ A school setting, off by default.
   by the service worker, the list from a copy on the phone, and the ticks wait in an outbox
   under the name of the person who made them. Each send carries a key, and `SyncReceipt`
   makes a second arrival of the same send do nothing.
-- Only the ticks the attendant changed are sent, compared with what the screen first
-  showed. A tick has two values, so two people cannot leave a conflict: whatever one of them
+- Only the ticks the attendant changed are sent, each with the time it was tapped. A tick has two values, so two people cannot leave a conflict: whatever one of them
   changed is either already so or becomes so.
 - The page's frame names nobody, as the register's does, because it is kept on the phone.
 - **Marked present, not boarded.** On the afternoon list, a pupil the day's register has
-  present and who is not ticked Boarded is named at the top, under "Check before the bus
+  present and who is not ticked Boarded is named at the top, under "Before the bus
   leaves", until they are ticked. It is worked out on the phone, so it also works with no
   connection, from the register as it was when the list was last fetched, and the page says
-  when that was. A pupil with no register that day is not flagged and is shown as "no
-  register yet", never as absent.
+  when that was. A pupil with no register that day is not flagged: the page says there is no
+  register for them yet, and never calls them absent.
+- A page left open overnight files nothing under yesterday: the first tap brings up today's
+  list. With no connection, yesterday's copy opens as today's names with nobody ticked.
+- A pupil who has been moved off the bus since the list was drawn has nothing written, and
+  the attendant is told by name.
 - Nothing is sent to a parent.
 
 ## Who sees what
@@ -202,6 +208,7 @@ A school setting, off by default.
 
 - `/transport/`: for the office and the principal. Routes, buses and riders. One "Transport"
   item in the menu, which takes an attendant with no office role to their own bus.
+- `/setup/transport/`: the switch, a plain form linked from Setup beside School sections.
 - `/transport/bus/`: today's list, made for a phone and kept for no signal.
 - `/transport/family/`: the parents', linked from their report cards page.
 - The section switcher narrows the riders shown and the classes offered. It never narrows a

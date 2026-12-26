@@ -105,7 +105,7 @@ export function riders({ data, route, found, ...said }) {
         `<li class="card" data-rider="${esc(r.rider_id)}"><div class="card-head"><h3>${esc(r.student)}</h3>${r.left ? '<span class="pill pill-warn">Left the school</span>' : ""}</div>` +
         `<p>${r.class_name ? `${esc(r.class_name)}. ` : ""}${esc(r.stop)}, ${esc(r.ways)}, from ${esc(dayFirst(r.starts_on))}.</p>` +
         (may ? `<p class="actions">${r.left ? "" : button("move", "Move", { id: r.rider_id })}${button("end", "Take off", { id: r.rider_id })}</p>` : "") + "</li>").join("")}</ul>`
-      : '<p class="blank">Nobody is on this route yet.</p>',
+      : `<p class="blank">${found.elsewhere ? "Nobody in this section is on this route." : "Nobody is on this route yet."}</p>`,
     found.elsewhere ? `<p class="quiet">${count(found.elsewhere, "more rider is", "more riders are")} in another section. Switch section to see them.</p>` : "",
     "</section>",
   ].join("");

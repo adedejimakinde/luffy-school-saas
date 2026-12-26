@@ -10,6 +10,7 @@ frame is served before anybody is authenticated.
 {% endcomment %}
 
 {% include "design/head.html" %}
+<link rel="stylesheet" href="{% static 'transport-family/family.css' %}">
 <script type="importmap">{{ import_map|safe }}</script>
 <script type="module" defer src="{% static 'transport-family/app.js' %}"></script>
 

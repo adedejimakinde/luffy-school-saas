@@ -10,9 +10,10 @@ main { max-width: 60rem; }
 .sheet fieldset { display: grid; gap: var(--sp-8); margin: 0; min-width: 0; }
 .how { padding: 0; border: 0; }
 .tick { display: flex; align-items: center; gap: var(--sp-8); min-height: var(--control); }
+.tick input { flex: none; }
 .bill { display: grid; gap: var(--sp-12); }
 .bill p { margin: 0; }
-.standing { font-weight: 700; }
+.standing { margin-top: var(--sp-12); font-weight: 700; }
 .times { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--sp-12); }
 .ways { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-8); max-width: 34rem; margin: var(--sp-16) 0; }
 .ways button { min-height: var(--control-lg); }
@@ -21,4 +22,5 @@ main { max-width: 60rem; }
 .stop h3, .stop ul { margin: 0; }
 .stop ul { padding-left: 1.2rem; }
 .stop li { padding: var(--sp-4) 0; }
-summary { min-height: var(--control); display: flex; align-items: center; cursor: pointer; }
+summary { line-height: var(--control); cursor: pointer; }
+[data-over] .label { margin-right: var(--sp-8); }

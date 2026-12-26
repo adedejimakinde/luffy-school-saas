@@ -174,6 +174,10 @@ test("one school's ticks are never sent to the other, and one attendant's never 
 
   marys.online = true;
   marys.user = BISI;
+  // Musa's page is still open behind the one Bisi signed in from: it asks who is signed in, and sends nothing.
+  await page.back();
+  assert.equal(marys.posts.length, 0, "Musa's page, Bisi's session");
+  assert.equal(waiting(phone, marys).length, 1);
   const other = await open(marys, phone);
   assert.equal(marys.posts.length, 0, "Bisi is signed in; the ticks are Musa's");
   assert.match(other.root.innerHTML, /Held for Musa: 1 not sent yet/);
@@ -189,6 +193,7 @@ test("a pupil marked present and not boarded is named on the afternoon run until
     const flag = () => (/data-check="missing"[\s\S]*?<\/section>/.exec(root.innerHTML) || [""])[0];
     assert.ok(flag().includes(first) && flag().includes(second), s.host);
     assert.ok(!flag().includes(third), "absent from school, so not looked for");
+    assert.match(flag(), /registers as they were today 15:20/);
     await tap(root, 11);
     assert.ok(!flag().includes(first) && flag().includes(second));
     await tap(root, 12);

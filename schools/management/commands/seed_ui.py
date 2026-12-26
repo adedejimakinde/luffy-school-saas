@@ -123,7 +123,7 @@ HOMEWORK_CLASS = "Primary 4"
 HOMEWORK_TEACHER = "harbour.uihwkteacher"
 HOMEWORK_PARENT = "harbour.uihwkparent"
 #: The school bus (`docs/transport.md`), for transport.test.js and the screens.
-BUS_CLASS = "Primary 5"
+BUS_CLASS = "JSS 3B"
 BUS_ATTENDANT = "harbour.uibusattendant"
 BUS_PARENT = "harbour.uibusparent"
 #: The combined school, and its teacher of one primary class.
@@ -317,19 +317,19 @@ def shared_files(school, group, child, password):
 
 
 def school_bus(school, password):
-    """Primary 5, its teacher (the bus's attendant), parent, one bus of two seats and two
+    """JSS 3B, its teacher (the bus's attendant), parent, one bus of two seats and two
     routes. Three pupils ride, so it is over its seats; two are present today and one absent."""
     from datetime import time
     from uuid import uuid4
 
     from academics import sections
     from attendance import services as attendance
-    from schools.sections import PRIMARY
+    from schools.sections import JUNIOR
     from transport import fleet, places
 
     admin, bursar = (User.objects.get(username=f"harbour.{key}") for key in ("admin", "bursar"))
     term = Term.objects.get(is_current=True)
-    group = sections.add_class_as(admin, school, PRIMARY, -45)
+    group = sections.add_class_as(admin, school, JUNIOR, 3, "B")
     children = [
         enroll_student(
             User.objects.create_user(f"harbour.uibus{n:02d}", None, full_name=f"{first} Rider"),

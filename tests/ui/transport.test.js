@@ -4,7 +4,7 @@
  * new total on screen before anything is saved; and what a parent sees.
  *
  * Runs against the same demo as `screens.test.js` (see its header), at Harbour, on its own
- * class, Primary 5, its own bus and its own people (`manage.py seed_ui`). Ada and Bayo Rider
+ * class, JSS 3B, its own bus and its own people (`manage.py seed_ui`). Ada and Bayo Rider
  * are marked present today and Chidi Rider absent.
  */
 
@@ -99,6 +99,8 @@ describe("the attendant's bus list with no connection", () => {
     await tick(page, "Bayo Rider", "Boarded").click();
     await page.waitForSelector('[data-check="clear"]');
     await tick(page, "Ada Rider", "Dropped").click();
+    // Drawn as ticked only once it is written down on the phone.
+    await page.waitForSelector('[data-half="dropped"][aria-pressed="true"]');
     await page.reload();
     await page.waitForSelector('[data-state="run"]', { timeout: 15000 });
     await afternoon(page);
@@ -177,7 +179,7 @@ describe("a parent", () => {
     await page.locator('a[href="/transport/family/"]').click();
     await page.waitForSelector('[data-state="family"]');
     const text = await page.locator("#transport-family").innerText();
-    assert.match(text, /Ada Rider, Primary.5/);
+    assert.match(text, /Ada Rider, JSS.3B/);
     assert.match(text, /Marina Gate[\s\S]*6:30 AM[\s\S]*3:30 PM/);
     assert.match(text, /0803.?000.?0001|\+234 ?803/);
     assert.doesNotMatch(text, /Baba Sule|0000002|Bayo|Chidi/);

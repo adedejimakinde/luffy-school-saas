@@ -155,7 +155,7 @@ export async function mount(
   const openBus = async (busId, { direction = wayAt(timeZone, clock()), note = "" } = {}) => {
     const answer = await seen(copyName(busId), await read(busUrl(busId), { fetchImpl }));
     state = answer.ok
-      ? { step: "run", several, direction, note, asOf: answer.asOf || null,
+      ? { step: "run", several, direction, note, asOf: answer.asOf || null, seenAt: clock().toISOString(),
           today: answer.asOf ? onlyTheNames(answer.body, dayIn(timeZone, clock())) : answer.body }
       : { step: answer.refusal };
     draw();

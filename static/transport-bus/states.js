@@ -2,7 +2,7 @@
 
 import { dayFirst, esc } from "../web/html.js";
 import { heldNote } from "../web/offline.js";
-import { copyNote } from "../web/snapshots.js";
+import { asOfText, copyNote } from "../web/snapshots.js";
 import { REFUSAL } from "./api.js";
 import { REPORT, applied, runId } from "./outbox.js";
 
@@ -43,22 +43,24 @@ export function notOnTheBus(today, ticks) {
   return linesOf(today.afternoon).filter((r) => present.has(r.student_membership_id) && !(ticks.get(r.student_membership_id) || {}).boarded);
 }
 
-function beforeItLeaves(today, ticks) {
+/** What the attendant is told before the afternoon run, with when its registers were read. */
+function beforeItLeaves(today, ticks, seenAt) {
   const missing = notOnTheBus(today, ticks);
   const marked = new Set([...today.present, ...today.absent]);
   const unmarked = linesOf(today.afternoon).filter((r) => !marked.has(r.student_membership_id));
   const noRegister = unmarked.length && unmarked.length === linesOf(today.afternoon).length
     ? "<p>No register is in yet today for anybody on this bus.</p>"
     : unmarked.length ? `<p>No register yet today for ${unmarked.map((r) => esc(r.student)).join(", ")}. Ask their class teacher whether they came.</p>` : "";
+  const read = `<p class="quiet">From the registers as they were ${esc(seenAt)}. Press Refresh for newer ones.</p>`;
   if (missing.length) {
     return `<section class="card bus-check" data-check="missing" role="alert"><h2><span class="label label-stop">Before the bus leaves</span></h2>` +
       `<p>Marked present in school today and not on the bus:</p><ul>${missing.map((r) =>
-        `<li><b>${esc(r.student)}</b>, ${esc(r.class_name)}, for ${esc(r.stop)}</li>`).join("")}</ul>${noRegister}</section>`;
+        `<li><b>${esc(r.student)}</b>, ${esc(r.class_name)}, for ${esc(r.stop)}</li>`).join("")}</ul>${noRegister}${read}</section>`;
   }
   const some = linesOf(today.afternoon).some((r) => today.present.includes(r.student_membership_id));
   if (!some && !noRegister) return "";
   return `<section class="card bus-check" data-check="clear">${some
-    ? "<p><span class=\"label label-ok\">On the bus</span>Everybody marked present in school today is on the bus.</p>" : ""}${noRegister}</section>`;
+    ? "<p><span class=\"label label-ok\">On the bus</span>Everybody marked present in school today is on the bus.</p>" : ""}${noRegister}${read}</section>`;
 }
 
 function rider(r, { today, ticks, may, direction }) {
@@ -91,7 +93,7 @@ function others(entries, id) {
     `<div data-run="${esc(entry.id)}"><p class="quiet">${esc(entry.bus)}, ${entry.direction}, ${esc(dayFirst(entry.day))}</p>${unsent(entry)}</div>`).join("");
 }
 
-export function run({ today, direction, asOf = null, several = false, note = "", problem = "" }, { timeZone, now, entries = [], notTheAuthor = false, held = [] } = {}) {
+export function run({ today, direction, asOf = null, seenAt = "", several = false, note = "", problem = "" }, { timeZone, now, entries = [], notTheAuthor = false, held = [] } = {}) {
   const this_ = today[direction];
   const id = runId(today.bus_id, today.day, direction);
   const entry = entries.find((e) => e.id === id);
@@ -110,7 +112,7 @@ export function run({ today, direction, asOf = null, several = false, note = "",
     `<div class="bus-ways" role="group" aria-label="Which run">${tab("morning", "Morning")}${tab("afternoon", "Afternoon")}</div>`,
     unsent(entry),
     this_.list.over ? `<p class="msg"><span class="label label-warn">Over</span>${this_.list.count} riders, ${this_.list.seats} seats.</p>` : "",
-    today.boarding_check && direction === "afternoon" ? beforeItLeaves(today, ticks) : "",
+    today.boarding_check && direction === "afternoon" ? beforeItLeaves(today, ticks, asOfText(asOf || seenAt, { timeZone, now })) : "",
     lines.length
       ? `<p class="standing" data-tally>${lines.length} ${lines.length === 1 ? "pupil" : "pupils"}${today.boarding_check ? `. ${count("boarded")} boarded, ${count("dropped")} dropped` : ""}.</p>`
       : `<p class="blank">Nobody rides this bus in the ${direction} today.</p>`,
