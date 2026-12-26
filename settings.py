@@ -57,6 +57,12 @@ EXAM_PIN_KEY = os.environ.get("EXAM_PIN_KEY", "").strip() or hmac.new(
     SECRET_KEY.encode(), b"classnode.cbt.exam-pin-key", hashlib.sha256
 ).hexdigest()
 
+#: **What payroll account numbers and IDs are encrypted with** (`payroll.sealed`). Its own
+#: secret, made by `deploy/init-env.sh`. Until a server's `secrets.env` has it, a key derived
+#: from `SECRET_KEY` is used, and what was written under that still opens once this is set.
+#: Changing it, or losing it, makes every number already stored unreadable: `docs/payroll.md`.
+PAYROLL_KEY = os.environ.get("PAYROLL_KEY", "").strip()
+
 #: **The parent domain every host on the platform lives under** — the portal
 #: and each school's `<slug>.<domain>` alike. One setting, and the three things
 #: that must agree with it are derived from it rather than typed again: the
@@ -411,6 +417,9 @@ TENANT_APPS = [
     # reads the roll, the placements, who teaches what, the exam PINs and the CA columns,
     # and none of those may depend on it.
     "homework",
+    # Staff pay records and monthly payroll (`docs/payroll.md`). Its own app because pay is for
+    # fewer people than anything else here: `money` knows a month's total and never a name.
+    "payroll",
 ]
 
 INSTALLED_APPS = SHARED_APPS + [app for app in TENANT_APPS if app not in SHARED_APPS]

@@ -89,18 +89,19 @@ async function post(url, init, fetchImpl) {
   return body && body.code === "csrf_failed" ? { response: await send(true), body: null } : { response, body };
 }
 
-/** The expense form as it stands, receipt and all. The same form twice records once. */
-export async function sendExpense(form, fetchImpl = fetch) {
+/** A form as it stands, its file and all. */
+export async function sendForm(url, form, sentence, fetchImpl = fetch) {
   try {
-    const { response, body } = await post(expensesUrl(), { body: form }, fetchImpl);
+    const { response, body } = await post(url, { body: form }, fetchImpl);
     return answerFrom(response.status, body || (await json(response)));
   } catch {
-    return {
-      ok: false,
-      sentence: "That did not go through. Check your connection and press Save again: it will be recorded once.",
-    };
+    return { ok: false, sentence };
   }
 }
+
+/** The expense form. The same form twice records once. */
+export const sendExpense = (form, fetchImpl = fetch) =>
+  sendForm(expensesUrl(), form, "That did not go through. Check your connection and press Save again: it will be recorded once.", fetchImpl);
 
 /** A CSV or PDF, as a Blob and the name the server gave it. */
 export async function fetchFile(url, asked, fetchImpl = fetch) {

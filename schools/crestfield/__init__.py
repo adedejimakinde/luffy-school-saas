@@ -26,6 +26,8 @@ school in Abeokuta at the end of its first term:
   students whose balance came forward, and one student left in the fourth week owing.
 - **Money** (`money.py`): two terms of expenses the bursar recorded, one of them a mistake
   reversed, so the debtor list and "Income and expenses" have something to show.
+- **Payroll** (`payroll.py`): everybody's pay, two months approved and this month's draft
+  with something to look at, seen by the principal; `cfc.teacher` has two payslips.
 - **CBT**: the vice principal named exam officer and JSS 3A's exam slips
   printed. The thirty questions in `questions.py` in three JSS 2 banks (Mathematics,
   Basic Science, English Language), each written by the subject's teacher, and one
@@ -89,7 +91,7 @@ from django_tenants.utils import schema_context, schema_exists
 
 from schools.sections import SECTIONS
 
-from . import money
+from . import money, payroll
 from . import people as cast
 from . import questions, young
 
@@ -539,6 +541,8 @@ def _school(school, staff, children, parents, by_class, pupils, rng, write):
     young.build(school, term, days, staff, children, pupils, write=write)
     write("  expenses ...")
     money.spending(last_term, term, bursar)
+    write("  payroll ...")
+    payroll.build(school, staff)
 
     officers.name_as(principal, school, staff["vp"].pk, note="Runs the CBT room")
     pins.print_class_as(admin, school, groups[SLIPS_FOR].pk)

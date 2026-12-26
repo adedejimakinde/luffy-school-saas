@@ -199,7 +199,7 @@ No new roles.
 - **The pages kept on a phone for no signal** (Marks and Register) carry nothing personal in
   their frame, so they have no switcher there. Their class lists come with the section named.
 - **Pages about the whole school** carry no switcher: School sections, the money reports
-  (`docs/money-reports.md`) and Grades and positions. The money reports add up to the ledger, so
+  (`docs/money-reports.md`), payroll (`docs/payroll.md`) and Grades and positions. The money reports add up to the ledger, so
   a pupil in a section that is off who still owes is listed under "Not in a class this term",
   and the section's classes are not named or offered.
 - A school that runs only junior and senior secondary is sent the pages it always was. The one

@@ -357,6 +357,10 @@ export const SCREENS = [
     ],
   },
   { name: "money-income", as: "sunrise.admin", url: `${SUNRISE}/money/income/` },
+  // Payroll (docs/payroll.md): this month's draft with something to look at, and a teacher's payslip.
+  { name: "payroll", as: "sunrise.admin", url: `${SUNRISE}/payroll/`, steps: [["payroll-draft", '[data-run]']] },
+  { name: "payroll-staff", as: "sunrise.admin", url: `${SUNRISE}/payroll/staff/`, steps: [["payroll-record", "[data-staff]"]] },
+  { name: "payslips", as: "sunrise.teacher", url: `${SUNRISE}/payslips/`, steps: [["payslip", ".list-row"]] },
 
   // The office.
   { name: "setup", as: "sunrise.admin", url: `${SUNRISE}/setup/` },

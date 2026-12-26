@@ -341,6 +341,29 @@ class DemoSchoolTests(OwnFilesRoot, TestCase):
         self.assertTrue(report.previous.received_kobo and report.previous.spent_kobo)
         self.assertEqual(reversal.reason, crestfield.money.MISTAKE_REASON)
 
+    def test_payroll_has_two_locked_months_and_a_draft_with_something_to_look_at(self):
+        """`docs/demo-school.md`: the principal may look, and only the teacher's own payslips are theirs."""
+        from payroll import authority, runs
+        from payroll.models import PayrollLine, PayrollRun
+
+        with schema_context(self.school.schema_name):
+            principal = User.objects.get(username="cfc.principal")
+            teacher = User.objects.get(username="cfc.teacher")
+            self.assertTrue(authority.may_read(principal, self.school))
+            self.assertFalse(authority.may_prepare(principal, self.school))
+            self.assertFalse(authority.may_read(teacher, self.school))
+            draft, *locked = PayrollRun.objects.order_by("-month")
+            self.assertEqual([draft.state, *(r.state for r in locked)], ["draft", "locked", "locked"])
+            page = runs.build(draft)
+            slips = PayrollLine.objects.filter(staff__user_id=teacher.pk).count()
+        everybody = len(people.OFFICE) + len(people.TEACHERS) + len(young.TEACHERS) + len(crestfield.payroll.OTHERS)
+        self.assertEqual(len(page.people), everybody)
+        self.assertEqual(slips, 2)
+        joined = [n for key, n, _ in people.TEACHERS if key == crestfield.payroll.JOINED]
+        self.assertIn(joined[0], json.dumps([w["text"] for p in page.people for w in p.warnings if w["key"] == "part-month"]))
+        self.assertEqual(sorted(c.staff.full_name for c in page.changes), sorted(
+            n for key, n, _ in people.TEACHERS if key in (crestfield.payroll.JOINED, crestfield.payroll.MOVED_BANK)))
+
     def test_a_reset_prints_a_code_and_pins_that_open_the_test_at_sit(self):
         """`crestfield reset` prints the test code and three JSS 2A students' PINs (two
         here, where a class has two), and they open the door once the test opens."""
@@ -896,6 +919,9 @@ class TheDemoDataTests(SimpleTestCase):
         names += [*people.LEFT, crestfield.money.LEFT_REASON, crestfield.money.KEYED_TWICE[2], crestfield.money.MISTAKE_REASON]
         names += [part for line in (*crestfield.money.SPENT[0], *crestfield.money.SPENT[1], crestfield.money.MISTAKE)
                   for part in line if isinstance(part, str)]
+        pay = crestfield.payroll
+        names += [json.dumps(v, ensure_ascii=False)
+                  for v in (pay.BANKS, pay.FUNDS, pay.OFFICE, pay.OTHERS, pay.TEACHER, pay.ADJUSTMENT)]
         for text in names:
             self.assertTrue(text.isascii(), text)
         allowed = set("₦−°×")

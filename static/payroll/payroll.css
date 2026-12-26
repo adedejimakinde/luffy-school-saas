@@ -1,0 +1,39 @@
+/* The payroll pages: layout only; colours and controls are design.css's (docs/payroll.md) */
+main { max-width: 72rem; }
+.state { display: grid; gap: var(--sp-16); }
+.state > *, .record > * { min-width: 0; margin: 0; }
+.chooser { display: flex; flex-wrap: wrap; gap: var(--sp-12); align-items: end; margin: 0; }
+.chooser .field { flex: 1 1 11rem; }
+.tick { display: flex; align-items: center; gap: var(--sp-8); min-height: var(--control); }
+.tick input { flex: none; }
+.tick + .quiet { margin: 0 0 var(--sp-8); }
+.record { display: grid; gap: var(--sp-16); }
+.record > .card > :not(legend) { margin: var(--sp-12) 0 0; }
+.record legend { font-size: 1.125rem; float: left; width: 100%; margin: 0 0 var(--sp-12); padding: 0; }
+.record legend + * { clear: both; }
+.pair, .two { display: grid; gap: var(--sp-16); align-items: start; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+.two { grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); }
+.item { display: grid; gap: var(--sp-12); align-items: end; padding: var(--sp-12) 0; border-bottom: 1px solid var(--divider); grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
+.changes { margin: 0; padding: 0; list-style: none; }
+.changes > li { padding: var(--sp-12) 0; border-top: 1px solid var(--divider); overflow-wrap: anywhere; }
+.changes > li:first-child { border-top: 0; }
+.changes p, .changes ul { margin: var(--sp-4) 0; }
+.lines td { padding-left: 0; }
+.lines .num { padding-right: 0; }
+.lines small { display: block; }
+.lines .total td { font-weight: 700; }
+.net { display: grid; gap: var(--sp-8); }
+.net .figure { font-size: 1.75rem; }
+.notice p { white-space: pre-line; }
+.list-rows.card { margin: 0; padding: var(--sp-8) var(--sp-20); }
+.list-row { grid-template-columns: minmax(0, 1fr) auto; }
+.list-row-end { color: var(--text); font-variant-numeric: tabular-nums; }
+.list-row-end { white-space: nowrap; }
+.steps { max-width: 34rem; margin: 0; padding: 0; list-style: none; }
+.steps li { display: flex; justify-content: space-between; gap: var(--sp-12); padding: var(--sp-8) 0; border-bottom: 1px solid var(--divider); }
+.steps .total { font-weight: 700; }
+.table-scroll .working td { position: static; white-space: normal; border-right: 0; box-shadow: none; }
+@media (min-width: 640px) { .table-scroll td:first-child { min-width: 9.5rem; } }
+main summary { min-height: var(--control); display: flex; align-items: center; justify-content: space-between; gap: var(--sp-8); cursor: pointer; }
+main summary::after { content: "Show"; color: var(--brand); font-size: var(--small); font-weight: 700; }
+main [open] > summary::after { content: "Hide"; }

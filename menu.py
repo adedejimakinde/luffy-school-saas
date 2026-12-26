@@ -46,6 +46,7 @@ from gradebook.services import MARK_ENTERING_ROLES
 from homework.access import STAFF_ROLES_HERE as ASSIGNMENT_ROLES
 from home.dashboard import HOME_ROLES
 from money.authority import READING_ROLES as MONEY_ROLES
+from payroll.authority import reading_roles as payroll_roles
 from idcards.access import PRINTING_ROLES as ID_CARD_ROLES
 from notices.services import SETTINGS_ROLES as NOTICES_ROLES
 from results.api import POSITION_VIEWING_ROLES
@@ -101,6 +102,9 @@ LINKS = (
     # Money in, money out and who owes: the bursar, the administrator and the principal
     # (`money.authority`). Never the vice principal, who keeps the fee pages.
     Link("money", "/money/", "i-money", "Money", MONEY_ROLES, "Office"),
+    # Staff pay (`docs/payroll.md`): the administrator, and the bursar and the principal where the
+    # school allows it, which is the school's setting and so read per school (`payroll_keys()`).
+    Link("payroll", "/payroll/", "i-money", "Payroll", frozenset(), "Office"),
     Link("setup", "/setup/", "i-settings", "Setup", SETUP_ROLES, "Office"),
     Link("teaching", "/teaching/", "i-book", "Subjects", SETUP_ROLES, "Office"),
     Link("subject-teachers", "/subject-teachers/", "i-staff", "Who teaches what", SUBJECT_TEACHER_ROLES, "Office"),
@@ -201,8 +205,8 @@ NOT_IN = {
 
 
 #: Pages about the whole school, where a section chosen at the top would say something untrue:
-#: School sections (each names its own), the money reports, and the one grade scale.
-WHOLE_SCHOOL = ("/setup/sections/", "/money/", "/results/settings/")
+#: School sections (each names its own), the money reports, payroll, and the one grade scale.
+WHOLE_SCHOOL = ("/setup/sections/", "/money/", "/payroll/", "/payslips/", "/results/settings/")
 
 
 def hidden_in(view) -> frozenset:
@@ -271,9 +275,17 @@ def _menu(context, current):
         # Asked once per request: `shell_open` and `shell_close` both build the menu.
         also = getattr(request, "_menu_also", None)
         if also is None:
-            also = request._menu_also = named_keys(roles, request.user, request.school)
+            also = request._menu_also = named_keys(roles, request.user, request.school) | payroll_keys(
+                roles, request.school
+            )
         hidden = hidden_in(view_for(request))
     return menu_for(roles, current, also, hidden)
+
+
+def payroll_keys(roles, school) -> frozenset:
+    """Payroll, for the roles this school lets open it. Read off the school's own row, which the
+    request already holds, so it costs no query (`payroll.authority.reading_roles()`)."""
+    return frozenset({"payroll"}) if set(roles) & payroll_roles(school) else frozenset()
 
 
 def named_keys(roles, actor, school) -> frozenset:
@@ -483,5 +495,5 @@ def shell_close(context, current):
 
 __all__ = [
     "LINKS", "Link", "Menu", "PLATFORM_LINKS", "TABS", "brand_head", "brand_mark", "initials", "menu_for",
-    "named_keys", "platform_menu", "register",
+    "named_keys", "payroll_keys", "platform_menu", "register",
 ]

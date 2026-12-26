@@ -68,6 +68,9 @@ PORTAL = frozenset(
         # One class's master broadsheet (`results.broadsheet`): staff only.
         "master-broadsheet",
         "notices",
+        # Staff pay (`docs/payroll.md`): the office's pages, and a member of staff's own payslips.
+        "payroll",
+        "payslips",
         "ogsera",
         # What the installed app shows with no connection (`schools.pwa`): the same for
         # everybody, never indexed.

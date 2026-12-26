@@ -705,6 +705,13 @@ sending address, which nobody at the school reads.
   `messaging.providers`) and carry it as `EmailMessage.reply_to` instead, for
   the same reason.
 
+### D18. A change to somebody's pay or bank details (2026-12-26)
+
+An email to a member of staff that their pay or bank details were changed (`docs/payroll.md`,
+"Change alerts"). Like D15 it is staff mail and not a `Notice`: no family channel, no quiet
+hours and no cap, because a fraud warning that waits is a warning late. Its send log is
+`payroll.PayChange.email`, claimed once before the provider is called.
+
 ## What is configurable
 
 **Per deploy (environment):** the provider per channel type (D1); the daily

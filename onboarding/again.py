@@ -120,6 +120,7 @@ _BLOCKERS = (
         "SELECT (SELECT count(*) FROM money_expense) + (SELECT count(*) FROM money_moneyexport)",
         "the school's expenses have been recorded, or a money report taken away",
     ),
+    ("SELECT count(*) FROM payroll_staffrecord", "staff have been put on the payroll"),
     (
         "SELECT (SELECT count(*) FROM results_releasedcard)"
         " + (SELECT count(*) FROM results_resultsheet WHERE state = 'released')"
