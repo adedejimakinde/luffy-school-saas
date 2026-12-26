@@ -29,9 +29,11 @@ main { max-width: 72rem; }
 .list-row { grid-template-columns: minmax(0, 1fr) auto; }
 .list-row-end { color: var(--text); font-variant-numeric: tabular-nums; }
 .list-row-end { white-space: nowrap; }
-.working :is(.lines, p) { min-width: 0; width: min(34rem, 72vw); white-space: normal; }
+.steps { max-width: 34rem; margin: 0; padding: 0; list-style: none; }
+.steps li { display: flex; justify-content: space-between; gap: var(--sp-12); padding: var(--sp-8) 0; border-bottom: 1px solid var(--divider); }
+.steps .total { font-weight: 700; }
 .table-scroll .working td { position: static; white-space: normal; border-right: 0; box-shadow: none; }
-.table-scroll > table > tbody > tr > td:first-child { min-width: 9.5rem; }
+@media (min-width: 640px) { .table-scroll td:first-child { min-width: 9.5rem; } }
 main summary { min-height: var(--control); display: flex; align-items: center; justify-content: space-between; gap: var(--sp-8); cursor: pointer; }
 main summary::after { content: "Show"; color: var(--brand); font-size: var(--small); font-weight: 700; }
 main [open] > summary::after { content: "Hide"; }

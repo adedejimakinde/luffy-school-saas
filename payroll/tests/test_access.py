@@ -7,6 +7,8 @@ from django.core import mail
 from django.db import connection
 from django.test import override_settings
 
+from accounts.models import Role
+from accounts.services import grant_membership
 from files.models import StoredFile
 from payroll import alerts, records, runs, sealed
 from payroll.models import PayChange, PayrollLine, StaffRecord
@@ -105,6 +107,12 @@ class WhoSeesPayTests(x.PayrollSetUp):
         shown = self.ask(self.their_admin, "staff/", x.THEIR_HOST).content.decode()
         self.assertIn("Zed", shown)
         self.assertNotIn("Musa", shown)
+
+    def test_an_administrator_elsewhere_who_only_teaches_here_sees_nothing_here(self):
+        """Signed in at both schools: the role that counts is the one held at this one."""
+        grant_membership(self.their_admin, self.stmarys, Role.TEACHER)
+        self.assertEqual(self.codes(self.their_admin), {404})
+        self.assertEqual(self.ask(self.their_admin, "staff/", x.THEIR_HOST).status_code, 200)
 
 
 class MyPayslipsTests(x.PayrollSetUp):

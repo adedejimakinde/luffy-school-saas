@@ -3,7 +3,7 @@
 import { REFUSAL, read, write } from "../money/api.js";
 import { back, count, money, note, saveFile } from "../money/states.js";
 import { BASE, changeList, esc, month, pill, refusal, said } from "./states.js";
-import { TAX_NOTE, rows as lines, slip } from "./slip.js";
+import { TAX_NOTE, labelOf, rows as lines, slip } from "./slip.js";
 
 const naira = (kobo) => esc(money(kobo));
 const others = (f) => f.nhf_kobo + f.nhis_kobo + f.deducted_kobo;
@@ -38,7 +38,7 @@ function warnings(run, state) {
 }
 
 const working = (p, across) =>
-  `<tr class="working"><td colspan="${across}"><table class="lines"><tbody>${lines(p.tax)}</tbody></table>${p.figures.tax.exempt ? "<p>At or below the minimum wage, so no PAYE.</p>" : ""}<p class="quiet">${TAX_NOTE}</p></td></tr>`;
+  `<tr class="working"><td class="stack-full" colspan="${across}"><ul class="steps">${p.tax.map((r) => `<li${r.strong ? ' class="total"' : ""}><span>${labelOf(r)}</span><span class="num">${naira(r.kobo)}</span></li>`).join("")}</ul>${p.figures.tax.exempt ? "<p>At or below the minimum wage, so no PAYE.</p>" : ""}<p class="quiet">${TAX_NOTE}</p></td></tr>`;
 
 function people(run, open) {
   // A column for one-time amounts that are not pay, only in a month that has one.
@@ -46,14 +46,14 @@ function people(run, open) {
   const heads = ["Gross", "Pension", "PAYE", "Other", ...(untaxed ? ["Not taxed"] : []), "Net pay"];
   const row = (p) => {
     const f = p.figures;
-    return `<tr data-person="${esc(p.staff_id)}"><td>${esc(p.full_name)}<br><small>${esc(p.staff_number)}. ${p.account ? said(p.account) : "No bank account"}</small></td>` +
-      [f.gross_kobo, f.pension_employee_kobo, f.paye_kobo, others(f), ...(untaxed ? [f.untaxed_kobo] : []), f.net_kobo].map((k, i, all) => `<td class="num">${i === all.length - 1 ? `<b>${naira(k)}</b>` : naira(k)}</td>`).join("") +
+    return `<tr data-person="${esc(p.staff_id)}"><td class="stack-head"><span>${esc(p.full_name)}<br><small>${esc(p.staff_number)}. ${p.account ? said(p.account) : "No bank account"}</small></span></td>` +
+      [f.gross_kobo, f.pension_employee_kobo, f.paye_kobo, others(f), ...(untaxed ? [f.untaxed_kobo] : []), f.net_kobo].map((k, i, all) => `<td class="num" data-label="${heads[i]}">${i === all.length - 1 ? `<b>${naira(k)}</b>` : naira(k)}</td>`).join("") +
       (p.line_id
-        ? `<td><button type="button" data-action="payslip" data-id="${esc(p.line_id)}">Payslip</button></td></tr>`
-        : `<td><button type="button" data-action="working" data-id="${esc(p.staff_id)}" aria-label="How ${esc(p.full_name)}'s PAYE was worked out" aria-expanded="${open === p.staff_id}">Working</button></td></tr>${open === p.staff_id ? working(p, heads.length + 2) : ""}`);
+        ? `<td class="stack-full"><button type="button" data-action="payslip" data-id="${esc(p.line_id)}">Payslip</button></td></tr>`
+        : `<td class="stack-full"><button type="button" data-action="working" data-id="${esc(p.staff_id)}" aria-label="How ${esc(p.full_name)}'s PAYE was worked out" aria-expanded="${open === p.staff_id}">Working</button></td></tr>${open === p.staff_id ? working(p, heads.length + 2) : ""}`);
   };
   return [
-    '<section class="card" data-people><h2>Staff</h2><div class="table-scroll"><table><thead><tr><th>Name</th>',
+    '<section class="card" data-people><h2>Staff</h2><div class="table-scroll"><table class="stack"><thead><tr><th>Name</th>',
     heads.map((h) => `<th class="num">${h}</th>`).join(""),
     `<th></th></tr></thead><tbody>${run.people.map(row).join("")}</tbody></table></div>`,
     `<p class="quiet">Other is NHF, NHIS and the deductions set on each record.${untaxed ? " Not taxed is one-time amounts marked as not pay." : ""}</p>`,

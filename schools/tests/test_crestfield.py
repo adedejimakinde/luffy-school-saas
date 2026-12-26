@@ -349,9 +349,9 @@ class DemoSchoolTests(OwnFilesRoot, TestCase):
         with schema_context(self.school.schema_name):
             principal = User.objects.get(username="cfc.principal")
             teacher = User.objects.get(username="cfc.teacher")
-            self.assertTrue(authority.may_view(principal, self.school))
+            self.assertTrue(authority.may_read(principal, self.school))
             self.assertFalse(authority.may_prepare(principal, self.school))
-            self.assertFalse(authority.may_view(teacher, self.school))
+            self.assertFalse(authority.may_read(teacher, self.school))
             draft, *locked = PayrollRun.objects.order_by("-month")
             self.assertEqual([draft.state, *(r.state for r in locked)], ["draft", "locked", "locked"])
             page = runs.build(draft)
@@ -360,7 +360,7 @@ class DemoSchoolTests(OwnFilesRoot, TestCase):
         self.assertEqual(len(page.people), everybody)
         self.assertEqual(slips, 2)
         joined = [n for key, n, _ in people.TEACHERS if key == crestfield.payroll.JOINED]
-        self.assertIn(joined[0], json.dumps([str(w) for w in page.warnings]))
+        self.assertIn(joined[0], json.dumps([w["text"] for p in page.people for w in p.warnings if w["key"] == "part-month"]))
         self.assertEqual(sorted(c.staff.full_name for c in page.changes), sorted(
             n for key, n, _ in people.TEACHERS if key in (crestfield.payroll.JOINED, crestfield.payroll.MOVED_BANK)))
 

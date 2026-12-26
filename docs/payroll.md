@@ -239,4 +239,29 @@ The four the brief left open, as the owner settled them, and the smaller ones ma
 In `payroll/tests/`, two schools in every test, and `tests/js/payroll.test.js`. Each rule below
 was broken on purpose, its test seen to fail, and the rule put back.
 
-CONTROLS
+| Broken on purpose | The test that failed |
+|---|---|
+| PAYE bands (15% typed as 18%) | `PayeTests.test_the_bands_match_the_figures_worked_by_hand` |
+| The minimum wage exemption removed | `PayeTests.test_the_minimum_wage_is_exempt_and_one_naira_more_is_not` |
+| A one-time amount taxed as if paid every month | `PayeTests.test_a_one_time_amount_is_counted_once_and_not_twelve_times` |
+| Rent relief with no document; rent relief with no ceiling | `PayeTests.test_rent_relief_stops_at_500_000_and_needs_its_document` |
+| Pension, NHF and NHIS left in taxable income | `PayeTests.test_reliefs_come_off_before_tax` |
+| Rounded down instead of half up | `PayeTests.test_a_half_goes_up_to_the_kobo` |
+| Pension on every allowance | `PensionAndNhfTests.test_pension_is_on_basic_housing_and_transport_only` |
+| NHF taken with the school's setting off | `PensionAndNhfTests.test_nhf_needs_the_school_and_the_person` |
+| The database triggers removed | `ALockedRunIsKeptTests.test_postgres_refuses_what_goes_around_the_app` |
+| The app's own refusal to change a locked row removed | `ALockedRunIsKeptTests.test_the_app_refuses_every_way_of_changing_one` |
+| An adjustment not marked as used | `ApprovingTests.test_an_adjustment_appears_in_the_next_run_and_only_that_one` |
+| Approving figures that moved since the page was opened | `ApprovingTests.test_figures_that_moved_since_the_page_was_opened_are_not_approved` |
+| Changes left off the approval screen | `ApprovingTests.test_every_change_since_the_last_run_is_listed_with_who_and_when` |
+| A part month worked out on 30 days | `PartMonthTests.test_a_deduction_is_suggested_by_calendar_days_and_nothing_is_taken_until_somebody_chooses` |
+| The principal's setting ignored; the bursar's setting ignored | `WhoSeesPayTests.test_only_the_administrator_until_the_school_says_otherwise` |
+| The bursar allowed to edit staff and approve | `WhoSeesPayTests.test_the_bursars_setting_opens_it_to_the_bursar_and_lets_them_prepare_only` |
+| A role held at another school counted here | `WhoSeesPayTests.test_an_administrator_elsewhere_who_only_teaches_here_sees_nothing_here` |
+| Payroll in everybody's menu | `WhoSeesPayTests.test_the_menu_shows_payroll_exactly_when_it_opens` |
+| Any payslip opened from "Your payslips" | `MyPayslipsTests.test_staff_see_only_their_own_and_only_once_approved` |
+| Numbers stored as typed | `NumbersArePrivateTests.test_they_are_encrypted_in_every_column_that_holds_one` |
+| Numbers shown whole | `NumbersArePrivateTests.test_no_screen_payslip_or_audit_row_holds_one_whole` |
+| Views not recorded; files not recorded | `FilesTests.test_every_file_and_every_look_is_in_the_audit_trail_with_who_and_when` |
+| A changed account shown whole to its owner | `ChangeAlertTests.test_it_is_on_their_own_page_and_home_and_nobody_elses` |
+| The login just taken off not told | `ChangeAlertTests.test_taking_the_login_off_tells_the_login_that_was_there` |
