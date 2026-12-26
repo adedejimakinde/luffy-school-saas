@@ -57,6 +57,7 @@ from schools.sections import NURSERY, PRIMARY
 from schoolsite.access import READING_ROLES as WEBSITE_ROLES
 from timetable.services import MY_TIMETABLE_ROLES
 from timetable.services import READING_ROLES as TIMETABLE_ROLES
+from transport.access import READING_ROLES as TRANSPORT_ROLES
 
 
 @dataclass(frozen=True)
@@ -101,6 +102,11 @@ LINKS = (
     # Money in, money out and who owes: the bursar, the administrator and the principal
     # (`money.authority`). Never the vice principal, who keeps the fee pages.
     Link("money", "/money/", "i-money", "Money", MONEY_ROLES, "Office"),
+    # Routes, buses and riders (`transport.access`), while the school has transport on
+    # (`_menu()` hides it while it is off). A bus's attendant with no office role is taken
+    # to their own bus instead, by naming alone (`named_keys()`): one item, either way.
+    Link("transport", "/transport/", "i-bus", "Transport", TRANSPORT_ROLES, "Office"),
+    Link("transport-bus", "/transport/bus/", "i-bus", "Transport", frozenset(), "Office"),
     Link("setup", "/setup/", "i-settings", "Setup", SETUP_ROLES, "Office"),
     Link("teaching", "/teaching/", "i-book", "Subjects", SETUP_ROLES, "Office"),
     Link("subject-teachers", "/subject-teachers/", "i-staff", "Who teaches what", SUBJECT_TEACHER_ROLES, "Office"),
@@ -202,7 +208,7 @@ NOT_IN = {
 
 #: Pages about the whole school, where a section chosen at the top would say something untrue:
 #: School sections (each names its own), the money reports, and the one grade scale.
-WHOLE_SCHOOL = ("/setup/sections/", "/money/", "/results/settings/")
+WHOLE_SCHOOL = ("/setup/sections/", "/setup/transport/", "/money/", "/results/settings/")
 
 
 def hidden_in(view) -> frozenset:
@@ -273,6 +279,8 @@ def _menu(context, current):
         if also is None:
             also = request._menu_also = named_keys(roles, request.user, request.school)
         hidden = hidden_in(view_for(request))
+        if not getattr(request.school, "transport_on", False):
+            hidden |= {"transport", "transport-bus"}
     return menu_for(roles, current, also, hidden)
 
 
@@ -282,7 +290,8 @@ def named_keys(roles, actor, school) -> frozenset:
     The exam slips page for an exam officer (`cbt.access.menu_keys()`), the National CA
     page and the roll for the EMIS officer (`academics.national.menu_keys()`), and
     Invigilate for a member of staff named invigilator of a test (`cbt.access.
-    invigilated_tests()`). Each is asked of the same logins those functions ask, and all
+    invigilated_tests()`), and their bus for a bus's attendant (`transport.access.buses_of()`,
+    asked only while the school has transport on). Each is asked of the same logins those functions ask, and all
     are answered by one statement over the login's memberships here, so a teacher pays for
     one question, not three. The logins Invigilate is offered to (a teacher, the vice
     principal, a bursar) are already asked one of the other two. The principal, the
@@ -296,6 +305,7 @@ def named_keys(roles, actor, school) -> frozenset:
     from accounts.models import STAFF_ROLES, Membership
     from cbt.access import OFFICER_ROLES, PRINTING_ROLES, offers_invigilate
     from cbt.models import ExamOfficerGrant, InvigilatorGrant
+    from transport.models import Bus
 
     roles = set(roles)
     asks_exam = bool(roles & OFFICER_ROLES) and not roles & PRINTING_ROLES
@@ -315,14 +325,20 @@ def named_keys(roles, actor, school) -> frozenset:
     invigilates = InvigilatorGrant.objects.filter(
         membership_id=OuterRef("pk"), kind=InvigilatorGrant.Kind.NAMED
     ).filter(~Exists(undone))
+    # The bursar, the principal and the administrator have Transport itself, by role.
+    asks_bus = school.transport_on and not roles & TRANSPORT_ROLES
+    buses = Bus.objects.filter(in_use=True) if asks_bus else Bus.objects.none()
+    rides = buses.filter(attendant_membership_id=OuterRef("pk"))
     rows = (
         Membership.objects.with_access()
         .filter(user_id=actor.pk, school=school, role__in=STAFF_ROLES)
-        .annotate(emis=Exists(named), grant=Subquery(latest), live=Exists(invigilates))
-        .values_list("role", "emis", "grant", "live")
+        .annotate(emis=Exists(named), grant=Subquery(latest), live=Exists(invigilates), bus=Exists(rides))
+        .values_list("role", "emis", "grant", "live", "bus")
     )
     keys = set()
-    for role, emis, grant, live in rows:
+    for role, emis, grant, live, bus in rows:
+        if bus:
+            keys.add("transport-bus")
         if asks_live and live:
             keys.add("invigilate")
         if asks_exam and role in OFFICER_ROLES and grant == ExamOfficerGrant.Kind.NAMED:

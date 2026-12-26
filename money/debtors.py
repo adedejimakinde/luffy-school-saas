@@ -168,8 +168,9 @@ def _phone(contacts, entered) -> str:
     return next((c.value for c in contacts if c.channel_type == ContactChannel.PHONE), "")
 
 
-def _guardians(school, student_ids) -> dict:
-    """`{student membership id: (name, phone)}`, one guardian each.
+def guardians_of(school, student_ids) -> dict:
+    """`{student membership id: (name, phone)}`, one guardian each. The bus list asks it too
+    (`transport.lists`), so a school rings the same person from both.
 
     A guardian's own name and channels are shown only where their link to this school is
     live, the roll's rule (`accounts.enrolment_api._guardian_out`): otherwise only what
@@ -301,7 +302,7 @@ def build(school, term, filters=Filters(), *, terms=None, contacts=True) -> Debt
         ))
 
     if contacts and rows:
-        guardians = _guardians(school, [r.student_membership_id for found in rows.values() for r in found])
+        guardians = guardians_of(school, [r.student_membership_id for found in rows.values() for r in found])
         for found in rows.values():
             for row in found:
                 row.guardian, row.phone = guardians.get(row.student_membership_id, ("", ""))

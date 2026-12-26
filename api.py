@@ -107,6 +107,7 @@ from schools.models import (
 from schools.quiet import SwitchedOff
 from money.api import router as money_router
 from timetable.api import router as timetable_router
+from transport.api import router as transport_router
 from timetable.services import READING_ROLES as TIMETABLE_READING_ROLES
 
 api = NinjaAPI(title="Luffy School API", version="1.0.0")
@@ -171,6 +172,9 @@ api.add_router("/fees/", fees_router, tags=["fees"])
 # The money reports and the school's expenses (`docs/money-reports.md`). Tenant-host only,
 # and a flat 404 to anybody who may not read them: see `money.api`.
 api.add_router("/money/", money_router, tags=["money"])
+# School transport (`docs/transport.md`): routes, buses, riders and the bus list. Tenant-host
+# only, and a flat 404 to everybody while the school has it off: see `transport.api`.
+api.add_router("/transport/", transport_router, tags=["transport"])
 # Tenant-scoped like the gradebook, so no `{slug}` in its paths either — the
 # schema is already chosen from the hostname before any of it runs.
 api.add_router("/results/", results_router, tags=["results"])
