@@ -1,0 +1,26 @@
+/* Transport: layout only; colours and controls are design.css's (docs/transport.md) */
+main { max-width: 60rem; }
+.cards { display: grid; gap: var(--sp-16); margin: var(--sp-12) 0; padding: 0; list-style: none; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); }
+.cards p { margin: var(--sp-4) 0; overflow-wrap: anywhere; }
+.cards h3 { margin: 0; overflow-wrap: anywhere; }
+.stops { margin: var(--sp-8) 0; padding-left: 1.4rem; }
+.stops .quiet { display: block; }
+.sheet { display: grid; gap: var(--sp-12); max-width: 34rem; }
+.sheet > p, .sheet h2 { margin: 0; }
+.sheet fieldset { display: grid; gap: var(--sp-8); margin: 0; min-width: 0; }
+.how { padding: 0; border: 0; }
+.tick { display: flex; align-items: center; gap: var(--sp-8); min-height: var(--control); }
+.tick input { flex: none; }
+.bill { display: grid; gap: var(--sp-12); }
+.bill p { margin: 0; }
+.standing { margin-top: var(--sp-12); font-weight: 700; }
+.times { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--sp-12); }
+.ways { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-8); max-width: 34rem; margin: var(--sp-16) 0; }
+.ways button { min-height: var(--control-lg); }
+.ways [aria-pressed="true"] { color: var(--brand); background: var(--brand-tint); border-color: var(--brand); font-weight: 700; }
+.stop { margin: 0 0 var(--sp-12); }
+.stop h3, .stop ul { margin: 0; }
+.stop ul { padding-left: 1.2rem; }
+.stop li { padding: var(--sp-4) 0; }
+summary { line-height: var(--control); cursor: pointer; }
+[data-over] .label { margin-right: var(--sp-8); }

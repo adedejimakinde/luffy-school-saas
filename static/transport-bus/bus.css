@@ -1,0 +1,23 @@
+/* The attendant's bus list: one column, and two targets a thumb wide for each pupil. */
+main { max-width: 34rem; }
+.bus-choice { width: 100%; min-height: var(--control-lg); background: none; border: 0; text-align: left; }
+.bus-ways { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-8); margin: var(--sp-16) 0; }
+.bus-ways button, .bus-ticks button { min-height: var(--control-lg); }
+/* Pressed reads by colour, weight and a tick together. */
+.bus-ways [aria-pressed="true"] { color: var(--brand); background: var(--brand-tint); border-color: var(--brand); font-weight: 700; }
+.bus-ticks { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-8); }
+.bus-ticks [aria-pressed="true"] { color: var(--ok); background: var(--ok-bg); border-color: var(--ok); font-weight: 700; }
+.bus-ticks [aria-pressed="true"]::before { content: "\2713\00a0"; }
+.bus-stop { margin: 0 0 var(--sp-16); }
+.bus-stop h3, .bus-check h2 { margin: 0 0 var(--sp-4); }
+.bus-stop p { margin: 0 0 var(--sp-8); }
+.bus-stop ul { list-style: none; margin: 0; padding: 0; }
+.bus-rider { display: grid; gap: var(--sp-8); padding: var(--sp-12) 0; overflow-wrap: anywhere; }
+.bus-rider + .bus-rider { border-top: 1px solid var(--divider); }
+.bus-rider a { display: inline-block; padding: var(--sp-8) 0; }
+.bus-check { margin: 0 0 var(--sp-16); }
+.bus-check[data-check="missing"] { border-color: var(--stop); }
+.bus-check .label { margin-right: var(--sp-8); }
+.bus-check ul { margin: 0; padding-left: 1.2rem; }
+@media (min-width: 480px) { .bus-rider { grid-template-columns: minmax(0, 1fr) 14rem; align-items: center; } }
+@media print { .bus-ways, .bus-ticks, .actions { display: none; } }

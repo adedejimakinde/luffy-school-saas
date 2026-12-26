@@ -85,6 +85,11 @@ const KEY_PAGES = [
   ["assignments", "harbour.uihwkteacher", `${HARBOUR}/assignments/`],
   ["assignments-form", "harbour.uihwkteacher", `${HARBOUR}/assignments/#new`],
   ["assignments-home", "harbour.uihwkparent", `${HARBOUR}/assignments/mine/`, ['a:has-text("Exercise 7")']],
+  ["transport", "harbour.bursar", `${HARBOUR}/transport/`],
+  ["transport-route", "harbour.bursar", `${HARBOUR}/transport/`, ['[data-action="route"][data-id]']],
+  ["transport-list", "harbour.principal", `${HARBOUR}/transport/`, ['[data-action="list"]']],
+  ["transport-bus", "harbour.uibusattendant", `${HARBOUR}/transport/bus/`],
+  ["transport-family", "harbour.uibusparent", `${HARBOUR}/transport/family/`],
   ["cards", "sunrise.parent", `${SUNRISE}/cards/`, [".child-switcher button:nth-of-type(2)", ".cards a:visible"]],
 ];
 

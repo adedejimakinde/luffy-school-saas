@@ -1,0 +1,62 @@
+{% comment %}
+The printed bus list (`transport/printing.py`). Black on white, thin black rules, no fills.
+The words at the head of every page say who it is for.
+{% endcomment %}
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>{{ school_name }}: bus list, {{ bus.name }}</title>
+<style>
+  @font-face { font-family: "Hanken Grotesk"; font-weight: 400; src: url("{{ fonts }}/hanken-grotesk-400.woff2") format("woff2"); }
+  @font-face { font-family: "Hanken Grotesk"; font-weight: 700; src: url("{{ fonts }}/hanken-grotesk-700.woff2") format("woff2"); }
+  @page {
+    size: A4;
+    margin: 15mm 12mm 14mm;
+    @top-center { content: "{{ confidential }}"; font: 700 9pt "Hanken Grotesk", "DejaVu Sans", sans-serif; color: #000; }
+    @bottom-left { content: "www.classnode.co"; font: 7.5pt "Hanken Grotesk", "DejaVu Sans", sans-serif; color: #000; }
+    @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 7.5pt "Hanken Grotesk", "DejaVu Sans", sans-serif; color: #000; }
+  }
+  body { margin: 0; font: 10pt/1.3 "Hanken Grotesk", "DejaVu Sans", sans-serif; color: #000; background: #fff; }
+  .head { display: table; width: 100%; margin-bottom: 3mm; }
+  .head > div { display: table-cell; vertical-align: middle; }
+  .head .crest { width: 19mm; }
+  .head .crest img { display: block; width: 16mm; height: 16mm; }
+  .head .initials { width: 15mm; height: 15mm; border: .5px solid #000; font-size: 13pt; font-weight: 700; line-height: 15mm; text-align: center; }
+  .head h1 { margin: 0; font-size: 15pt; line-height: 1.15; }
+  .head p { margin: .5mm 0 0; }
+  .head .which { text-align: right; }
+  .head h2 { margin: 0; font-size: 13pt; line-height: 1.15; }
+  .bus { margin: 0 0 4mm; padding: 2mm 0; border-top: .5px solid #000; border-bottom: .5px solid #000; }
+  h3 { margin: 5mm 0 1.5mm; font-size: 12pt; break-after: avoid; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border: .5px solid #000; padding: 1.3mm 1.8mm; text-align: left; vertical-align: top; }
+  th { font-size: 8.5pt; }
+  tr { break-inside: avoid; }
+  tbody.stop { break-inside: avoid; }
+  .at td { font-weight: 700; }
+  .at span { font-weight: 400; }
+  .who { width: 34%; } .class { width: 17%; } .phone { width: 22%; white-space: nowrap; }
+</style>
+<div class="head">
+  <div class="crest">{% if crest %}<img src="{{ crest }}" alt="">{% else %}<div class="initials">{{ initials }}</div>{% endif %}</div>
+  <div><h1>{{ school_name }}</h1><p>School bus list</p></div>
+  <div class="which"><h2>{{ bus.name }}, {{ direction|lower }}</h2><p>{{ day }}</p></div>
+</div>
+<p class="bus">Plate {{ bus.plate_number }}. Driver: {{ bus.driver_name|default:"not recorded" }}{% if bus.driver_phone %}, {{ bus.driver_phone }}{% endif %}. <b>{{ count }} pupil{{ count|pluralize }}, {{ bus.seats }} seat{{ bus.seats|pluralize }}{% if over %}: {{ over }} more than the bus seats{% endif %}.</b></p>
+{% for route in routes %}
+<h3>{{ route.name }}</h3>
+<table>
+  <thead><tr><th class="who">Pupil</th><th class="class">Class</th><th>Guardian</th><th class="phone">Phone</th></tr></thead>
+  {% for stop in route.stops %}
+  <tbody{% if stop.riders|length < 12 %} class="stop"{% endif %}>
+    <tr class="at"><td colspan="4">{{ stop.at|time:"g:i A" }} {{ stop.name }}{% if stop.landmark %} <span>({{ stop.landmark }})</span>{% endif %}<span>, {{ verb }}, {{ stop.riders|length }}</span></td></tr>
+    {% for rider in stop.riders %}
+    <tr><td>{{ rider.student }}</td><td>{{ rider.class_name|default:"No class" }}</td><td>{{ rider.guardian|default:"Not recorded" }}</td><td class="phone">{{ rider.phone|default:"No number" }}</td></tr>
+    {% empty %}<tr><td colspan="4">Nobody</td></tr>
+    {% endfor %}
+  </tbody>
+  {% endfor %}
+</table>
+{% empty %}<p>No route uses this bus.</p>
+{% endfor %}
+</html>

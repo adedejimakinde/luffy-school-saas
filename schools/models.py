@@ -173,6 +173,10 @@ class School(TenantMixin):
     #: Each section's own settings, by section; an absent one is its default. An entry, even
     #: an empty one, also says the school has run that section.
     section_setup = models.JSONField(default=dict, blank=True)
+    #: School transport (`transport`, `docs/transport.md`). Off until the administrator
+    #: switches it on (`transport.switch.switch_as`). Here and not in the school's own
+    #: tables, as `sections` is, so the menu knows without one more query on every page.
+    transport_on = models.BooleanField(default=False, db_default=False)
     #: Payroll (`docs/payroll.md`), off until the administrator switches it on, and the two
     #: choices about who else may open it (`payroll.choices`). Here, not in the school's own
     #: schema, so that the menu can ask on every page without a query.

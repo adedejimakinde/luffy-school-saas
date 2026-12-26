@@ -5,16 +5,10 @@
  *
  * ## One submit, not one request per child
  *
- * `attendance/api.py` settled this and this page is the other half of it. A
- * marking sheet saves on blur because a teacher tabs through thirty cells over
- * twenty minutes and losing the tab must not lose the lot. A register is the
- * opposite interaction: one screen, a few taps, one submit, thirty seconds.
- * Forty-five conditional PUTs from a phone in a corridor is not a register.
- *
- * So the taps are held in the page's own memory until submit, and what goes
- * over the wire is the whole register — including `shown_ids`, the roster this
- * screen actually drew, which is what lets the answer name a child who joined
- * the group while it was open rather than silently marking them present.
+ * The opposite of a marking sheet, which saves each cell on blur: one screen, a few taps, one
+ * submit, thirty seconds. The taps are held in the page until submit, and what goes over the
+ * wire is the whole register, with `shown_ids`, the roster this screen drew, so the answer can
+ * name a child who joined the group while it was open rather than marking them present.
  *
  * ## It opens with no connection, from a copy
  *
@@ -73,14 +67,9 @@ export const SCHOOL_TIME_ZONE = "Africa/Lagos";
 /**
  * Today **in the school's time zone**, as the `YYYY-MM-DD` the API parses.
  *
- * It used to be `toISOString().slice(0, 10)`, which is the date in UTC. Lagos
- * is UTC+1, so from midnight to one in the morning that named yesterday. Nobody
- * takes a register at 00:30, which is why it went unnoticed. But a day is a
- * fact about the school, not about Greenwich, and a register queued offline
- * carries whatever day this computed (`docs/offline.md`, D9).
- *
- * `formatToParts` rather than a locale that happens to print ISO order, so the
- * answer does not depend on how some locale chooses to lay out a date.
+ * Not `toISOString()`, which is the day in Greenwich: from midnight to one in the morning in
+ * Lagos that is yesterday, and a register queued offline carries whatever day this computed
+ * (`docs/offline.md`, D9). `formatToParts`, so no locale's order matters.
  */
 export function today(now = new Date(), timeZone = SCHOOL_TIME_ZONE) {
   const parts = {};

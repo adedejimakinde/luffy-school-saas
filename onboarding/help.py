@@ -71,6 +71,16 @@ TIPS = {
         ("Follow up early", "A call to the parent in week three saves a hard talk in week ten."),
         ("It comes from the registers", "A register not taken counts as nobody absent."),
     )),
+    "transport": ("Transport", (
+        ("A bus, then a route", "Add each bus with its seats, then a route with its stops, the bus and the fee for the term."),
+        ("The bill follows", "Putting a pupil on a route adds its fee to their bill once. Moving or removing them never deletes a charge."),
+        ("Print the bus list", "Open a bus's list, choose morning or afternoon, and print it for the driver and attendant only."),
+    )),
+    "transport-bus": ("Bus list", (
+        ("Tap Boarded as each one gets on", "Then Dropped at their stop. Tap again to take a tick back."),
+        ("No network? Keep going", "The ticks stay on your phone and send themselves when you are back online."),
+        ("Check before the bus leaves", "In the afternoon, whoever was marked present and is not on the bus is named at the top."),
+    )),
     "fees": ("Fees", (
         ("Set fee items per class", "Open a class's bill for the term and add each item and amount."),
         ("Record a payment the day it comes in", "The parent gets a receipt and the balance updates."),

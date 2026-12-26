@@ -74,6 +74,10 @@ from payroll.views import payroll_page, payslips_page
 from payroll.views import run_page as payroll_run_page
 from payroll.views import staff_page as payroll_staff_page
 from timetable.views import family_page, mine_page, timetable_page, timetable_setup_page
+from transport.views import bus_page as transport_bus_page
+from transport.views import family_page as transport_family_page
+from transport.views import switch_page as transport_switch
+from transport.views import transport_page
 
 urlpatterns = [
     # The school's public website (`schoolsite.views`, `docs/school-sites.md`):
@@ -161,6 +165,8 @@ urlpatterns = [
     # School sections (docs/sections.md): what the school runs, one section's own
     # settings, and the switcher's form.
     path("setup/sections/", sections_page, name="school-sections"),
+    # School transport's switch, the administrator's: a plain form (`transport.views`).
+    path("setup/transport/", transport_switch, name="transport-switch"),
     path("setup/sections/<slug:section>/", section_page, name="school-section"),
     path("section/", choose_section, name="choose-section"),
     # Subjects, this term's papers and the class teachers: the office's, beside setup.
@@ -249,6 +255,11 @@ urlpatterns = [
     path("timetable/mine/", mine_page, name="my-timetable"),
     # A parent's: their own children's classes.
     path("timetable/family/", family_page, name="family-timetable"),
+    # School transport (`docs/transport.md`): the office's page, the attendant's on a phone,
+    # and a parent's. Frames; `/api/transport/` asks who is there.
+    path("transport/", transport_page, name="transport"),
+    path("transport/bus/", transport_bus_page, name="transport-bus"),
+    path("transport/family/", transport_family_page, name="family-transport"),
     path("cards/", card_index_page, name="report-card-index"),
     path(
         "cards/<int:student_membership_id>/<int:term_id>/",

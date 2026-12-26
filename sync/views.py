@@ -15,8 +15,8 @@ reason `gradebook.views` gives the marking frame: it holds nothing.
 
 ## The shell is derived, never listed
 
-The static files are the modules and stylesheets the two pages already name for
-their own import maps (`MARKING_MODULES`, `REGISTER_MODULES`), looked up through
+The static files are the modules and stylesheets the pages already name for their
+own import maps (`MARKING_MODULES`, `REGISTER_MODULES`, `BUS_MODULES`), looked up through
 `static()` exactly as the pages look them up, so the hashed names a deploy
 produces are the names the worker keeps. A third list written out here would be
 a list that could miss the module somebody adds next month, and the page would
@@ -48,16 +48,18 @@ from django.views.decorators.http import require_GET
 from attendance.views import REGISTER_MODULES
 from cbt.sit_views import PATH as SIT_PATH
 from gradebook.views import MARKING_MODULES
+from transport.views import BUS_MODULES
 
-#: The two pages the worker keeps, by path.
-PAGES = ("/marking/", "/register/")
+#: The pages the worker keeps, by path.
+PAGES = ("/marking/", "/register/", "/transport/bus/")
 
-#: Stylesheets and fonts the two pages draw with besides their modules.
+#: Stylesheets and fonts these pages draw with besides their modules.
 STYLES = (
     "web/design.css",
     "web/dates.css",
     "marking/marking.css",
     "register/register.css",
+    "transport-bus/bus.css",
     "web/fonts/hanken-grotesk-400.woff2",
     "web/fonts/hanken-grotesk-700.woff2",
     # The Hausa hooks Hanken has no drawing of: a few hundred bytes each, kept so
@@ -68,9 +70,9 @@ STYLES = (
 
 
 def shell_paths():
-    """Every static path the two pages need, once each, in a stable order."""
+    """Every static path these pages need, once each, in a stable order."""
     seen = []
-    for path in (*MARKING_MODULES, *REGISTER_MODULES, *STYLES):
+    for path in (*MARKING_MODULES, *REGISTER_MODULES, *BUS_MODULES, *STYLES):
         if path not in seen:
             seen.append(path)
     return seen
@@ -85,7 +87,8 @@ SOURCE = Path(__file__).parent / "worker.js"
 #: learned their empty states (`onboarding`).
 #: 3: the portal's app shell, offline page and the exam left alone (`docs/pwa.md`).
 #: 4: the register's date field is the shared day-first picker (`web/dates.js`).
-CACHE_GENERATION = 4
+#: 5: the attendant's bus list (`transport`), and its ticks in the shared store.
+CACHE_GENERATION = 5
 
 #: What the worker never answers or keeps: the exam, which has its own worker
 #: (`cbt/sit_worker.js`). Read from the route's own constant, not written again.

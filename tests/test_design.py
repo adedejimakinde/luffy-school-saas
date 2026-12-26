@@ -124,6 +124,8 @@ NOT_ON_THE_DESIGN = {
     "money/templates/money/debtors_print.html",
     # The payslip (`payroll.printing`): the same.
     "payroll/templates/payroll/payslip_print.html",
+    # The bus list, on paper: black on white (`docs/transport.md`).
+    "transport/templates/transport/bus_list_print.html",
 }
 
 #: Documents WeasyPrint draws, which are not pages a browser opens: they have no

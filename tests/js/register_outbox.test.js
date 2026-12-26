@@ -316,7 +316,7 @@ test("signing out with a register waiting asks, and keeps it if the teacher says
     const said = [];
     const declined = await open(server, shelf, { classOpen: false, confirmFn: (t) => (said.push(t), false) });
     assert.equal(await declined.signOut(), 0, server.host);
-    assert.match(said[0], /^2 marks or registers on this phone/, server.host);
+    assert.match(said[0], /^2 marks, registers or bus lists on this phone/, server.host);
     assert.equal(onThePhone(shelf, server.host).length, 1, server.host);
 
     server.refuseWith = [503, "Down."];

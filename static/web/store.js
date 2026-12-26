@@ -1,6 +1,6 @@
 /**
  * Where the outboxes are kept between page loads: IndexedDB, one record per
- * outbox, a person's marks or registers at one host (`outboxesOf()`), so a
+ * outbox, a person's marks, registers or bus ticks at one host (`outboxesOf()`), so a
  * change is one `put` of the whole list. `docs/offline.md` D8: the first browser
  * storage in `static/`, and A6 is the risk it accepts; only what the page would
  * have sent is kept. The memory store is what the tests drive and what a page
@@ -11,8 +11,8 @@
 // whatever a phone already holds.
 const DATABASE = "luffy-marks-outbox";
 
-/** The outboxes one person keeps at one host: marks first, then registers. */
-export const outboxesOf = (host, userId) => [`${host} ${userId}`, `${host} ${userId} register`];
+/** The outboxes one person keeps at one host: marks, registers, then who got on the bus. */
+export const outboxesOf = (host, userId) => [`${host} ${userId}`, `${host} ${userId} register`, `${host} ${userId} bus`];
 
 /** This person's other outboxes here, for sign-out to count and clear (D8). */
 export async function othersOf(openStore, host, userId, mine) {

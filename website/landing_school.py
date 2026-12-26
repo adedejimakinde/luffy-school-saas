@@ -362,7 +362,7 @@ PAGES = (
                     "Classnode suits a private school that wants results, report cards, CBT, fees, admissions and a "
                     "website in one place, used on phones. It prints the Standard, Ogun State and Oyo State report "
                     "cards.",
-                    "It is the wrong choice if you need payroll, hostel, library or school bus records, a nursery "
+                    "It is the wrong choice if you need payroll, hostel or library records, a nursery "
                     "report card, or bulk SMS. Classnode does not have those today, and some of the others do.",
                 ),
                 shot="home",

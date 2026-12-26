@@ -343,7 +343,7 @@ describe("the portal's worker and the exam's", () => {
 });
 
 describe("what the portal's worker keeps", () => {
-  test("the shell and the two frames: no signed-in page and no answer from the API", async () => {
+  test("the shell and the three frames: no signed-in page and no answer from the API", async () => {
     const context = await signedIn("sunrise.principal");
     const page = await context.newPage();
     try {
@@ -364,7 +364,7 @@ describe("what the portal's worker keeps", () => {
       const pages = Object.entries(held).filter(([, keys]) => keys.some((p) => !p.startsWith("/static/")));
       for (const [name, keys] of pages) {
         for (const p of keys.filter((p) => !p.startsWith("/static/"))) {
-          assert.ok(["/marking/", "/register/", "/offline/", "/icon-192.png", "/icon-512.png", "/favicon.svg"].includes(p) || p.startsWith("/media/"), `${name} keeps ${p}`);
+          assert.ok(["/marking/", "/register/", "/transport/bus/", "/offline/", "/icon-192.png", "/icon-512.png", "/favicon.svg"].includes(p) || p.startsWith("/media/"), `${name} keeps ${p}`);
         }
       }
       assert.ok(everything.includes("/offline/"), "the offline page is kept");

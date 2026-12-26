@@ -1,0 +1,21 @@
+{% load static shell %}
+{% include "design/doc_open.html" %}
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>School bus</title>
+
+{% comment %}
+A parent's page, drawn as Report cards is: no staff menu. The title names no child, because the
+frame is served before anybody is authenticated.
+{% endcomment %}
+
+{% include "design/head.html" %}
+<link rel="stylesheet" href="{% static 'transport-family/family.css' %}">
+<script type="importmap">{{ import_map|safe }}</script>
+<script type="module" defer src="{% static 'transport-family/app.js' %}"></script>
+
+{% include "design/icons.html" %}
+<div class="brand-bar">{% brand_mark %}</div>
+<main id="transport-family" data-portal="{{ portal_host }}" data-on-school="{% if on_school %}yes{% endif %}" data-time-zone="{{ time_zone }}">
+  <p class="state state-loading">Loading&hellip;</p>
+</main>

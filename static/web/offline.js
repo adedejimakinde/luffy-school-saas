@@ -1,7 +1,7 @@
 import { esc } from "./html.js";
 
 /**
- * What the marking and register pages do about having no connection, apart from
+ * What the marking, register and bus pages do about having no connection, apart from
  * the outbox: ask for the service worker (`/sw.js`, which never answers `/api/`),
  * and hold the menu's Sign out until the person knows what it deletes. Other
  * pages' sign-out clears nothing here; the copies go when one of these pages
@@ -49,7 +49,7 @@ export const heldNote = (people = []) =>
 
 /** What the warning says. */
 export function leavingNote(waiting) {
-  const marks = waiting === 1 ? "1 mark or register" : `${waiting} marks or registers`;
+  const marks = waiting === 1 ? "1 mark, register or bus list" : `${waiting} marks, registers or bus lists`;
   return (
     `${marks} on this phone ${waiting === 1 ? "has" : "have"} not been sent yet. ` +
     "Signing out deletes them. Sign out anyway?"

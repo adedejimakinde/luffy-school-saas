@@ -177,7 +177,7 @@ test("Tunde's own work is not reported to him as held for somebody else", async 
   const again = await openRegister(server, p);
   assert.doesNotMatch(again.root.innerHTML, /Held for/);
   assert.equal((await heldElsewhere(async (n) => memoryStore(n, p.outbox), ST_MARYS, TUNDE)).length, 0);
-  assert.equal(outboxesOf(ST_MARYS, TUNDE).length, 2);
+  assert.equal(outboxesOf(ST_MARYS, TUNDE).length, 3);
 });
 
 test("what Kemi was shown is gone from the phone once Tunde opens it online", async () => {

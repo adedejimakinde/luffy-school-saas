@@ -37,7 +37,7 @@ export function shape({
 
     card([
       '<h2 id="classes">Classes</h2>',
-      `<p>${sections ? `You run ${esc(sections)}. ` : ""}<a href="/setup/sections/">School sections</a></p>`,
+      `<p>${sections ? `You run ${esc(sections)}. ` : ""}<a href="/setup/sections/">School sections</a></p><p><a href="/setup/transport/">School transport</a>: buses, routes and who rides.</p>`,
       classes.length || !secondary
         ? `<ul class="classes">${classes.map(classRow).join("")}</ul>`
         : emptyState({

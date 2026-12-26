@@ -904,6 +904,8 @@ class CardIndexOut(Schema):
     children: List[ListedChildOut]
     #: Their class timetable is published to families: the page links to it.
     has_timetable: bool = False
+    #: A child of theirs is on a school bus: the page links to `/transport/family/`.
+    has_transport: bool = False
     #: Files the school has shared with this parent and they have not opened
     #: (`fileshare`): the page's link to them says how many.
     unread_files: int = 0
@@ -1487,6 +1489,7 @@ def card_index(request):
     from homework.door_link import is_used
     from onboarding.first import in_first_days
     from timetable.publish import children_of, family_has_one
+    from transport.family import has_one as rides_a_bus
 
     school = _school_of(request)
     mine = _children_of(request.user, school)
@@ -1504,6 +1507,7 @@ def card_index(request):
     return CardIndexOut(
         children=children,
         has_timetable=bool(children) and family_has_one(request.user, school),
+        has_transport=bool(children) and rides_a_bus(request.user, school),
         unread_files=unread_by(request.user, school) if children else 0,
         has_assignments=bool(children) and is_used([g.pk for _, g in children_of(request.user, school) if g]),
         first_days=welcome,

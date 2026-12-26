@@ -240,7 +240,7 @@ test("signing out with marks waiting says how many, and deletes them only if the
     page.doc.form.submitted = 0;
     const declined = await open(server, mine, { confirmFn: (text) => (said.push(text), false) });
     await declined.doc.signOut();
-    assert.match(said[0], /2 marks or registers on this phone have not been sent yet\. Signing out deletes them\./, server.host);
+    assert.match(said[0], /2 marks, registers or bus lists on this phone have not been sent yet\. Signing out deletes them\./, server.host);
     assert.equal(declined.doc.form.submitted, 0, `${server.host}: declined, so still signed in`);
     assert.notEqual(await mine.snapshots.copy(server.host, KEMI, "where"), null, `${server.host}: and nothing cleared`);
     const kept = [...mine.outbox].filter(([n]) => !n.endsWith(" who")).flatMap(([, v]) => v);
@@ -326,7 +326,7 @@ test("signing out from the marking page counts and clears the registers waiting 
 
     await page.doc.signOut();
 
-    assert.match(said[0], /^1 mark or register on this phone/, server.host);
+    assert.match(said[0], /^1 mark, register or bus list on this phone/, server.host);
     assert.deepEqual(mine.outbox.get(registers), [], `${server.host}: cleared`);
   }
 });

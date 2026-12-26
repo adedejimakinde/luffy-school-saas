@@ -21,11 +21,11 @@
 # used the pool up: CI failed with `out of shared memory` in whichever test was
 # unlucky, never the same one twice.
 #
-# That was then. With the money reports, online admissions and shared files a school is
-# 145 tables and 487 indexes: about 2,900 locks to make one, and about 3,700 for the
-# suite's clone, so its worst case (twelve schools at once, with a quarter to spare) needs
-# about 55,700, past the 51,200 that 512 gave. 640 makes the pool 64,000. It also gives a `pg_dump`
-# of the whole database, which locks every table of every school (145 each, today),
+# That was then. With payroll and school transport a school is 172 tables and 575 indexes:
+# about 3,400 locks to make one, and about 4,400 for the suite's clone, so its worst case
+# (twelve schools at once, with a quarter to spare) needs about 65,900, past the 64,000 that
+# 640 gave. 768 makes the pool 76,800. It also gives a `pg_dump`
+# of the whole database, which locks every table of every school (172 each, today),
 # room for hundreds of schools where the default had room for about ninety. The
 # cost is shared memory for the lock table, tens of megabytes. 256 was not enough
 # for the suite's own worst case, measured (`schools/tests/test_lock_budget.py`).
@@ -38,7 +38,7 @@
 # that made the backup had** (Postgres refuses to recover with fewer), which is
 # why `restore-serve.sh` takes these too.
 CLASSNODE_PG_SETTINGS=(
-  max_locks_per_transaction=640
+  max_locks_per_transaction=768
 )
 
 CLASSNODE_PG_ARGS=()

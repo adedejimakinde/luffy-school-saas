@@ -1,0 +1,23 @@
+{% extends "onboarding/layout.html" %}{% load static %}
+{% block title %}School transport{% endblock %}
+{% block content %}
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="/setup/"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg>Setup</a></nav>
+      <section class="panel sec-page">
+        <h1>School transport</h1>
+        <p>Routes, stops and buses, who rides them, the transport fee on each rider's bill, and a list for each bus.</p>
+        {% if problem %}<p class="problem" role="alert">{{ problem }}</p>{% endif %}
+        {% if not may_switch %}<p class="msg">Only an administrator can switch this on or off.</p>{% endif %}
+        <ul class="sec-list">
+          <li>
+            <div class="sec-text"><h2>School transport</h2>{% if on %}<span class="label label-ok">On</span>{% else %}<span class="label">Off</span>{% endif %}
+              <p class="quiet">{% if on %}The bursar and the administrator keep it under Transport in the menu.{% else %}Nobody sees it until it is on.{% endif %} Switching it off hides it. It deletes nothing, and a fee already on a bill stays there.</p></div>
+            <div class="sec-do">
+              {% if on %}<a class="btn" href="/transport/">Open Transport</a>{% endif %}
+              {% if may_switch %}<form method="post" action="/setup/transport/">{% csrf_token %}<input type="hidden" name="on" value="{% if on %}0{% else %}1{% endif %}">
+                <button type="submit"{% if on %} class="sec-plain"{% endif %}>Switch {% if on %}off{% else %}on{% endif %}<span class="sr"> School transport</span></button></form>{% endif %}
+            </div>
+          </li>
+        </ul>
+        <p class="quiet">Every switch is written in your school's records, with who and when.</p>
+      </section>
+{% endblock %}

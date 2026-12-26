@@ -104,6 +104,9 @@ PORTAL = frozenset(
         # Question banks and tests (`docs/cbt.md`, step 3). Staff only.
         "tests",
         "timetable",
+        # School transport (`docs/transport.md`): the office's page, the attendant's and, at
+        # `/transport/family/`, the parents'. Never indexed.
+        "transport",
         # What a student ID card's QR code opens (`idcards.views.verify_page`): valid or
         # expired, with a name, class and photo. For anybody, on the school's own host.
         "verify",

@@ -417,6 +417,10 @@ TENANT_APPS = [
     # reads the roll, the placements, who teaches what, the exam PINs and the CA columns,
     # and none of those may depend on it.
     "homework",
+    # Buses, routes, riders and the boarding check (`docs/transport.md`). Its own app
+    # because it writes in the fee book, reads the register and the roll, and none of those
+    # may depend on it.
+    "transport",
     # Staff pay records and monthly payroll (`docs/payroll.md`). Its own app because pay is for
     # fewer people than anything else here: `money` knows a month's total and never a name.
     "payroll",

@@ -398,6 +398,14 @@ returns, and sign-out leaves no copy. Not verified: a real Android phone, and th
 production path where static names are hashed (that path is tested against a fake
 cache only).
 
+## The bus list, later
+
+`/transport/bus/` (`docs/transport.md`, "The boarding check") is the third page the worker
+keeps. It uses the same pieces: `web/snapshots.js` for its copies, a third outbox beside the
+marks and the registers in `web/store.js` (`outboxesOf()`), so signing out counts and clears
+all three, and `SyncReceipt` for a send that arrives twice. A tick has two values, so it has
+no base and no conflict to answer (D4 and D5 do not arise).
+
 ## S6 as built
 
 The register's base and per-child merge (D4), server side, then the register

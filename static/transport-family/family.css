@@ -1,0 +1,2 @@
+/* A parent's bus page: a gap between one child and the next. */
+[data-child] + [data-child], [data-contact] { margin-top: var(--sp-16); }
