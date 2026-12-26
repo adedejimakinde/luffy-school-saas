@@ -66,6 +66,8 @@ class Kind(models.TextChoices):
     #: reminder to somebody who has not opened it. Email only.
     FILE_SHARED = "file_shared", "File shared"
     FILE_REMINDER = "file_reminder", "File not opened yet"
+    #: A member of staff's pay or bank details were changed (`payroll.alerts`). Email only.
+    PAY_DETAILS_CHANGED = "pay_details_changed", "Pay or bank details changed"
 
 
 #: The kinds that carry a one-time code. Their text is never stored anywhere
@@ -210,6 +212,15 @@ _TEXT[Kind.FILE_REMINDER] = (
     "Sign in to open it:\n{link}"
 )
 
+# **No amount, and an account by its last four digits** (`docs/payroll.md`): this is
+# the warning that somebody is about to be paid into the wrong account, so it says
+# what to do about it, and an inbox is not where a salary should be read.
+_TEXT[Kind.PAY_DETAILS_CHANGED] = (
+    "Your {changed} on the payroll at {school} {verb} changed on {when}.{account}\n\n"
+    "If you did not expect this, tell {who} straight away, before the next salary is paid.\n\n"
+    "Sign in to see what was changed and by whom:\n{link}"
+)
+
 _SUBJECT = {
     Kind.CHANNEL_CHECK: "Your Classnode code",
     Kind.SIGN_IN_CODE: "Your Classnode sign-in code",
@@ -229,6 +240,7 @@ _SUBJECT = {
     Kind.JOIN_APPROVED: "You can now sign in to Classnode",
     Kind.FILE_SHARED: "Your school has shared a file with you",
     Kind.FILE_REMINDER: "A file from your school is waiting for you",
+    Kind.PAY_DETAILS_CHANGED: "Your pay or bank details were changed",
 }
 
 

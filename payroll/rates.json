@@ -1,0 +1,41 @@
+{
+  "paye": [
+    {
+      "from": "2026-01-01",
+      "source": "Nigeria Tax Act 2025, section 58 and the Fourth Schedule; reliefs in section 30",
+      "bands": [
+        {"next_naira": 800000, "percent": "0"},
+        {"next_naira": 2200000, "percent": "15"},
+        {"next_naira": 9000000, "percent": "18"},
+        {"next_naira": 13000000, "percent": "21"},
+        {"next_naira": 25000000, "percent": "23"},
+        {"next_naira": null, "percent": "25"}
+      ],
+      "rent_relief": {"percent": "20", "at_most_naira": 500000}
+    }
+  ],
+  "minimum_wage": [
+    {
+      "from": "2024-07-29",
+      "source": "National Minimum Wage (Amendment) Act 2024. Exempt from PAYE: Nigeria Tax Act 2025, sections 58 and 162",
+      "monthly_naira": 70000
+    }
+  ],
+  "pension": [
+    {
+      "from": "2014-07-01",
+      "source": "Pension Reform Act 2014, section 4",
+      "least_employer_percent": "10",
+      "least_employee_percent": "8"
+    }
+  ],
+  "nhf": [
+    {"from": "1992-01-29", "source": "National Housing Fund Act", "percent": "2.5"}
+  ],
+  "nsitf": [
+    {"from": "2010-12-17", "source": "Employees' Compensation Act 2010", "percent": "1"}
+  ],
+  "itf": [
+    {"from": "2011-06-03", "source": "Industrial Training Fund (Amendment) Act 2011", "percent": "1", "least_staff": 5}
+  ]
+}

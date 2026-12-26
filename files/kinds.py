@@ -65,6 +65,10 @@ class Kind(models.TextChoices):
     #: on the generic `/files/` route: `money.api` asks who may read the money reports.
     RECEIPT_PHOTO = "receipt_photo", "Receipt photo"
     RECEIPT_PDF = "receipt_pdf", "Receipt PDF"
+    #: The rent receipt or tenancy agreement behind a member of staff's rent relief
+    #: (`payroll`). Private, and sent only by `payroll.api` to an administrator.
+    RENT_PHOTO = "rent_photo", "Rent document, as a photo"
+    RENT_PDF = "rent_pdf", "Rent document, as a PDF"
     #: What a parent sends with an online application (`admissions.uploads`): the child's
     #: passport photo, and the birth certificate or last report card as a photo or a PDF.
     #: Private, and sent only by the admissions route that asks who may see applicants.
@@ -267,6 +271,15 @@ PROFILES = {
         ),
         Profile(
             Kind.RECEIPT_PDF, Family.DOCUMENT, "A receipt", 20 * MB,
+            formats=frozenset(), readers=frozenset(), typical_bytes=1 * MB,
+        ),
+        # A member of staff's rent document (`docs/payroll.md`): read, not printed.
+        Profile(
+            Kind.RENT_PHOTO, Family.QUESTION, "A photo of a document", 15 * MB,
+            widths=(1600,), readers=frozenset(), typical_bytes=300 * 1024,
+        ),
+        Profile(
+            Kind.RENT_PDF, Family.DOCUMENT, "A document", 20 * MB,
             formats=frozenset(), readers=frozenset(), typical_bytes=1 * MB,
         ),
         # An online applicant's papers (`docs/admissions.md`). `readers` is empty for the

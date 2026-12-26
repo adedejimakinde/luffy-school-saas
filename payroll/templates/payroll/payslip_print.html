@@ -1,0 +1,79 @@
+{% comment %}
+One payslip (`payroll/printing.py`). Black on white, thin black rules, no fills. The
+account and the IDs are masked: a payslip is shown to landlords, banks and embassies.
+{% endcomment %}
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>{{ school_name }}: payslip, {{ month }}</title>
+<style>
+  @font-face { font-family: "Hanken Grotesk"; font-weight: 400; src: url("{{ fonts }}/hanken-grotesk-400.woff2") format("woff2"); }
+  @font-face { font-family: "Hanken Grotesk"; font-weight: 700; src: url("{{ fonts }}/hanken-grotesk-700.woff2") format("woff2"); }
+  @page {
+    size: A4;
+    margin: 14mm 14mm 16mm;
+    @bottom-left { content: "www.classnode.co"; font: 7.5pt "Hanken Grotesk", "DejaVu Sans", sans-serif; color: #000; }
+    @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 7.5pt "Hanken Grotesk", "DejaVu Sans", sans-serif; color: #000; }
+  }
+  body { margin: 0; font: 9pt/1.3 "Hanken Grotesk", "DejaVu Sans", sans-serif; color: #000; background: #fff; }
+  .head { display: table; width: 100%; margin-bottom: 5mm; }
+  .head > div { display: table-cell; vertical-align: middle; }
+  .head .crest { width: 20mm; }
+  .head .crest img { display: block; width: 16mm; height: 16mm; }
+  .head .initials { width: 14mm; height: 14mm; border: .5px solid #000; font-size: 13pt; font-weight: 700; line-height: 14mm; text-align: center; }
+  .head h1 { margin: 0; font-size: 15pt; line-height: 1.15; }
+  .head .which { text-align: right; }
+  .head h2, h3 { margin: 0; font-size: 12pt; line-height: 1.15; }
+  .head p { margin: .5mm 0 0; }
+  h3 { font-size: 10pt; margin: 5mm 0 1.5mm; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border: .5px solid #000; padding: 1.1mm 1.6mm; text-align: left; vertical-align: top; }
+  th { width: 34mm; }
+  tr { break-inside: avoid; }
+  td.n { text-align: right; white-space: nowrap; width: 36mm; }
+  td small { display: block; font-size: 7.5pt; }
+  .total td { font-weight: 700; }
+  .net { margin-top: 5mm; }
+  .net td { font-size: 12pt; font-weight: 700; }
+  .note { margin: 2mm 0 0; }
+</style>
+<div class="head">
+  <div class="crest">{% if crest %}<img src="{{ crest }}" alt="">{% else %}<div class="initials">{{ initials }}</div>{% endif %}</div>
+  <div><h1>{{ school_name }}</h1></div>
+  <div class="which"><h2>Payslip</h2><p>{{ month }}</p></div>
+</div>
+<table>
+  <tr><th>Name</th><td>{{ line.full_name }}</td><th>Staff number</th><td>{{ line.staff_number }}</td></tr>
+  <tr><th>Role</th><td>{{ line.job }}</td><th>Paid to</th><td>{{ account }}</td></tr>
+  <tr><th>Tax ID or NIN</th><td>{{ tax_id }}</td><th>RSA PIN</th><td>{{ rsa_pin }}</td></tr>
+</table>
+
+<h3>Earnings</h3>
+<table>
+  {% for row in earnings %}<tr><td>{{ row.label }}{% if row.why %}<small>{{ row.why }}</small>{% endif %}</td><td class="n">{{ row.amount }}</td></tr>
+  {% endfor %}<tr class="total"><td>Gross pay</td><td class="n">{{ gross }}</td></tr>
+</table>
+
+<h3>Deductions</h3>
+<table>
+  {% for row in deductions %}<tr><td>{{ row.label }}</td><td class="n">{{ row.amount }}</td></tr>
+  {% endfor %}<tr class="total"><td>Total deductions</td><td class="n">{{ deducted }}</td></tr>
+</table>
+{% if untaxed %}
+<h3>Not taxed</h3>
+<table>
+  {% for row in untaxed %}<tr><td>{{ row.label }}<small>{{ row.why }}</small></td><td class="n">{{ row.amount }}</td></tr>
+  {% endfor %}
+</table>
+{% endif %}
+<table class="net"><tr><td>Net pay</td><td class="n">{{ net }}</td></tr></table>
+{% if employer %}<p class="note">The school also pays {{ employer }} ({{ employer_rate }}) into your pension. It is not taken from your pay.</p>{% endif %}
+
+<h3>How PAYE was worked out</h3>
+{% if exempt %}<p class="note">Exempt: pay is not more than the national minimum wage of {{ minimum_wage }} a month.</p>{% else %}
+<table>
+  {% for row in tax %}<tr{% if row.strong %} class="total"{% endif %}><td>{{ row.label }}</td><td class="n">{{ row.amount }}</td></tr>
+  {% endfor %}
+</table>
+<p class="note">Worked out with the Nigeria Tax Act 2025 bands.</p>{% endif %}
+</html>

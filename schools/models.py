@@ -173,6 +173,12 @@ class School(TenantMixin):
     #: Each section's own settings, by section; an absent one is its default. An entry, even
     #: an empty one, also says the school has run that section.
     section_setup = models.JSONField(default=dict, blank=True)
+    #: Payroll (`docs/payroll.md`), off until the administrator switches it on, and the two
+    #: choices about who else may open it (`payroll.choices`). Here, not in the school's own
+    #: schema, so that the menu can ask on every page without a query.
+    payroll_on = models.BooleanField(default=False, db_default=False)
+    payroll_bursar_prepares = models.BooleanField(default=False, db_default=False)
+    payroll_principal_views = models.BooleanField(default=False, db_default=False)
     #: When setup step 1 first made the school's classes, term and subjects.
     #: For the platform's sign-up funnel (`signup.funnel`); the step itself is
     #: judged from the school's own tables, like every step.
