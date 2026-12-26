@@ -433,7 +433,7 @@ export const SCREENS = [
   },
   {
     name: "transport-end", as: "harbour.bursar", url: `${HARBOUR}/transport/`, widths: [320, 390],
-    steps: [["transport-riders", '[data-action="riders"]', '[data-state="riders"]'], ["transport-take-off", '[data-action="end"]', "[data-bill]"]],
+    steps: [["transport-riders", '[data-route]:nth-of-type(2) [data-action="riders"]', '[data-state="riders"]'], ["transport-take-off", '[data-action="end"]', "[data-bill]"]],
   },
   {
     name: "transport-principal", as: "harbour.principal", url: `${HARBOUR}/transport/`, widths: [320, 390],

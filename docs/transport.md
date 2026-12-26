@@ -228,3 +228,48 @@ A school setting, off by default.
 - Pupils seeing their own route.
 - More than one current place for a pupil, such as one route in the morning and another in
   the afternoon.
+
+## Controls
+
+Each rule was broken on purpose, its test seen to fail for that reason, and the code put back
+(`docs/operating-rules.md`). Every test has two schools in it.
+
+| What was broken | The test that went red |
+| --- | --- |
+| One way is charged as both ways | `test_one_way_and_both_ways_each_put_the_routes_own_fee_on_the_bill` |
+| The charge is one kobo and not the route's fee | `TheMoneyReportsTests` (debtor list and income page) |
+| The form's key is not looked for | `test_a_form_sent_again_after_the_pupil_moved_on_charges_nothing` |
+| Saving the place they already have is taken for a move | `test_the_place_they_already_have_saved_from_a_new_form_charges_nothing` |
+| A move deletes the old charge | `test_the_old_place_ends_the_day_the_new_one_starts_and_neither_is_deleted` |
+| Taking a pupil off reverses the charge | `test_kept_is_the_bill_as_it_was` |
+| The database triggers are not made | `test_the_database_refuses_to_delete_a_place_or_rewrite_a_charge` |
+| A credit needs no reason | `test_any_credit_needs_a_reason` |
+| A form with no choice made keeps the charge | `test_neither_choice_is_made_for_the_bursar` |
+| A credit may be more than the charge | `test_a_credit_is_never_more_than_the_charge_nor_a_charge_more_than_the_fee` |
+| A total that has moved is saved anyway | `test_a_total_that_is_no_longer_the_one_shown_is_refused_and_writes_nothing` |
+| The weeks gone are rounded up | `test_the_owners_example_seven_thirteenths_each_way` |
+| The pupil is looked for at every school | `test_another_schools_pupil_or_stop_is_not_found` |
+| A bus over its seats says nothing | `test_more_riders_than_seats_is_a_warning_and_never_a_refusal` |
+| Only one route's riders are counted | `test_every_route_of_the_bus_counts_and_a_pupil_who_left_does_not` |
+| The list ignores the direction | `test_the_right_pupils_at_each_stop_each_way` |
+| A pupil is still listed on the day they stop | `test_only_who_rides_that_day` |
+| A print is not recorded | `test_each_print_is_in_the_audit_trail_and_looking_is_not` |
+| The confidential mark is gone | `test_a4_black_on_white_and_confidential_on_every_page` |
+| A send that arrives twice is written twice | `test_a_run_sent_again_with_its_key_lands_once_and_puts_nothing_back` |
+| Any day's register counts for today | `test_another_days_register_says_nothing_about_today` |
+| An attendant is sent every bus | `test_sees_only_their_own_buss_list_and_boarding` |
+| A parent is shown any child's place | `test_sees_their_own_childs_route_and_nobody_elses` |
+| The driver is sent whatever the school chose | `test_never_the_driver_until_the_school_switches_it_on` |
+| Parents see nothing outside the term's days | `test_shown_before_the_first_day_and_in_the_holiday_until_the_next_term` |
+| The principal is sent the fees | `test_the_office_reads_everything_and_the_principal_everything_but_the_money` |
+| The switch is not asked | `test_off_answers_nobody_and_deletes_nothing` |
+| On the phone: a repeated send has a new key | `transport_bus.test.js`, "a send whose answer was lost goes again" |
+| On the phone: what landed stays in the outbox | `transport_bus.test.js`, "ticks made with no signal are kept" |
+| On the phone: nobody is flagged, or somebody already ticked is | `transport_bus.test.js`, "present and not boarded is named" |
+| On the phone: whoever is signed in sends the last person's ticks | `transport_bus.test.js`, "never under another's name" |
+| On the phone: a page left open overnight files under yesterday | `transport_bus.test.js`, "yesterday's copy opens today" |
+
+Letting whoever is signed in send the last person's ticks at first turned nothing red: no test had
+a page still open behind another person's sign-in. The test was made to, and the control repeated.
+
+`tests/ui/transport.test.js` runs the attendant's page in a real browser with the network off.
