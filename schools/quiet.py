@@ -15,6 +15,7 @@ asks `is_quiet()` first, and a quiet school's message is not sent:
   recorded as "switched off" and never handed to the provider; and their
   switches on the Notices page refuse to turn on (`notices.services`);
 - the daily money summary (`notices.daily_summary`), not processed at all;
+- the emails about a change to somebody's pay (`payroll.alerts`), recorded as not sent;
 - a guardian's codes (`messaging.codes`): one asked for by a quiet school, or a
   sign-in code for a guardian whose only live links are at quiet schools.
 

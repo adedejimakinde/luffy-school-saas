@@ -176,7 +176,13 @@ class School(TenantMixin):
     #: School transport (`transport`, `docs/transport.md`). Off until the administrator
     #: switches it on (`transport.switch.switch_as`). Here and not in the school's own
     #: tables, as `sections` is, so the menu knows without one more query on every page.
-    transport_on = models.BooleanField(default=False)
+    transport_on = models.BooleanField(default=False, db_default=False)
+    #: Payroll (`docs/payroll.md`), off until the administrator switches it on, and the two
+    #: choices about who else may open it (`payroll.choices`). Here, not in the school's own
+    #: schema, so that the menu can ask on every page without a query.
+    payroll_on = models.BooleanField(default=False, db_default=False)
+    payroll_bursar_prepares = models.BooleanField(default=False, db_default=False)
+    payroll_principal_views = models.BooleanField(default=False, db_default=False)
     #: When setup step 1 first made the school's classes, term and subjects.
     #: For the platform's sign-up funnel (`signup.funnel`); the step itself is
     #: judged from the school's own tables, like every step.

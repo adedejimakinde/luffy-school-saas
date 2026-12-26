@@ -26,6 +26,7 @@ served, for the oracle reason `home/views.py` gives.
         {% include "onboarding/parts/step_icons.html" %}
         {% include "onboarding/parts/next_card.html" with progress=setup on_dashboard=True %}
       {% endif %}
+      {% if payslip %}{% include "home/parts/payslip.html" %}{% endif %}
       {% if first %}{% include "home/parts/first.html" %}{% endif %}
       {% if assign %}{% include "home/parts/assign.html" %}{% endif %}
       {% if carried %}{% include "home/parts/carried.html" %}{% endif %}

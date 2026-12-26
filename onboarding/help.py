@@ -91,6 +91,11 @@ TIPS = {
         ("Record an expense when you pay it", "Take a photo of the receipt with your phone."),
         ("A mistake is reversed, never deleted", "Reverse the expense, say why, and record the right one."),
     )),
+    "payroll": ("Payroll", (
+        ("Add your staff once", "Their pay, bank and pension details are kept, and used every month."),
+        ("One run a month", "Look at the draft, approve it, then send the bank file. Classnode pays nobody."),
+        ("An approved month is locked", "Put a mistake right with an adjustment in the next month, and say why."),
+    )),
     "bank": ("Bank", (
         ("Where parents pay", "Each family can get its own account number to pay into."),
         ("Payments match themselves", "A transfer into a family's account is recorded for you."),

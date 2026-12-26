@@ -106,6 +106,7 @@ from schools.models import (
 )
 from schools.quiet import SwitchedOff
 from money.api import router as money_router
+from payroll.api import router as payroll_router
 from timetable.api import router as timetable_router
 from transport.api import router as transport_router
 from timetable.services import READING_ROLES as TIMETABLE_READING_ROLES
@@ -175,6 +176,9 @@ api.add_router("/money/", money_router, tags=["money"])
 # School transport (`docs/transport.md`): routes, buses, riders and the bus list. Tenant-host
 # only, and a flat 404 to everybody while the school has it off: see `transport.api`.
 api.add_router("/transport/", transport_router, tags=["transport"])
+# Staff pay (`docs/payroll.md`). Tenant-host only, off until the administrator switches it on,
+# and a flat 404 to anybody it is not open to: see `payroll.api`. `/mine/` is a person's own.
+api.add_router("/payroll/", payroll_router, tags=["payroll"])
 # Tenant-scoped like the gradebook, so no `{slug}` in its paths either — the
 # schema is already chosen from the hostname before any of it runs.
 api.add_router("/results/", results_router, tags=["results"])

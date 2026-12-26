@@ -387,9 +387,10 @@ Replace `CHANGE_ME` after `CLOUDFLARE_API_TOKEN=` with the token from step 10 (p
 it), and after `ACME_EMAIL=` with an address you read. Save and leave.
 
 Then **open `secrets.env` once and copy the generated values to your password
-manager**: `nano /etc/classnode/secrets.env`, select the `DJANGO_SECRET_KEY` and
-`POSTGRES_PASSWORD` values with the mouse, copy, paste each into a new password
+manager**: `nano /etc/classnode/secrets.env`, select the `DJANGO_SECRET_KEY`, `POSTGRES_PASSWORD`
+and `PAYROLL_KEY` values with the mouse, copy, paste each into a new password
 manager entry called "Classnode server secrets". Leave nano with `Ctrl+X`. Don't change anything in it.
+Without `PAYROLL_KEY`, staff account numbers in a restored backup cannot be read (`docs/payroll.md`).
 
 **Confirm.**
 

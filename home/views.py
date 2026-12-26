@@ -18,6 +18,7 @@ from academics.sections import view_for
 from gradebook import assignments
 from onboarding import first as first_days
 from onboarding import progress as onboarding
+from payroll import home as pay
 from schools.hosts import sign_in_host
 
 from . import dashboard, facts
@@ -51,6 +52,8 @@ def home_page(request):
         "leads_setup": onboarding.is_onboarding(roles),
         # The principal may open every step without being led through them.
         "may_open_steps": bool(roles & onboarding.ONBOARDING_ROLES),
+        # Their own newest payslip, and any change to their pay. Asks nothing where payroll is off.
+        "payslip": pay.card_for(user, school),
         "first": first_days.card_for(request, school, user, roles),
         # The principal's prompt to say who teaches what, read live rather than from
         # the cached facts so it goes the moment the first assignment is made.

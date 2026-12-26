@@ -70,6 +70,9 @@ from results.views import (
 )
 from sync.views import service_worker
 from money.views import debtors_page, expenses_page, income_page, money_page
+from payroll.views import payroll_page, payslips_page
+from payroll.views import run_page as payroll_run_page
+from payroll.views import staff_page as payroll_staff_page
 from timetable.views import family_page, mine_page, timetable_page, timetable_setup_page
 from transport.views import bus_page as transport_bus_page
 from transport.views import family_page as transport_family_page
@@ -241,6 +244,11 @@ urlpatterns = [
     path("money/debtors/", debtors_page, name="money-debtors"),
     path("money/expenses/", expenses_page, name="money-expenses"),
     path("money/income/", income_page, name="money-income"),
+    # Staff pay and the month's run, and a member of staff's own payslips (`docs/payroll.md`).
+    path("payroll/", payroll_page, name="payroll"),
+    path("payroll/staff/", payroll_staff_page, name="payroll-staff"),
+    path("payroll/run/", payroll_run_page, name="payroll-run"),
+    path("payslips/", payslips_page, name="payslips"),
     # Who teaches what, when: every member of staff reads what is published.
     path("timetable/", timetable_page, name="timetable"),
     path("timetable/setup/", timetable_setup_page, name="timetable-setup"),

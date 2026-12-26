@@ -41,6 +41,8 @@ FIRST_FETCH = {
     "transport": "/api/transport/",
     # A bus's attendant, by naming alone; the office reaches the same page from Transport.
     "transport-bus": "/api/transport/bus/",
+    # Whose it is besides the administrator's is each school's setting (`payroll.tests.test_access`).
+    "payroll": "/api/payroll/overview/",
     "setup": "/api/academics/setup/",
     "promotion": "/api/academics/promotion/",
     "roll": "/api/enrolment/roll/",

@@ -6,13 +6,13 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("schools", "0015_a_school_chooses_its_sections"),
+        ("schools", "0016_payroll_switches"),
     ]
 
     operations = [
         migrations.AddField(
             model_name="school",
             name="transport_on",
-            field=models.BooleanField(default=False),
+            field=models.BooleanField(db_default=False, default=False),
         ),
     ]
