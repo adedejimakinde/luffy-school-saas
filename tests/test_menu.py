@@ -38,6 +38,8 @@ FIRST_FETCH = {
     "fees": "/api/fees/classes/",
     "bank": "/api/fees/bank/",
     "money": "/api/money/overview/",
+    # Whose it is besides the administrator's is each school's setting (`payroll.tests.test_access`).
+    "payroll": "/api/payroll/overview/",
     "setup": "/api/academics/setup/",
     "promotion": "/api/academics/promotion/",
     "roll": "/api/enrolment/roll/",

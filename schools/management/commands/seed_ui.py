@@ -191,6 +191,8 @@ class Command(BaseCommand):
                     school, letters="SUN", years=("JSS 1",), resumes_on=term.ends_on + timedelta(days=21),
                     **{key: User.objects.get(username=f"sunrise.{key}") for key in ("principal", "vp", "admin")},
                 )
+                payroll(school)
+                self.stdout.write("  Payroll           on, last month approved and this month's draft; sunrise.teacher has a payslip")
                 self.stdout.write("  Applicants        five for one year, and the form open at /apply/")
         combined = School.objects.filter(slug=COMBINED).first()
         if combined is not None:
@@ -204,6 +206,43 @@ class Command(BaseCommand):
                 )
             self.stdout.write(f"  Assignments       {HOMEWORK_TEACHER} and {HOMEWORK_PARENT}, in Harbour's {HOMEWORK_CLASS}")
             self.stdout.write(f"  Harbour's nursery and primary, and {PRIMARY_TEACHER}, who teaches only Primary 3")
+
+
+def payroll(school):
+    """Sunrise's payroll (`docs/payroll.md`): last month approved, this month's draft with a
+    part month, a changed bank account and an adjustment to look at. Everybody is made up."""
+    from payroll import choices, records, runs
+
+    admin, teacher = (User.objects.get(username=f"sunrise.{key}") for key in ("admin", "teacher"))
+    this = timezone.localdate().replace(day=1)
+    last = (this - timedelta(days=1)).replace(day=1)
+    if last.year < 2026:
+        return
+    choices.switch_as(admin, school, "payroll_on", True)
+
+    def form(n, name, job, basic, **more):
+        return {
+            "full_name": name, "staff_number": f"SUN/S{n}", "job": job, "employment": "full_time",
+            "starts_on": "2024-09-02", "bank_name": "Demo Bank", "account_name": name,
+            "account_number": f"900000000{n}", "tax_id": f"1000000000{n}", "pfa": "Demo Pensions",
+            "rsa_pin": f"PEN10000000000{n}", "basic": str(basic), "housing": "45,000", "transport": "25,000",
+            "items": [], **more,
+        }
+
+    first = form(1, teacher.full_name, "Teacher", 110_000, user_id=str(teacher.pk), items=[
+        {"kind": "allowance", "name": "Class teacher", "amount": "10,000"},
+        {"kind": "deduction", "name": "Cooperative", "amount": "5,000", "months": "12"},
+    ])
+    kept = records.save_as(admin, school, first)
+    records.save_as(admin, school, form(2, "Ngozi Eze", "Bursar", 130_000))
+    run = runs.prepare_as(admin, school, last)
+    runs.approve_as(admin, school, run.pk, runs.build(run).mark)
+    records.save_as(admin, school, form(3, "Sani Musa", "Guard", 40_000, starts_on=this.replace(day=11).isoformat()))
+    items = [{**said, "id": item.pk} for said, item in zip(first["items"], kept.items.order_by("pk"))]
+    records.save_as(admin, school, {**first, "items": items, "account_number": "9000454545"}, kept.pk)
+    runs.adjust_as(admin, school, kept.pk, name="Holiday lessons", amount="25,000", takes_away=False,
+                   reason="Three Saturdays of revision")
+    runs.prepare_as(admin, school, this)
 
 
 def every_section(school, password):

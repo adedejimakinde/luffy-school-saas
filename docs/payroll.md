@@ -8,7 +8,8 @@ what it deducted. Built in the `payroll` app.
 never files a return.** Payroll is off for every school until its administrator (the
 proprietor signs in as one) switches it on.
 
-This page was written before the code. Where the two disagree, one of them is a bug.
+This page was written before the code and brought up to date with it. Where the two disagree,
+one of them is a bug.
 
 ## What was here before (Step 0, 26 December 2026)
 
@@ -37,14 +38,17 @@ This page was written before the code. Where the two disagree, one of them is a 
 | | Administrator | Bursar | Principal | Everybody else on the staff |
 |---|---|---|---|---|
 | Switch payroll and its settings | yes | no | no | no |
+| Add staff, change pay, bank details or numbers | yes | **never** | no | no |
 | Staff pay list, runs, summary | yes | if "Bursar can prepare payroll" is on | if "Principal can view payroll" is on | no |
 | Prepare a run, add an adjustment | yes | same setting | no | no |
 | Approve a run | yes | **never** | no | no |
-| Files (bank, PAYE, pension, NHF, summary) | yes | same setting | no | no |
+| Files (bank, PAYE, pension, NHF, summary, a payslip PDF) | yes | same setting | no | no |
+| The rent document | yes | no | no | no |
 | Payslips | everybody's | everybody's, same setting | everybody's, same setting | their own only |
 
 - Both settings are off to begin with. Changing either is in the audit trail.
-- A "no" is the same flat 404 the money reports give, before anything is read.
+- Somebody who may not read payroll gets the same flat 404 the money reports give, before
+  anything is read. Somebody who may read it and tries to do more is told so in a sentence.
 - One "Payroll" menu item, for those the first two rows admit. Staff reach their payslips from
   a card on Home, which is there once they have one.
 - Another school's payroll is in another schema. No query crosses one.
@@ -75,6 +79,26 @@ This page was written before the code. Where the two disagree, one of them is a 
   first payslip and linked from the list after that. The starter text is marked "have this
   checked" for the administrator until the school saves its own.
 
+### Change alerts
+
+Sending somebody's salary to another account is the commonest payroll fraud, so a change to pay
+or bank details, whoever makes it, is seen by two people who did not have to look for it:
+
+- **The administrator**, on the approval screen: every change since the last approved run, with
+  what it was and is now, who made it, when, and whether the person was emailed.
+- **The person it is about**, by email, on Home for thirty days, and on their payslips page. The
+  email names the kind of change and never an amount, and an account by its last four digits.
+
+"Pay" here is the pay lines, allowances, deductions, NHIS, NHF, rent and its proof, and the start
+and end dates, since each moves what is paid. The email goes to the login that **was** on the
+record, so taking the login off first and then changing the account still tells its owner; and a
+change of the login is itself a change that is listed. It goes at any hour, as "your password was
+changed" does. Somebody with no login or no email is shown as "Not emailed", so that the
+administrator can ask them. A demo school sends nothing (`schools.quiet`). An alert a broker
+never took is sent by the next `release_held_notices` (`payroll.tasks`).
+
+Emails need `MESSAGING_EMAIL_PROVIDER` in `secrets.env`, as every school email does.
+
 ## What is stored
 
 | Model | What it holds |
@@ -82,8 +106,9 @@ This page was written before the code. Where the two disagree, one of them is a 
 | `PayrollSettings` | one row: pension on or off and its two rates, NHF, ITF, the privacy notice |
 | `StaffRecord` | the person, their bank and numbers, basic, housing, transport, NHIS, yearly rent and the proof of it, and the login that may read their payslips |
 | `PayItem` | a named allowance, or a regular deduction with its last month or number of months |
+| `PayChange` | one change to somebody's pay, bank details or login: before and after with numbers masked, who, when, whom to tell and whether the email went. Only that last part ever changes |
 | `Adjustment` | a one-time amount, plus or minus, with a name, a reason and who added it. It waits for the next run to be approved, which stamps it |
-| `PayrollRun` | one month: a draft, or locked, with who prepared and who approved it and the rates used |
+| `PayrollRun` | one month: a draft, or locked, with who prepared it, who approved it and its totals |
 | `PayrollLine` | one person's payslip in a locked run: every figure, the PAYE working, and their name, bank and numbers as they were that day |
 
 Amounts are **whole kobo** in `BigIntegerField`, as in the ledgers. Rates are whole numbers
@@ -93,18 +118,27 @@ of hundredths of a percent. There is no float anywhere.
 
 For one person and one month, each line rounded **half up to the kobo**:
 
-1. **Gross** = basic + housing + transport + other allowances (+ adjustments).
+1. **Regular pay** = basic + housing + transport + other allowances.
 2. **Pension base** = basic + housing + transport only. Employee 8% comes off pay. Employer
    10% does not. Both are settings, and neither goes below those minimums.
 3. **NHF** = 2.5% of basic, only when the school has NHF on **and** the person opted in.
 4. **NHIS** = the amount on their record, if any.
-5. **Taxable for the year** = 12 x (gross - employee pension - NHF - NHIS) - rent relief,
+5. **Taxable for the year** = 12 x (regular pay - employee pension - NHF - NHIS) - rent relief,
    never below nothing.
 6. **Rent relief** = 20% of the yearly rent, at most N500,000, and only when the rent proof is
    recorded: a document uploaded, or "seen by" with a name and a date.
 7. **PAYE for the month** = the tax on that taxable income, band by band, divided by 12. The
-   bands are printed on the payslip.
-8. **Net** = gross - employee pension - NHF - NHIS - PAYE - other deductions.
+   bands are printed on the payslip. **Nothing** when 12 months of regular pay is not more than
+   12 months of the minimum wage.
+8. **A one-time amount** (an adjustment that is pay) is counted once: its tax is the tax on the
+   year with it added, less the tax on the year without it. An amount taken away gives tax back
+   the same way, and never more than the month took: PAYE does not go below nothing, and the
+   draft says how much was left over. An adjustment marked as not pay (a cost paid back) moves
+   the net and no tax.
+9. **Net** = regular pay + adjustments - employee pension - NHF - NHIS - PAYE - other deductions.
+
+**Part of a month.** The full month's pay is used, with a warning that works out regular pay x
+days away / days in the month. Used, it becomes an ordinary adjustment with its reason.
 
 Shown on the summary and taken from nobody: employer pension, NSITF at 1% of the month's gross
 pay, and ITF at 1% of it when the run has 5 or more staff and the ITF setting is on.
@@ -142,6 +176,9 @@ Tax for the year, worked by hand. With rent of 1,500,000 the relief is 300,000.
 | 50,000,000 | 10,430,000 | 10,361,000 |
 | 60,000,000 | 12,930,000 | 12,855,000 |
 
+On the minimum wage, with no pension taken: 70,000 a month is exempt, so 0. 70,001 a month is
+840,012 a year, 40,012 of it over the first band, at 15% = 6,001.80 a year, 500.15 a month.
+
 ## A payroll run
 
 - **One run a month**, in order, and one draft at a time.
@@ -156,8 +193,7 @@ Tax for the year, worked by hand. With rent of 1,500,000 the relief is 300,000.
 - **A mistake is put right in the next run**, by an adjustment with a name and a reason.
 - **It will not approve** while somebody's net pay is below nothing. It **warns**, and lets
   the administrator go on, about full-time pay below the minimum wage, no bank account, no Tax
-  ID, no RSA PIN, a start or an end inside the month, and a bank account changed since the
-  last run.
+  ID, no RSA PIN, a first payment, and a start or an end inside the month.
 - Regular deductions stop by themselves after their last month or their number of months.
   Union dues, which have neither, run until somebody stops them.
 
@@ -167,7 +203,9 @@ Made by a POST, each recorded in the audit trail: payslip PDF, bank transfer CSV
 schedule, pension schedule for each PFA, NHF schedule when anybody pays it, and the summary
 with the employer's charges. The CSVs follow `money.exports`: a byte-order mark, plain naira,
 and nothing a spreadsheet would run as a formula. Account numbers and PINs keep their leading
-noughts.
+noughts in the file; a spreadsheet may drop them if it is opened and saved there first, so send
+the bank the file as it was taken. The bank file has no total row, which a bank would read as one
+more payment. Somebody with no bank account is not in it, and the page names them.
 
 ## Out of scope
 
@@ -182,14 +220,23 @@ noughts.
 - Deleting old payroll records.
 - The marketing site, which does not mention payroll yet.
 
-## Waiting for the owner's decision
+## Decisions, 26 December 2026
 
-1. PAYE for somebody on the minimum wage or less (the Act exempts them; the bands alone would
-   charge 500 a month on 70,000 when no pension comes off).
-2. PAYE on a one-time amount.
-3. Whether a bursar who may prepare payroll may also change pay and bank details.
-4. Pay for a month somebody joined or left part of the way through.
+The four the brief left open, as the owner settled them, and the smaller ones made while building.
 
-## Where this stopped
+| Question | Answer |
+|---|---|
+| Somebody on the minimum wage or less | No PAYE. The Act exempts them. The amount is in `rates.json`, so a new minimum wage is one more entry there |
+| PAYE on a one-time amount | Counted once: the year's tax with it, less the year's tax without it |
+| May the bursar change pay or bank details? | No. The bursar only prepares the run |
+| A month somebody joined or left part of the way through | A warning with a suggested deduction by calendar days, to use, change or leave. Nothing comes off until somebody chooses |
+| Is a one-time amount pensionable? | No. Pension stays on basic, housing and transport as recorded |
+| The key | `PAYROLL_KEY`, or one derived from `DJANGO_SECRET_KEY` until it is set |
+| May the principal take the files? | No. "Can view" is reading: the files hold whole account and ID numbers |
 
-The design only. No code yet.
+## The tests, and what each one was seen to catch
+
+In `payroll/tests/`, two schools in every test, and `tests/js/payroll.test.js`. Each rule below
+was broken on purpose, its test seen to fail, and the rule put back.
+
+CONTROLS

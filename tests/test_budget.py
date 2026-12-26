@@ -93,6 +93,11 @@ SCHOOL_PAGES = (
     "/money/debtors/",
     "/money/expenses/",
     "/money/income/",
+    # Payroll (docs/payroll.md): the office's three, and a member of staff's own payslips.
+    "/payroll/",
+    "/payroll/staff/",
+    "/payroll/run/",
+    "/payslips/",
     "/timetable/",
     "/timetable/setup/",
     "/timetable/mine/",

@@ -10,7 +10,7 @@ from django.shortcuts import render
 import pages
 from schools.hosts import sign_in_host
 
-_SHARED = ("web/html.js", "web/http.js", "fees/money.js", "payroll/api.js", "payroll/states.js")
+_SHARED = ("web/html.js", "web/http.js", "fees/money.js", "money/api.js", "money/states.js", "payroll/states.js")
 #: Every module each page loads, entry point last. `pages.import_map()` says why.
 PAYROLL_MODULES = (*_SHARED, "web/picker.js", "payroll/app.js")
 STAFF_MODULES = (*_SHARED, "web/picker.js", "web/dates.js", "payroll/staff-app.js")

@@ -1,14 +1,14 @@
-{% comment %}Somebody's own newest payslip, and a warning when their pay or bank details were changed (`payroll.home`).{% endcomment %}
+{% load typography %}{% comment %}Somebody's own newest payslip, and a warning when their pay or bank details were changed (`payroll.home`).{% endcomment %}
 {% if payslip.change %}
 <section class="panel" data-pay-changed>
   <h2>Your {{ payslip.what }} {{ payslip.verb }} changed</h2>
-  <p>{{ payslip.change.by_name }} changed this on {{ payslip.change.at|date:"j M Y" }}. If you did not expect it, tell the school office before the next salary is paid.</p>
+  <p>{{ payslip.change.by_name }} changed this on {{ payslip.change.at|date:"j M Y"|nobreak }}. If you did not expect it, tell the school office before the next salary is paid.</p>
   <p><a class="btn" href="/payslips/">See what was changed</a></p>
 </section>
 {% endif %}
 {% if payslip.month %}
 <section class="panel" data-payslip>
-  <h2>Your payslip for {{ payslip.month|date:"F Y" }}</h2>
+  <h2>Your payslip for {{ payslip.month|date:"F Y"|nobreak }}</h2>
   <p><a class="btn" href="/payslips/">See your payslips</a></p>
 </section>
 {% endif %}

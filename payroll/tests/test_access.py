@@ -76,6 +76,22 @@ class WhoSeesPayTests(x.PayrollSetUp):
         self.assertEqual(self.send(self.admin, "switch/", {"name": "payroll_on", "on": True}).status_code, 200)
         self.assertEqual(self.codes(self.admin), {200})
 
+    def test_the_menu_shows_payroll_exactly_when_it_opens(self):
+        everybody = (self.admin, self.bursar, self.principal, self.vp, self.other_teacher)
+        for switches, readers in (
+            ({}, {"ade"}),
+            ({"payroll_bursar_prepares": True}, {"ade", "bola"}),
+            ({"payroll_principal_views": True}, {"ade", "bola", "pat"}),
+            ({"payroll_on": False}, {"ade"}),
+        ):
+            self.allow(**switches)
+            for user in everybody:
+                with self.subTest(switches=switches, user=user.username):
+                    self.client.force_login(user)
+                    page = self.client.get("/help/", HTTP_HOST=x.HOST).content.decode()
+                    self.assertEqual('href="/payroll/"' in page, user.username in readers)
+                    self.assertEqual(self.ask(user, "overview/").status_code == 200, user.username in readers)
+
     def test_payroll_is_off_for_a_school_until_it_is_switched_on(self):
         from schools.models import School
 
@@ -305,8 +321,7 @@ class ChangeAlertTests(x.PayrollSetUp):
             records.save_as(self.admin, self.stmarys, x.form(
                 full_name="Ruth Ojo", staff_number="SM/02", job="Guard", items=[], account_number="0555666777"
             ), self.ruth.pk)
-            row = PayChange.objects.first()
-            self.assertEqual(alerts.send_one(self.stmarys, row.pk), "not_sent")
+            self.assertEqual(PayChange.objects.first().email, "not_sent")
         with connected_to(self.stmarys):
             run = runs.prepare_as(self.admin, self.stmarys, x.MARCH)
         self.assertEqual(self.ask(self.admin, f"runs/{run.pk}/").json()["changes"][0]["told"], "Not emailed")

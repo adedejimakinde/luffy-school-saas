@@ -122,6 +122,8 @@ NOT_ON_THE_DESIGN = {
     "results/templates/results/ca_sheet_print.html",
     # The printed debtor list (`money.printing`): the same.
     "money/templates/money/debtors_print.html",
+    # The payslip (`payroll.printing`): the same.
+    "payroll/templates/payroll/payslip_print.html",
 }
 
 #: Documents WeasyPrint draws, which are not pages a browser opens: they have no

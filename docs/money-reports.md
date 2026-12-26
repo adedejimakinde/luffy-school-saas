@@ -118,7 +118,7 @@ more. None is removed, as expenses point at it.
 **Salaries** are one total for a month. An expense in that category names its
 month, and a month takes one standing total: a second is refused until the first
 is reversed. Nothing here asks for, or has a place for, a member of staff's name.
-Payroll is out of scope.
+What each person is paid is payroll (`docs/payroll.md`), which does not post to this list: the total is typed here.
 
 **Approval** is a school setting, "Expenses need the proprietor's approval", off
 by default and changed only by an administrator. When it is on:
@@ -194,7 +194,7 @@ reversals and approvals), and income and expenses. The debtor list as PDF too.
 
 ## Out of scope
 
-- Payroll, and any amount for one member of staff.
+- Any amount for one member of staff. That is payroll, `docs/payroll.md`.
 - Splitting a payment across fee items. The ledger would have to record it first.
 - Budgets, bank reconciliation, a chart of accounts, a balance sheet, VAT.
 - Income that is not school fees (uniform sales, donations, hall hire).

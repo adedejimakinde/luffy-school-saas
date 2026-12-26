@@ -32,6 +32,9 @@ def _rows():
 
 
 def after_commit(school, change):
+    if quiet.is_quiet(school) or change.tell_user_id is None:
+        _answer(change.pk, Email.NOT_SENT)
+        return
     transaction.on_commit(lambda: queue(school.schema_name, [change.pk]))
 
 
