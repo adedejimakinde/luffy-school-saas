@@ -120,6 +120,9 @@ const PAGES = [
   ["cf-assignments", "cfc.teacher", `${CF}/assignments/`],
   ["cf-assignments-form", "cfc.teacher", `${CF}/assignments/#new`],
   ["cf-assignments-home", "cfc.parent", `${CF}/assignments/mine/`],
+  ["cf-transport", "cfc.principal", `${CF}/transport/`, [["cf-transport-list", click('[data-action="list"]')]]],
+  ["cf-transport-bus", "cfc.teacher", `${CF}/transport/bus/`],
+  ["cf-transport-family", "cfc.parent", `${CF}/transport/family/`],
   ["cf-subject-teachers", "cfc.principal", `${CF}/subject-teachers/`],
   ["cf-start-principal", "cfc.principal", `${CF}/start/`],
   ["cf-website-editor", "cfc.principal", `${CF}/website/`, [

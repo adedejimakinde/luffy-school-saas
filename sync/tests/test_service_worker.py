@@ -10,7 +10,7 @@ rendered from the request, with a school's name or a user's id in it, would
 hand one phone's knowledge to whichever host asked next.
 
 **It keeps what the pages load, and nothing from the API.** The list of files
-is derived from the two pages' own module lists, so a module added to either is
+is derived from the pages' own module lists, so a module added to either is
 kept without anybody remembering to. `/api/` is not in it: what the server said
 about a sheet is the page's to keep, under a person's name.
 
@@ -32,6 +32,7 @@ from attendance.views import REGISTER_MODULES
 from gradebook.tests.fixtures import MarkingSetUp
 from gradebook.views import MARKING_MODULES
 from schools.models import Domain, School
+from transport.views import BUS_MODULES
 
 HOST = "st-marys.testserver"
 GRACE_HOST = "grace.testserver"
@@ -127,10 +128,10 @@ class TheWorkerKeepsWhatThePagesLoadTests(MarkingSetUp):
     def config(self):
         return config_of(self.client.get("/sw.js", HTTP_HOST=HOST).content.decode())
 
-    def test_every_module_of_both_pages_is_in_the_shell(self):
+    def test_every_module_of_the_pages_is_in_the_shell(self):
         shell = set(self.config()["shell"])
 
-        for module in (*MARKING_MODULES, *REGISTER_MODULES):
+        for module in (*MARKING_MODULES, *REGISTER_MODULES, *BUS_MODULES):
             with self.subTest(module=module):
                 self.assertIn(static(module), shell)
 
@@ -141,6 +142,7 @@ class TheWorkerKeepsWhatThePagesLoadTests(MarkingSetUp):
             "web/design.css",
             "marking/marking.css",
             "register/register.css",
+            "transport-bus/bus.css",
             "web/fonts/hanken-grotesk-400.woff2",
             "web/fonts/hanken-grotesk-700.woff2",
             "web/fonts/noto-sans-hausa-400.woff2",
@@ -155,8 +157,8 @@ class TheWorkerKeepsWhatThePagesLoadTests(MarkingSetUp):
                 with self.subTest(host=host, path=path):
                     self.assertEqual(self.client.get(path, HTTP_HOST=host).status_code, 200)
 
-    def test_the_pages_are_the_marking_and_the_register_and_nothing_else(self):
-        self.assertEqual(self.config()["pages"], ["/marking/", "/register/"])
+    def test_the_pages_are_the_marking_the_register_and_the_bus_list_and_nothing_else(self):
+        self.assertEqual(self.config()["pages"], ["/marking/", "/register/", "/transport/bus/"])
 
     def test_nothing_from_the_api_is_kept_or_even_named(self):
         """The copies of what the server said are the pages', under a person's

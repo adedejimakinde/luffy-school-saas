@@ -73,6 +73,8 @@ from timetable.views import FAMILY_MODULES as TIMETABLE_FAMILY_MODULES
 from timetable.views import MINE_MODULES as TIMETABLE_MINE_MODULES
 from timetable.views import SETUP_MODULES as TIMETABLE_SETUP_MODULES
 from timetable.views import TIMETABLE_MODULES
+from transport.views import BUS_MODULES, TRANSPORT_MODULES
+from transport.views import FAMILY_MODULES as TRANSPORT_FAMILY_MODULES
 from website.tool_comments import MODULES as REPORT_COMMENTS_MODULES
 from website.tools import CALCULATOR_MODULES, ON_DEMAND, SHUFFLER_MODULES
 from website.views import COST_MODULES
@@ -127,6 +129,9 @@ PAGES = {
     "timetable-setup": TIMETABLE_SETUP_MODULES,
     "timetable-mine": TIMETABLE_MINE_MODULES,
     "timetable-family": TIMETABLE_FAMILY_MODULES,
+    "transport": TRANSPORT_MODULES,
+    "transport-bus": BUS_MODULES,
+    "transport-family": TRANSPORT_FAMILY_MODULES,
     "checker": CHECKER_MODULES,
     "notices-settings": SETTINGS_MODULES,
     "ogsera": OGSERA_MODULES,

@@ -6,6 +6,7 @@ off and on the portal. `/setup/transport/` is a plain form and no script, as Sch
 is, because Setup has no room for one.
 """
 
+from django.conf import settings
 from django.shortcuts import redirect, render
 
 import pages
@@ -18,12 +19,13 @@ from .refusals import NotAllowed
 _SHARED = ("web/html.js", "web/http.js")
 #: Every module each page loads, entry point last. `pages.import_map()` says why.
 TRANSPORT_MODULES = (
-    *_SHARED, "web/picker.js", "web/dates.js", "fees/money.js", "transport/api.js", "transport/states.js",
-    "transport/forms.js", "transport/app.js",
+    *_SHARED, "web/picker.js", "web/dates.js", "fees/money.js", "transport/file.js", "transport/api.js",
+    "transport/states.js", "transport/forms.js", "transport/app.js",
 )
 BUS_MODULES = (
     *_SHARED, "web/store.js", "web/snapshots.js", "web/offline.js", "marking/outbox.js",
-    "transport-bus/outbox.js", "transport-bus/states.js", "transport-bus/app.js",
+    "transport/file.js", "transport-bus/outbox.js", "transport-bus/api.js", "transport-bus/states.js",
+    "transport-bus/app.js",
 )
 FAMILY_MODULES = (*_SHARED, "transport-family/app.js")
 
@@ -35,6 +37,7 @@ def _frame(request, template, modules):
         "import_map": pages.import_map(*modules),
         "portal_host": sign_in_host(request),
         "on_school": getattr(request, "school", None) is not None,
+        "time_zone": settings.TIME_ZONE,
     })
 
 

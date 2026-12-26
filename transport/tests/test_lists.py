@@ -94,7 +94,7 @@ class ThePrintedListTests(ListsSetUp):
 
     def printed(self, school):
         with connected_to(school):
-            return list(Change.objects.filter(kind="transport-bus-list").values_list("by_id", "item_name", "summary"))
+            return list(Change.objects.filter(kind="transport-bus-list").order_by("pk").values_list("by_id", "item_name", "summary"))
 
     def test_a4_black_on_white_and_confidential_on_every_page(self):
         import pikepdf

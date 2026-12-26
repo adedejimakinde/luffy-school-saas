@@ -425,6 +425,22 @@ export const SCREENS = [
     name: "assignments-home-due", as: "harbour.uihwkparent", url: `${HARBOUR}/assignments/mine/`, widths: [320, 390],
     steps: [["assignments-home-form", 'a:has-text("Exercise 7")', '[data-form="work"]']],
   },
+  // School transport (docs/transport.md): the office's page and its forms, a bus's list, the
+  // attendant's phone, and a parent's.
+  {
+    name: "transport", as: "harbour.bursar", url: `${HARBOUR}/transport/`, widths: [320, 390],
+    steps: [["transport-route", '[data-action="route"][data-id]', '[data-state="route"]']],
+  },
+  {
+    name: "transport-end", as: "harbour.bursar", url: `${HARBOUR}/transport/`, widths: [320, 390],
+    steps: [["transport-riders", '[data-action="riders"]', '[data-state="riders"]'], ["transport-take-off", '[data-action="end"]', "[data-bill]"]],
+  },
+  {
+    name: "transport-principal", as: "harbour.principal", url: `${HARBOUR}/transport/`, widths: [320, 390],
+    steps: [["transport-list", '[data-action="list"]', '[data-state="list"]']],
+  },
+  { name: "transport-bus", as: "harbour.uibusattendant", url: `${HARBOUR}/transport/bus/`, widths: [320, 390] },
+  { name: "transport-family", as: "harbour.uibusparent", url: `${HARBOUR}/transport/family/`, widths: [320, 390] },
   // Exam slips: the principal's, with the officer form and a print's second tap; the
   // administrator prints too and names nobody.
   {

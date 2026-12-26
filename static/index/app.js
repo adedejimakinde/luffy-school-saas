@@ -66,9 +66,11 @@ export function htmlFor(
   // Published by the school for its families (`/timetable/family/`), or nothing is said of it.
   const timetable = body.has_timetable
     ? '<p class="timetable-link"><a href="/timetable/family/">Class timetable</a> for this term.</p>' : "";
+  // One of their children has a place on a school bus (`/transport/family/`).
+  const bus = body.has_transport ? '<p class="files-link"><a href="/transport/family/">School bus</a>: the stop and the times.</p>' : "";
   // Notes and assignments (`/assignments/mine/`), once a teacher has posted one.
   const work = body.has_assignments ? '<p class="files-link"><a href="/assignments/mine/">Assignments</a> and notes from their teachers.</p>' : "";
-  const files = work + (children.length
+  const files = work + bus + (children.length
     ? `<p class="files-link"><a href="/shared/family/">Files from the school</a>${body.unread_files ? ` <span class="label label-brand">${esc(body.unread_files)} new</span>` : ""}</p>` : "");
   if (!cards) {
     return hello + files + timetable + states.nothing({ hasChildren: children.length > 0, nursery: children.filter((c) => c.nursery), all: children.length }) + payPanel(children, payInto) + after;

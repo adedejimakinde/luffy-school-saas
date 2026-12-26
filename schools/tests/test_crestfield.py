@@ -314,6 +314,32 @@ class DemoSchoolTests(OwnFilesRoot, TestCase):
         with connected_to(self.other):
             self.assertFalse(Post.objects.exists())
 
+    def test_one_bus_two_routes_and_their_riders_with_the_fee_on_each_bill(self):
+        """`schools.crestfield.transport`: every fee a charge, one pupil moved with both
+        suggestions taken, and the demo's own teacher and parent have something to open."""
+        from schools.crestfield import transport as bus_data
+        from transport import access, family
+        from transport.models import Bus, Rider, Route
+
+        self.school.refresh_from_db()
+        teacher, parent = (User.objects.get(username=f"cfc.{key}") for key in ("teacher", "parent"))
+        with schema_context(self.school.schema_name):
+            [bus] = Bus.objects.all()
+            self.assertEqual([r.name for r in Route.objects.order_by("name")], ["Kuto route", "Obantoko route"])
+            self.assertEqual([b.pk for b in access.buses_of(teacher, self.school)], [bus.pk])
+            riders = list(Rider.objects.select_related("charge__entry", "stop__route"))
+            self.assertTrue(riders)
+            self.assertTrue(all(r.charge.entry.student_membership_id == r.student_membership_id for r in riders))
+            [ended] = [r for r in riders if r.ended_on]
+            self.assertIn(bus_data.REASON, ended.credit.entry.narration)
+            self.assertLess(-ended.credit.entry.amount_kobo, ended.charge.entry.amount_kobo)
+            rides = family.children_on_buses(parent, self.school)
+            self.assertEqual([place.stop.name for _child, _group, place in rides], ["Panseke Junction"] * 2)
+        with connected_to(self.other):
+            self.assertFalse(Bus.objects.exists() or Rider.objects.exists())
+        self.other.refresh_from_db()
+        self.assertFalse(self.other.transport_on)
+
     def test_the_money_pages_have_something_to_show(self):
         """A balance from last session, a student who left owing, two terms of expenses and
         one reversed: and the list still adds up to what the ledger says."""
@@ -877,7 +903,7 @@ class TheDemoDataTests(SimpleTestCase):
         Money keeps its naira sign and the questions their maths signs; nothing
         else in the demo's data is outside plain ASCII.
         """
-        from schools.crestfield import applicants, lessons, shared_files, site
+        from schools.crestfield import applicants, lessons, shared_files, site, transport
 
         names = [n for pool in people.FIRST.values() for n in pool]
         names += [n for pool in people.SURNAMES.values() for n in pool]
@@ -893,6 +919,7 @@ class TheDemoDataTests(SimpleTestCase):
                                                                site.ADMISSIONS, site.ABOUT, site.CONTACT, site.FOOTER)]
         names += [line for lines in (crestfield.TEACHER_SAYS, crestfield.PRINCIPAL_SAYS)
                   for _, said in lines for line in (said if isinstance(said, tuple) else (said,))]
+        names += [json.dumps(v, ensure_ascii=False) for v in (transport.BUS, transport.ROUTES, transport.REASON)]
         names += [*people.LEFT, crestfield.money.LEFT_REASON, crestfield.money.KEYED_TWICE[2], crestfield.money.MISTAKE_REASON]
         names += [part for line in (*crestfield.money.SPENT[0], *crestfield.money.SPENT[1], crestfield.money.MISTAKE)
                   for part in line if isinstance(part, str)]

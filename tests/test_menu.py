@@ -38,6 +38,9 @@ FIRST_FETCH = {
     "fees": "/api/fees/classes/",
     "bank": "/api/fees/bank/",
     "money": "/api/money/overview/",
+    "transport": "/api/transport/",
+    # A bus's attendant, by naming alone; the office reaches the same page from Transport.
+    "transport-bus": "/api/transport/bus/",
     "setup": "/api/academics/setup/",
     "promotion": "/api/academics/promotion/",
     "roll": "/api/enrolment/roll/",
@@ -88,7 +91,8 @@ class TheRulesTests(SimpleTestCase):
     def test_two_roles_see_both_sets(self):
         both = self.keys({Role.TEACHER.value, Role.BURSAR.value})
 
-        self.assertEqual(both, TEACHER | {"fees", "bank", "money"})
+        # The roles alone; `menu._menu()` hides Transport while the school has it off.
+        self.assertEqual(both, TEACHER | {"fees", "bank", "money", "transport"})
 
     def test_signed_out_or_on_the_portal_is_no_menu_at_all(self):
         empty = menu.menu_for(frozenset(), "home")
@@ -121,7 +125,7 @@ class TheRulesTests(SimpleTestCase):
         bursar = menu.menu_for({Role.BURSAR.value}, "fees")
 
         self.assertEqual([link.key for link in bursar.tabs], ["home", "fees", "money", "bank"])
-        self.assertEqual([link.key for link in bursar.links], ["home", "timetable", "shared", "fees", "bank", "money"])
+        self.assertEqual([link.key for link in bursar.links], ["home", "timetable", "shared", "fees", "bank", "money", "transport"])
         self.assertEqual(bursar.home, "/home/")
 
     def test_the_principal_and_the_bursar_have_fees_on_the_tab_bar(self):
@@ -184,6 +188,8 @@ class EveryLinkOpensTests(ChainSetUp):
         for key in menu.BY_KEY:
             with self.subTest(member=member.user.username, host=host, page=key):
                 opens = self.opens(member, key, host, slug)
+                if key == "transport-bus" and "transport" in sidebar:
+                    continue  # One item either way: the office opens a bus from Transport.
                 if key in sidebar:
                     self.assertTrue(opens, f"the menu links {key}, and it refuses this login")
                 else:
@@ -213,6 +219,27 @@ class EveryLinkOpensTests(ChainSetUp):
     def test_every_other_role_too(self):
         for member in (self.teacher, self.vp, self.bursar, self.admin):
             self.assert_menu_is_exactly_what_opens(member)
+
+    def test_transport_is_one_item_for_the_office_and_for_a_bus_attendant_while_it_is_on(self):
+        """On at one school and off at the other, and one person at both."""
+        from schools.models import School
+        from schools.tests.tenants import connected_to
+        from transport.models import Bus
+
+        School.objects.filter(pk=self.stmarys.pk).update(transport_on=True)
+        for school, member in ((self.stmarys, self.two_schools_teacher), (self.grace, self.two_schools_principal)):
+            with connected_to(school):
+                Bus.objects.create(name="Bus 1", plate_number="ABC 123 XY", seats=18, attendant_membership_id=member.pk)
+        self.assertEqual(self.assert_menu_is_exactly_what_opens(self.two_schools_teacher), TEACHER | {"transport-bus"})
+        self.assertEqual(self.assert_menu_is_exactly_what_opens(self.teacher), TEACHER)
+        self.assertEqual(self.assert_menu_is_exactly_what_opens(self.head), PRINCIPAL | {"transport"})
+        for member in (self.bursar, self.admin):
+            shown = self.assert_menu_is_exactly_what_opens(member)
+            self.assertIn("transport", shown)
+            self.assertNotIn("transport-bus", shown)
+        self.assertNotIn("transport", self.assert_menu_is_exactly_what_opens(self.vp))
+        there = self.assert_menu_is_exactly_what_opens(self.two_schools_principal, host=THEIR_HOST, slug="grace")
+        self.assertEqual(there, PRINCIPAL, "off at Grace")
 
     def test_an_exam_officer_gets_exam_slips_and_loses_it_when_it_ends(self):
         """A permission, not a role: the principal's naming is what the menu reads, here
@@ -372,7 +399,7 @@ class TheTopBarTests(ChainSetUp):
     def test_the_pages_kept_offline_name_nobody(self):
         from sync.views import PAGES
 
-        self.assertEqual(set(PAGES), {"/marking/", "/register/"}, "the control: the worker keeps these")
+        self.assertEqual(set(PAGES), {"/marking/", "/register/", "/transport/bus/"}, "the control: the worker keeps these")
         for path in PAGES:
             with self.subTest(path=path):
                 bar = self.page(path, self.teacher)

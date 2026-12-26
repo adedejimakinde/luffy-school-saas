@@ -122,6 +122,10 @@ SHARED_PARENT = "sunrise.uishaparent"
 HOMEWORK_CLASS = "Primary 4"
 HOMEWORK_TEACHER = "harbour.uihwkteacher"
 HOMEWORK_PARENT = "harbour.uihwkparent"
+#: The school bus (`docs/transport.md`), for transport.test.js and the screens.
+BUS_CLASS = "Primary 5"
+BUS_ATTENDANT = "harbour.uibusattendant"
+BUS_PARENT = "harbour.uibusparent"
 #: The combined school, and its teacher of one primary class.
 COMBINED = "harbour-demo"
 PRIMARY_TEACHER = "harbour.uiprimary"
@@ -197,12 +201,14 @@ class Command(BaseCommand):
             with transaction.atomic(), schema_context(combined.schema_name):
                 every_section(combined, password)
                 homework(combined, password)
+                school_bus(combined, password)
                 # The same families, one or more in each section, for the switcher on their page.
                 applicants.add(
                     combined, letters="HAR", resumes_on=timezone.localdate() + timedelta(days=60),
                     **{key: User.objects.get(username=f"harbour.{key}") for key in ("principal", "vp", "admin")},
                 )
             self.stdout.write(f"  Assignments       {HOMEWORK_TEACHER} and {HOMEWORK_PARENT}, in Harbour's {HOMEWORK_CLASS}")
+            self.stdout.write(f"  School bus        {BUS_ATTENDANT} and {BUS_PARENT}, in Harbour's {BUS_CLASS}")
             self.stdout.write(f"  Harbour's nursery and primary, and {PRIMARY_TEACHER}, who teaches only Primary 3")
 
 
@@ -308,6 +314,62 @@ def shared_files(school, group, child, password):
             stored = service.accept(Kind.SHARED_FILE, ContentFile(page.getvalue()), by=principal)
         sending.send_as(principal, school, title=title, message="Please read it before Friday.",
                         files=[(stored.key, f"{title}.pdf")], **to)
+
+
+def school_bus(school, password):
+    """Primary 5, its teacher (the bus's attendant), parent, one bus of two seats and two
+    routes. Three pupils ride, so it is over its seats; two are present today and one absent."""
+    from datetime import time
+    from uuid import uuid4
+
+    from academics import sections
+    from attendance import services as attendance
+    from schools.sections import PRIMARY
+    from transport import fleet, places
+
+    admin, bursar = (User.objects.get(username=f"harbour.{key}") for key in ("admin", "bursar"))
+    term = Term.objects.get(is_current=True)
+    group = sections.add_class_as(admin, school, PRIMARY, -45)
+    children = [
+        enroll_student(
+            User.objects.create_user(f"harbour.uibus{n:02d}", None, full_name=f"{first} Rider"),
+            school, reference=f"HAR/UI-BUS-{n:02d}",
+        )
+        for n, first in enumerate(FIRST_NAMES[:3], 1)
+    ]
+    for child in children:
+        academics.place_student(group, term, child)
+    attendant = grant_membership(
+        User.objects.create_user(BUS_ATTENDANT, password, full_name="Teacher Busstop"), school, Role.TEACHER
+    )
+    academics.assign_class_teacher(group, term, attendant)
+    parent = User.objects.create_user(BUS_PARENT, password, full_name="Parent Rider")
+    link_guardian(parent, children[0])
+    activate_guardian_links(parent, school)
+    attendance.take_register(
+        group, term, on=min(timezone.localdate(), term.ends_on), absent_ids=[children[2].pk], by=attendant.user
+    )
+
+    fleet.switch_as(admin, school, True)
+    school.refresh_from_db(fields=["transport_on"])
+    fleet.save_settings_as(bursar, school, boarding_check=True, contact_number="08030000001", show_driver_to_parents=False)
+    bus = fleet.save_bus_as(bursar, school, name="Bus 1", plate_number="LAG 100 AA", seats=2, driver_name="Baba Sule",
+                            driver_phone="08030000002", attendant_id=attendant.pk)
+
+    def route(name, one_way, both_ways, *stops):
+        made = fleet.save_route_as(
+            bursar, school, name=name, bus_id=bus.pk, one_way_kobo=one_way * 100, both_ways_kobo=both_ways * 100,
+            stops=[fleet.StopIn(name=stop, landmark=landmark, morning_at=time.fromisoformat(am), afternoon_at=time.fromisoformat(pm))
+                   for stop, landmark, am, pm in stops],
+        )
+        return list(made.stops.order_by("position"))
+
+    first = route("Marina route", 20_000, 30_000, ("Marina Gate", "Beside the filling station", "06:30", "15:30"),
+                  ("Broad Street", "", "06:45", "15:15"))
+    route("Lekki route", 25_000, 40_000, ("Lekki Junction", "Opposite the market", "06:20", "15:45"))
+    for n, child in enumerate(children):
+        places.assign_as(bursar, school, child.pk, stop_id=first[n % 2].pk, morning=True, afternoon=True,
+                         day=places.start_day(term), form_key=uuid4())
 
 
 def homework(school, password):

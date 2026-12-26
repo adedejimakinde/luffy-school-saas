@@ -47,6 +47,9 @@ school in Abeokuta at the end of its first term:
   `cfc.parent` has not opened yet (`shared_files.py`).
 - **Assignments**: a note and two assignments from `cfc.teacher` to JSS 2A, with eight
   pieces of work sent in, one late, and three marks returned (`lessons.py`).
+- **School bus** (`transport.py`): one bus and two routes, sixteen riders with the fee on
+  their bills, one moved between routes, and `cfc.teacher` the bus's attendant with the
+  boarding check on.
 - **Its website**, Modern Campus with the school's details and drawn photos, published.
 
 ## What keeps it apart from real schools
@@ -479,7 +482,7 @@ def _school(school, staff, children, parents, by_class, pupils, rng, write):
     from results import look, ogun
     from schools import contact
 
-    from . import applicants, lessons, shared_files, site
+    from . import applicants, lessons, shared_files, site, transport
 
     principal, admin = staff["principal"].user, staff["admin"].user
 
@@ -553,6 +556,11 @@ def _school(school, staff, children, parents, by_class, pupils, rng, write):
     lessons.add(
         school, staff["teacher"].user, groups[lessons.CLASS], subjects["MTH"], placed[lessons.CLASS], parent
     )
+    write("  the school bus ...")
+    theirs = {full for _, full, _ in cast.PARENT_CHILDREN}
+    transport.add(school, term, staff, placed, parents_children=[
+        children[id(c)] for each in by_class.values() for c in each if c.name in theirs
+    ])
     site.publish(principal, school)
 
 

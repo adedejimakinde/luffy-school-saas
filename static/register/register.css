@@ -7,9 +7,6 @@
  * room. Same reason absence is what is tapped: the common case is a handful of
  * taps, so the screen that fits in thirty seconds is the one where nothing is
  * needed for the children who are present.
- *
- * Not a table. One column of names and one state per name is a list, and a
- * table of it stops working at the width these are read on.
  */
 
 main { max-width: 34rem; margin: 0 auto; }

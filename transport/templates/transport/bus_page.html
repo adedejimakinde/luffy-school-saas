@@ -1,0 +1,25 @@
+{% load static shell %}
+{% include "design/doc_open.html" %}
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bus list</title>
+
+{% comment %}
+The attendant's page, kept by the offline worker (`sync.views.PAGES`), so it holds no bus and
+no name. "Today" is the school's day, which is why the zone is written here.
+{% endcomment %}
+
+{% include "design/head.html" %}
+<link rel="stylesheet" href="{% static 'transport-bus/bus.css' %}">
+<script type="importmap">{{ import_map|safe }}</script>
+<script type="module" defer src="{% static 'transport-bus/app.js' %}"></script>
+
+{% shell_open "transport-bus" %}
+    <main id="transport-bus" data-portal="{{ portal_host }}" data-on-school="{% if on_school %}yes{% endif %}" data-time-zone="{{ time_zone }}">
+      <noscript>
+        <h1>Bus list</h1>
+        <p>This page needs JavaScript. Please turn it on, or ask your school office for help.</p>
+      </noscript>
+      <p class="state state-loading">Loading&hellip;</p>
+    </main>
+{% shell_close "transport-bus" %}

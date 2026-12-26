@@ -1,0 +1,27 @@
+{% load static shell %}
+{% include "design/doc_open.html" %}
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transport</title>
+
+{% comment %}
+The office and the principal. The frame holds no route, no bus and no pupil: the routes it
+fetches (`transport.api`) decide who reads them.
+{% endcomment %}
+
+{% include "design/head.html" %}
+<link rel="stylesheet" href="{% static 'web/picker.css' %}">
+<link rel="stylesheet" href="{% static 'web/dates.css' %}">
+<link rel="stylesheet" href="{% static 'transport/transport.css' %}">
+<script type="importmap">{{ import_map|safe }}</script>
+<script type="module" defer src="{% static 'transport/app.js' %}"></script>
+
+{% shell_open "transport" %}
+    <main id="transport" data-portal="{{ portal_host }}" data-on-school="{% if on_school %}yes{% endif %}" data-time-zone="{{ time_zone }}">
+      <noscript>
+        <h1>Transport</h1>
+        <p>This page needs JavaScript. Please turn it on, or ask your school office for help.</p>
+      </noscript>
+      <p class="state state-loading">Loading&hellip;</p>
+    </main>
+{% shell_close "transport" %}
